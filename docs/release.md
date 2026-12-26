@@ -34,8 +34,8 @@ The pre-push hook runs `local-ci check` from the committed tree. A red check sto
 
 `scripts/package-local.sh` builds `mailbox` in release mode with the system Qt 6 packages and
 packs `dist/mailbox-<version>-x86_64.tar.gz` with only the `mailbox` binary, plus
-`dist/SHA256SUMS`. The version is `0.2.<count>`, where `<count>` is `git rev-list --count HEAD~1`,
-unless `MAILBOX_VERSION` is set. The tag is `v<version>`.
+`dist/SHA256SUMS`. The version is `0.2.<count>`, where `<count>` is `git rev-list --count HEAD~1`, unless
+`MAILBOX_VERSION` is set. The tag is `v<version>`.
 
 `scripts/install-local.sh` installs the built binary as `~/.local/bin/mailbox`, with the desktop
 entry, icons, D-Bus service and metadata under `~/.local/share`.

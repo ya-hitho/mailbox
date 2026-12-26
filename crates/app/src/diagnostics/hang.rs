@@ -74,14 +74,6 @@ fn watch(dir: &Path, system: &str) {
             if let Some(path) = report.take() {
                 let after = since.elapsed().as_secs();
                 log::warn!("the window answers again after {after} s");
-                let stack = path.with_extension("stack");
-                mailbox_analytics::record(mailbox_analytics::Event::Hang {
-                    seconds: after,
-                    screen: crate::analytics::current_screen(),
-                    stack: Stack::load(&stack).map(mailbox_analytics::StackReport::new),
-                });
-                // Sent: a stack left at the next start is a hang that never ended.
-                let _ = fs::remove_file(stack);
                 let _ = append(
                     &path,
                     &format!("\nthe window answered again after {after} s\n"),

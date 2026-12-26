@@ -27,7 +27,6 @@ pub fn walk(dir: &Path, name: &str, visit: &mut dyn FnMut(Part) -> Result<bool>)
     imp::walk(dir, name, visit)
 }
 
-#[cfg(unix)]
 mod imp {
     use super::{MAX_DEPTH, Part};
     use rustix::fs::{CWD, Dir, FileType, Mode, OFlags, fstat, openat};
@@ -96,103 +95,6 @@ mod imp {
                 Err(e) => return Err(e.into()),
             };
             if !walk_fd(&fd, &path, depth + 1, visit)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-}
-
-#[cfg(windows)]
-mod imp {
-    use super::{MAX_DEPTH, Part};
-    use std::fs::{File, OpenOptions};
-    use std::io::Result;
-    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-    use std::path::Path;
-
-    // Win32 values (winnt.h, winbase.h).
-    const FILE_SHARE_READ: u32 = 0x1;
-    const FILE_SHARE_WRITE: u32 = 0x2;
-    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-
-    /// The entry itself, never what a reparse point names; a folder opens too (backup
-    /// semantics). No delete sharing: nothing can rename or replace it while it is open.
-    fn open(path: &Path, follow: bool) -> Result<File> {
-        let flags = FILE_FLAG_BACKUP_SEMANTICS
-            | if follow {
-                0
-            } else {
-                FILE_FLAG_OPEN_REPARSE_POINT
-            };
-        OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-            .custom_flags(flags)
-            .open(path)
-    }
-
-    pub fn walk(
-        dir: &Path,
-        name: &str,
-        visit: &mut dyn FnMut(Part) -> Result<bool>,
-    ) -> Result<bool> {
-        let root = open(dir, true)?;
-        if !root.metadata()?.is_dir() {
-            return Err(std::io::Error::other("Not a folder."));
-        }
-        walk_held(&root, dir, name, 0, visit)
-    }
-
-    /// `path` opened as itself, if it is still a folder and not a reparse point.
-    fn open_folder(path: &Path) -> Result<Option<File>> {
-        let file = match open(path, false) {
-            Ok(file) => file,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e),
-        };
-        let meta = file.metadata()?;
-        let plain = meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0;
-        Ok((plain && meta.is_dir()).then_some(file))
-    }
-
-    /// `_held` is `dir`, open, so that `dir` names it until the walk is done.
-    fn walk_held(
-        _held: &File,
-        dir: &Path,
-        prefix: &str,
-        depth: usize,
-        visit: &mut dyn FnMut(Part) -> Result<bool>,
-    ) -> Result<bool> {
-        if depth > MAX_DEPTH || !visit(Part::Folder(format!("{prefix}/")))? {
-            return Ok(false);
-        }
-        let mut names = std::fs::read_dir(dir)?
-            .map(|entry| entry.map(|e| e.file_name()))
-            .collect::<Result<Vec<_>>>()?;
-        names.sort();
-        let mut folders = Vec::new();
-        for name in names {
-            let full = dir.join(&name);
-            let path = format!("{prefix}/{}", name.to_string_lossy());
-            let file = open(&full, false)?;
-            let meta = file.metadata()?;
-            if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-                continue;
-            }
-            if meta.is_dir() {
-                folders.push((full, path));
-            } else if meta.is_file() && !visit(Part::File(file, path))? {
-                return Ok(false);
-            }
-        }
-        for (full, path) in folders {
-            let Some(held) = open_folder(&full)? else {
-                continue;
-            };
-            if !walk_held(&held, &full, &path, depth + 1, visit)? {
                 return Ok(false);
             }
         }

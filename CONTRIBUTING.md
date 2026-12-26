@@ -183,4 +183,4 @@ The decisions behind the design are in [`docs/adr/`](docs/adr/), and the crate m
 
 ## License
 
-By contributing, you agree that your contribution is licensed under the [GNU General Public License v3.0 or later](LICENSE).
+By contributing, you agree that your contribution is licensed under the [MIT License](LICENSE).

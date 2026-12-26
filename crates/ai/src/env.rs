@@ -228,16 +228,9 @@ impl Env {
     }
 }
 
-#[cfg(unix)]
 fn restrict(dir: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-}
-
-/// Windows has no mode: a folder in the person's profile inherits its owner-only access list.
-#[cfg(windows)]
-fn restrict(_: &Path) -> std::io::Result<()> {
-    Ok(())
 }
 
 /// `PATH`, then the folders where the backends' installers put them. An app started from a
@@ -319,26 +312,10 @@ fn find_program(program: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 }
 
 /// `path`, when it is a file that can run.
-#[cfg(unix)]
 fn runnable(path: PathBuf) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let meta = std::fs::metadata(&path).ok()?;
     (meta.is_file() && meta.permissions().mode() & 0o111 != 0).then_some(path)
-}
-
-/// A program on Windows is a file with one of the extensions in `PATHEXT` (`claude.exe`, an npm
-/// shim `codex.cmd`), not a file with an execute bit; `path` can have it or leave it out.
-#[cfg(windows)]
-fn runnable(path: PathBuf) -> Option<PathBuf> {
-    let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
-    let extensions = || extensions.split(';').filter(|ext| !ext.is_empty());
-    let name = path.file_name()?.to_str()?.to_ascii_lowercase();
-    if extensions().any(|ext| name.ends_with(&ext.to_ascii_lowercase())) {
-        return path.is_file().then_some(path);
-    }
-    extensions()
-        .map(|ext| path.with_file_name(format!("{name}{}", ext.to_ascii_lowercase())))
-        .find(|candidate| candidate.is_file())
 }
 
 #[cfg(test)]

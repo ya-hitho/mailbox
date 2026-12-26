@@ -2031,8 +2031,6 @@ AppFrame {
         cornerRoom: root.listAtCorner ? WindowFrame.buttonsRoom : 0
         onBackClicked: navigation.back()
         onThreadOpened: (index, previousIndex) => {
-            // A click or Enter on a row (docs/adr/0026); the arrows move the cursor only.
-            if (!root.draftsView && !root.outboxView) Analytics.count(inbox.searching ? "search_result_open" : "thread_open", "list")
             if (root.selecting) root.openedThread = inbox.threadId(index)
             root.openPage(index, previousIndex)
             root.choose(inbox.threadId(index))
@@ -2605,7 +2603,6 @@ AppFrame {
         Connections {
             target: pane.stack
             function onComposeRequested(kind, message) {
-                Analytics.count(({reply: "reply", replyAll: "reply_all", replyList: "reply_all", forward: "forward"})[kind] ?? "", "message_card")
                 compose.isReply(kind) ? compose.answer(kind, message) : compose.open(kind, message)
             }
             function onReplyLineOpened() { compose.openLine() }

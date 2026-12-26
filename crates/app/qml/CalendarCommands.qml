@@ -11,9 +11,7 @@ Item {
     readonly property bool opened: sheet.item?.visible ?? false
     readonly property var sources: [event, calendar]
 
-    // `via`: the path that opened it (? by default), for the usage count.
     function openShortcuts(via = "shortcut") {
-        Analytics.count("shortcuts_sheet", via)
         sheet.active = true
         sheet.item.open()
     }

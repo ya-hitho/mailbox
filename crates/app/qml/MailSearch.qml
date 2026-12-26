@@ -46,12 +46,10 @@ QtObject {
     readonly property var pendingSearch: searchAccounts.filter(a => a.state === "busy")
     readonly property var finishedSearch: searchAccounts.filter(a => a.state === "done")
     readonly property var failedSearch: searchAccounts.filter(a => a.state !== "done" && a.state !== "busy")
-    // One usage count per query the person settled on (docs/adr/0026), not per key.
     property string countedQuery: ""
     function countSearch() {
         if (!query || query === countedQuery) return
         countedQuery = query
-        Analytics.count("search", "search")
     }
     function searchNames(accounts) {
         if (accounts.length > 2) return qsTr("%1 accounts").arg(accounts.length)
@@ -86,7 +84,6 @@ QtObject {
                 if (m && mailSearch.threads.queryProblem(m[2]) === "") {
                     mailSearch.pane.search.chips = mailSearch.pane.search.chips.concat([m[2]])
                     mailSearch.pane.search.text = m[1]
-                    Analytics.count("search_filter", "search")
                 }
             }
             function onCleared() { mailSearch.pane.search.chips = [] }

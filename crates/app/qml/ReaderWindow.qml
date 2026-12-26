@@ -189,7 +189,6 @@ Window {
             Connections {
                 target: pane.stack
                 function onComposeRequested(kind, message) {
-                    Analytics.count(({reply: "reply", replyAll: "reply_all", replyList: "reply_all", forward: "forward"})[kind] ?? "", "message_card")
                     root.answer(kind, message)
                 }
                 function onDraftEditRequested(message) { root.compose.editDraftMessage(message, true) }

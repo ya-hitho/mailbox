@@ -45,7 +45,6 @@ CalendarQuickCard {
         if (saving) return
         saving = true
         failure = ""
-        if (!uncertain) Analytics.count(deleting ? "event_delete" : removing ? "event_remove" : "invite_reply", "calendar")
         model.actOnEvent(occurrence.key, occurrence.etag ?? "", action, scope, requestId)
     }
     Connections {

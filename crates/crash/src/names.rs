@@ -2,15 +2,12 @@
 //! release binary is stripped: its frames are named by the server from the uploaded symbols, so
 //! this only helps frames in Qt and system libraries, which have no uploaded symbols.
 
-#[cfg(unix)]
 use std::ffi::{CStr, c_char, c_int, c_void};
-#[cfg(unix)]
 use std::sync::OnceLock;
 
 /// The longest name kept: C++ template names can run to kilobytes.
 const LONGEST: usize = 200;
 
-#[cfg(unix)]
 type Demangle =
     unsafe extern "C" fn(*const c_char, *mut c_char, *mut usize, *mut c_int) -> *mut c_char;
 
@@ -21,10 +18,8 @@ pub(crate) fn symbol(addr: u64) -> Option<String> {
 }
 
 /// glibc's `dlinfo.h`: `dladdr1` fills the symbol's table entry.
-#[cfg(target_os = "linux")]
 const RTLD_DL_SYMENT: std::ffi::c_int = 1;
 
-#[cfg(target_os = "linux")]
 fn exported(addr: u64) -> Option<String> {
     let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
     let mut sym: *const libc::Elf64_Sym = std::ptr::null();
@@ -56,35 +51,8 @@ fn exported(addr: u64) -> Option<String> {
     )
 }
 
-#[cfg(target_os = "macos")]
-fn exported(addr: u64) -> Option<String> {
-    let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
-    // SAFETY: `info` is a valid place to fill; dladdr only reads the loader's lists.
-    if unsafe { libc::dladdr(addr as *const c_void, &mut info) } == 0 || info.dli_sname.is_null() {
-        return None;
-    }
-    // SAFETY: a found symbol's name is a NUL-terminated string in the library.
-    let name = unsafe { CStr::from_ptr(info.dli_sname) }.to_string_lossy();
-    // The system's libraries keep their local symbols in the shared cache: dladdr then names
-    // the nearest exported one, or this placeholder.
-    (name != "<redacted>").then(|| name.into_owned())
-}
-
-/// Windows names no frame here: a module's exports hold few of its functions, and its symbols
-/// are in PDB files, which the server reads.
-#[cfg(windows)]
-fn exported(_: u64) -> Option<String> {
-    None
-}
-
-#[cfg(windows)]
-fn demangle(_: &str) -> Option<String> {
-    None
-}
-
 /// A C++ or Rust symbol as source text, through the C++ runtime's demangler when the process
 /// has one (Qt brings it).
-#[cfg(unix)]
 fn demangle(name: &str) -> Option<String> {
     static FUNCTION: OnceLock<Option<Demangle>> = OnceLock::new();
     let function = (*FUNCTION.get_or_init(|| {

@@ -576,16 +576,6 @@ impl qobject::CalendarWeekModel {
         meet: bool,
         recurrence: QString,
     ) {
-        crate::analytics::used(
-            mailbox_analytics::Feature::EventCreate,
-            mailbox_analytics::Via::Calendar,
-        );
-        if meet {
-            crate::analytics::used(
-                mailbox_analytics::Feature::MeetLink,
-                mailbox_analytics::Via::Calendar,
-            );
-        }
         let draft = mutations::Draft {
             recurrence: recurrence.to_string(),
             title: title.to_string(),

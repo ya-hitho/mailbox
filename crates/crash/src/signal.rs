@@ -119,15 +119,9 @@ pub fn sample(wait: Duration) -> Option<Vec<u64>> {
     )
 }
 
-#[cfg(target_os = "linux")]
 fn sample_signal() -> c_int {
     // A real-time signal that nothing else in the process uses.
     libc::SIGRTMIN() + 6
-}
-
-#[cfg(target_os = "macos")]
-fn sample_signal() -> c_int {
-    libc::SIGUSR2
 }
 
 fn set_handler(signal: c_int, handler: usize) -> io::Result<()> {

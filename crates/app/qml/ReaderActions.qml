@@ -27,7 +27,6 @@ Item {
     property bool fromBar: false
     // The open menu and its action are for one thread, whatever is checked (the reader's toolbar).
     property bool alone: false
-    // The path of the open menu, for the counts (docs/adr/0026).
     property string menuVia: "context_menu"
     property var current: null
     property var paletteItems: []
@@ -263,16 +262,11 @@ Item {
     }
     // The action is the selection's: its rows leave together.
     function onChecked(rows) { return !alone && selected.length > 0 && rows.every(row => selected.includes(row.id)) }
-    // The usage count of each action (docs/adr/0026); the others count nothing.
-    readonly property var features: ({reply: "reply", replyAll: "reply_all", replyList: "reply_all", forward: "forward",
-        forwardAttached: "forward", archive: "archive", delete: "delete", inbox: "move", move: "move", spam: "spam",
-        notSpam: "spam", star: "star", unstar: "star", read: "mark_read", unread: "mark_read", fromSender: "search"})
     function run(id, via = "context_menu") {
         const m = messageTarget, rows = targets, c = rows[0]
         if (m && messageThread !== shell.currentThread) return
         // An action uses the thread; a menu that closes with no choice does not.
         if (m || rows.some(row => row.id === shell.currentThread)) shell.readerUsed()
-        if (features[id]) Analytics.count(features[id], via)
         switch (id) {
         case "reply": case "replyAll": case "replyList": case "forward": shell.compose.open(id, m ? m.id : c.newest); return
         case "forwardAttached": shell.compose.forwardAsAttachment(m ? m.id : c.newest); return

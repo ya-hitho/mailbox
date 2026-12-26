@@ -99,7 +99,6 @@ Popover {
     }
     submit: () => {
         if (!picked.length) return
-        if (via) Analytics.count("booking_share", via)
         root.accept()
     }
 

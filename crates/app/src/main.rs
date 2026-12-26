@@ -1,8 +1,3 @@
-// Windows: a release build is a GUI program, so no console window opens beside it. Its
-// standard handles still reach a parent that gave it pipes (an agent's `mailbox mcp`). A debug
-// build keeps its console, for the log.
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
 
 const MAIN_QML: &str = "qrc:/qt/qml/Mailbox/qml/Main.qml";
@@ -65,13 +60,6 @@ fn main() {
     };
     // The launcher files of this install (an AppImage, or a dev profile with its dev icon).
     platform.integrate(&mailbox::service::data_home());
-    // DCOM starts a second server when the running one is elevated (COM cannot cross that
-    // boundary). Hand the click to the running instance and end this process.
-    if args.iter().any(|a| a.eq_ignore_ascii_case("-Embedding"))
-        && platform.hand_off_notification_activation()
-    {
-        return;
-    }
     let mode = if demo {
         mailbox::service::Mode::Demo
     } else {
@@ -90,14 +78,7 @@ fn main() {
         }
         mailbox::service::Mode::Demo => None,
     };
-    // Usage analytics (docs/adr/0026): the real profile's primary instance only.
-    if instance.is_some() {
-        mailbox::analytics::start();
-    }
     mailbox::service::set_mode(mode);
-    if instance.is_some() {
-        platform.start_notification_activator();
-    }
     mailbox::agents::start();
     let qml_preview = mailbox::qml_dev::requested();
     if qml_preview {
@@ -128,7 +109,6 @@ fn main() {
         platform.prepare_main_window(engine.as_mut());
         if let Some(primary) = &instance {
             primary.watch(engine);
-            platform.watch_notification_activations();
             platform.serve_launches();
             if launch != mailbox_desktop::launch::Launch::Open {
                 mailbox::instance::launch("", &launch);
@@ -138,7 +118,6 @@ fn main() {
     let code = mailbox::exec(app, engine);
     if let Some(primary) = &instance {
         primary.stop_accepting();
-        mailbox::analytics::quit();
     }
     mailbox::diagnostics::ended();
     #[cfg(unix)]

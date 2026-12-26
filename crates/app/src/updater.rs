@@ -66,9 +66,6 @@ pub fn startup() {
         return;
     };
     let app = VelopackApp::build();
-    // Velopack has the hook only on Windows, where an uninstall runs it.
-    #[cfg(windows)]
-    let app = app.on_before_uninstall_fast_callback(|_| crate::platform::current().uninstall());
     let mut app = app;
     app.run();
     let _ = MANAGER.set(manager);
@@ -157,7 +154,6 @@ pub fn apply_on_quit() {
         return;
     }
     let restart = on_quit == OnQuit::Restart as u8;
-    crate::analytics::update_applying(&update.Version);
     if let Err(e) =
         manager.wait_exit_then_apply_updates(&update, true, restart, Vec::<String>::new())
     {

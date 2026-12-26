@@ -15,10 +15,6 @@ mod crumbs;
 mod modules;
 mod names;
 mod report;
-#[cfg(unix)]
-mod signal;
-#[cfg(windows)]
-#[path = "signal_windows.rs"]
 mod signal;
 mod stack;
 mod unwind;

@@ -1,6 +1,6 @@
 # Mailbox
 
-A local-first desktop email client for Linux, macOS and Windows that brings many mail Accounts into one calm, fast interface. Write "Mailbox" in sentences and lowercase `mailbox` only in the logo.
+A local-first desktop email client for Arch Linux that brings many mail Accounts into one calm, fast interface. Write "Mailbox" in sentences and lowercase `mailbox` only in the logo.
 
 ## Language
 

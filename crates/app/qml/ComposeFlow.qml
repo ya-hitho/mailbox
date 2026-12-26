@@ -524,7 +524,6 @@ Item {
     // An import changed one of them (Main.qml).
     function showSetting(name, value) { if (name in settings) settings[name] = value }
 
-    // `via`: the path the person took (docs/adr/0026: a shortcut, the sidebar, the tray…).
     function newMessage(via = "button") { open("new", -1, "", null, "", via) }
     function newMessageTo(address, via = "message_card") {
         if (address) open("new", -1, address, null, "", via)
@@ -542,7 +541,6 @@ Item {
         if (target === -1) return
         const all = defaultReplyAll !== other
         const kind = all && canReplyAllTo(target) ? "replyAll" : "reply"
-        Analytics.count(kind === "replyAll" ? "reply_all" : "reply", "shortcut")
         answer(kind, target)
     }
     // Reply to list (Ctrl Shift L): only to mail that came through a list people can post to.
@@ -727,8 +725,7 @@ Item {
     // `link`: a mailto: link's { cc, bcc, subject, body } for a new message. `selection`: the
     // text selected in the reader, which a new reply quotes alone.
     function open(kind, msg, address = "", link = null, selection = "", via = "button") {
-        if (kind === "new") Analytics.count("compose", via)
-        else answering()
+        if (kind !== "new") answering()
         // The thread's box holds a reply on its way to the Outbox: R and F wait for it.
         if (kind !== "new" && replyState && sends.submitting(replyState.key) && inThread(msg)) return
         if (kind !== "new" && replyState && inThread(msg)) {
@@ -780,9 +777,7 @@ Item {
     // its Account's address. One draft per Message, as in the reader: one that the main window
     // holds moves to a window.
     function openBeside(origin, kind, msg, address = "", link = null, selection = "") {
-        if (kind === "new") {
-            Analytics.count("compose", link ? "link" : "message_card")
-        } else {
+        if (kind !== "new") {
             const host = hostWhere(s => s.kind !== "new" && s.message === msg)
             if (host) {
                 if (sends.submitting(stateOf(host).key)) return
@@ -994,7 +989,6 @@ Item {
         const writer = writerOf(host)
         writer.edit()
         writer.flush()
-        Analytics.count("attachment_add", via)
     }
 
     // Quotes. A reply's quote and a forward's message wait folded under the text, and a send
@@ -1141,7 +1135,6 @@ Item {
         const state = stateOf(host)
         const snippet = snippets[index]
         if (!state || !snippet) return
-        Analytics.count("snippet", pathOf(x))
         const editor = editorOf(host)
         const values = JSON.stringify(snippetValues(state))
         const html = Composer.fillSnippet(snippet.html ?? "", values, true)
@@ -1402,7 +1395,6 @@ Item {
             return
         if (!options.checked && askBeforeSend(state, options))
             return
-        Analytics.count(options.at ? "schedule_send" : "send", options.via ?? "button")
         const host = hostWhere(s => s.key === state.key) ?? sheet
         const watch = watchOf(formOf(host)?.sendButton ?? null, options.at ?? null)
         const writer = writerOf(host)
@@ -1715,7 +1707,6 @@ Item {
         }
         if (!added) return
         changeFiles(state, files, pos)
-        Analytics.count("attachment_add", via)
     }
     function removeFile(state, index) {
         if (!state) return
@@ -1760,7 +1751,6 @@ Item {
     // that sent it waits for it (`slot`, or the send's own).
     function undo(outbox, slot = flow, via = "toast") {
         if (!sends.undo(outbox, via)) return
-        if (via !== "delete") Analytics.count("undo_send", sends.viaFor(via))
         for (const s of [slot, sends.recordOf(outbox)?.slot])
             if (s && s !== flow && s.sentOutbox === outbox) s.undoing = true
         // A send that folded keeps its pill: it opens back into its composer.
@@ -1784,7 +1774,7 @@ Item {
         const r = sends.undoable
         if (!r) return
         if (r.outbox >= 0) undo(r.outbox, flow, "z")
-        else if (sends.undoSubmitting(r.key, "z")) Analytics.count("undo_send", sends.viaFor("z"))
+        else sends.undoSubmitting(r.key, "z")
     }
 
     // One toast at a time in each slot: a new one takes the place of the last, except that a
@@ -2583,7 +2573,6 @@ Item {
     function bookingMenu() { return popups.bookingMenu() }
     // The palette's booking commands, and "Back to your reply" after a setup.
     function insertBookingLink(eventType, via = "palette") {
-        Analytics.count("booking_share", via)
         const editor = flow.replyEditor ?? sheet
         const menu = bookingMenu()
         menu.insert = text => editor.insertText(text)
@@ -2607,7 +2596,6 @@ Item {
         bookingEditor = editor
         const menu = popupsOf(editor).bookingMenu()
         menu.insert = text => {
-            Analytics.count("booking_share", pathOf(editor))
             editor.insertText(text)
         }
         menu.openFrom(anchor)

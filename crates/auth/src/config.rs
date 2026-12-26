@@ -382,8 +382,6 @@ mod tests {
             std::fs::write(&file, text).unwrap();
             #[cfg(unix)]
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode)).unwrap();
-            #[cfg(windows)]
-            let _ = mode;
             file
         }
 

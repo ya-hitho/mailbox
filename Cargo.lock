@@ -492,15 +492,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "block2"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
-dependencies = [
- "objc2",
-]
-
-[[package]]
 name = "blocking"
 version = "1.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1265,18 +1256,6 @@ dependencies = [
  "crypto-common 0.2.2",
  "ctutils",
  "zeroize",
-]
-
-[[package]]
-name = "dispatch2"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38"
-dependencies = [
- "bitflags",
- "block2",
- "libc",
- "objc2",
 ]
 
 [[package]]
@@ -2149,559 +2128,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mailbox"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "dotenvy",
- "encoding_rs",
- "env_filter",
- "getrandom 0.3.4",
- "mailbox-ai",
- "mailbox-analytics",
- "mailbox-auth",
- "mailbox-avatars",
- "mailbox-backends",
- "mailbox-booking",
- "mailbox-caldav",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-crash",
- "mailbox-demo",
- "mailbox-desktop",
- "mailbox-gmail",
- "mailbox-graph",
- "mailbox-ical",
- "mailbox-imap",
- "mailbox-jmap",
- "mailbox-mcp",
- "mailbox-migrate",
- "mailbox-mime",
- "mailbox-providers",
- "mailbox-render",
- "mailbox-signature",
- "mailbox-spell",
- "mailbox-store",
- "mailbox-sync",
- "mailbox-tokens",
- "mailbox-ui",
- "icu_normalizer",
- "jiff 0.2.43",
- "libc",
- "log",
- "lol_html",
- "reqwest",
- "rusqlite",
- "rustix",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "shlex",
- "tempfile",
- "tokio",
- "url",
- "uuid",
- "velopack",
- "windows-sys 0.61.2",
- "wiremock",
- "x11rb",
- "zip",
-]
-
-[[package]]
-name = "mailbox-ai"
-version = "0.0.0-dev"
-dependencies = [
- "agent-client-protocol",
- "futures",
- "libc",
- "log",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "mailbox-analytics"
-version = "0.0.0-dev"
-dependencies = [
- "fastrand",
- "flate2",
- "mailbox-core",
- "mailbox-crash",
- "mailbox-net",
- "log",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-auth"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "dotenvy",
- "getrandom 0.3.4",
- "mailbox-core",
- "libc",
- "log",
- "oo7",
- "reqwest",
- "security-framework",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "url",
- "windows-sys 0.61.2",
- "wiremock",
- "zeroize",
-]
-
-[[package]]
-name = "mailbox-avatars"
-version = "0.0.0-dev"
-dependencies = [
- "cc",
- "getrandom 0.3.4",
- "hex",
- "image",
- "pkg-config",
- "psl",
- "reqwest",
- "rusqlite",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-backends"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "mailbox-auth",
- "mailbox-caldav",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-gmail",
- "mailbox-graph",
- "mailbox-imap",
- "mailbox-jmap",
- "mailbox-providers",
- "mailbox-store",
- "mailbox-sync",
- "jiff 0.2.43",
- "log",
- "serde_json",
- "tempfile",
- "tokio",
- "url",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-booking"
-version = "0.0.0-dev"
-dependencies = [
- "mailbox-core",
- "mailbox-net",
- "jiff 0.2.43",
- "reqwest",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "url",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-caldav"
-version = "0.0.0-dev"
-dependencies = [
- "hickory-resolver",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-ical",
- "mailbox-net",
- "jiff 0.2.43",
- "quick-xml",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
-]
-
-[[package]]
-name = "mailbox-conformance"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "mailbox-caldav",
- "mailbox-core",
- "mailbox-gmail",
- "mailbox-graph",
- "mailbox-ical",
- "mailbox-imap",
- "mailbox-mime",
- "mailbox-store",
- "mailbox-sync",
- "jiff 0.2.43",
- "quick-xml",
- "rcgen",
- "reqwest",
- "rusqlite",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-core"
-version = "0.0.0-dev"
-dependencies = [
- "dotenvy",
- "hmac 0.12.1",
- "log",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "unicode-normalization",
-]
-
-[[package]]
-name = "mailbox-crash"
-version = "0.0.0-dev"
-dependencies = [
- "findshlibs",
- "libc",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "mailbox-demo"
-version = "0.0.0-dev"
-dependencies = [
- "mailbox-core",
- "mailbox-mime",
- "mailbox-store",
- "mail-parser",
- "serde_json",
-]
-
-[[package]]
-name = "mailbox-desktop"
-version = "0.0.0-dev"
-dependencies = [
- "ashpd",
- "block2",
- "dispatch2",
- "futures-util",
- "mailbox-core",
- "mailbox-tokens",
- "image",
- "ksni",
- "log",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-service-management",
- "objc2-user-notifications",
- "serde_json",
- "tempfile",
- "tokio",
- "windows",
- "windows-core",
- "windows-sys 0.61.2",
- "zbus",
-]
-
-[[package]]
-name = "mailbox-gmail"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "futures-util",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-ical",
- "mailbox-net",
- "jiff 0.2.43",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-graph"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "mailbox-auth",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-graph",
- "mailbox-ical",
- "mailbox-mime",
- "mailbox-net",
- "jiff 0.2.43",
- "log",
- "mail-parser",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "mailbox-ical"
-version = "0.0.0-dev"
-dependencies = [
- "calcard",
- "chrono",
- "mailbox-core",
- "jiff 0.2.43",
- "log",
- "rrule",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mailbox-imap"
-version = "0.0.0-dev"
-dependencies = [
- "base64 0.22.1",
- "flate2",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-mime",
- "mailbox-net",
- "mailbox-providers",
- "mailbox-sync",
- "imap-proto",
- "log",
- "ring",
- "rustls",
- "serde",
- "serde_json",
- "tempfile",
- "time",
- "tokio",
- "tokio-rustls",
- "webpki-roots",
-]
-
-[[package]]
-name = "mailbox-jmap"
-version = "0.0.0-dev"
-dependencies = [
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-jmap",
- "mailbox-mime",
- "mailbox-net",
- "jiff 0.2.43",
- "psl",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "mailbox-keymap"
-version = "0.0.0-dev"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mailbox-mcp"
-version = "0.0.0-dev"
-dependencies = [
- "getrandom 0.3.4",
- "mailbox-core",
- "jiff 0.2.43",
- "log",
- "rmcp",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "mailbox-migrate"
-version = "0.0.0-dev"
-dependencies = [
- "age",
- "mailbox-core",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "mailbox-mime"
-version = "0.0.0-dev"
-dependencies = [
- "mailbox-core",
- "mail-builder 2.0.1",
- "mail-parser",
-]
-
-[[package]]
-name = "mailbox-net"
-version = "0.0.0-dev"
-dependencies = [
- "fastrand",
- "futures-util",
- "mailbox-core",
- "reqwest",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-providers"
-version = "0.0.0-dev"
-dependencies = [
- "fastrand",
- "futures-util",
- "hickory-resolver",
- "mailbox-core",
- "mailbox-net",
- "psl",
- "quick-xml",
- "reqwest",
- "serde_json",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "mailbox-render"
-version = "0.0.0-dev"
-dependencies = [
- "cc",
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
-]
-
-[[package]]
-name = "mailbox-signature"
-version = "0.0.0-dev"
-dependencies = [
- "mailbox-ai",
- "mailbox-core",
- "mailbox-net",
- "reqwest",
- "resvg",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-spell"
-version = "0.0.0-dev"
-dependencies = [
- "encoding_rs",
- "log",
- "spellbook",
- "tempfile",
-]
-
-[[package]]
-name = "mailbox-store"
-version = "0.0.0-dev"
-dependencies = [
- "mailbox-auth",
- "mailbox-core",
- "mailbox-ical",
- "jiff 0.2.43",
- "log",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "mailbox-sync"
-version = "0.0.0-dev"
-dependencies = [
- "fastrand",
- "mailbox-conformance",
- "mailbox-core",
- "mailbox-gmail",
- "mailbox-ical",
- "mailbox-mime",
- "mailbox-net",
- "mailbox-providers",
- "mailbox-store",
- "jiff 0.2.43",
- "log",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "wiremock",
-]
-
-[[package]]
-name = "mailbox-tokens"
-version = "0.0.0-dev"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mailbox-ui"
-version = "0.0.0-dev"
-dependencies = [
- "cc",
- "cxx",
- "cxx-qt",
- "cxx-qt-build",
- "cxx-qt-lib",
- "mailbox-keymap",
- "qt-build-utils",
- "serde_json",
-]
-
-[[package]]
 name = "i18n-config"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3398,6 +2824,526 @@ dependencies = [
 ]
 
 [[package]]
+name = "mailbox"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "dotenvy",
+ "encoding_rs",
+ "env_filter",
+ "getrandom 0.3.4",
+ "icu_normalizer",
+ "jiff 0.2.43",
+ "libc",
+ "log",
+ "lol_html",
+ "mailbox-ai",
+ "mailbox-auth",
+ "mailbox-avatars",
+ "mailbox-backends",
+ "mailbox-booking",
+ "mailbox-caldav",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-crash",
+ "mailbox-demo",
+ "mailbox-desktop",
+ "mailbox-gmail",
+ "mailbox-graph",
+ "mailbox-ical",
+ "mailbox-imap",
+ "mailbox-jmap",
+ "mailbox-mcp",
+ "mailbox-migrate",
+ "mailbox-mime",
+ "mailbox-providers",
+ "mailbox-render",
+ "mailbox-signature",
+ "mailbox-spell",
+ "mailbox-store",
+ "mailbox-sync",
+ "mailbox-tokens",
+ "mailbox-ui",
+ "reqwest",
+ "rusqlite",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "shlex",
+ "tempfile",
+ "tokio",
+ "url",
+ "uuid",
+ "velopack",
+ "wiremock",
+ "x11rb",
+ "zip",
+]
+
+[[package]]
+name = "mailbox-ai"
+version = "0.0.0-dev"
+dependencies = [
+ "agent-client-protocol",
+ "futures",
+ "libc",
+ "log",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "mailbox-auth"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "dotenvy",
+ "getrandom 0.3.4",
+ "libc",
+ "log",
+ "mailbox-core",
+ "oo7",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "url",
+ "wiremock",
+ "zeroize",
+]
+
+[[package]]
+name = "mailbox-avatars"
+version = "0.0.0-dev"
+dependencies = [
+ "cc",
+ "getrandom 0.3.4",
+ "hex",
+ "image",
+ "pkg-config",
+ "psl",
+ "reqwest",
+ "rusqlite",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-backends"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "jiff 0.2.43",
+ "log",
+ "mailbox-auth",
+ "mailbox-caldav",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-gmail",
+ "mailbox-graph",
+ "mailbox-imap",
+ "mailbox-jmap",
+ "mailbox-providers",
+ "mailbox-store",
+ "mailbox-sync",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-booking"
+version = "0.0.0-dev"
+dependencies = [
+ "jiff 0.2.43",
+ "mailbox-core",
+ "mailbox-net",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-caldav"
+version = "0.0.0-dev"
+dependencies = [
+ "hickory-resolver",
+ "jiff 0.2.43",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-ical",
+ "mailbox-net",
+ "quick-xml",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
+name = "mailbox-conformance"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "jiff 0.2.43",
+ "mailbox-caldav",
+ "mailbox-core",
+ "mailbox-gmail",
+ "mailbox-graph",
+ "mailbox-ical",
+ "mailbox-imap",
+ "mailbox-mime",
+ "mailbox-store",
+ "mailbox-sync",
+ "quick-xml",
+ "rcgen",
+ "reqwest",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-core"
+version = "0.0.0-dev"
+dependencies = [
+ "dotenvy",
+ "hmac 0.12.1",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "mailbox-crash"
+version = "0.0.0-dev"
+dependencies = [
+ "findshlibs",
+ "libc",
+]
+
+[[package]]
+name = "mailbox-demo"
+version = "0.0.0-dev"
+dependencies = [
+ "mail-parser",
+ "mailbox-core",
+ "mailbox-mime",
+ "mailbox-store",
+ "serde_json",
+]
+
+[[package]]
+name = "mailbox-desktop"
+version = "0.0.0-dev"
+dependencies = [
+ "ashpd",
+ "futures-util",
+ "image",
+ "ksni",
+ "log",
+ "mailbox-core",
+ "mailbox-tokens",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
+name = "mailbox-gmail"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "jiff 0.2.43",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-ical",
+ "mailbox-net",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-graph"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "jiff 0.2.43",
+ "log",
+ "mail-parser",
+ "mailbox-auth",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-graph",
+ "mailbox-ical",
+ "mailbox-mime",
+ "mailbox-net",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "mailbox-ical"
+version = "0.0.0-dev"
+dependencies = [
+ "calcard",
+ "chrono",
+ "jiff 0.2.43",
+ "log",
+ "mailbox-core",
+ "rrule",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mailbox-imap"
+version = "0.0.0-dev"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "imap-proto",
+ "log",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-mime",
+ "mailbox-net",
+ "mailbox-providers",
+ "mailbox-sync",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots",
+]
+
+[[package]]
+name = "mailbox-jmap"
+version = "0.0.0-dev"
+dependencies = [
+ "jiff 0.2.43",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-jmap",
+ "mailbox-mime",
+ "mailbox-net",
+ "psl",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "mailbox-keymap"
+version = "0.0.0-dev"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mailbox-mcp"
+version = "0.0.0-dev"
+dependencies = [
+ "getrandom 0.3.4",
+ "jiff 0.2.43",
+ "log",
+ "mailbox-core",
+ "rmcp",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "mailbox-migrate"
+version = "0.0.0-dev"
+dependencies = [
+ "age",
+ "mailbox-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mailbox-mime"
+version = "0.0.0-dev"
+dependencies = [
+ "mail-builder 2.0.1",
+ "mail-parser",
+ "mailbox-core",
+]
+
+[[package]]
+name = "mailbox-net"
+version = "0.0.0-dev"
+dependencies = [
+ "fastrand",
+ "futures-util",
+ "mailbox-core",
+ "reqwest",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-providers"
+version = "0.0.0-dev"
+dependencies = [
+ "fastrand",
+ "futures-util",
+ "hickory-resolver",
+ "mailbox-core",
+ "mailbox-net",
+ "psl",
+ "quick-xml",
+ "reqwest",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "mailbox-render"
+version = "0.0.0-dev"
+dependencies = [
+ "cc",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+]
+
+[[package]]
+name = "mailbox-signature"
+version = "0.0.0-dev"
+dependencies = [
+ "mailbox-ai",
+ "mailbox-core",
+ "mailbox-net",
+ "reqwest",
+ "resvg",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-spell"
+version = "0.0.0-dev"
+dependencies = [
+ "encoding_rs",
+ "log",
+ "spellbook",
+ "tempfile",
+]
+
+[[package]]
+name = "mailbox-store"
+version = "0.0.0-dev"
+dependencies = [
+ "jiff 0.2.43",
+ "log",
+ "mailbox-auth",
+ "mailbox-core",
+ "mailbox-ical",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "mailbox-sync"
+version = "0.0.0-dev"
+dependencies = [
+ "fastrand",
+ "jiff 0.2.43",
+ "log",
+ "mailbox-conformance",
+ "mailbox-core",
+ "mailbox-gmail",
+ "mailbox-ical",
+ "mailbox-mime",
+ "mailbox-net",
+ "mailbox-providers",
+ "mailbox-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "mailbox-tokens"
+version = "0.0.0-dev"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mailbox-ui"
+version = "0.0.0-dev"
+dependencies = [
+ "cc",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "mailbox-keymap",
+ "qt-build-utils",
+ "serde_json",
+]
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3711,91 +3657,6 @@ checksum = "91df4bbde75afed763b708b7eee1e8e7651e02d97f6d5dd763e89367e957b23b"
 dependencies = [
  "hermit-abi",
  "libc",
-]
-
-[[package]]
-name = "objc2"
-version = "0.6.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08849bbd4767dfae9457696856ae1c84fe4e0281bbe4a7abff2d0e06fb7981f8"
-dependencies = [
- "objc2-encode",
-]
-
-[[package]]
-name = "objc2-app-kit"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
-dependencies = [
- "bitflags",
- "block2",
- "objc2",
- "objc2-foundation",
-]
-
-[[package]]
-name = "objc2-core-foundation"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
-dependencies = [
- "bitflags",
- "dispatch2",
- "objc2",
-]
-
-[[package]]
-name = "objc2-encode"
-version = "4.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef25abbcd74fb2609453eb695bd2f860d389e457f67dc17cafc8b8cbc89d0c33"
-
-[[package]]
-name = "objc2-foundation"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
-dependencies = [
- "bitflags",
- "block2",
- "objc2",
- "objc2-core-foundation",
-]
-
-[[package]]
-name = "objc2-security"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "709fe137109bd1e8b5a99390f77a7d8b2961dafc1a1c5db8f2e60329ad6d895a"
-dependencies = [
- "bitflags",
- "objc2",
- "objc2-core-foundation",
-]
-
-[[package]]
-name = "objc2-service-management"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b213642d6959cc6023ceb1217aa595eaaf09b8094ce95127c103cab611fe65e8"
-dependencies = [
- "objc2",
- "objc2-core-foundation",
- "objc2-foundation",
- "objc2-security",
-]
-
-[[package]]
-name = "objc2-user-notifications"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
-dependencies = [
- "bitflags",
- "block2",
- "objc2",
- "objc2-foundation",
 ]
 
 [[package]]
@@ -4929,29 +4790,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e891af845473308773346dc847b2c23ee78fe442e0472ac50e22a18a93d3ae5a"
 dependencies = [
  "zeroize",
-]
-
-[[package]]
-name = "security-framework"
-version = "3.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7f4bc775c73d9a02cde8bf7b2ec4c9d12743edf609006c7facc23998404cd1d"
-dependencies = [
- "bitflags",
- "core-foundation",
- "core-foundation-sys",
- "libc",
- "security-framework-sys",
-]
-
-[[package]]
-name = "security-framework-sys"
-version = "2.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3"
-dependencies = [
- "core-foundation-sys",
- "libc",
 ]
 
 [[package]]

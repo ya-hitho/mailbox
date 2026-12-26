@@ -1213,12 +1213,6 @@ impl qobject::SignatureEditor {
         self.as_mut().rust_mut().ai_backend = backend;
         self.as_mut()
             .set_backend_name(QString::from(backend.name()));
-        mailbox_analytics::record(mailbox_analytics::Event::FeatureUsed {
-            feature: mailbox_analytics::Feature::AiAsk,
-            via: mailbox_analytics::Via::Settings,
-            detail: mailbox_analytics::Backend::parse(backend.id())
-                .map(mailbox_analytics::Detail::Backend),
-        });
         let model = Some(self.ai_model().to_string()).filter(|m| !m.is_empty());
         // Every signature run has the agent's tools: its own folder, the web, images.
         let spec = Spec {
@@ -1379,15 +1373,8 @@ impl qobject::SignatureEditor {
         if !self.edits().is_some_and(Edits::dirty) && !without_logo {
             return QString::from("nothing");
         }
-        // The first save of a signature that had none makes it; every later one edits it.
-        let used = if self.edits().is_some_and(|e| e.saved.is_none()) {
-            mailbox_analytics::Feature::SignatureCreate
-        } else {
-            mailbox_analytics::Feature::SignatureEdit
-        };
         match self.rust().logo_state.to_string().as_str() {
             "up" => {
-                crate::analytics::used(used, mailbox_analytics::Via::Settings);
                 self.as_mut().rust_mut().save_waits = true;
                 self.as_mut().set_saving(true);
                 return QString::from("waiting");
@@ -1396,7 +1383,6 @@ impl qobject::SignatureEditor {
             "failed" => self.as_mut().remove_logo(),
             _ => {}
         }
-        crate::analytics::used(used, mailbox_analytics::Via::Settings);
         self.as_mut().set_saving(true);
         self.start_save();
         QString::from("saved")

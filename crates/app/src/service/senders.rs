@@ -239,19 +239,11 @@ impl Service {
                 signature: s.signature,
             })
             .collect();
-        let mut signatures = 0;
         self.change_account(id, |a| {
-            signatures = import(a, &list);
+            let _ = import(a, &list);
             Ok(())
         })
         .await?;
-        // Gmail's signatures count as made in Mailbox: the snapshot's count includes them.
-        for _ in 0..signatures {
-            crate::analytics::used(
-                mailbox_analytics::Feature::SignatureCreate,
-                mailbox_analytics::Via::Import,
-            );
-        }
         Ok(())
     }
 }

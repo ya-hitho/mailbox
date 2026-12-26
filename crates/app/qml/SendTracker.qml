@@ -102,7 +102,7 @@ Item {
     onAccountsChanged: if (records.length) schedule()
     onHoverOutboxChanged: if (records.length) schedule()
 
-    // Undo analytics' Via names (docs/adr/0026). A Delete draft is no undo: it counts nothing.
+    // How the person undid a send: the toast, Z, the card or the Outbox. A Delete draft is no undo.
     function viaFor(how) {
         return { toast: "toast", z: "shortcut", card: "message_card", outbox: "button" }[how] ?? ""
     }

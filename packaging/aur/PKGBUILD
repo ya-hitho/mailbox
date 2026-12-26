@@ -2,21 +2,18 @@
 # The source of this file is packaging/aur/PKGBUILD in https://github.com/ya-hitho/mailbox.
 # packaging/aur/publish.sh sets pkgver and the checksums for a release.
 #
-# The tarball holds the files of the AppImage (the same build): Mailbox with its own Qt and
-# Qt WebEngine, in /opt/mailbox. The system gives only the libraries the AppImage leaves out.
-# Its updater does nothing here (no Velopack install context, and the package marker
-# /opt/mailbox/package.json): pacman updates it.
+# The tarball holds the local Arch Linux release build in /opt/mailbox. It links the system
+# Qt 6 packages. The package marker /opt/mailbox/package.json tells Mailbox that pacman updates it.
 pkgname=mailbox-bin
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Hyper fast email client for the modern human, written in Rust'
 arch=('x86_64' 'aarch64')
-url='https://mailbox.email'
-license=('GPL-3.0-or-later')
-# What the bundled Qt leaves to the system (ldd of every file on a bare Arch Linux).
+url='https://github.com/ya-hitho/mailbox'
+license=('MIT')
 depends=(
-  'alsa-lib' 'fontconfig' 'freetype2' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'libglvnd'
-  'libx11' 'libxcb' 'mesa' 'wayland'
+  'gcc-libs' 'glibc' 'hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'qt6-multimedia'
+  'qt6-svg' 'qt6-webengine'
 )
 optdepends=(
   'gnome-keyring: keeps account secrets (or another Secret Service, such as KeePassXC or kwallet)'
@@ -24,7 +21,7 @@ optdepends=(
 )
 provides=('mailbox')
 conflicts=('mailbox')
-# The bundled libraries are already stripped, and their RPATHs point into /opt/mailbox.
+# The executable is already a release build.
 options=('!debug' '!strip')
 _release="https://github.com/ya-hitho/mailbox/releases/download/v${pkgver}"
 source_x86_64=("${_release}/mailbox-${pkgver}-x86_64.tar.gz")
@@ -33,25 +30,21 @@ sha256sums_x86_64=('SKIP')
 sha256sums_aarch64=('SKIP')
 
 package() {
-  local app=opt/mailbox share="${srcdir}/opt/mailbox/usr/share"
+  local app=opt/mailbox
   install -d "${pkgdir}/opt"
   cp -a "${srcdir}/${app}" "${pkgdir}/opt/"
-  # The package marker (docs/release.md): the app never updates itself and names this command.
   printf '{"manager":"pacman","package":"%s","update":"yay -Syu %s"}\n' "${pkgname}" "${pkgname}" \
     > "${pkgdir}/${app}/package.json"
   install -d "${pkgdir}/usr/bin"
-  ln -s "/${app}/AppRun" "${pkgdir}/usr/bin/mailbox"
-  install -Dm644 "${share}/applications/email.mailbox.Mailbox.desktop" \
+  ln -s "/${app}/usr/bin/mailbox" "${pkgdir}/usr/bin/mailbox"
+  install -Dm644 "${srcdir}/usr/share/applications/email.mailbox.Mailbox.desktop" \
     "${pkgdir}/usr/share/applications/email.mailbox.Mailbox.desktop"
-  install -d "${pkgdir}/usr/share/dbus-1/services"
-  printf '[D-BUS Service]\nName=email.mailbox.Mailbox\nExec=/%s/AppRun --background\n' "${app}" \
-    > "${pkgdir}/usr/share/dbus-1/services/email.mailbox.Mailbox.service"
-  # Older tarballs have no AppStream entry.
-  if [[ -f "${share}/metainfo/email.mailbox.Mailbox.metainfo.xml" ]]; then
-    install -Dm644 "${share}/metainfo/email.mailbox.Mailbox.metainfo.xml" \
-      "${pkgdir}/usr/share/metainfo/email.mailbox.Mailbox.metainfo.xml"
-  fi
+  install -Dm644 "${srcdir}/usr/share/dbus-1/services/email.mailbox.Mailbox.service" \
+    "${pkgdir}/usr/share/dbus-1/services/email.mailbox.Mailbox.service"
+  install -Dm644 "${srcdir}/usr/share/metainfo/email.mailbox.Mailbox.metainfo.xml" \
+    "${pkgdir}/usr/share/metainfo/email.mailbox.Mailbox.metainfo.xml"
   install -d "${pkgdir}/usr/share/icons"
-  cp -a "${share}/icons/hicolor" "${pkgdir}/usr/share/icons/"
-  install -Dm644 "${share}/licenses/mailbox/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  cp -a "${srcdir}/usr/share/icons/hicolor" "${pkgdir}/usr/share/icons/"
+  install -Dm644 "${srcdir}/opt/mailbox/usr/share/licenses/mailbox/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

@@ -42,9 +42,7 @@ Item {
         }
         return result
     }
-    // `via`: the path that opened it (Ctrl K by default), for the usage count.
     function open(via = "shortcut") {
-        Analytics.count("palette", via)
         for (const source of activeSources) source.prepare?.()
         box.query = ""
         box.open()

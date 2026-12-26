@@ -1,0 +1,38 @@
+{
+  // Local CI for the Arch Linux build on this machine. The pre-push hook runs
+  // `local-ci check`; after a push `.lazygit.post-push.sh` runs `local-ci ship`,
+  // which checks, builds the release artifact for this machine and posts the release.
+  "install": "never",
+  "requireTests": true,
+  "env": {
+    "CARGO_BUILD_JOBS": "4",
+    "CARGO_BUILD_RUSTC_WRAPPER": "",
+    "RUSTC_WRAPPER": ""
+  },
+  "stages": [
+    {
+      "id": "rust:fmt",
+      "kind": "format",
+      "run": "cargo fmt --all -- --check",
+      "timeout": "2m",
+      "optional": true
+    },
+    {
+      "id": "rust:test",
+      "kind": "test",
+      "run": "cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins",
+      "timeout": "20m"
+    },
+    {
+      "id": "rust:build",
+      "kind": "build",
+      "run": "bash scripts/package-local.sh",
+      "timeout": "45m"
+    }
+  ],
+  "deploy": {
+    "target": "command",
+    "command": "bash scripts/release.sh",
+    "timeout": "15m"
+  }
+}

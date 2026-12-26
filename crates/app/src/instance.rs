@@ -1,8 +1,6 @@
 //! One launcher owns each on-disk mail profile. Take the kernel lock before starting Qt
 //! or SQLite. A second launcher can queue activation even while the first loads its UI.
-//! On macOS, Launch Services opens a running app's bundle without a new process, and a
-//! `mailto:` link comes as a file-open event (`instance.cpp`, `platform::macos::open_link`);
-//! the lock and the socket still guard a second start from a terminal.
+//! The lock and the socket guard a second start from a terminal.
 
 #[cfg(unix)]
 use std::fs::{self, File};
@@ -23,10 +21,6 @@ use std::time::{Duration, Instant};
 use mailbox_core::ipc::SocketPath;
 use mailbox_desktop::launch::Launch;
 
-#[cfg(windows)]
-mod windows;
-#[cfg(windows)]
-pub use windows::{Instance, notify_existing_activation};
 
 /// The launcher socket's file name in the profile's data folder (on Windows, the name of its
 /// pipe, `ipc::pipe_name`).

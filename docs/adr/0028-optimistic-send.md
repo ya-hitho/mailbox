@@ -1,6 +1,6 @@
 # 0028: Optimistic send: the engine's truth, one record per send, and a card that is your message
 
-Date: 2026-12-16. Status: accepted. Relates to 0003 (QML component rules), 0006 (mail core architecture: the contracts), 0026 (usage analytics: Via names).
+Date: 2026-12-16. Status: accepted. Relates to 0003 (QML component rules) and 0006 (mail core architecture: the contracts).
 
 ## Context
 Before this, a send showed only as a toast. ComposeFlow kept the sends in plain JS maps (`pending`, `queued`, `sendOptions`, `archivedBy`) and one global `sendingKey`, and it timed the undo toast with its own clock. These defects came from it:

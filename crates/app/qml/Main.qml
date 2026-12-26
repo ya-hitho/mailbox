@@ -65,21 +65,6 @@ Window {
     readonly property bool calendarPending: calendarOpen && !displayingCalendar
     onCalendarOpenChanged: if (calendarOpen) {
         calendarVisited = true
-        Analytics.count("calendar_open", workspaceFocusReason === Qt.MouseFocusReason ? "button" : "shortcut")
-    }
-    // Usage analytics (docs/adr/0026): the first frame, and what is on show for a hang report.
-    readonly property string analyticsScreen: settingsOpen ? "settings" : displayingCalendar ? "calendar" : "mail"
-    onAnalyticsScreenChanged: Analytics.screen(analyticsScreen)
-    // The window closed to the tray or the menu bar, or back; the first show is `app.started`.
-    onVisibleChanged: if (!firstFrame.enabled) Analytics.windowShown(visible)
-    Connections {
-        id: firstFrame
-        target: window
-        function onFrameSwapped() {
-            firstFrame.enabled = false
-            Analytics.started(window.devicePixelRatio)
-            Analytics.screen(window.analyticsScreen)
-        }
     }
     onDisplayingCalendarChanged: {
         if (!settingsOpen) Qt.callLater(restoreWorkspaceFocus)
@@ -643,8 +628,6 @@ Window {
         function onOpenRequested(kind, account, target) { window.openAgentTarget(kind, account, target) }
     }
     // An agent reads and changes settings through the same Settings objects (docs/adr/0023).
-    // Every setting's value for the usage data (docs/adr/0026), once the mail service runs.
-    UsageSettings { running: window.mailOpen && Analytics.enabled }
     AgentSettings {
         source: window.mailOpen ? Agents : null
         stores: ({ appearance: appearanceSettings, compose: composeSettings, privacy: privacySettings,
@@ -1323,10 +1306,6 @@ Window {
         if (window.displayingCalendar) calendar.item.toggleNavigation(Qt.TabFocusReason)
         else shell.item?.toggleSidebar(Qt.TabFocusReason)
     }
-    // The native menu bar, where the system draws one (the rail and the keys are the menu elsewhere).
-    Component { id: macMenuBar; MacMenuBar { host: window } }
-    property QtObject menuBar: null
-
     readonly property bool workspaceKeys: mailReady && !adding && !settingsOpen
         && (calendarPending || ((displayingCalendar ? calendar.item?.calendarKeys : shell.item?.mailKeys) ?? false))
     KeyAction { action: "app.goCalendar"; enabled: window.workspaceKeys; onActivated: window.requestWorkspace(true, Qt.TabFocusReason) }
@@ -1481,7 +1460,6 @@ Window {
     }
 
     Component.onCompleted: {
-        if (Platform.nativeMenuBar) menuBar = macMenuBar.createObject(window)
         showWhereChosen()
         if (updateFlow.startToast === "") updateFlow.firstRun()
         appTheme.migrate()

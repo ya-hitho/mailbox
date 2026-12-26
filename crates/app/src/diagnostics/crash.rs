@@ -78,11 +78,6 @@ fn write(dir: &Path, system: &str, info: &PanicHookInfo) -> io::Result<PathBuf> 
             let stack = stack(info);
             if let Some(stack) = &stack {
                 let _ = stack.save(&path.with_extension("stack"));
-                if !stack.gui_thread {
-                    mailbox_analytics::record(mailbox_analytics::Event::Panicked(
-                        mailbox_analytics::StackReport::new(stack.clone()),
-                    ));
-                }
             }
             let report = format!(
                 "Mailbox crash report\n\

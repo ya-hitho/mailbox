@@ -1,28 +1,14 @@
-//! What differs between operating systems. Each system has one [`Platform`]; [`current`] gives
-//! it, and the rest of the crate asks it instead of writing a `target_os` cfg: the lint test
-//! `tests/platform_cfg.rs` keeps every such cfg inside this module. Each system's code is its own
-//! file (`linux.rs`, `macos.rs`, `windows.rs`, `other.rs`), with that system's modules under it (the AppImage
-//! and the dev launcher on Linux; the Dock and the menu bar item on macOS).
+//! What differs for the Linux desktop. The crate asks [`current`] instead of writing
+//! `target_os` cfgs; the lint test `tests/platform_cfg.rs` keeps every such cfg inside this
+//! module. The Linux code is in `linux.rs`, with its modules under it (the AppImage and the
+//! dev launcher).
 
 use std::path::Path;
 
 use crate::tray::{NoTray, TrayBackend};
 
 pub mod folder;
-#[cfg(target_os = "linux")]
 pub mod linux;
-// The AppImage launcher integration is plain Unix file and process code (except the D-Bus call),
-// so non-Linux Unix test builds run its unit suite too.
-#[cfg(all(test, unix, not(target_os = "linux")))]
-#[allow(dead_code)]
-#[path = "linux/appimage.rs"]
-mod appimage_unix_tests;
-#[cfg(target_os = "macos")]
-pub mod macos;
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
-mod other;
-#[cfg(windows)]
-pub mod windows;
 
 /// Who draws the top of the main window while the person hides the title bar (Settings ›
 /// Appearance). `WindowChrome.qml` does the title bar's work in every case but `System`.
@@ -30,11 +16,11 @@ pub mod windows;
 pub enum TitleBar {
     /// The desktop decorates the window as it likes; the setting does not show.
     System,
-    /// The content runs under the title bar, which keeps only its buttons (macOS). The top of
+    /// The content runs under the title bar, which keeps only its buttons. The top of
     /// the app rail keeps their room.
     SystemButtons,
     /// The app draws the window buttons at the top-right corner (`WindowButtons.qml`); the
-    /// system keeps the window's frame: its resize edges, outline, corners and shadow (Windows).
+    /// system keeps the window's frame: its resize edges, outline, corners and shadow.
     AppButtons,
     /// The app draws the window buttons and the frame too (`WindowEdge.qml`): a window without
     /// a title bar has no frame at all there (Linux).
@@ -49,14 +35,13 @@ pub enum TitleBarClick {
     Minimize,
 }
 
-/// Where Mailbox shows itself while it runs, on a system with a Dock (Settings › General ›
-/// Show Mailbox in). Mailbox is never in neither place: it would have no way back.
+/// Where Mailbox shows itself while it runs, on a system with a Dock. Kept for the shared QML
+/// properties; Linux has no Dock choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presence {
     DockAndMenuBar,
     Dock,
-    /// In the menu bar, and in the Dock only while one of its windows is open, so Command Tab
-    /// and the Window menu find it.
+    /// In the menu bar, and in the Dock only while one of its windows is open.
     MenuBar,
 }
 
@@ -72,8 +57,7 @@ impl Presence {
     }
 }
 
-/// Choices that depend on the operating system. A method with a body is what a system does when
-/// it has nothing of its own: no command, no launcher files, no priority classes.
+/// What the Linux platform does, and the defaults for the choices Linux does not make.
 pub trait Platform: Sync {
     /// The Qt platform theme plugin to load, or `None` for Qt's own choice.
     fn qt_platform_theme(&self) -> Option<&'static str>;
@@ -86,37 +70,31 @@ pub trait Platform: Sync {
 
     /// The scene graph backend that `mailbox-capture` forces, or `None` for Qt's own choice.
     /// Linux names OpenGL: the offscreen platform there falls back to the software renderer,
-    /// which cannot draw shaders. macOS keeps Qt's choice (Metal): its offscreen platform has no
-    /// OpenGL, and a forced OpenGL ends the threaded render loop in `-[NSOpenGLContext setView:]`.
+    /// which cannot draw shaders.
     fn capture_rhi_backend(&self) -> Option<&'static str> {
         None
     }
 
-    /// The tray icon's form here (`crate::tray`): a StatusNotifierItem, the menu bar item, or
-    /// none.
+    /// The tray icon's form here (`crate::tray`): a StatusNotifierItem or none.
     fn tray(&self) -> Box<dyn TrayBackend> {
         Box::new(NoTray)
     }
 
-    /// Whether the person can hide the tray item (the macOS menu bar). Elsewhere the desktop's
-    /// panel decides.
+    /// Whether the person can hide the tray item. Elsewhere the desktop's panel decides.
     fn tray_optional(&self) -> bool {
         false
     }
 
-    /// Whether Mailbox can leave the Dock and live in its menu bar item (macOS): Settings ›
-    /// General then asks where it shows.
+    /// Whether Mailbox can leave a Dock and live in a menu bar item. Linux has no Dock.
     fn dock_optional(&self) -> bool {
         false
     }
 
-    /// Shows Mailbox where the person chose. The system keeps it in the Dock while its menu bar
-    /// item does not show, whatever the choice.
+    /// Shows Mailbox where the person chose. Linux has no Dock; does nothing.
     fn set_presence(&self, _presence: Presence) {}
 
     /// Whether the person chooses what closing the main window does (Settings › General): keep
-    /// Mailbox running in the background, or quit as the explicit quit does. macOS keeps its
-    /// own convention: a closed window leaves the app running, and Quit ends it.
+    /// Mailbox running in the background, or quit as the explicit quit does.
     fn close_can_quit(&self) -> bool {
         true
     }
@@ -136,35 +114,15 @@ pub trait Platform: Sync {
     fn integrate(&self, _data_home: &Path) {}
 
     /// Removes what [`Platform::integrate`] registered with the system, before the app's
-    /// uninstall (Velopack's hook, `updater::startup`).
+    /// uninstall.
     fn uninstall(&self) {}
 
     /// Receives launches from the desktop into this running process. Call once, after the
     /// window loaded.
     fn serve_launches(&self) {}
 
-    /// Hands a DCOM-launched notification activation to a running instance before taking the
-    /// profile lock. `true`: it was handed off and this process must exit.
-    fn hand_off_notification_activation(&self) -> bool {
-        false
-    }
-
-    /// Starts the platform's notification activation service, before the window exists
-    /// (Windows: the COM class object for toast clicks).
-    fn start_notification_activator(&self) {}
-
-    /// Gives the notification activator a way to raise the window. Call once, after it loaded.
-    fn watch_notification_activations(&self) {}
-
     /// What About and a report call a release install that updates itself.
     fn install_label(&self) -> &'static str;
-
-    /// The system, as usage data names it (docs/adr/0026).
-    fn analytics_os(&self) -> mailbox_analytics::Os;
-
-    /// A release install that updates itself, as usage data names it: the AppImage, the app
-    /// bundle from the DMG, the Setup.exe install.
-    fn analytics_install(&self) -> mailbox_analytics::Install;
 
     /// The path that starts Mailbox from outside (the agents' command in Settings › AI). This
     /// binary unless the install has a better entry point; neither is on PATH for sure.
@@ -174,7 +132,7 @@ pub trait Platform: Sync {
             .unwrap_or_else(|_| "mailbox".into())
     }
 
-    /// Whether the system draws the app's menu bar (macOS): Main then makes the native menus.
+    /// Whether the system draws the app's menu bar. Always false on Linux.
     fn native_menu_bar(&self) -> bool {
         false
     }
@@ -190,12 +148,12 @@ pub trait Platform: Sync {
         TitleBarClick::Zoom
     }
 
-    /// Where the app's maximize button is, in the window's logical pixels, so the system treats
-    /// it as its own (Windows shows Snap Layouts over it). An empty rect while none shows.
+    /// Where the app's maximize button is, in the window's logical pixels. Linux does not use
+    /// system snap layouts.
     fn place_maximize_button(&self, _x: f64, _y: f64, _width: f64, _height: f64) {}
 
     /// Opens the window's system menu at a point in its logical pixels, where a right click on a
-    /// title bar opens it (Windows and Wayland, where the app draws the title bar's place).
+    /// title bar opens it (Wayland, where the app draws the title bar's place).
     fn show_window_menu(&self, _x: f64, _y: f64) {}
 
     /// Native changes to the main window after QML made it and before it shows.
@@ -204,7 +162,7 @@ pub trait Platform: Sync {
     /// The main window's content moved under the title bar or out of it (its flags changed).
     fn title_bar_changed(&self) {}
 
-    /// The menu word for a new message. macOS menus say "New Message", as Mail's File menu does.
+    /// The menu word for a new message.
     fn compose_word(&self) -> &'static str {
         "Compose"
     }
@@ -219,8 +177,7 @@ pub trait Platform: Sync {
     fn lower_priority(&self) {}
 
     /// Gives the heap's free memory back to the system (`crate::memory`: at idle moments and
-    /// after a burst, on the GUI thread), and says whether it did. glibc keeps it; other
-    /// allocators give it back themselves.
+    /// after a burst, on the GUI thread), and says whether it did.
     fn trim_heap(&self) -> bool {
         false
     }
@@ -230,67 +187,50 @@ pub trait Platform: Sync {
         self.trim_heap();
     }
 
-    /// This process's memory in MB, as the system counts it for the person: the proportional
-    /// set (PSS) on Linux, the physical footprint (what Activity Monitor shows) on macOS, the
-    /// private working set (what Task Manager shows) on Windows. None where the system does not
-    /// tell it.
+    /// This process's memory in MB: the proportional set (PSS) on Linux. `None` where the
+    /// system does not tell it.
     fn memory_mb(&self) -> Option<u64> {
         None
     }
 
-    /// Calls `relieve` on the GUI thread when the system is short of memory, where it says so
-    /// (macOS). Call once, after the QGuiApplication exists.
+    /// Calls `relieve` on the GUI thread when the system is short of memory. Linux does not
+    /// push memory pressure events. Call once, after the QGuiApplication exists.
     fn watch_memory_pressure(&self, _relieve: extern "C" fn()) {}
 
     /// Makes the process one the system shows notifications for, in a run that has no Qt
     /// application (`--test-notification`). Call on the main thread.
     fn prepare_process(&self) {}
 
-    /// How long the test notification command stays after it sent, where the system takes an
-    /// app's notifications with it when it quits.
+    /// How long the test notification command stays after it sent.
     fn notification_linger(&self) -> std::time::Duration {
         std::time::Duration::ZERO
     }
 
     /// Ends the app at the end of the quit flow (Main's `quitApp`, `Platform.quit` in QML):
-    /// the windows close, the event loop ends and `main` does its last steps. Qt's own quit,
-    /// unless the system brings that back as a new request (macOS).
+    /// the windows close, the event loop ends and `main` does its last steps.
     fn quit(&self) {
         crate::platform_qml::qobject::mailbox_app_qt_quit();
     }
 
-    /// The person kept working at the quit flow's question (or a draft could not be saved): a
-    /// quit from the system that waits for the flow gets its answer, no.
+    /// The person kept working at the quit flow's question (or a draft could not be saved).
     fn cancel_quit(&self) {}
 
-    /// The event loop ended and the app's last steps ran; the process ends next. A quit from the
-    /// system that waited for the flow gets its answer, yes.
+    /// The event loop ended and the app's last steps ran; the process ends next.
     fn ended(&self) {}
 
     /// The system whose mail apps Mailbox looks for accounts in (`mailbox_migrate::scan`), or
     /// `None` where Mailbox knows of none.
     fn mail_apps_platform(&self) -> Option<mailbox_migrate::Platform> {
-        None
+        Some(mailbox_migrate::Platform::Linux)
     }
 }
 
 /// The platform this build runs on.
 pub fn current() -> &'static dyn Platform {
-    #[cfg(target_os = "linux")]
-    return &linux::Linux;
-    #[cfg(target_os = "macos")]
-    return &macos::MacOS;
-    #[cfg(windows)]
-    return &windows::Windows;
-    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
-    return &other::QtDefaults;
+    &linux::Linux
 }
 
-/// Sets an environment variable that Qt or the C runtime reads (`QT_*`, `QSG_*`, `TZ`). On
-/// Windows they read the C runtime's own copy of the environment (`getenv`), which
-/// `std::env::set_var` does not change: Qt then saw none of the app's choices (it loaded its
-/// Windows controls style, which the package does not have, and the window never opened). This
-/// sets both there.
+/// Sets an environment variable that Qt reads (`QT_*`, `QSG_*`, `TZ`).
 ///
 /// # Safety
 /// Sets an environment variable: call it before any other thread starts.
@@ -298,17 +238,6 @@ pub unsafe fn set_qt_env(name: &str, value: impl AsRef<std::ffi::OsStr>) {
     let value = value.as_ref();
     // SAFETY: the caller promises that no other thread runs yet.
     unsafe { std::env::set_var(name, value) };
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        unsafe extern "C" {
-            fn _wputenv_s(name: *const u16, value: *const u16) -> i32;
-        }
-        let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
-        let (name, value) = (wide(name.as_ref()), wide(value));
-        // SAFETY: NUL-terminated strings; the caller promises that no other thread runs yet.
-        unsafe { _wputenv_s(name.as_ptr(), value.as_ptr()) };
-    }
 }
 
 /// Applies the platform's Qt choices. `MAILBOX_PLATFORM_THEME=<plugin>` loads that theme plugin

@@ -28,8 +28,3 @@ pub fn dir_builder() -> DirBuilder {
 pub fn owner_only(meta: &Metadata) -> bool {
     std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o077 == 0
 }
-
-#[cfg(windows)]
-pub fn owner_only(_: &Metadata) -> bool {
-    true
-}

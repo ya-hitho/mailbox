@@ -7,21 +7,15 @@ fn main() {
     let app_dir =
         PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo manifest directory"));
     embed_logo_key(&app_dir);
-    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if target_os == "windows" {
-        windows_resources(&app_dir);
-    }
-    if target_os == "linux" {
-        // The desktop contacts (libebook from Evolution Data Server, crates/avatars) use the
-        // system SQLite. Keep our bundled copy local so their database handles stay with the
-        // library that opened them (tests/sqlite_linkage.rs checks it).
-        let script = app_dir.join("private-sqlite.map");
-        println!("cargo:rerun-if-changed={}", script.display());
-        println!(
-            "cargo:rustc-link-arg=-Wl,--version-script={}",
-            script.display()
-        );
-    }
+    // The desktop contacts (libebook from Evolution Data Server, crates/avatars) use the
+    // system SQLite. Keep our bundled copy local so their database handles stay with the
+    // library that opened them (tests/sqlite_linkage.rs checks it).
+    let script = app_dir.join("private-sqlite.map");
+    println!("cargo:rerun-if-changed={}", script.display());
+    println!(
+        "cargo:rustc-link-arg=-Wl,--version-script={}",
+        script.display()
+    );
 
     let qt = QtHeaders::query();
     // X11-only Qt installations need no Wayland development module.
@@ -49,7 +43,6 @@ fn main() {
                     "qml/AgentTile.qml",
                     "qml/AgentWords.qml",
                     "qml/AiPage.qml",
-                    "qml/MacMenuBar.qml",
                     "qml/AppShell.qml",
                     "qml/AddedCalendars.qml",
                     "qml/WorkspaceDockMotion.qml",
@@ -89,7 +82,6 @@ fn main() {
                     "qml/MailSidebarState.qml",
                     "qml/UpdateFlow.qml",
                     "qml/UpdateStatus.qml",
-                    "qml/UsageSettings.qml",
                     "qml/ReaderActions.qml",
                     "qml/ReaderState.qml",
                     "qml/ReaderWindow.qml",
@@ -200,34 +192,16 @@ fn main() {
         } else {
             builder
         };
-        // The Dock badge, the menu bar item and the window's title bar: Objective-C++, macOS only.
-        let builder = if target_os == "macos" {
-            builder
-                .file("src/macos_ffi.rs")
-                .cpp_file("cpp/dock.mm")
-                .cpp_file("cpp/menubar.mm")
-                .cpp_file("cpp/window_chrome_macos.mm")
-        } else if target_os == "windows" {
-            // The notification-area icon, the taskbar badge and the window's frame.
-            builder
-                .file("src/windows_ffi.rs")
-                .cpp_file("cpp/taskbar.cpp")
-                .cpp_file("cpp/window_chrome_windows.cpp")
-        } else if target_os == "linux" {
-            // The window's frame where the app draws it.
-            builder
-                .file("src/linux_ffi.rs")
-                .cpp_file("cpp/window_chrome_linux.cpp")
-        } else {
-            builder
-        };
+        // The window's frame where the app draws it.
+        let builder = builder
+            .file("src/linux_ffi.rs")
+            .cpp_file("cpp/window_chrome_linux.cpp");
         builder
             .qt_module("Quick")
             .qt_module("Pdf")
             .files([
                 "src/account_setup.rs",
                 "src/agent_settings.rs",
-                "src/analytics.rs",
                 "src/ai_backends.rs",
                 "src/booking.rs",
                 "src/app_info.rs",
@@ -276,13 +250,6 @@ fn main() {
                 // Avoid a temporary assembly file for each generated QML source.
                 cc.flag_if_supported("-pipe");
                 cc.include("cpp");
-                // The Objective-C++ files (dock.mm, menubar.mm, window_chrome_macos.mm) keep
-                // their AppKit objects under ARC: without it, an object a getter returns (the menu bar's status
-                // item) is freed when the autorelease pool drains, and the next message to it
-                // crashes the app.
-                if target_os == "macos" {
-                    cc.flag("-fobjc-arc");
-                }
                 // QPA delivers platform wheel events and activates the existing Wayland surface.
                 if wayland {
                     cc.define("MAILBOX_QT_WAYLAND", None);
@@ -334,16 +301,9 @@ impl QtHeaders {
         panic!("qmake not found: set QMAKE")
     }
 
-    /// The private headers of `module` (`<module>/<version>/`): under the header root, or in the
-    /// module's framework on macOS.
+    /// The private headers of `module` (`<module>/<version>/`): under the header root.
     fn private(&self, module: &str) -> PathBuf {
-        let plain = self.headers.join(module).join(&self.version);
-        if plain.is_dir() {
-            return plain;
-        }
-        self.libs
-            .join(format!("{module}.framework/Headers"))
-            .join(&self.version)
+        self.headers.join(module).join(&self.version)
     }
 }
 
@@ -384,87 +344,4 @@ fn env_value(app_dir: &std::path::Path, name: &str) -> Option<String> {
             .find(|(key, _)| key == name)
             .map(|(_, value)| value)
     })
-}
-
-/// Windows: the app icon as the executable's IDI_ICON1 (Explorer, the taskbar and Qt's windows
-/// show it), the dev icon for a dev profile (the rule of crates/core/build.rs); its name and
-/// version (VERSIONINFO); and the system libraries of cpp/taskbar.cpp and
-/// cpp/window_chrome_windows.cpp. The resource compiler is LLVM's in a build from Linux, else the Windows SDK's.
-fn windows_resources(app_dir: &std::path::Path) {
-    for lib in ["shell32", "user32", "ole32", "advapi32", "comctl32"] {
-        println!("cargo:rustc-link-lib={lib}");
-    }
-    let debug = std::env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some();
-    let release = match env_value(app_dir, "MAILBOX_PROFILE")
-        .as_deref()
-        .map(str::trim)
-    {
-        Some("release") => true,
-        Some("") | None => !debug,
-        Some(_) => false,
-    };
-    let icons = app_dir.join("../desktop/data/icons/windows");
-    let icon = icons.join(if release {
-        "mailbox.ico"
-    } else {
-        "mailbox-dev.ico"
-    });
-    println!("cargo:rerun-if-changed={}", icon.display());
-    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
-    let script = out.join("mailbox.rc");
-    let icon_path = icon.display().to_string().replace('\\', "/");
-    // The version that main.rs reports, as Explorer's file properties and Task Manager show it.
-    println!("cargo:rerun-if-env-changed=MAILBOX_VERSION");
-    let version = std::env::var("MAILBOX_VERSION")
-        .unwrap_or_else(|_| std::env::var("CARGO_PKG_VERSION").expect("cargo sets the version"));
-    let mut numbers = version
-        .split(['-', '+'])
-        .next()
-        .unwrap_or_default()
-        .split('.')
-        .map(|n| n.parse::<u16>().unwrap_or(0))
-        .chain(std::iter::repeat(0));
-    let numeric: Vec<String> = (0..4)
-        .map(|_| numbers.next().unwrap_or(0).to_string())
-        .collect();
-    let numeric = numeric.join(",");
-    let resources = format!(
-        "IDI_ICON1 ICON \"{icon_path}\"\n\
-         1 VERSIONINFO\n\
-         FILEVERSION {numeric}\n\
-         PRODUCTVERSION {numeric}\n\
-         FILEOS 0x40004\n\
-         FILETYPE 0x1\n\
-         BEGIN\n\
-           BLOCK \"StringFileInfo\"\n\
-           BEGIN\n\
-             BLOCK \"040904B0\"\n\
-             BEGIN\n\
-               VALUE \"CompanyName\", \"Mailbox\"\n\
-               VALUE \"FileDescription\", \"Mailbox\"\n\
-               VALUE \"FileVersion\", \"{version}\"\n\
-               VALUE \"InternalName\", \"mailbox\"\n\
-               VALUE \"LegalCopyright\", \"GPL-3.0-or-later\"\n\
-               VALUE \"OriginalFilename\", \"mailbox.exe\"\n\
-               VALUE \"ProductName\", \"Mailbox\"\n\
-               VALUE \"ProductVersion\", \"{version}\"\n\
-             END\n\
-           END\n\
-           BLOCK \"VarFileInfo\"\n\
-           BEGIN\n\
-             VALUE \"Translation\", 0x409, 1200\n\
-           END\n\
-         END\n"
-    );
-    std::fs::write(&script, resources).expect("write the resource script");
-    let res = out.join("mailbox.res");
-    let compiler = if cfg!(windows) { "rc" } else { "llvm-rc" };
-    let status = Command::new(compiler)
-        .arg("/fo")
-        .arg(&res)
-        .arg(&script)
-        .status()
-        .unwrap_or_else(|e| panic!("{compiler} did not start: {e}"));
-    assert!(status.success(), "{compiler} failed: {status}");
-    println!("cargo:rustc-link-arg-bin=mailbox={}", res.display());
 }

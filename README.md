@@ -1,25 +1,22 @@
 <p align="center">
-  <img src="docs/images/banner-dark.png#gh-dark-mode-only" alt="mailbox. Hyper fast email client for the modern human, written in Rust. Free and open source. For Linux, macOS and Windows. Under it, the Mailbox window: the sidebar with three accounts, the Unified Inbox and an open thread." width="880">
-<img src="docs/images/banner-light.png#gh-light-mode-only" alt="mailbox. Hyper fast email client for the modern human, written in Rust. Free and open source. For Linux, macOS and Windows. Under it, the Mailbox window: the sidebar with three accounts, the Unified Inbox and an open thread." width="880">
+  <img src="docs/images/banner-dark.png#gh-dark-mode-only" alt="mailbox. Hyper fast email client for the modern human, written in Rust. Free and open source. For Arch Linux. Under it, the Mailbox window: the sidebar with three accounts, the Unified Inbox and an open thread." width="880">
+<img src="docs/images/banner-light.png#gh-light-mode-only" alt="mailbox. Hyper fast email client for the modern human, written in Rust. Free and open source. For Arch Linux. Under it, the Mailbox window: the sidebar with three accounts, the Unified Inbox and an open thread." width="880">
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-5a49f0?style=flat-square" alt="License: GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/platform-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-5a49f0?style=flat-square" alt="Platform: Linux, macOS and Windows">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5a49f0?style=flat-square" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platform-Arch%20Linux-5a49f0?style=flat-square" alt="Platform: Arch Linux">
   <img src="https://img.shields.io/badge/Rust-2024-5a49f0?style=flat-square&logo=rust&logoColor=white" alt="Rust 2024 edition">
   <img src="https://img.shields.io/badge/Qt-6%20%C2%B7%20QML-5a49f0?style=flat-square&logo=qt&logoColor=white" alt="Qt 6 and QML">
   <a href="https://discord.gg/SWndJDP7tn"><img src="https://img.shields.io/badge/Discord-community-5a49f0?style=flat-square&logo=discord&logoColor=white" alt="Discord: the Mailbox community"></a>
-  <a href="https://paypal.me/hossamsaraya"><img src="https://img.shields.io/badge/Donate-PayPal-5a49f0?style=flat-square&logo=paypal&logoColor=white" alt="Donate to Mailbox with PayPal"></a>
 </p>
 
 <p align="center">
-  <a href="https://mailbox.email/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#how-mailbox-compares">Compare</a> ·
   <a href="#documentation">Docs</a> ·
-  <a href="#support-mailbox">Donate</a> ·
   <a href="https://discord.gg/SWndJDP7tn">Discord</a>
 </p>
 
@@ -28,7 +25,7 @@
 <img src="docs/images/dark-film.webp#gh-dark-mode-only" alt="The first start of Mailbox: Add your first account, the address, the provider found, the app password, the checks, Getting your mail, and the Unified Inbox with three accounts.">
 <img src="docs/images/light-film.webp#gh-light-mode-only" alt="The first start of Mailbox: Add your first account, the address, the provider found, the app password, the checks, Getting your mail, and the Unified Inbox with three accounts.">
 
-<p align="center"><a href="https://mailbox.email/">Mailbox</a> is an email client for <a href="https://mailbox.email/email-client-for-linux">Linux</a>, <a href="https://mailbox.email/email-client-for-mac">macOS</a> and <a href="https://mailbox.email/email-client-for-windows">Windows</a>.<br>Every account in one calm window. A calendar and booking links beside your mail.<br>Your mail stays on your computer.</p>
+<p align="center"><b>Mailbox</b> is an email client for Arch Linux.<br>Every account in one calm window. A calendar and booking links beside your mail.<br>Your mail stays on your computer.</p>
 
 <table align="center">
   <tr>
@@ -40,120 +37,26 @@
 
 ## Install
 
-```sh
-curl -fsSL https://mailbox.email/install.sh | sh
-```
+Mailbox has no bundled runtime on this fork. It is built with the Arch Linux Qt 6 packages and Rust.
 
-<sub>Linux x86_64 and aarch64 (beta) · macOS on Apple silicon and Intel · the app updates itself · `sh -s -- --uninstall` removes it · Windows: below</sub>
-
-<details>
-<summary><b>Arch Linux</b></summary>
-<br>
+### Arch Linux from source
 
 ```sh
-yay -S mailbox-bin
-```
-
-pacman updates it.
-
-</details>
-
-<details>
-<summary><b>Nix</b> · NixOS and Nix on Linux</summary>
-<br>
-
-```sh
-nix profile install github:ya-hitho/mailbox
-```
-
-The flake builds Mailbox from source with the Qt of nixpkgs. `nix profile upgrade mailbox` updates it. In a NixOS configuration, add the flake as an input and `inputs.mailbox.packages.${pkgs.system}.default` to `environment.systemPackages`.
-
-</details>
-
-<details>
-<summary><b>AppImage</b> · Ubuntu, Debian, Fedora and others</summary>
-<br>
-
-1. Download the AppImage from the [releases page](https://github.com/ya-hitho/mailbox/releases) (`linux-aarch64` on an ARM machine: beta, Ubuntu 24.04 or later).
-2. Make it executable and start it once:
-
-   ```sh
-   mkdir -p ~/Applications && mv ~/Downloads/Mailbox-*-linux-x86_64.AppImage ~/Applications/Mailbox.AppImage
-   chmod +x ~/Applications/Mailbox.AppImage && ~/Applications/Mailbox.AppImage
-   ```
-
-3. Mailbox is now in your launcher.
-
-No start? Install `fuse3`. On a tiling window manager, start a [keyring](docs/install.md#keyring-linux) first.
-
-</details>
-
-<details>
-<summary><b>macOS</b> · Homebrew or DMG</summary>
-<br>
-
-With [Homebrew](https://brew.sh):
-
-```sh
-brew install --cask daedlock/tap/mailbox
-```
-
-Or by hand:
-
-1. Download the DMG for your Mac from the [releases page](https://github.com/ya-hitho/mailbox/releases): `macos-arm64` for Apple silicon (M1 and later), `macos-x86_64` for an Intel Mac.
-2. Drag Mailbox to Applications.
-3. At the first open, macOS cannot verify Mailbox (it is signed, not notarized). Click **Done**, then **System Settings › Privacy & Security › Open Anyway**. This happens once.
-
-</details>
-
-<details>
-<summary><b>Windows</b> · installer or Scoop</summary>
-<br>
-
-In PowerShell:
-
-```powershell
-irm https://mailbox.email/install.ps1 | iex
-```
-
-It takes the installer for your PC (x64, or ARM64: beta), checks it against `SHA256SUMS` and installs Mailbox for your user. With [Scoop](https://scoop.sh):
-
-```powershell
-scoop bucket add mailbox https://github.com/daedlock/scoop-bucket
-scoop install mailbox/mailbox
-```
-
-Or by hand:
-
-1. Download `Mailbox-<version>-windows-x86_64-Setup.exe` from the [releases page](https://github.com/ya-hitho/mailbox/releases) (`windows-arm64` for an ARM PC, such as a Snapdragon laptop: beta, not yet tested on an ARM device).
-2. Open it. It installs Mailbox for your user only (no administrator) and adds it to the Start menu and the desktop.
-3. Windows can say "Windows protected your PC": Mailbox does not have a code signing certificate from a known publisher yet. Click **More info**, then **Run anyway**. This happens once.
-
-No install: download `Mailbox-<version>-windows-x86_64-Portable.zip` (or `windows-arm64`), unzip it and start `Mailbox.exe`.
-
-Windows 10 (version 1903) or later, x64; Windows 11 on ARM64 (beta).
-
-</details>
-
-<details>
-<summary><b>Build from source</b></summary>
-<br>
-
-Rust 1.89 or later, Qt 6 (Quick, Multimedia), clang and [sccache](https://github.com/mozilla/sccache). On Arch Linux:
-
-```sh
-sudo pacman -S --needed base-devel git clang rustup sqlite \
-    qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia
-rustup default stable && cargo install sccache --locked
+sudo pacman -S --needed base-devel git clang     qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
 git clone https://github.com/ya-hitho/mailbox.git && cd mailbox
-cargo run --release -- --demo     # demo accounts first
+bash scripts/package-local.sh
+sudo tar -xzf dist/mailbox-*-x86_64.tar.gz -C /
+/usr/bin/mailbox --demo
 ```
 
-More: [launcher install](docs/install.md#install-a-source-build-for-your-user) · [dev setup](CONTRIBUTING.md)
+To update, pull `main`, run `bash scripts/package-local.sh` and start `/opt/mailbox/usr/bin/mailbox`.
 
-</details>
+### Release tarball
 
-<sub>Every step and every system: [install guide](docs/install.md).</sub>
+Every push builds `mailbox-<version>-x86_64.tar.gz` on this machine and posts it to the
+[releases page](https://github.com/ya-hitho/mailbox/releases). The tarball extracts under `/opt/mailbox`.
+
+More: [install guide](docs/install.md) · [release and local CI](docs/release.md).
 
 ## Features
 
@@ -171,7 +74,7 @@ More: [launcher install](docs/install.md#install-a-source-build-for-your-user) �
     <td valign="top"><b>Private by design</b><br>No scripts in mail, remote images blocked until you allow them, tokens in the system keyring.</td>
   </tr>
   <tr>
-    <td valign="top"><b>At home on your desktop</b><br>Your desktop's accent color, light and dark mode, 10 themes, native Wayland, a tray icon on Linux and Windows, a menu bar item on macOS.</td>
+    <td valign="top"><b>At home on your desktop</b><br>Your desktop's accent color, light and dark mode, 10 themes, native Wayland and a tray icon.</td>
     <td valign="top"><b>Every action has a key</b><br><kbd>Ctrl</kbd>+<kbd>K</kbd> opens the command palette, and <kbd>?</kbd> shows every shortcut.</td>
   </tr>
 </table>
@@ -207,26 +110,26 @@ More: [launcher install](docs/install.md#install-a-source-build-for-your-user) �
 
 ## How Mailbox compares
 
-Most others show mail in a browser engine. Mailbox lays it out with [litehtml](https://github.com/litehtml/litehtml) and draws it on the GPU itself; Flectar Mail also skips the browser, with Blitz. The name of an app in the table opens a longer comparison; [all of them are here](https://mailbox.email/alternatives).
+Most others show mail in a browser engine. Mailbox lays it out with [litehtml](https://github.com/litehtml/litehtml) and draws it on the GPU itself; Flectar Mail also skips the browser, with Blitz.
 
 | | No browser inside<br><sub>HTML mail without Chromium, WebKit or Gecko</sub> | Native app<br><sub>not Electron or a web page</sub> | Mail | Calendar | Booking links | Your mail stays on your computer<br><sub>works offline</sub> | Linux | macOS | Windows | Free and open source |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Mailbox** | ✅ | ✅ Qt Quick | ✅ | ✅ | ✅ ¹ | ✅ | ✅ | ✅ | ✅ | ✅ GPL |
-| [Thunderbird](https://mailbox.email/thunderbird-alternative) | ❌ Gecko | ❌ | ✅ | ✅ | paid web service | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Evolution](https://mailbox.email/evolution-alternative) | ❌ WebKitGTK | ✅ GTK | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| [KMail](https://mailbox.email/kmail-alternative) | ❌ Qt WebEngine | ✅ Qt Widgets | ✅ | in Kontact | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| [Geary](https://mailbox.email/geary-alternative) | ❌ WebKitGTK | ✅ GTK | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
-| [Mailspring](https://mailbox.email/mailspring-alternative) | ❌ Chromium | ❌ Electron | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Mailbox** | ✅ | ✅ Qt Quick | ✅ | ✅ | ✅ ¹ | ✅ | ✅ | ✅ | ✅ | ✅ MIT |
+| Thunderbird | ❌ Gecko | ❌ | ✅ | ✅ | paid web service | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Evolution | ❌ WebKitGTK | ✅ GTK | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| KMail | ❌ Qt WebEngine | ✅ Qt Widgets | ✅ | in Kontact | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Geary | ❌ WebKitGTK | ✅ GTK | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Mailspring | ❌ Chromium | ❌ Electron | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Godwit | ❌ system web view | ✅ ² | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Nimbra | ❌ system web view | ✅ GPUI | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Penguin Mail | ❌ WebKitGTK, WebView2 | ✅ GTK | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Flectar Mail | ✅ Blitz | ✅ Slint | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Superhuman](https://mailbox.email/superhuman-alternative) | ❌ Chromium | ❌ Electron | ✅ | ✅ | paid | partly ³ | ❌ | ✅ | ✅ | ❌ |
-| [Spark Desktop](https://mailbox.email/spark-alternative) | ❌ Chromium | ❌ Electron | ✅ | ✅ | | ❌ ⁴ | ❌ | ✅ | ✅ | ❌ |
+| Superhuman | ❌ Chromium | ❌ Electron | ✅ | ✅ | paid | partly ³ | ❌ | ✅ | ✅ | ❌ |
+| Spark Desktop | ❌ Chromium | ❌ Electron | ✅ | ✅ | | ❌ ⁴ | ❌ | ✅ | ✅ | ❌ |
 | Notion Calendar | | ❌ Electron | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | Morgen | | ❌ Electron | ❌ | ✅ | paid | ❌ | ✅ | ✅ | ✅ | ❌ |
 
-<sub>Checked on 2026-12-07 against each app's own site, docs or package; the Windows column and the Nimbra, Penguin Mail and Flectar Mail rows on 2026-12-17. ¹ The public booking page runs on a hosted service (book.mailbox.email) that reads the calendars you connect; your mail never goes there. ² Godwit's main window is drawn by its own toolkit; its reader and compose window are web pages. ³ Superhuman keeps the inbox on your computer, but needs its paid account and keeps some data on its servers. ⁴ Spark keeps your sign-in on its servers. A cell is wrong? [Open an issue](https://github.com/ya-hitho/mailbox/issues).</sub>
+<sub>Checked on 2026-12-07 against each app's own site, docs or package; the Windows column and the Nimbra, Penguin Mail and Flectar Mail rows on 2026-12-17. ¹ The public booking page runs on a hosted service that reads the calendars you connect; your mail never goes there. ² Godwit's main window is drawn by its own toolkit; its reader and compose window are web pages. ³ Superhuman keeps the inbox on your computer, but needs its paid account and keeps some data on its servers. ⁴ Spark keeps your sign-in on its servers. A cell is wrong? [Open an issue](https://github.com/ya-hitho/mailbox/issues).</sub>
 
 ## More
 
@@ -266,39 +169,13 @@ Press <kbd>?</kbd> in the app to see every shortcut. Settings › Keyboard chang
 
 </details>
 
-<a name="usage-data"></a>
-<details>
-<summary><b>Usage data: what Mailbox sends</b></summary>
-<br>
-
-Anonymous usage data shows which features people use and what breaks. Never your mail.
-
-**Turn it off:** Settings › General › Send anonymous usage data. With `DO_NOT_TRACK=1` or `MAILBOX_NO_ANALYTICS=1`, Mailbox sends nothing at all. Debug builds and `--demo` send nothing.
-
-**It sends:**
-- the app version, the system (OS, version, architecture, desktop, screen scale, GPU maker);
-- a random install ID, linked to no account;
-- your country (the server drops your IP address);
-- the type of each account (Gmail, Microsoft, IMAP), never its address;
-- feature use, as counts per day;
-- memory use (one rounded number a day);
-- which AI agent tools are called and whether Mailbox allowed them, never what they read or wrote;
-- start and sync times, crashes, hangs and error types, with code addresses, never memory contents or error text.
-
-**It never sends:** addresses, names, subjects, mail text, search words, folder names, events, file names or URLs.
-
-Every event is a typed value in the code, and the server drops any field it does not know. The full list: [ADR 0026](docs/adr/0026-usage-analytics.md).
-
-</details>
-
 ## Documentation
 
 | Document | Content |
 | --- | --- |
-| [Questions and answers](https://mailbox.email/faq) | Providers, privacy, platforms and price. |
 | [User guide](docs/guide.md) | Google Calendar, AI agents (MCP), sender photos, notifications, the system theme. |
-| [Install](docs/install.md) | The installer, the AUR package, the AppImage, the macOS and Windows apps, the keyring, and a source install. |
-| [Release](docs/release.md) | How a release (Linux, macOS and Windows) is built and published: the secrets, the tag, the AUR. |
+| [Install](docs/install.md) | The Arch Linux source build, the release tarball, Qt packages and the system keyring. |
+| [Release](docs/release.md) | How local CI checks each push, builds this machine and posts the release. |
 | [Report a bug](docs/bug-report.md) | What to put in a bug report, where the log and crash files are, and what to remove first. |
 | [Security](SECURITY.md) | How to report a vulnerability in private, and what is in scope. |
 | [Contributing](CONTRIBUTING.md) | The crates, the dev tools, and the rules for a good change. |
@@ -312,12 +189,6 @@ To let you sign in to Gmail with Google, an app that reads your mail must pass G
 
 I paid for the audit with my own money. An authorized lab tests Mailbox's source code against the CASA requirements, and Google then reviews its report. The audit is in progress now. Until then, new Gmail and Google Workspace accounts connect with an [app password](https://myaccount.google.com/apppasswords); after it passes, Google sign-in comes back for everyone.
 
-## Support Mailbox
-
-Mailbox is free and open source, and it always will be. I build it alone, with no investors and no ads. If Mailbox makes your mail a little better, a donation gives me more time to work on it: new features, faster fixes, and the costs of keeping it running. Every donation helps, big or small. Thank you!
-
-<a href="https://paypal.me/hossamsaraya"><img src="https://img.shields.io/badge/Donate%20with%20PayPal-5a49f0?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal" height="40"></a>
-
 ## Community and support
 
 - **Talk:** [Discord](https://discord.gg/SWndJDP7tn) · [Discussions](https://github.com/ya-hitho/mailbox/discussions) (questions and ideas)
@@ -325,9 +196,13 @@ Mailbox is free and open source, and it always will be. I build it alone, with n
 - **Contribute:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **How it is made:** by one developer with Claude Code agents, from written rules ([CLAUDE.md](CLAUDE.md)) and [decision records](docs/adr/)
 
+## Credits
+
+Mailbox is based on [Hyperbox](https://github.com/daedlock/hyperbox), originally created by Hossam Saraya.
+
 ## License
 
-Mailbox is free software under the [GNU General Public License v3.0 or later](LICENSE).
+Mailbox is free software under the [MIT License](LICENSE).
 
 The interface uses [Geist and Geist Mono](https://github.com/vercel/geist-font), and the logo uses [Space Grotesk](https://github.com/floriankarsten/space-grotesk), all under the SIL Open Font License 1.1. Company logos are [provided by Logo.dev](https://www.logo.dev).
 

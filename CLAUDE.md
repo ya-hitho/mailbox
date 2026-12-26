@@ -5,7 +5,7 @@ Every agent reads this file at the start. `AGENTS.md` points here. A rule that m
 ## Name and slogan
 - The product is **Mailbox**. Write "Mailbox" in sentences; lowercase `mailbox` is the logo only. Domain `mailbox.email`, app ID `email.mailbox.Mailbox`.
 - Only these external names keep the old name: the project folder (`~/code/projects/hushbox`), the D1 database `hushbox-booking`, the site repo `daedlock/hushbox-site` and the git history. Do not add the old name anywhere else.
-- The only slogan: "Hyper fast email client for the modern human, written in Rust." Use these words, unchanged, wherever a tagline goes. The platforms (Linux, macOS and Windows) go in a separate line.
+- The only slogan: "Hyper fast email client for the modern human, written in Rust." Use these words, unchanged, wherever a tagline goes. The platform (Arch Linux) goes in a separate line.
 
 ## Communication
 - Write to the owner (Hossam) in ASD-STE100 Simplified Technical English. Docs and ADRs use it too.
@@ -40,7 +40,7 @@ A review, when the change needs one, runs in the same slot (`slot.py join <branc
 ## Build and test
 - **Machine limits**: at most 2 cargo-heavy agents at once on the machine. The gate runs cargo with low priority.
 - **Slots** keep a warm `target/` (a new slot builds in about 2.5 min, a fresh worktree in over 10). `tools/slot.py list` shows them.
-- **sccache** is the shared compile cache (`.cargo/config.toml`). If it is missing, run `cargo install sccache --locked`. Never stop or restart the sccache server.
+- The build uses plain `cargo`; no sccache wrapper is configured.
 - `hb.py check`: type-checks only the crates your branch changed. Search for every call site before the first check.
 - `hb.py build capture` (or `app`, `bench`): builds only that binary. Never `--bins` or `--workspace`.
 - **QML needs no build.** `hb.py qmltest tst_Name`, `hb.py qmltest --changed`, `hb.py capture driver.qml out.png` and `hb.py run` read QML from the source folders. A build is needed only for Rust or C++ changes.
@@ -53,11 +53,6 @@ A review, when the change needs one, runs in the same slot (`slot.py join <branc
 - Any build, test or CI step that takes more than one minute is a problem: report it to the owner.
 - **Dev profile**: a debug build is the `Devel` profile (app ID `email.mailbox.Mailbox.Devel`, its own data, settings and keyring). Code that names the app ID, a data, config or cache folder, Qt's organization or a keyring name uses `mailbox_core::profile`, never a literal.
 - Test copies of the app run only with the demo or a scratch home. Never run one on the desktop's session bus: QML tests and captures use a private D-Bus, `hb.py run` and `pr.py` a filtered one.
-
-## Windows on Hetzner
-- For a Windows test, agents use a cloud machine, not the owner's PC: on agent-env, `hb-win up` makes a Windows Server 2025 server from the golden snapshot (about 1 minute), `ssh win-cloud` reaches it (user `hb`, PowerShell, a desktop session that signs in by itself), and `hb-win down` deletes it. `hb-win status` lists it.
-- Always run `hb-win down` at the end of the task, also when the task fails. Never leave one running: it costs money each hour, and a cron job deletes any test server older than 6 hours.
-- Build on agent-env (`docs/release.md` › Windows), copy with `scp`, and start GUI work in the desktop session with a scheduled task (`docs/agents/windows.md`).
 
 ## Disk
 Run `python3 tools/disk_clean.py --apply` without asking at session start, after each merge, before you start builders, and when `df -h /home` shows less than 100 GB free. It never touches the main checkout, a busy worktree, uncommitted work or unmerged commits (run it without `--apply` to see the plan). Delete your own scratch files when you finish. Report what was freed.
@@ -86,7 +81,7 @@ The design lives in claude.ai artifacts on the owner's account, not in the repo:
 - Copy: glossary words are lowercase (account, thread, folder, draft), except proper names (Unified Inbox, Outbox). No contractions. "Mailbox" is the subject when the app did or could not do something, never "we"; the provider by name when it did something ("Gmail asked Mailbox to wait."); "you" only for the person's own state or step. A toast is one short sentence with no final period; an error says what happened, then the next step. No em dashes.
 
 ## Engineering rules
-- Rust core, thin cxx-qt 0.10 bridge, QML UI, Cargo only. tokio + rusqlite (FTS5). New accounts use IMAP and SMTP; the Gmail API serves existing accounts. Edition 2024, rust-version 1.89. GPL-3.0-or-later.
+- Rust core, thin cxx-qt 0.10 bridge, QML UI, Cargo only. tokio + rusqlite (FTS5). New accounts use IMAP and SMTP; the Gmail API serves existing accounts. Edition 2024, rust-version 1.89. MIT.
 - Clean, modular, reusable code. No dead code, no speculative options, comments only where they say why.
 - **Contracts** (`crates/core/src/contract/`, docs/adr/0006) change only with the owner's approval. If one is wrong, stop and report; never work around it. A contract value that can mean two things is a bug: ask the owner to split it.
 - **Think Qt/QML, not web.** The React/CSS design system is the reference only.
@@ -126,5 +121,3 @@ Read the file for each area you touch before you start. When you learn a lesson 
 | `docs/agents/app-lifecycle.md` | Start, quit, D-Bus, desktop identity, the store on start, window chrome |
 | `docs/agents/mail-rendering.md` | litehtml mail pages, the reader, PDF, rich text in the composer |
 | `docs/agents/memory.md` | Measuring and reducing memory |
-| `docs/agents/macos.md` | The Mac mini, macOS builds, Objective-C++, macOS checks |
-| `docs/agents/windows.md` | The Windows cross build, the VM, the title bar |

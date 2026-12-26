@@ -35,7 +35,7 @@ Google asks for an annual assessment when restricted data is reachable "from or 
 
 - Mail data (the restricted scope) goes from Google to the user's computer only. It is stored in the user's home folder; the tokens are in the system keyring. Mailbox has no server that receives mail, tokens for mail or any part of a message.
 - The booking service is the only server. It receives the separate **calendar** grant (ADR 0011: the calendar grant has its own refresh token), never the mail grant. Calendar scopes are sensitive, not restricted.
-- Usage analytics ([ADR 0026](adr/0026-usage-analytics.md)) send anonymous events about features, settings and errors, never mail content, an address or a token, and the person can turn them off. Crash and error reports send stacks and error kinds, never error text.
+- Mailbox sends no usage analytics or crash reports to a server. Local crash and hang reports stay on the computer.
 
 If Google still asks for CASA, the owner decides about the cost before we start one.
 

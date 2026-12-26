@@ -4,7 +4,7 @@
 <component type="desktop-application">
   <id>email.mailbox.Mailbox</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>MIT</project_license>
   <name>Mailbox</name>
   <summary>Hyper fast email client for the modern human, written in Rust</summary>
   <developer id="email.mailbox">
@@ -30,7 +30,7 @@
     <dbus type="user">email.mailbox.Mailbox</dbus>
     <mediatype>x-scheme-handler/mailto</mediatype>
   </provides>
-  <url type="homepage">https://mailbox.email</url>
+  <url type="homepage">https://github.com/ya-hitho/mailbox</url>
   <url type="bugtracker">https://github.com/ya-hitho/mailbox/issues</url>
   <url type="vcs-browser">https://github.com/ya-hitho/mailbox</url>
   <url type="contribute">https://github.com/ya-hitho/mailbox/blob/main/CONTRIBUTING.md</url>

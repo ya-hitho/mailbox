@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "scripts": {
+    "ci": "local-ci check",
+    "deploy": "local-ci ship",
+    "deploy:remote": "bash scripts/release.sh"
+  }
+}

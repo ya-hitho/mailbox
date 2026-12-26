@@ -4,7 +4,7 @@ Mailbox reads your mail, holds your account tokens and opens mail from anyone. A
 
 ## Supported versions
 
-Only the latest release gets security fixes. Mailbox updates itself, so a fix reaches every install that is online. The `mailbox-bin` AUR package follows each release.
+Only the latest release gets security fixes. Mailbox is built and released by local CI on this machine for Arch Linux.
 
 ## Report a vulnerability
 
@@ -32,8 +32,8 @@ In scope, for example:
 - mail parsing, the HTML engine (litehtml) and attachment handling,
 - the IMAP, SMTP, Gmail, Microsoft and CalDAV clients (TLS, redirects, untrusted server replies),
 - how Mailbox keeps passwords and tokens (the system keyring: the Secret Service on Linux, the Keychain on macOS, the Credential Manager on Windows),
-- the installers (`install.sh`, the Windows `Setup.exe`) and the self-update,
-- the booking pages and the usage data endpoint.
+- the release tarball and local build scripts,
+- the booking pages.
 
 Out of scope:
 - an attacker who already runs code as your user,

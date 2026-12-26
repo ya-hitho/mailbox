@@ -239,10 +239,6 @@ def run_app(cmd, env):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-# A dev run never sends usage analytics (docs/adr/0026): the app shows its switch off and disabled.
-NO_ANALYTICS = {"MAILBOX_NO_ANALYTICS": "1"}
-
-
 def qml_env(extra=()):
     # The caller's logging rules stay (`QT_LOGGING_RULES=mailbox.page.debug=true` times each mail's layout).
     rules = ";".join(filter(None, [os.environ.get("QT_LOGGING_RULES"), "qml.info=false"]))
@@ -256,7 +252,7 @@ def run_fresh(meta):
     home = Path(tempfile.mkdtemp(prefix="mailbox-fresh-"))
     if MACOS:
         print(f"hb: fresh profile in {home} (delete it when done)", file=sys.stderr)
-        sys.exit(run_private([binary("app", meta)], qml_env({**NO_ANALYTICS, "MAILBOX_HOME": str(home)})))
+        sys.exit(run_private([binary("app", meta)], qml_env({"MAILBOX_HOME": str(home)})))
     for d in ("data", "config", "cache", "keyring"):
         (home / d).mkdir()
     print(f"hb: fresh profile in {home} (delete it when done)", file=sys.stderr)
@@ -264,7 +260,7 @@ def run_fresh(meta):
     script = ('printf scratch | gnome-keyring-daemon --foreground --unlock --components=secrets '
               f'--control-directory="{home}/keyring" >/dev/null 2>&1 & "$0"; s=$?; '
               f'pkill -f "^gnome-keyring-daemon .*--control-directory={home}/keyring"; exit $s')
-    env = qml_env({**NO_ANALYTICS, **{f"XDG_{d.upper()}_HOME": str(home / d) for d in ("data", "config", "cache")},
+    env = qml_env({**{f"XDG_{d.upper()}_HOME": str(home / d) for d in ("data", "config", "cache")},
                    "MAILBOX_HOME": str(home / "mailbox")})
     sys.exit(run_private(["sh", "-c", script, binary("app", meta)], env))
 
@@ -489,7 +485,7 @@ def main():
     elif cmd == "run" and rest == ["--fresh"]:
         run_fresh(meta)
     elif cmd == "run":
-        sys.exit(run_app([binary("app", meta), *(rest or ["--demo"])], qml_env(NO_ANALYTICS)))
+        sys.exit(run_app([binary("app", meta), *(rest or ["--demo"])], qml_env()))
     else:
         sys.exit(__doc__)
 

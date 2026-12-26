@@ -18,9 +18,8 @@ body:
     attributes:
       label: Install type
       options:
-        - AppImage (install script or download)
-        - AUR (mailbox-bin)
-        - Source build
+        - Arch Linux source build
+        - Release tarball (GitHub release)
         - Other
     validations:
       required: true

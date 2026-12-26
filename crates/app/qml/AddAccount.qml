@@ -774,7 +774,6 @@ Rectangle {
     // A chooser button. Google and Microsoft sign in in the browser with no lookup; Other provider
     // asks for the address. What was typed and found before stays.
     function pick(key) {
-        if (firstRun) Analytics.step("provider_chosen", ({google: "gmail", microsoft: "microsoft"})[key] ?? "imap")
         profile = key === "other" ? "" : key
         problem = null
         switch (key) {
@@ -1710,8 +1709,6 @@ Rectangle {
     }
     Component.onCompleted: {
         Migrate.scan()
-        if (firstRun) Analytics.step("started", "")
-        Analytics.setupPage(step, usageProvider, firstRun)
         onboarding = firstRun
         resizing.start()
         show()
@@ -1758,39 +1755,8 @@ Rectangle {
         onTriggered: root.findBridge()
     }
 
-    // Usage data (docs/adr/0026): each setup page that shows and each problem it shows, by kind
-    // only, so the drop-off between "provider chosen" and "signed in" has a reason.
-    readonly property string usageProvider: usageBrand(profile !== "" ? profile : found?.profile ?? "")
-    function usageBrand(p) { return p === "google" ? "gmail" : !p || p === "generic" ? "imap" : p }
-    // "Other provider" knows the account's kind (iCloud, Fastmail, Proton...) only when the
-    // address lookup answers: the first answer of the first run goes as `provider_found`.
-    property bool brandTold: false
-    onFoundChanged: {
-        if (firstRun && found && profile === "" && !brandTold) {
-            brandTold = true
-            Analytics.step("provider_found", usageBrand(found.profile))
-        }
-    }
-    function setupFailed(kind, side) {
-        Analytics.setupFailed(step, kind, side ?? "", usageProvider, firstRun)
-    }
     onStepChanged: {
         if (step === "welcome") Migrate.scan()
-        Analytics.setupPage(step, usageProvider, firstRun)
-    }
-    onProblemChanged: if (problem?.kind) setupFailed(problem.kind, problem.side)
-    onCalendarProblemChanged: if (calendarProblem) setupFailed(calendarProblem.kind)
-    onClientFileChanged: if (clientFile && !clientFile.ok) setupFailed(clientFile.kind)
-    onCalendarSignInChanged: if (calendarSignIn === "failed") setupFailed("failed")
-    // A refusal page shown again from the app password or own app path is not a new refusal.
-    onGoogleErrorChanged: if (googleError && googleError !== lastRefusal) setupFailed(googleError.state)
-    onGoogleBlockedChanged: if (googleBlocked) setupFailed("googleBlocked")
-    // Bridge is looked for again every few seconds: one event per visit of the page.
-    property bool bridgeMissingTold: false
-    onBridgeChanged: {
-        if (bridge !== "notRunning" || bridgeMissingTold) return
-        bridgeMissingTold = true
-        setupFailed("bridgeNotRunning")
     }
 
     // ---- Parts ----
@@ -3066,30 +3032,6 @@ Rectangle {
                 elide: Text.ElideRight
                 text: index % 2 === 0 ? fact.label : fact.value
             }
-        }
-    }
-
-    // The usage data notice of the first run (docs/adr/0026): a quiet line held at the bottom of
-    // the window, under the column, with no choice; the switch is in Settings › General.
-    RowLayout {
-        objectName: "usageNotice"
-        visible: root.firstRun && root.shownView === "welcome" && !Analytics.blocked
-        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: Theme.space6 }
-        width: Math.min(implicitWidth, parent.width - 2 * Theme.space6)
-        spacing: 6
-        Label {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            style: Theme.text.caption
-            color: Theme.fgSubtle
-            wrapMode: Text.WordWrap
-            text: qsTr("Mailbox sends anonymous usage data, never your mail. You can turn it off in Settings.")
-        }
-        TextLink {
-            objectName: "usageNoticeLink"
-            Layout.alignment: Qt.AlignTop
-            text: qsTr("What Mailbox sends")
-            onClicked: root.openUrl("https://mailbox.email/privacy")
         }
     }
 

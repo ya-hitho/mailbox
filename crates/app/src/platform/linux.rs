@@ -86,18 +86,7 @@ impl Platform for Linux {
         "AppImage"
     }
 
-    fn analytics_os(&self) -> mailbox_analytics::Os {
-        mailbox_analytics::Os::Linux
-    }
-
-    fn analytics_install(&self) -> mailbox_analytics::Install {
-        mailbox_analytics::Install::AppImage
-    }
-
-    /// On a desktop with floating windows the app draws the window's frame and its buttons, as on
-    /// Windows: the desktop's title bar does not follow the app's theme (GNOME draws Qt's own,
-    /// which can be white over a dark app). A tiling desktop draws no title bar, or its own on
-    /// purpose, and stays as it is.
+    /// On a desktop with floating windows the app draws the window's frame and its buttons
     fn title_bar(&self) -> super::TitleBar {
         let floats = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|names| floats_windows(&names));
         if floats && ffi::mailbox_app_window_on_desktop() {

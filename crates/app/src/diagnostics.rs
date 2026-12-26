@@ -145,13 +145,6 @@ fn kernel() -> String {
     }
 }
 
-/// The kernel as `uname -srm` would name it: `Windows_NT 10.0.<build> x86_64`.
-#[cfg(windows)]
-fn kernel() -> String {
-    let version = mailbox_desktop::info::os_version().unwrap_or_default();
-    format!("Windows_NT {version} {}", std::env::consts::ARCH)
-}
-
 fn qt_version() -> String {
     // SAFETY: Qt returns a static NUL-terminated string.
     unsafe { CStr::from_ptr(qVersion()) }

@@ -7,8 +7,8 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc='Hyper fast email client for the modern human, written in Rust'
 arch=('x86_64' 'aarch64')
-url='https://mailbox.email'
-license=('GPL-3.0-or-later')
+url='https://github.com/ya-hitho/mailbox'
+license=('MIT')
 depends=(
   'gcc-libs' 'glibc' 'hicolor-icon-theme' 'icu'
   'qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-svg' 'qt6-wayland' 'qt6-webengine'

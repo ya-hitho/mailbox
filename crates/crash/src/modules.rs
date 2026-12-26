@@ -117,13 +117,7 @@ pub fn loaded() -> Vec<Module> {
             base: lib.actual_load_addr().0 as u64,
             size: lib.len() as u64,
             vmaddr: lib.stated_load_addr().0 as u64,
-            kind: if cfg!(target_os = "macos") {
-                ImageKind::Macho
-            } else if cfg!(windows) {
-                ImageKind::Pe
-            } else {
-                ImageKind::Elf
-            },
+            kind: ImageKind::Elf,
             debug_id,
             code_id,
             file,

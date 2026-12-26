@@ -1,41 +1,23 @@
-//! Desktop notifications behind one trait, [`Notifier`], so each OS has its own
-//! implementation and the app's rules (who, when, one per account) stay OS-independent
-//! (docs/adr/0010). On Linux: [`Freedesktop`] (org.freedesktop.Notifications, as Geary
-//! uses it) or, inside a Flatpak sandbox, [`Portal`] (org.freedesktop.portal.Notification).
-//! On macOS: [`Mac`] (UserNotifications). Windows has none yet. [`fake`] records calls for tests.
-//! Also the permission to run in the background (the XDG Background portal; open at login on
-//! macOS). The desktop owns presentation, expiry, Do Not Disturb and the token that activates
-//! the mail window after a click.
+//! Desktop notifications behind one trait, [`Notifier`], so the app's rules (who, when, one per
+//! account) stay independent of the desktop's notification service (docs/adr/0010). On Linux:
+//! [`Freedesktop`] (org.freedesktop.Notifications, as Geary uses it) or, inside a Flatpak
+//! sandbox, [`Portal`] (org.freedesktop.portal.Notification). [`fake`] records calls for tests.
+//! Also the permission to run in the background (the XDG Background portal). The desktop owns
+//! presentation, expiry, Do Not Disturb and the token that activates the mail window after a
+//! click.
 
 pub mod fake;
-#[cfg(target_os = "linux")]
 mod freedesktop;
-#[cfg(target_os = "linux")]
 mod linux;
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(target_os = "linux")]
 mod portal;
-#[cfg(windows)]
-mod windows;
 
 use std::future::Future;
 use std::sync::LazyLock;
 
-#[cfg(target_os = "linux")]
 pub use freedesktop::Freedesktop;
-#[cfg(target_os = "linux")]
 pub(crate) use linux::in_flatpak;
-#[cfg(target_os = "linux")]
 pub use linux::{System, connect, permission, read_background, request_background};
-#[cfg(target_os = "macos")]
-pub use macos::{Mac, System, connect, permission, read_background, request_background};
-#[cfg(target_os = "linux")]
 pub use portal::Portal;
-#[cfg(windows)]
-pub use windows::{
-    System, connect, permission, read_background, request_background, state, toast_activated,
-};
 
 /// The app ID: the desktop entry, the D-Bus name and the Wayland app ID. A dev profile has its
 /// own (`mailbox_core::profile`), so it runs beside an installed Mailbox.
@@ -44,7 +26,6 @@ pub const APP_ID: &str = mailbox_core::profile::APP_ID;
 pub const ICON_NAME: &str = "email.mailbox.Mailbox";
 /// The command-line flag for a start without a window, as start at login uses it.
 pub const BACKGROUND_FLAG: &str = "--background";
-#[cfg(target_os = "linux")]
 pub(crate) static ICON: LazyLock<image::RgbaImage> = LazyLock::new(|| {
     image::load_from_memory(include_bytes!("../../ui/images/mailbox-icon@2x.png"))
         .expect("bundled app icon is a PNG")

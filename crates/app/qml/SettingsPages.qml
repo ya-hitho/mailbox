@@ -714,101 +714,6 @@ Item {
                 }
             }
         }
-        // Usage analytics (docs/adr/0026): on by default, one switch turns them off. The
-        // environment (MAILBOX_NO_ANALYTICS, DO_NOT_TRACK) can block them; the switch then shows
-        // off and cannot change.
-        SettingGroup {
-            title: qsTr("Usage data")
-            SettingCard {
-                SettingRow {
-                    id: usageRow
-                    objectName: "usageDataRow"
-                    property bool listOpen: false
-                    title: qsTr("Send anonymous usage data")
-                    description: Analytics.blocked
-                        ? qsTr("MAILBOX_NO_ANALYTICS or DO_NOT_TRACK is set, so Mailbox sends no usage data.")
-                        : Analytics.enabled
-                            ? qsTr("Mailbox sends which features and settings you use, crashes and system details to find what to fix.")
-                            : qsTr("Mailbox sends no usage data.")
-                    details: ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Button {
-                            objectName: "usageDataToggle"
-                            Layout.alignment: Qt.AlignLeft
-                            Layout.leftMargin: -leftPadding
-                            variant: "ghost"; size: "sm"
-                            text: qsTr("What Mailbox sends")
-                            icon.name: "chevron-right"
-                            iconRotation: 90 * usageList.progress
-                            Accessible.description: usageRow.listOpen ? qsTr("Expanded") : qsTr("Collapsed")
-                            onClicked: usageRow.listOpen = !usageRow.listOpen
-                        }
-                        Disclosure {
-                            id: usageList
-                            objectName: "usageDataList"
-                            Layout.fillWidth: true
-                            expanded: usageRow.listOpen
-                            topInset: 4
-                            sourceComponent: ColumnLayout {
-                                spacing: 6
-                                Repeater {
-                                    model: [
-                                        qsTr("The app version and your system: Linux, macOS or Windows, its version and architecture, the desktop, the screen scale and the GPU maker."),
-                                        qsTr("A random install ID that is not linked to any account. Mailbox makes a new one each time you turn this on again."),
-                                        qsTr("Your country. The server reads it, then drops your IP address."),
-                                        qsTr("The type of each account you add (Gmail, Microsoft, IMAP), never its address or domain."),
-                                        qsTr("Which features you use and how you reach them (a button, a menu, a shortcut), as you use them."),
-                                        qsTr("Your settings as choices, switches and counts, never their text."),
-                                        qsTr("Start time, sync times, crashes, hangs and error types, never error text. Crashes and errors go to the error tracker with the file and line in Mailbox's own code."),
-                                        qsTr("When you turn this off: one last event that says so, then nothing.")
-                                    ]
-                                    delegate: RowLayout {
-                                        required property string modelData
-                                        Layout.fillWidth: true
-                                        Layout.maximumWidth: 560
-                                        spacing: 8
-                                        Rectangle {
-                                            Layout.alignment: Qt.AlignTop
-                                            Layout.topMargin: 8
-                                            implicitWidth: 4; implicitHeight: 4; radius: 2
-                                            color: Theme.fgSubtle
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            style: Theme.text.row
-                                            color: Theme.fgSubtle
-                                            wrapMode: Text.WordWrap
-                                            text: modelData
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Switch {
-                        objectName: "usageDataSwitch"
-                        text: qsTr("Send anonymous usage data")
-                        hideLabel: true
-                        enabled: !Analytics.blocked
-                        checked: Analytics.enabled && !Analytics.blocked
-                        onToggled: {
-                            Analytics.setEnabled(checked, "settings")
-                            if (!checked) root.showToast(qsTr("Mailbox stopped sending usage data"), false)
-                        }
-                    }
-                }
-                SettingRow {
-                    title: qsTr("Mailbox never sends")
-                    description: qsTr("Addresses, names, domains, subjects, mail text, search words, folder or label names, contacts, calendar events or your IP address.")
-                    ExternalLink {
-                        objectName: "privacyPolicyLink"
-                        text: qsTr("Privacy policy")
-                        onClicked: root.openUrl("https://mailbox.email/privacy")
-                    }
-                }
-            }
-        }
     }
 
     Section {
@@ -1961,7 +1866,7 @@ Item {
             SettingCard {
                 SettingRow {
                     title: qsTr("Free software")
-                    description: qsTr("Mailbox is under the GNU General Public License, version 3 or later.")
+                    description: qsTr("Mailbox is free software under the MIT License.")
                     leading: RowIcon { name: "code" }
                     ExternalLink {
                         logo: "github"

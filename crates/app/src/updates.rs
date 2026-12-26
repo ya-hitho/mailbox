@@ -504,13 +504,6 @@ impl Worker {
                 });
             }
             Ok(Some(found)) => {
-                if self.found.as_ref() != Some(&found.version) {
-                    mailbox_analytics::record(mailbox_analytics::Event::Update {
-                        step: mailbox_analytics::UpdateStep::Found,
-                        to_version: mailbox_analytics::Version::parse(&found.version),
-                        stage: None,
-                    });
-                }
                 self.found = Some(found.version.clone());
                 let report = Report {
                     new_version: Some(found.version),
@@ -538,11 +531,7 @@ impl Worker {
                 // Once per run: an offline laptop fails at every check.
                 static TOLD: AtomicBool = AtomicBool::new(false);
                 if !TOLD.swap(true, Ordering::Relaxed) {
-                    mailbox_analytics::record(mailbox_analytics::Event::Update {
-                        step: mailbox_analytics::UpdateStep::Failed,
-                        to_version: None,
-                        stage: Some(mailbox_analytics::UpdateStage::Check),
-                    });
+                    log::warn!("update check failed once in this run");
                 }
                 self.report(Report {
                     state: asked.then_some("failed"),
@@ -592,14 +581,6 @@ impl Worker {
     /// download is quiet: it shows as U9 and starts again at the next check.
     fn downloaded(&mut self, ok: bool) {
         if !ok {
-            mailbox_analytics::record(mailbox_analytics::Event::Update {
-                step: mailbox_analytics::UpdateStep::Failed,
-                to_version: self
-                    .found
-                    .as_deref()
-                    .and_then(mailbox_analytics::Version::parse),
-                stage: Some(mailbox_analytics::UpdateStage::Download),
-            });
             self.report(Report {
                 state: Some(if self.found.is_some() && !self.install_automatically {
                     "available"

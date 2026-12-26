@@ -13,9 +13,7 @@ Item {
     readonly property bool paletteKeys: shell.visible && shell.mailContentActive && !shell.compose.sheet.visible
     readonly property var sources: [thread, reply, page]
 
-    // `via`: the path that opened it (? by default), for the usage count.
     function openShortcuts(via = "shortcut") {
-        Analytics.count("shortcuts_sheet", via)
         shortcuts.open()
     }
 

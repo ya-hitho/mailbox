@@ -4,16 +4,13 @@
 //! a log or an error text.
 
 use std::io::Write;
-#[cfg(unix)]
 use std::io::{BufRead, BufReader, Read};
 /// The connection to Mailbox on Unix: a local stream socket.
-#[cfg(unix)]
 type Stream = std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-#[cfg(unix)]
 use mailbox_core::ipc::SocketPath;
 
 use crate::server::{BAD_KEY, HELLO, OFF, OK, SOCKET};
@@ -63,7 +60,6 @@ fn check_hello_answer(answer: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(unix)]
 fn relay(home: &Path, key: &str, start: Command) -> Result<(), String> {
     let stream = connect(home, start)?;
     let mut hello = stream
@@ -85,53 +81,7 @@ fn relay(home: &Path, key: &str, start: Command) -> Result<(), String> {
     forward(stream)
 }
 
-/// On Windows, open the local named pipe with overlapped I/O (`NamedPipeClient`) so reads and
-/// writes progress concurrently on the same handle. Opening the pipe as a synchronous
-/// `std::fs::File` and cloning the handle serialized `ReadFile` and `WriteFile` on one kernel
-/// file object, deadlocking before `initialize` reached Mailbox.
-#[cfg(windows)]
-fn relay(home: &Path, key: &str, start: Command) -> Result<(), String> {
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_io()
-        .enable_time()
-        .build()
-        .map_err(|e| format!("Mailbox did not answer: {e}"))?;
-    rt.block_on(async move {
-        let stream = connect_pipe(home, start).await?;
-        let (read, write) = hello_async(stream, key).await?;
-        let stdin_rx = spawn_stdin_reader();
-        forward_async(read, write, stdin_rx, std::io::stdout().lock()).await
-    })
-}
-
-/// Reads lines from standard input on a detached OS thread so dropping the Tokio runtime when
-/// Mailbox closes the pipe never blocks waiting for an idle stdin read to return.
-#[cfg(windows)]
-fn spawn_stdin_reader() -> tokio::sync::mpsc::Receiver<Vec<u8>> {
-    use std::io::BufRead;
-
-    let (tx, rx) = tokio::sync::mpsc::channel(64);
-    std::thread::spawn(move || {
-        let mut input = std::io::stdin().lock();
-        let mut line = Vec::new();
-        loop {
-            line.clear();
-            match input.read_until(b'\n', &mut line) {
-                Ok(0) => break,
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(_) => break,
-                Ok(_) => {
-                    if tx.blocking_send(std::mem::take(&mut line)).is_err() {
-                        break;
-                    }
-                }
-            }
-        }
-    });
-    rx
-}
-
-#[cfg(any(windows, test))]
+#[cfg(test)]
 async fn hello_async<S>(
     stream: S,
     key: &str,
@@ -170,7 +120,6 @@ where
 /// The agent's input to Mailbox, and Mailbox's output to the agent, until Mailbox ends the
 /// session. When the agent closes its input, the relay closes its direction of the socket, and
 /// Mailbox answers what it has, then ends.
-#[cfg(unix)]
 fn forward(stream: Stream) -> Result<(), String> {
     let mut to_mailbox = stream
         .try_clone()
@@ -204,7 +153,7 @@ fn forward(stream: Stream) -> Result<(), String> {
 /// pipe cannot shut down one direction). MCP runs as one JSON-RPC message per line, so the relay
 /// counts the agent's requests and Mailbox's answers; once the agent's input is closed and every
 /// request has its answer, the relay ends cleanly and closes its end of the pipe.
-#[cfg(any(windows, test))]
+#[cfg(test)]
 async fn forward_async<S, O>(
     mut read: tokio::io::BufReader<tokio::io::ReadHalf<S>>,
     mut write: tokio::io::WriteHalf<S>,
@@ -278,7 +227,7 @@ where
 }
 
 /// The JSON-RPC messages of one line (one message, or a batch).
-#[cfg(any(windows, test))]
+#[cfg(test)]
 fn messages(line: &[u8]) -> Vec<serde_json::Value> {
     match serde_json::from_slice(line) {
         Ok(serde_json::Value::Array(batch)) => batch,
@@ -288,7 +237,7 @@ fn messages(line: &[u8]) -> Vec<serde_json::Value> {
 }
 
 /// How many requests a line holds: messages with a method and an id (a notification has none).
-#[cfg(any(windows, test))]
+#[cfg(test)]
 fn requests(line: &[u8]) -> i64 {
     messages(line)
         .iter()
@@ -297,7 +246,7 @@ fn requests(line: &[u8]) -> i64 {
 }
 
 /// How many answers a line holds: messages with an id and no method.
-#[cfg(any(windows, test))]
+#[cfg(test)]
 fn answers(line: &[u8]) -> i64 {
     messages(line)
         .iter()
@@ -305,66 +254,12 @@ fn answers(line: &[u8]) -> i64 {
         .count() as i64
 }
 
-#[cfg(unix)]
 fn open(home: &Path) -> Result<impl FnMut() -> Option<Stream>, String> {
     let endpoint =
         SocketPath::new(home, SOCKET).map_err(|e| format!("the profile's folder: {e}"))?;
     Ok(move || Stream::connect(&endpoint.path).ok())
 }
 
-/// Connects to Mailbox's local named pipe with overlapped I/O (`FILE_FLAG_OVERLAPPED`). A pipe
-/// whose instances are momentarily busy (`ERROR_PIPE_BUSY`) retries without starting a second
-/// Mailbox; a missing pipe starts Mailbox in the background and waits up to [`START_WAIT`].
-#[cfg(windows)]
-async fn connect_pipe(
-    home: &Path,
-    mut start: Command,
-) -> Result<tokio::net::windows::named_pipe::NamedPipeClient, String> {
-    use tokio::net::windows::named_pipe::ClientOptions;
-    const ERROR_PIPE_BUSY: i32 = 231;
-
-    std::fs::create_dir_all(home).map_err(|e| format!("the profile's folder: {e}"))?;
-    let name = mailbox_core::ipc::pipe_name(home, SOCKET);
-    let mut started = false;
-    let deadline = Instant::now() + START_WAIT;
-    loop {
-        match ClientOptions::new().open(&name) {
-            Ok(stream) => return Ok(stream),
-            Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY) => {
-                if Instant::now() > deadline {
-                    return Err(
-                        "Mailbox did not start in time. Open Mailbox, then start the agent \
-                         again."
-                            .into(),
-                    );
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-            Err(_) => {
-                if !started {
-                    start
-                        .stdin(Stdio::null())
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
-                        .spawn()
-                        .map_err(|e| {
-                            format!("Mailbox is not running, and it did not start: {e}")
-                        })?;
-                    started = true;
-                } else if Instant::now() > deadline {
-                    return Err(
-                        "Mailbox did not start in time. Open Mailbox, then start the agent \
-                         again."
-                            .into(),
-                    );
-                }
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        }
-    }
-}
-
-#[cfg(unix)]
 fn connect(home: &Path, mut start: Command) -> Result<Stream, String> {
     std::fs::create_dir_all(home).map_err(|e| format!("the profile's folder: {e}"))?;
     let mut open = open(home)?;

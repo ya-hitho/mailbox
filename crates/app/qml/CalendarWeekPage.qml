@@ -258,10 +258,8 @@ FocusScope {
     readonly property int firstVisibleDay: frame.first
     // A view change from a person animates (M5); one from a new window width does not.
     property bool viewChangeAnimated: false
-    // `via`: the path a person took (docs/adr/0026); empty for a change the app makes.
     function changeView(mode, immediate = false, via = "") {
         if (mode === viewMode) return
-        if (via) Analytics.calendarView(mode, via)
         viewChangeAnimated = !immediate
         if (compact) compactViewMode = mode
         else wideViewMode = mode
@@ -713,7 +711,6 @@ FocusScope {
         return e.editable && !e.cancelled && !(e.guests ?? []).some(g => g.status !== "organizer")
     }
     function moveEvent(e, startMs, endMs) {
-        Analytics.count("event_move", "drag")
         const id = weekModel.newEventId()
         writeKinds.set(id, "move")
         range.settleKey = e.key

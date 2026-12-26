@@ -366,6 +366,6 @@ fn the_checks_see_what_they_look_for() {
         action_ids(r#"action: "workspace.account" + (index + 1)"#).len(),
         9
     );
-    assert!(action_ids(r#"Analytics.count("mail.archive")"#).is_empty());
+    assert!(action_ids(r#"NotAnAction.count("mail.archive")"#).is_empty());
     assert_eq!(code_of(r#"x: "https://a" // E"#), r#"x: "https://a" "#);
 }

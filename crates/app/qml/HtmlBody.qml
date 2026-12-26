@@ -58,7 +58,6 @@ Item {
         // message counts as its copy, once that shows.
         if (usingText && messageId >= 0 && fallbackCounted !== messageId) {
             fallbackCounted = messageId
-            Analytics.renderFallback()
         }
     }
     property real fallbackCounted: -1

@@ -1,6 +1,5 @@
-//! The desktop, for the app: its appearance (the Desktop theme, docs/adr/0019), notifications,
-//! launches, the tray, what the system allows Mailbox. Each operating system has its folder
-//! (`linux`, `macos`, `windows`), and the shared names below come from the one this build runs on. No Qt.
+//! The Linux desktop, for the app: its appearance (the Desktop theme, docs/adr/0019),
+//! notifications, launches, the tray, what the system allows Mailbox. No Qt.
 
 pub mod launch;
 pub mod mailto;
@@ -8,21 +7,8 @@ pub mod notifications;
 pub mod system;
 pub mod tray_glyphs;
 
-#[cfg(target_os = "linux")]
 pub mod linux;
-#[cfg(target_os = "linux")]
 use linux as platform;
-#[cfg(target_os = "macos")]
-pub mod macos;
-#[cfg(target_os = "macos")]
-use macos as platform;
-#[cfg(windows)]
-pub mod windows;
-// `self::`: the `windows` crate (WinRT, for toasts) has the same name.
-#[cfg(windows)]
-use self::windows as platform;
-#[cfg(any(windows, test))]
-pub(crate) mod windows_open;
 
 pub use platform::appearance::{read, watch, watched_files};
 pub(crate) use platform::system as system_impl;

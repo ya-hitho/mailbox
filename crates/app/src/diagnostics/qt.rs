@@ -41,55 +41,9 @@ extern "C" fn mailbox_qt_message(level: c_int, category: *const c_char, text: *c
                 .build(),
         );
     };
-    // A QML warning or error in one of Mailbox's own files is counted for the usage report
-    // (docs/adr/0026): its file name and line only, never the message.
-    // This runs for every Qt message: the cheap checks go first, and only a message of ours
-    // allocates (the file name).
-    if level <= Level::Warn
-        && mailbox_analytics::global().is_some_and(|a| a.enabled())
-        && let Some((file, line)) = qml_place(&text)
-    {
-        mailbox_analytics::count(mailbox_analytics::Count::QmlError { file, line });
-    }
     if category == "default" {
         log(format_args!("{text}"));
     } else {
         log(format_args!("{category}: {text}"));
-    }
-}
-
-/// The file and line a QML message starts with (`qrc:/qt/qml/Mailbox/qml/ListPane.qml:120:5: …`),
-/// when the file is one of Mailbox's.
-fn qml_place(text: &str) -> Option<(mailbox_analytics::QmlFile, u32)> {
-    let end = text.find(".qml:")? + ".qml".len();
-    let (url, rest) = (&text[..end], &text[end + 1..]);
-    let ours =
-        url.contains("/Mailbox/") || url.contains("/crates/app/") || url.contains("/crates/ui/");
-    if !ours {
-        return None;
-    }
-    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-    let line = rest[..digits].parse().ok()?;
-    Some((mailbox_analytics::QmlFile::of(url)?, line))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_qml_message_gives_its_file_and_line_when_the_file_is_ours() {
-        let (file, line) =
-            qml_place("qrc:/qt/qml/Mailbox/qml/ListPane.qml:120:5: TypeError: x").unwrap();
-        assert_eq!((file.as_str(), line), ("ListPane.qml", 120));
-        let (file, line) = qml_place(
-            "file:///home/me/hb/crates/ui/qml/Mailbox/Ui/Select.qml:9: Unable to assign",
-        )
-        .unwrap();
-        assert_eq!((file.as_str(), line), ("Select.qml", 9));
-        assert!(
-            qml_place("qrc:/qt-project.org/imports/QtQuick/Controls/Button.qml:3: x").is_none()
-        );
-        assert!(qml_place("a plain message").is_none());
     }
 }

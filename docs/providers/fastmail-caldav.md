@@ -69,12 +69,12 @@
     - `calendar-multiget` leaves out missing hrefs instead of returning 404 for them.
     - A VEVENT with PARTICIPANT components gets 403.
 
-## 3. Rust crates (license must be compatible with GPL-3.0-or-later)
+## 3. Rust crates (license must be compatible with MIT)
 
 | Crate | Latest | License | Notes |
 |---|---|---|---|
 | [libdav](https://crates.io/crates/libdav) (whynothugo) | 0.11.2, 30 Oct 2026 | ISC (compatible) | Async on tokio and hyper 1 / tower-service; rustls through hyper-rustls; RFC 6764 discovery (`sd` module); CalDAV and CardDAV; sync-collection and ETags. The docs say it is "relatively mature" but its error types will change, so wrap them in our own error type. Used by pimsync. Source: [git.sr.ht/~whynothugo/libdav](https://git.sr.ht/~whynothugo/libdav). |
-| [calcard](https://crates.io/crates/calcard) (Stalwart) | 0.3.14, 15 Sep 2026 | Apache-2.0 OR MIT (compatible with GPLv3) | Parses and builds iCalendar and vCard, and converts to and from JSCalendar/JSContact. The Stalwart server uses it in production. The JSCalendar conversion helps with JMAP Calendars later. Sync parser, so no runtime is needed. Check how far its recurrence expansion goes. |
+| [calcard](https://crates.io/crates/calcard) (Stalwart) | 0.3.14, 15 Sep 2026 | Apache-2.0 OR MIT (compatible with MIT) | Parses and builds iCalendar and vCard, and converts to and from JSCalendar/JSContact. The Stalwart server uses it in production. The JSCalendar conversion helps with JMAP Calendars later. Sync parser, so no runtime is needed. Check how far its recurrence expansion goes. |
 | [icalendar](https://crates.io/crates/icalendar) (hoodie) | 0.17.17, 26 Oct 2026 | MIT/Apache-2.0 | Builder plus nom parser (feature flag); RFC 5545 and 7986; optional recurrence and timezone features; MSRV 1.88; active. More a builder than a full round-trip model. |
 | [rrule](https://crates.io/crates/rrule) | 0.14.0, Apr 2025 | MIT/Apache-2.0 | Widely used (1.8M downloads), but no release for 19 months. Good for RRULE/EXDATE expansion with chrono-tz. |
 | [ical](https://crates.io/crates/ical) | 0.11.0, Mar 2024 | crates.io says "non-standard"; check the LICENSE file | Old, parser only. **Avoid.** |

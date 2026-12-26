@@ -50,7 +50,7 @@ The owner chose the channels and rejected Flatpak (2026-11-21).
 - Apple silicon only; the oldest macOS is the build machine's Homebrew ICU floor (macOS 15 on the `macos-15` runner).
 
 ## Open points (the owner decides)
-- **Source for GPL-3.0:** people who get a binary must be able to get its source. The repo, or a source archive for each release, must be public when the first binary ships, or the owner picks another license.
+- **Source availability:** keep the repo, or a source archive for each release, public when a binary ships.
 - **Signing:** the Apple Developer Program (about $99 a year) and a Windows code-signing certificate (Azure Trusted Signing, about $10 a month). Without them, Windows SmartScreen warns and macOS asks the person to allow the app once (Open Anyway). The macOS job is ready for the certificate (docs/release.md).
 - **Where releases live:** the public repo `ya-hitho/mailbox` hosts the release files and the Velopack feed (2026-11-29, docs/release.md).
 - **An update screen:** see above; it needs an artboard.

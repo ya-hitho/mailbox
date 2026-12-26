@@ -1,10 +1,10 @@
 //! Runs a [`Query`] as SQL: each clause is a test on one Message `m`, and a Thread matches when
 //! one of its Messages passes every test.
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{AccountId, ThreadId, ThreadRow};
-use hyperbox_core::contract::query::{Clause, FolderRef, Query, State, Term};
-use hyperbox_core::contract::store::{Count, Page};
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{AccountId, ThreadId, ThreadRow};
+use mailbox_core::contract::query::{Clause, FolderRef, Query, State, Term};
+use mailbox_core::contract::store::{Count, Page};
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
@@ -385,7 +385,7 @@ impl Test {
 
 #[cfg(test)]
 mod tests {
-    use hyperbox_core::contract::query::parse;
+    use mailbox_core::contract::query::parse;
 
     use super::*;
 

@@ -1,5 +1,5 @@
 (() => {
-  if (window.Hyperbox) return;
+  if (window.Mailbox) return;
 
   const frames = new Map();
   let seq = 0;
@@ -38,7 +38,7 @@
 
   window.addEventListener("message", (e) => {
     const d = e.data;
-    if (!d || d.type !== "hyperbox:resize" || typeof d.height !== "number") return;
+    if (!d || d.type !== "mailbox:resize" || typeof d.height !== "number") return;
     for (const entry of frames.values()) {
       if (entry.iframe.contentWindow === e.source && e.origin === entry.origin) {
         entry.iframe.style.height = `${Math.max(320, Math.ceil(d.height))}px`;
@@ -60,7 +60,7 @@
     const iframe = document.createElement("iframe");
     iframe.className = "hb-frame";
     iframe.src = u.href;
-    iframe.title = opts.title || "Hyperbox Booking";
+    iframe.title = opts.title || "Mailbox Booking";
     iframe.loading = "lazy";
     iframe.style.height = `${opts.minHeight || 620}px`;
     container.innerHTML = "";
@@ -93,7 +93,7 @@
     overlay.className = "hb-overlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", opts.title || "Hyperbox Booking");
+    overlay.setAttribute("aria-label", opts.title || "Mailbox Booking");
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) close();
     });
@@ -111,7 +111,7 @@
     const iframe = document.createElement("iframe");
     iframe.className = "hb-frame";
     iframe.src = u.href;
-    iframe.title = opts.title || "Hyperbox Booking";
+    iframe.title = opts.title || "Mailbox Booking";
 
     box.append(closeBtn, iframe);
     overlay.appendChild(box);
@@ -134,37 +134,37 @@
   }
 
   function init() {
-    document.querySelectorAll("[data-hyperbox-inline]").forEach((el) => {
+    document.querySelectorAll("[data-mailbox-inline]").forEach((el) => {
       if (el.dataset.hbInit) return;
       el.dataset.hbInit = "1";
-      inline(el, el.getAttribute("data-hyperbox-inline"), {
-        hideDetails: el.getAttribute("data-hyperbox-hide-details") === "1",
+      inline(el, el.getAttribute("data-mailbox-inline"), {
+        hideDetails: el.getAttribute("data-mailbox-hide-details") === "1",
       });
     });
 
-    document.querySelectorAll("[data-hyperbox-popup]").forEach((el) => {
+    document.querySelectorAll("[data-mailbox-popup]").forEach((el) => {
       if (el.dataset.hbInit) return;
       el.dataset.hbInit = "1";
       el.addEventListener("click", (e) => {
         e.preventDefault();
-        open(el.getAttribute("data-hyperbox-popup") || el.getAttribute("href"), {
-          hideDetails: el.getAttribute("data-hyperbox-hide-details") === "1",
+        open(el.getAttribute("data-mailbox-popup") || el.getAttribute("href"), {
+          hideDetails: el.getAttribute("data-mailbox-hide-details") === "1",
         });
       });
     });
 
-    const script = document.currentScript || document.querySelector("script[data-hyperbox-badge]");
-    if (script && script.getAttribute("data-hyperbox-badge") && !script.dataset.hbInit) {
+    const script = document.currentScript || document.querySelector("script[data-mailbox-badge]");
+    if (script && script.getAttribute("data-mailbox-badge") && !script.dataset.hbInit) {
       script.dataset.hbInit = "1";
       badge({
-        url: script.getAttribute("data-hyperbox-badge"),
-        text: script.getAttribute("data-hyperbox-text") || "Book a time",
-        hideDetails: script.getAttribute("data-hyperbox-hide-details") === "1",
+        url: script.getAttribute("data-mailbox-badge"),
+        text: script.getAttribute("data-mailbox-text") || "Book a time",
+        hideDetails: script.getAttribute("data-mailbox-hide-details") === "1",
       });
     }
   }
 
-  window.Hyperbox = { inline, badge, open, close, init };
+  window.Mailbox = { inline, badge, open, close, init };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

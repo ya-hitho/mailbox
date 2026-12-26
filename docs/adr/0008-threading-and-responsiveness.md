@@ -30,18 +30,18 @@ Date: 2026-11-11. Status: accepted. Task: HB-098 (architect). Extends 0006 (loca
 - Message cards are keyed by message id: a reload (read, starred) changes their data, never their text layout. Open cards get their text top down, about 6,000 characters per frame, so a long thread does not hold the GUI thread.
 
 ### Scrolling (slice 2)
-- `WheelScroller` (Hyperbox.Ui) lies over the list and the reader (an Item with a WheelHandler, z above the content): it takes every wheel event over the view, also over HTML mail (Chromium keeps wheel events), and lets presses, clicks and hover through.
+- `WheelScroller` (Mailbox.Ui) lies over the list and the reader (an Item with a WheelHandler, z above the content): it takes every wheel event over the view, also over HTML mail (Chromium keeps wheel events), and lets presses, clicks and hover through.
   - Touchpad (pixel deltas, Wayland scroll phases): the content moves 2.5 px per pixel of finger travel (GTK 4's `MAGIC_SCROLL_FACTOR`; at 1:1 the owner found the app slow next to GTK and browser windows). On the lift (`ScrollEnd`) it glides on with the finger speed of the last 150 ms and exponential friction 4/s (as GTK); a new swipe that stops a glide adds the glide's speed to its own (GTK's velocity accumulation, up to 6 times); fingers that rest before the lift do not glide; a press or a bound stops a glide. Wayland compositors send no kinetic events, so the app makes the glide (as GTK does).
   - The WheelHandler sets `acceptedDevices: Mouse | TouchPad`. Qt's default is Mouse only: touchpad events (source `MouseEventSynthesizedBySystem`) then went past the scroller, into Chromium's view (which keeps them) or to the Flickable (which does not move with `acceptedButtons: Qt.NoButton`). Nothing scrolled on a touchpad (2026-11-12).
-  - `HYPERBOX_DEBUG_WHEEL=1` logs each wheel event as the platform sent it (phase, pixel and angle deltas, source, device) and each item Qt Quick offers it to; the last item offered is the one that kept it. `tst_WheelInput.qml` sends wheel and touchpad events through `QWindowSystemInterface` (the platform path, as the Wayland plugin does), not as QML synthetic events.
+  - `MAILBOX_DEBUG_WHEEL=1` logs each wheel event as the platform sent it (phase, pixel and angle deltas, source, device) and each item Qt Quick offers it to; the last item offered is the one that kept it. `tst_WheelInput.qml` sends wheel and touchpad events through `QWindowSystemInterface` (the platform path, as the Wayland plugin does), not as QML synthetic events.
   - Mouse wheel: one notch moves the view height to the power 2/3 (GTK's step; 93 px in a 900 px reader), times the desktop's wheel lines / 3, eased over duration-fast (90 ms, out-cubic); notches in a row add up to one move.
   - Reduced motion: no easing, no glide.
 - Before: Qt's Flickable turned one notch into a kinetic flick of 72 px with a 250 ms tail (measured: 57 px after 64 ms, 72 px after 260 ms), and HTML mail had its own wheel code (24 px lines). A mouse drag also moved the list and the reader: now only touch drags them (`acceptedButtons: Qt.NoButton`).
-- `ScrollBar` (Hyperbox.Ui): a thin overlay bar (6 px thumb in line-strong, fg-subtle on hover; the design's `scrollbar-width: thin`), shown while the view scrolls and 700 ms after, while hovered or dragged; it fades out over duration-slow.
+- `ScrollBar` (Mailbox.Ui): a thin overlay bar (6 px thumb in line-strong, fg-subtle on hover; the design's `scrollbar-width: thin`), shown while the view scrolls and 700 ms after, while hovered or dragged; it fades out over duration-slow.
 
 ### Dev switches (never in the UI, never default)
-- `HYPERBOX_DATA_DIR=<folder>`: the app uses that folder in place of the mail data in the profile's home folder (`~/.hyperbox`).
-- `HYPERBOX_OFFLINE=1`: no Account loop starts and the keyring is not used; actions stay in the folder's queue. `hyperbox-bench` with `HYPERBOX_DATA_DIR` is always offline. `design/review/bench.py --data <folder>` runs the bench on a fresh copy of the folder and deletes the copy after.
+- `MAILBOX_DATA_DIR=<folder>`: the app uses that folder in place of the mail data in the profile's home folder (`~/.mailbox`).
+- `MAILBOX_OFFLINE=1`: no Account loop starts and the keyring is not used; actions stay in the folder's queue. `mailbox-bench` with `MAILBOX_DATA_DIR` is always offline. `design/review/bench.py --data <folder>` runs the bench on a fresh copy of the folder and deletes the copy after.
 
 ## Why
 Measured on a copy of the owner's real mail (1 Gmail account, 940 messages, 258 threads, the longest thread 50 messages with 48 unread and 180,000 characters), release build, 240 Hz, offline. Machine load 14–37 (other builders), so single frames are noisy; the stalls are not.
@@ -59,5 +59,5 @@ Measured on a copy of the owner's real mail (1 Gmail account, 940 messages, 258 
 
 ## Limits and follow-ups
 - One message with a very long body still lays out in one frame (a few hundred ms for 60,000 characters). Paragraph-level staging or a text layout off the GUI thread is HB-099.
-- The engine reports "Threads changed" per Account, not which Threads; a reload reads all loaded rows (cheap off the GUI thread at 10,000 rows, see HB-084). Changed-thread ids need a `hyperbox-sync` Event change (HB-082 is in that crate now): HB-100.
+- The engine reports "Threads changed" per Account, not which Threads; a reload reads all loaded rows (cheap off the GUI thread at 10,000 rows, see HB-084). Changed-thread ids need a `mailbox-sync` Event change (HB-082 is in that crate now): HB-100.
 - `service()` still starts on the GUI thread at first use (store open and migrations): HB-101.

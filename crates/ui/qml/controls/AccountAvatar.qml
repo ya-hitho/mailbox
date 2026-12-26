@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An account's avatar with its color dot on the corner, in a 2 px ring of the surface under it.
 //     AccountAvatar { name: "Gmail"; tone: 1 }            // 32 px, in a settings row

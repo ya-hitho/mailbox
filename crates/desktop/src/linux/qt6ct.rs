@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hyperbox_tokens::import::{Ini, qt, qt_roles};
+use mailbox_tokens::import::{Ini, qt, qt_roles};
 
 /// The colors of the active color scheme.
 #[derive(Debug, Clone, PartialEq)]

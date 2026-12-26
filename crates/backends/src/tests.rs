@@ -2,9 +2,9 @@
 //! `Error::Auth`. Nothing here connects: the parts are checked as planned, and the secrets are
 //! read before any request.
 
-use hyperbox_auth::{Endpoints, GoogleClient, MICROSOFT, MemorySecrets, OAuth, OAuthClient};
-use hyperbox_core::contract::model::{Endpoint, MailSemantics, Security, ServiceConfig, Smtp};
-use hyperbox_imap::Server;
+use mailbox_auth::{Endpoints, GoogleClient, MICROSOFT, MemorySecrets, OAuth, OAuthClient};
+use mailbox_core::contract::model::{Endpoint, MailSemantics, Security, ServiceConfig, Smtp};
+use mailbox_imap::Server;
 use url::Url;
 
 use super::*;
@@ -93,12 +93,12 @@ fn servers(imap_host: &str, smtp_host: &str, sent_copy: bool) -> ImapSettings {
         imap: Server {
             host: imap_host.into(),
             port: 993,
-            security: hyperbox_imap::Security::Tls,
+            security: mailbox_imap::Security::Tls,
         },
         smtp: Server {
             host: smtp_host.into(),
             port: 587,
-            security: hyperbox_imap::Security::StartTls,
+            security: mailbox_imap::Security::StartTls,
         },
         user: ADDRESS.into(),
         sent_copy,
@@ -178,7 +178,7 @@ fn gmail_on_the_rest_api_reads_and_sends_with_it() {
 
 #[test]
 fn google_over_imap_uses_only_googles_servers_and_the_records_sent_copy_rule() {
-    let mut want = hyperbox_imap::setup::gmail_settings(ADDRESS);
+    let mut want = mailbox_imap::setup::gmail_settings(ADDRESS);
     want.sent_copy = false;
     let plan = Plan {
         mail: Mail::ImapSmtp {
@@ -270,7 +270,7 @@ fn a_connected_google_calendar_is_a_part_and_no_calendar_is_none() {
     assert!(matches!(demo.build(&with_calendar), Err(Error::Invalid(_))));
 }
 
-/// Records Hyperbox cannot use stop before any connect, with an error that is never retried.
+/// Records Mailbox cannot use stop before any connect, with an error that is never retried.
 #[test]
 fn a_record_without_servers_or_a_known_sign_in_builds_nothing() {
     let mut no_port = imap(
@@ -325,7 +325,7 @@ fn microsoft_over_imap_uses_only_microsofts_servers_and_the_records_sent_copy_ru
         port,
         security,
     };
-    let imap = server("outlook.office365.com", 993, hyperbox_imap::Security::Tls);
+    let imap = server("outlook.office365.com", 993, mailbox_imap::Security::Tls);
     // Microsoft 365 on its own domain, and Outlook.com by its domain. The records name other
     // servers (Google's, and a stranger's): the bearer token still goes only to Microsoft.
     for (address, smtp_host, record_imap, record_smtp) in [
@@ -349,7 +349,7 @@ fn microsoft_over_imap_uses_only_microsofts_servers_and_the_records_sent_copy_ru
                 mail: Mail::ImapSmtp {
                     settings: ImapSettings {
                         imap: imap.clone(),
-                        smtp: server(smtp_host, 587, hyperbox_imap::Security::StartTls),
+                        smtp: server(smtp_host, 587, mailbox_imap::Security::StartTls),
                         user: address.into(),
                         sent_copy: false,
                     },
@@ -499,7 +499,7 @@ fn each_calendar_record_builds_its_source() {
     }
 }
 
-/// A calendar record Hyperbox cannot use builds no calendar part, and the mail still builds.
+/// A calendar record Mailbox cannot use builds no calendar part, and the mail still builds.
 #[test]
 fn an_unusable_caldav_record_builds_mail_without_a_calendar() {
     let with = |home_set: &str, credential| Account {
@@ -559,7 +559,7 @@ async fn a_missing_calendar_password_is_auth_and_leaves_the_mail_password_alone(
         )
     };
     // Hosts the fake does not know refuse the connection: no request leaves the machine.
-    let fake = Arc::new(hyperbox_conformance::caldav::FakeCalDav::new());
+    let fake = Arc::new(mailbox_conformance::caldav::FakeCalDav::new());
     let session = backends(secrets)
         .with_caldav_net(fake)
         .build(&account)
@@ -814,7 +814,7 @@ async fn admin_consent_on_the_calendar_pauses_the_calendar_alone() {
     let error = session.calendar.unwrap().calendars().await.unwrap_err();
     match &error {
         Error::Blocked {
-            reason: hyperbox_core::contract::Blocked::AdminConsent,
+            reason: mailbox_core::contract::Blocked::AdminConsent,
             help: Some(help),
         } => assert!(help.contains("adminconsent"), "{help}"),
         other => panic!("{other:?}"),
@@ -871,13 +871,13 @@ async fn microsoft_sends_through_graph_with_a_graph_token_and_one_switch_per_pro
         .collect();
     let scopes: Vec<&str> = form["scope"].split(' ').collect();
     assert!(
-        scopes.contains(&hyperbox_auth::MICROSOFT_SEND_SCOPE),
+        scopes.contains(&mailbox_auth::MICROSOFT_SEND_SCOPE),
         "{scopes:?}"
     );
     assert!(!form["scope"].contains("outlook.office.com"), "{scopes:?}");
     // A grant from before the move to Graph has no consent for it (`graph_resource`).
     assert!(
-        !scopes.contains(&hyperbox_auth::MICROSOFT_MAIL_SCOPE),
+        !scopes.contains(&mailbox_auth::MICROSOFT_MAIL_SCOPE),
         "{scopes:?}"
     );
 
@@ -901,8 +901,8 @@ async fn microsoft_sends_through_graph_with_a_graph_token_and_one_switch_per_pro
 /// A removed Account forgets its limit.
 #[tokio::test]
 async fn the_engine_calendar_and_a_week_read_share_four_requests_in_flight() {
-    use hyperbox_conformance::graph::{FakeGraph, MAX_IN_FLIGHT, TOKEN};
-    use hyperbox_core::contract::calendar::CalendarRange;
+    use mailbox_conformance::graph::{FakeGraph, MAX_IN_FLIGHT, TOKEN};
+    use mailbox_core::contract::calendar::CalendarRange;
 
     let fake = FakeGraph::start().await;
     fake.state().delay = std::time::Duration::from_millis(200);
@@ -1051,9 +1051,9 @@ async fn a_graph_mail_account_asks_for_mail_read_write() {
         .collect();
     let scopes: Vec<&str> = form["scope"].split(' ').collect();
     for scope in [
-        hyperbox_auth::MICROSOFT_MAIL_SCOPE,
-        hyperbox_auth::MICROSOFT_SEND_SCOPE,
-        hyperbox_auth::MICROSOFT_CALENDAR_SCOPE,
+        mailbox_auth::MICROSOFT_MAIL_SCOPE,
+        mailbox_auth::MICROSOFT_SEND_SCOPE,
+        mailbox_auth::MICROSOFT_CALENDAR_SCOPE,
     ] {
         assert!(scopes.contains(&scope), "{scope} not in {scopes:?}");
     }
@@ -1064,8 +1064,8 @@ async fn a_graph_mail_account_asks_for_mail_read_write() {
 /// time stay at Microsoft's 4 requests in flight per mailbox: one `MailboxLimit` for all.
 #[tokio::test]
 async fn graph_mail_and_calendar_share_four_requests_in_flight() {
-    use hyperbox_conformance::graph::{FakeGraph, MAX_IN_FLIGHT, TOKEN};
-    use hyperbox_core::contract::calendar::CalendarRange;
+    use mailbox_conformance::graph::{FakeGraph, MAX_IN_FLIGHT, TOKEN};
+    use mailbox_core::contract::calendar::CalendarRange;
 
     let fake = FakeGraph::start().await;
     fake.state().delay = std::time::Duration::from_millis(200);
@@ -1124,14 +1124,14 @@ async fn graph_mail_and_calendar_share_four_requests_in_flight() {
 }
 
 /// Graph refuses a send because the token has no `Mail.Send` (403
-/// `ErrorAccessDenied`). A work account's admin may have to approve Hyperbox: `Blocked` with the
+/// `ErrorAccessDenied`). A work account's admin may have to approve Mailbox: `Blocked` with the
 /// admin-consent page. A personal account has no admin: `Auth`, a new sign-in fixes it.
 /// The `tid` of the token's `id_token` says "personal", whatever the address (a
 /// Microsoft account on its own domain or on gmail.com); without a `tid`, the address does.
 #[tokio::test]
 async fn a_send_without_consent_asks_the_admin_at_work_and_a_sign_in_at_home() {
     use base64::Engine;
-    use hyperbox_conformance::graph_mail::{FakeGraphMail, NO_SEND_TOKEN};
+    use mailbox_conformance::graph_mail::{FakeGraphMail, NO_SEND_TOKEN};
 
     const CONSUMER: &str = "9188040d-6c67-4c5b-b112-36a304b66dad";
     const WORK_TENANT: &str = "00000000-0000-0000-0000-0000000000aa";
@@ -1182,7 +1182,7 @@ Message-ID: <hb-258@example.com>\r\n\r\nhi\r\n";
             (
                 true,
                 Error::Blocked {
-                    reason: hyperbox_core::contract::Blocked::AdminConsent,
+                    reason: mailbox_core::contract::Blocked::AdminConsent,
                     help: Some(help),
                 },
             ) => assert!(help.contains("adminconsent"), "{help}"),
@@ -1198,7 +1198,7 @@ Message-ID: <hb-258@example.com>\r\n\r\nhi\r\n";
 /// A personal account has no admin: no page.
 #[tokio::test]
 async fn a_refused_sync_and_calendar_give_the_admin_page_at_work_only() {
-    use hyperbox_conformance::graph_mail::{FakeGraphMail, TOKEN};
+    use mailbox_conformance::graph_mail::{FakeGraphMail, TOKEN};
 
     let fake = FakeGraphMail::start().await;
     let token = wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({
@@ -1236,14 +1236,14 @@ async fn a_refused_sync_and_calendar_give_the_admin_page_at_work_only() {
                 (
                     true,
                     Error::Blocked {
-                        reason: hyperbox_core::contract::Blocked::AdminConsent,
+                        reason: mailbox_core::contract::Blocked::AdminConsent,
                         help: Some(help),
                     },
                 ) => assert!(help.contains("adminconsent"), "{help}"),
                 (
                     false,
                     Error::Blocked {
-                        reason: hyperbox_core::contract::Blocked::AdminConsent,
+                        reason: mailbox_core::contract::Blocked::AdminConsent,
                         help: None,
                     },
                 ) => {}
@@ -1257,7 +1257,7 @@ async fn a_refused_sync_and_calendar_give_the_admin_page_at_work_only() {
 /// Graph token, which asks for `Mail.ReadWrite`; any other Account has no move client.
 #[tokio::test]
 async fn the_move_of_an_imap_microsoft_account_reads_graph_mail() {
-    use hyperbox_conformance::graph_mail::{FakeGraphMail, INBOX, TOKEN};
+    use mailbox_conformance::graph_mail::{FakeGraphMail, INBOX, TOKEN};
 
     let fake = FakeGraphMail::start().await;
     fake.deliver(INBOX, "g1", "Gate", "2026-11-09T09:00:00Z");
@@ -1296,7 +1296,7 @@ async fn the_move_of_an_imap_microsoft_account_reads_graph_mail() {
         .into_owned()
         .collect();
     assert!(
-        form["scope"].contains(hyperbox_auth::MICROSOFT_MAIL_SCOPE),
+        form["scope"].contains(mailbox_auth::MICROSOFT_MAIL_SCOPE),
         "{}",
         form["scope"]
     );
@@ -1355,12 +1355,12 @@ fn fastmail_oauth_opens_only_fastmails_servers_with_one_token() {
                 imap: Server {
                     host: "imap.fastmail.com".into(),
                     port: 993,
-                    security: hyperbox_imap::Security::Tls,
+                    security: mailbox_imap::Security::Tls,
                 },
                 smtp: Server {
                     host: "smtp.fastmail.com".into(),
                     port: 465,
-                    security: hyperbox_imap::Security::Tls,
+                    security: mailbox_imap::Security::Tls,
                 },
                 user: ADDRESS.into(),
                 sent_copy: false,
@@ -1445,7 +1445,7 @@ async fn fastmail_caldav_reads_with_the_mail_token_and_refreshes_a_refused_one()
         .respond_with(answer("fm-new"))
         .mount(&server)
         .await;
-    let fake = Arc::new(hyperbox_conformance::caldav::FakeCalDav::fastmail(ADDRESS).await);
+    let fake = Arc::new(mailbox_conformance::caldav::FakeCalDav::fastmail(ADDRESS).await);
     fake.state("caldav.fastmail.com").bearer = Some("fm-new".into());
     let secrets = MemorySecrets::new();
     secrets

@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 /// Minutes from midnight, end exclusive.
 pub type Range = (u32, u32);
 
-/// The host: the Hyperbox user whom people book.
+/// The host: the Mailbox user whom people book.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Host {

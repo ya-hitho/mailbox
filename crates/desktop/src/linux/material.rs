@@ -1,14 +1,14 @@
 //! A Material You palette file: a JSON object of Material roles to `#rrggbb`, as matugen writes it
-//! from `matugen/hyperbox-material.json`. Hyperbox uses `primary` (the accent) and `surface` (the
+//! from `matugen/mailbox-material.json`. Mailbox uses `primary` (the accent) and `surface` (the
 //! neutral hue and chroma); other roles are kept in the file for later use.
 //!
-//! Path: `$HYPERBOX_MATERIAL_PALETTE`, else `material.json` in the profile's home folder
-//! ([`hyperbox_core::profile::home`]).
+//! Path: `$MAILBOX_MATERIAL_PALETTE`, else `material.json` in the profile's home folder
+//! ([`mailbox_core::profile::home`]).
 
 use std::path::{Path, PathBuf};
 
-use hyperbox_tokens::color::Oklch;
-use hyperbox_tokens::system::Scheme;
+use mailbox_tokens::color::Oklch;
+use mailbox_tokens::system::Scheme;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
@@ -28,10 +28,10 @@ impl Palette {
 }
 
 pub fn path() -> Option<PathBuf> {
-    if let Some(file) = std::env::var_os("HYPERBOX_MATERIAL_PALETTE").filter(|p| !p.is_empty()) {
+    if let Some(file) = std::env::var_os("MAILBOX_MATERIAL_PALETTE").filter(|p| !p.is_empty()) {
         return Some(file.into());
     }
-    Some(hyperbox_core::profile::home().join("material.json"))
+    Some(mailbox_core::profile::home().join("material.json"))
 }
 
 /// `None` when the file does not exist or has no valid `primary` and `surface`.

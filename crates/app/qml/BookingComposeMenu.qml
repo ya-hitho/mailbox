@@ -1,7 +1,7 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A draft's More menu (booking.md H-3, H-4; artboards BookAppComposeMenu, BookAppComposeMenuOff):
 // "Insert booking link ›" (each event type, or a single-use link) and "Share times…", then

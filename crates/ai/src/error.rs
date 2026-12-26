@@ -9,7 +9,7 @@ use std::time::Duration;
 /// Why a run gave no answer. Each kind is one thing the UI says and one next step.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AiError {
-    /// The backend is not on this computer (or Hyperbox cannot find it). Next step: install it.
+    /// The backend is not on this computer (or Mailbox cannot find it). Next step: install it.
     NotInstalled,
     /// The backend is not signed in, or its sign-in expired. Next step: sign in with the backend.
     NotSignedIn,
@@ -34,14 +34,14 @@ pub enum AiError {
 pub enum FailKind {
     /// The process did not start (not executable, no permission).
     CouldNotStart,
-    /// The backend does not know a flag that Hyperbox needs: it is too old. Hyperbox never runs it
+    /// The backend does not know a flag that Mailbox needs: it is too old. Mailbox never runs it
     /// with fewer isolation flags.
     Outdated,
-    /// The backend has user hooks or plugins enabled that Hyperbox cannot disable.
+    /// The backend has user hooks or plugins enabled that Mailbox cannot disable.
     PluginsEnabled,
     /// The backend ended with an error of its own, or a non-zero exit, and no better kind applied.
     ToolError,
-    /// The backend's output was not the JSON lines that Hyperbox expects.
+    /// The backend's output was not the JSON lines that Mailbox expects.
     BadOutput,
     /// The backend wrote more than the run's limits allow.
     OutputTooLarge,

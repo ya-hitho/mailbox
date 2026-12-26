@@ -1,7 +1,7 @@
 // motion: a fast swipe and its momentum are input that moves
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Wheel and touchpad input through Qt's platform path

@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Reply to list on the demo engine, with real clicks and keys.

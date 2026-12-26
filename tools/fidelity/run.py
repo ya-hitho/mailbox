@@ -4,7 +4,7 @@
 It renders public mail templates (corpus.txt) as the reader shows them and scores each render
 against a reference: the same page rendered by another build (a checkout of the Qt WebEngine
 reader before 2026-12-06, or an earlier build of this one), so a change to the renderer shows
-its effect per page. Everything lives in a work folder (default `~/.cache/hyperbox-fidelity`),
+its effect per page. Everything lives in a work folder (default `~/.cache/mailbox-fidelity`),
 never in the repo.
 
     tools/fidelity/run.py fetch                 # the corpus into <work>/corpus
@@ -13,7 +13,7 @@ never in the repo.
     tools/fidelity/run.py compare <ref> <name>  # <work>/pair/*.png and a report, worst first
 
 `render` needs `python3 tools/hb.py build capture` and the `mail_document` example
-(`cargo build -p hyperbox --example mail_document`) first. A render logs each page's height,
+(`cargo build -p mailbox --example mail_document`) first. A render logs each page's height,
 scale and widest draw; `render <name> <page>` renders that page only, as `<page>-dump.png`, and adds
 the render tree and every draw to its log (for a page that differs).
 """
@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WORK = Path(os.environ.get("HYPERBOX_FIDELITY", Path.home() / ".cache" / "hyperbox-fidelity"))
+WORK = Path(os.environ.get("MAILBOX_FIDELITY", Path.home() / ".cache" / "mailbox-fidelity"))
 LOOK = (
     "--hb-scheme:light;--hb-surface:#ffffff;--hb-fg:#16161a;--hb-muted:#3c3c43;--hb-subtle:#6b6b76;"
     "--hb-link:#3d2fd6;--hb-quote:#9a9aa3;--hb-hover:#f0f0f3;--hb-pressed:#e4e4e9;"
@@ -66,7 +66,7 @@ def pages():
 def render(name, only=None):
     out = WORK / name
     out.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, QML_XHR_ALLOW_FILE_READ="1", QT_LOGGING_RULES="hyperbox.page.debug=true")
+    env = dict(os.environ, QML_XHR_ALLOW_FILE_READ="1", QT_LOGGING_RULES="mailbox.page.debug=true")
     pages = [WORK / "html" / f"{only}.html"] if only else sorted((WORK / "html").glob("*.html"))
     for page in pages:
         stem = f"{page.stem}-dump" if only else page.stem

@@ -15,7 +15,7 @@ use reqwest::Url;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 
 use crate::error;
 

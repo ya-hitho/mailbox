@@ -4,7 +4,7 @@
 //! macOS shows notifications only for an app bundle with a bundle identifier: a bare binary
 //! (`cargo run`) has no notification center, and [`connect`] says so. A request with the
 //! identifier of a shown notification replaces it in place, so a [`NoticeId`]'s number is the
-//! identifier `hyperbox-<number>`. The delegate reports a click (the default action), a button
+//! identifier `mailbox-<number>`. The delegate reports a click (the default action), a button
 //! (its action identifier) or a dismiss (every category asks for the custom dismiss action), and
 //! the center shows a banner also while the app is in front: the delivery rules above the trait
 //! decide what is shown.
@@ -34,9 +34,9 @@ use super::{
 
 const SERVICE: &str = "macos";
 /// The identifier prefix of every request this process adds.
-const PREFIX: &str = "hyperbox-";
+const PREFIX: &str = "mailbox-";
 /// The category of a notification with no buttons.
-const PLAIN_CATEGORY: &str = "hyperbox";
+const PLAIN_CATEGORY: &str = "mailbox";
 
 /// The one delegate of the process, kept for the center, which holds it weakly.
 struct DelegateCell(Retained<Delegate>);
@@ -55,7 +55,7 @@ struct Ivars;
 define_class!(
     // SAFETY: NSObject has no subclassing requirements, and `Delegate` has no `Drop`.
     #[unsafe(super(NSObject))]
-    #[name = "HyperboxNotificationDelegate"]
+    #[name = "MailboxNotificationDelegate"]
     #[ivars = Ivars]
     struct Delegate;
 
@@ -163,7 +163,7 @@ impl Mac {
     pub fn connect() -> Result<Self> {
         if NSBundle::mainBundle().bundleIdentifier().is_none() {
             return Err(Error(
-                "Hyperbox runs outside an app bundle: macOS shows notifications only for an app bundle"
+                "Mailbox runs outside an app bundle: macOS shows notifications only for an app bundle"
                     .into(),
             ));
         }
@@ -346,7 +346,7 @@ pub async fn request_background(autostart: bool) -> Result<BackgroundPermission>
     })
 }
 
-/// The state now, with no change: Hyperbox follows what the person set in Login Items, and never
+/// The state now, with no change: Mailbox follows what the person set in Login Items, and never
 /// registers again an item the person removed there. `stored` (the app's own choice) plays no
 /// part: the login items list is the truth.
 pub async fn read_background(_stored: bool) -> Result<BackgroundPermission> {
@@ -381,13 +381,13 @@ fn login_item(wanted: bool) -> bool {
         if wanted && !on {
             if let Err(e) = service.registerAndReturnError() {
                 log::warn!(
-                    "Hyperbox could not become a login item: {}",
+                    "Mailbox could not become a login item: {}",
                     e.localizedDescription()
                 );
             }
         } else if !wanted && on {
             if let Err(e) = service.unregisterAndReturnError() {
-                log::warn!("Hyperbox stays a login item: {}", e.localizedDescription());
+                log::warn!("Mailbox stays a login item: {}", e.localizedDescription());
             }
         }
         matches!(

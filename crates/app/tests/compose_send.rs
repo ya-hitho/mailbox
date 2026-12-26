@@ -8,26 +8,26 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox::compose::{Kind, Request, Start};
-use hyperbox::composer::drafts::editor_draft;
-use hyperbox::composer::original::{Named, Taken, downloaded, for_send, original, to_send};
-use hyperbox::composer::{OutboxJson, hold};
-use hyperbox::service::staged::{ServerCopy, Stage, Staged};
-use hyperbox::view::{self, MessageView};
-use hyperbox_conformance::engine::{Setup, gmail_account, run_for, setup};
-use hyperbox_conformance::mail::{Fake, gmail_folders, new};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{
+use mailbox::compose::{Kind, Request, Start};
+use mailbox::composer::drafts::editor_draft;
+use mailbox::composer::original::{Named, Taken, downloaded, for_send, original, to_send};
+use mailbox::composer::{OutboxJson, hold};
+use mailbox::service::staged::{ServerCopy, Stage, Staged};
+use mailbox::view::{self, MessageView};
+use mailbox_conformance::engine::{Setup, gmail_account, run_for, setup};
+use mailbox_conformance::mail::{Fake, gmail_folders, new};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{
     AccountId, Address, DraftAttachment, Flags, MessageBody, MessageId, MessageMeta, ThreadId,
     ThreadRow,
 };
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{Change, RemoteMessage};
-use hyperbox_core::contract::store::{Page, Store};
-use hyperbox_demo::{DemoSource, demo_accounts};
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{DEFAULT_POLL, Engine, OutboxEnd, OutboxId, Watch};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{Change, RemoteMessage};
+use mailbox_core::contract::store::{Page, Store};
+use mailbox_demo::{DemoSource, demo_accounts};
+use mailbox_store::SqliteStore;
+use mailbox_sync::{DEFAULT_POLL, Engine, OutboxEnd, OutboxId, Watch};
 use serde_json::Value;
 use tokio::sync::Notify;
 
@@ -124,11 +124,11 @@ async fn a_reply_all_reaches_the_server_with_its_headers_and_an_undone_one_does_
         thread, meta.provider_thread,
         "the reply stays in its provider thread"
     );
-    let (sent, sent_body) = hyperbox_mime::parse(&raw, account, "sent", None).unwrap();
+    let (sent, sent_body) = mailbox_mime::parse(&raw, account, "sent", None).unwrap();
     assert_eq!(sent.subject, "Re: Flight change for Friday");
     assert_eq!(sent.in_reply_to, meta.message_id);
     assert_eq!(sent.references.last(), meta.message_id.as_ref());
-    let emails = |list: &[hyperbox_core::contract::model::Address]| -> Vec<String> {
+    let emails = |list: &[mailbox_core::contract::model::Address]| -> Vec<String> {
         list.iter().map(|a| a.email.clone()).collect()
     };
     assert_eq!(emails(&sent.to), emails(std::slice::from_ref(&meta.from)));
@@ -224,7 +224,7 @@ async fn sending_now_preserves_the_original_reply_after_a_server_delete() {
     .await;
     let (raw, thread) = source.recorded().sent.remove(0);
     assert_eq!(thread, meta.provider_thread);
-    let (sent, sent_body) = hyperbox_mime::parse(&raw, account, "sent", None).unwrap();
+    let (sent, sent_body) = mailbox_mime::parse(&raw, account, "sent", None).unwrap();
     assert_eq!(sent.in_reply_to, meta.message_id);
     assert_eq!(sent.references.last(), meta.message_id.as_ref());
     assert!(sent_body.text.unwrap().starts_with("Sounds good."));
@@ -236,9 +236,9 @@ async fn sending_now_preserves_the_original_reply_after_a_server_delete() {
 /// and the send is the MIME the server draft had.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_html_forward_draft_survives_a_restart_and_sends_its_server_draft_mime() {
-    use hyperbox::compose::Recipient;
-    use hyperbox_core::contract::model::{Address, DraftAttachment};
-    use hyperbox_sync::EditorDraft;
+    use mailbox::compose::Recipient;
+    use mailbox_core::contract::model::{Address, DraftAttachment};
+    use mailbox_sync::EditorDraft;
     const KEY: &str = "01234567-89ab-4cde-8fab-0123456789ab";
     const INLINE: i64 = 1_000_000;
     let dir = tempfile::tempdir().unwrap();
@@ -339,8 +339,8 @@ async fn an_html_forward_draft_survives_a_restart_and_sends_its_server_draft_mim
     })
     .await;
     let (raw, _) = source.recorded().sent.remove(0);
-    let sent = hyperbox_mime::parse_draft(&raw).unwrap();
-    let server = hyperbox_mime::parse_draft(&mirrored).unwrap();
+    let sent = mailbox_mime::parse_draft(&raw).unwrap();
+    let server = mailbox_mime::parse_draft(&mirrored).unwrap();
     let html = sent.html.clone().unwrap();
     assert!(
         html.contains("<table width=\"600\">")
@@ -369,11 +369,11 @@ async fn an_html_forward_draft_survives_a_restart_and_sends_its_server_draft_mim
 /// preview (its line breaks gone) until the body came from the server.
 #[tokio::test(start_paused = true)]
 async fn a_sent_message_reads_as_the_bytes_that_left_before_any_download() {
-    use hyperbox::compose::Recipient;
-    use hyperbox_conformance::engine::{gmail_account, run_for, setup};
-    use hyperbox_conformance::mail::{Fake, gmail_folders, inbox};
-    use hyperbox_core::contract::model::Flags;
-    use hyperbox_core::contract::source::{Change, RemoteSummary};
+    use mailbox::compose::Recipient;
+    use mailbox_conformance::engine::{gmail_account, run_for, setup};
+    use mailbox_conformance::mail::{Fake, gmail_folders, inbox};
+    use mailbox_core::contract::model::Flags;
+    use mailbox_core::contract::source::{Change, RemoteSummary};
 
     let fake = Fake::new(gmail_folders());
     fake.script().send_keeps_copy = true;
@@ -439,7 +439,7 @@ async fn a_sent_message_reads_as_the_bytes_that_left_before_any_download() {
             run_for(1).await;
         }
         let (raw, _) = t.fake.script().sent[n].clone();
-        let (sent, want) = hyperbox_mime::parse(&raw, t.account, "sent", None).unwrap();
+        let (sent, want) = mailbox_mime::parse(&raw, t.account, "sent", None).unwrap();
 
         // Gmail's copy in Sent: its headers and a one-line preview, the body still on the server.
         let text = String::from_utf8(raw.clone()).unwrap();
@@ -480,8 +480,8 @@ async fn a_sent_message_reads_as_the_bytes_that_left_before_any_download() {
         );
         assert_eq!(stored.attachments, sent.attachments, "{case}");
         assert_eq!(
-            hyperbox::html::message_document(&got, false, "", false),
-            hyperbox::html::message_document(&want, false, "", false),
+            mailbox::html::message_document(&got, false, "", false),
+            mailbox::html::message_document(&want, false, "", false),
             "{case}: the reader's page"
         );
     }
@@ -527,7 +527,7 @@ fn reply(original: &MessageMeta, message: i64, text: &str) -> Request {
         kind: Kind::Reply,
         account: original.account.0,
         recipients: Start::of(Kind::Reply, original, &[OWN], OWN.into()).reply,
-        subject: hyperbox::compose::reply_subject(&original.subject),
+        subject: mailbox::compose::reply_subject(&original.subject),
         text: text.into(),
         message,
         at: None,
@@ -737,7 +737,7 @@ async fn the_sent_copy_changes_nothing_that_shows() {
             kind: Kind::Reply,
             account: account.0,
             recipients: Start::of(Kind::Reply, &invoice, &[own.as_str()], own.clone()).reply,
-            subject: hyperbox::compose::reply_subject(&invoice.subject),
+            subject: mailbox::compose::reply_subject(&invoice.subject),
             text: "Paid, thanks.".into(),
             message: invoice.id.0,
             at: None,
@@ -927,7 +927,7 @@ async fn a_reply_to_a_pending_message_threads_under_it() {
     let (answer, thread) = sent
         .iter()
         .map(|(raw, thread)| {
-            let meta = hyperbox_mime::parse(raw, t.account, "sent", None)
+            let meta = mailbox_mime::parse(raw, t.account, "sent", None)
                 .unwrap()
                 .0;
             (meta, thread.clone())
@@ -1068,7 +1068,7 @@ async fn a_saved_reply_to_a_pending_message_threads_under_it() {
         "message": -1 - outbox.0,
         "fallbackMessage": lina.id.0,
         "recipients": Start::of(Kind::Reply, &mine.meta, &[OWN], OWN.into()).reply,
-        "subject": hyperbox::compose::reply_subject(&lina.subject),
+        "subject": mailbox::compose::reply_subject(&lina.subject),
         "text": "Or 11, if that is easier.",
     });
 
@@ -1137,7 +1137,7 @@ async fn a_reply_to_a_pending_message_survives_the_answered_message() {
         .expect("the reply is not refused");
     until_sent(&t).await;
     let threaded = t.fake.script().sent.iter().any(|(raw, _)| {
-        let meta = hyperbox_mime::parse(raw, t.account, "sent", None)
+        let meta = mailbox_mime::parse(raw, t.account, "sent", None)
             .unwrap()
             .0;
         meta.in_reply_to.as_deref() == Some(left_id.as_str())

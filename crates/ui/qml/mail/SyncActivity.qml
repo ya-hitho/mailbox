@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The list footer offers details only while this view has sync work.
 T.AbstractButton {

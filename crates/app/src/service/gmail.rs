@@ -7,17 +7,17 @@
 //!   back.
 //! - The Google client comes from the configuration at each sign-in and at launch.
 //!
-//! [`OAuth::sign_in`]: hyperbox_auth::OAuth::sign_in
+//! [`OAuth::sign_in`]: mailbox_auth::OAuth::sign_in
 //! [`SIGN_IN_TIMEOUT`]: super::SIGN_IN_TIMEOUT
 
 use std::future::Future;
 
-use hyperbox_auth::{Grant, OAuth};
-use hyperbox_backends::{SYNC_DAYS, SyncWindow};
-use hyperbox_core::contract::model::{
+use mailbox_auth::{Grant, OAuth};
+use mailbox_backends::{SYNC_DAYS, SyncWindow};
+use mailbox_core::contract::model::{
     Account, AccountId, CredentialRef, GrantId, MailSemantics, ProfileId,
 };
-use hyperbox_imap::setup::gmail_settings;
+use mailbox_imap::setup::gmail_settings;
 
 use super::Service;
 #[cfg(test)]
@@ -53,19 +53,19 @@ pub(crate) fn google_account(address: String, name: String, tone: u8) -> Account
     }
 }
 
-/// An Account on the Gmail API, as older Hyperbox versions added them.
+/// An Account on the Gmail API, as older Mailbox versions added them.
 #[cfg(test)]
 pub(crate) fn gmail_api_account(address: &str, name: &str, tone: u8) -> Account {
     let oauth = CredentialRef::OAuth {
         grant: GrantId::Mail,
     };
     Account {
-        mail: hyperbox_core::contract::model::ServiceConfig::new(
-            hyperbox_core::contract::model::MailBackend::GmailRest,
+        mail: mailbox_core::contract::model::ServiceConfig::new(
+            mailbox_core::contract::model::MailBackend::GmailRest,
             oauth.clone(),
         ),
-        submit: hyperbox_core::contract::model::ServiceConfig::new(
-            hyperbox_core::contract::model::SubmitBackend::GmailRest,
+        submit: mailbox_core::contract::model::ServiceConfig::new(
+            mailbox_core::contract::model::SubmitBackend::GmailRest,
             oauth,
         ),
         settings: serde_json::json!({}),
@@ -160,21 +160,21 @@ pub(super) mod tests {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-    use hyperbox_auth::{
+    use mailbox_auth::{
         ClientError, Endpoints, GMAIL_SCOPE, GoogleClient, MICROSOFT, MemorySecrets, OAuthClient,
         SecretKind, Secrets,
     };
     use std::collections::HashMap;
 
-    use hyperbox_backends::{Google, Microsoft, signs_in_with_google};
-    use hyperbox_core::contract::Error;
-    use hyperbox_core::contract::model::{
+    use mailbox_backends::{Google, Microsoft, signs_in_with_google};
+    use mailbox_core::contract::Error;
+    use mailbox_core::contract::model::{
         Endpoint, MailBackend, Security, ServiceConfig, Smtp, SubmitBackend,
     };
-    use hyperbox_core::contract::store::Store;
-    use hyperbox_core::contract::{BoxFuture, Result};
-    use hyperbox_store::SqliteStore;
-    use hyperbox_sync::{AccountState, DEFAULT_POLL};
+    use mailbox_core::contract::store::Store;
+    use mailbox_core::contract::{BoxFuture, Result};
+    use mailbox_store::SqliteStore;
+    use mailbox_sync::{AccountState, DEFAULT_POLL};
     use reqwest::Url;
     use serde_json::json;
     use tokio::runtime::Runtime;
@@ -328,7 +328,7 @@ pub(super) mod tests {
         }
     }
 
-    /// The fake client id of the Hyperbox Entra app.
+    /// The fake client id of the Mailbox Entra app.
     pub(in crate::service) const MICROSOFT_CLIENT: &str = "00000000-0000-0000-0000-00000000c11e";
 
     /// Microsoft on the same fake server, its token endpoint at `/microsoft/token`.
@@ -416,7 +416,7 @@ pub(super) mod tests {
                 .build()
                 .unwrap();
             let dir = std::env::temp_dir()
-                .join(format!("hyperbox-gmail-test-{name}-{}", std::process::id()));
+                .join(format!("mailbox-gmail-test-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             let server = runtime.block_on(async {
@@ -812,7 +812,7 @@ pub(super) mod tests {
         assert_eq!(status, 400);
         assert!(
             page.contains(
-                "You signed in as other@example.com. Go back to Hyperbox and choose \
+                "You signed in as other@example.com. Go back to Mailbox and choose \
                  someone@example.com on the Google page."
             ),
             "{page}"
@@ -858,7 +858,7 @@ pub(super) mod tests {
         let err = added.unwrap_err();
         assert!(matches!(err, SignInError::AlreadyAdded(_)), "{err:?}");
         assert_eq!(err.state(), "duplicate");
-        assert_eq!(err.text(), "This account is already in Hyperbox.");
+        assert_eq!(err.text(), "This account is already in Mailbox.");
         assert_eq!(s.accounts().len(), 1);
         assert_eq!(test.refresh_token(id).as_deref(), Some("saved"));
     }
@@ -1034,7 +1034,7 @@ pub(super) mod tests {
         assert!(matches!(err, SignInError::BadClient(_)), "{err:?}");
         assert_eq!(err.state(), "badClient");
         assert!(
-            err.text().contains("HYPERBOX_GOOGLE_CLIENT_SECRET"),
+            err.text().contains("MAILBOX_GOOGLE_CLIENT_SECRET"),
             "{err}"
         );
         let log = refused_log("Google", &err).unwrap();
@@ -1078,7 +1078,7 @@ pub(super) mod tests {
         assert!(s.accounts().is_empty());
     }
 
-    /// The browser came back and Google gave the grant; the person cancels while Hyperbox reads
+    /// The browser came back and Google gave the grant; the person cancels while Mailbox reads
     /// the address. Nothing is saved, so the UI's `cancelled` is true.
     #[test]
     fn a_cancel_after_the_grant_saves_nothing() {
@@ -1228,12 +1228,12 @@ pub(super) mod tests {
 
     #[test]
     fn every_error_has_a_state_and_a_next_step() {
-        let file = PathBuf::from("/home/me/.config/hyperbox/google.env");
+        let file = PathBuf::from("/home/me/.config/mailbox/google.env");
         let cases = [
             (
                 SignInError::NotSetUp(ClientError::NotSetUp { file: file.clone() }),
                 "noClient",
-                "Put the Hyperbox Google client in /home/me/.config/hyperbox/google.env",
+                "Put the Mailbox Google client in /home/me/.config/mailbox/google.env",
             ),
             (
                 SignInError::NotSetUp(ClientError::Exposed {
@@ -1269,7 +1269,7 @@ pub(super) mod tests {
             (
                 SignInError::BadClient("invalid_client".into()),
                 "badClient",
-                "Check HYPERBOX_GOOGLE_CLIENT_ID and HYPERBOX_GOOGLE_CLIENT_SECRET",
+                "Check MAILBOX_GOOGLE_CLIENT_ID and MAILBOX_GOOGLE_CLIENT_SECRET",
             ),
             (
                 SignInError::Failed(Error::Auth("401 from the profile".into())),
@@ -1301,7 +1301,7 @@ pub(super) mod tests {
         let failed = SignInError::Failed(Error::Auth("401 from the profile".into()));
         assert_eq!(
             failed.text(),
-            "Hyperbox could not finish the sign-in. Try again."
+            "Mailbox could not finish the sign-in. Try again."
         );
         assert!(failed.details().contains("401 from the profile"));
         let keyring = SignInError::Keyring(Error::Storage("the keyring failed: locked".into()));
@@ -1441,7 +1441,7 @@ pub(super) mod tests {
         endpoints.revoke = Some(Url::parse("http://127.0.0.1:9/revoke").unwrap());
         let runtime = Runtime::new().unwrap();
         let err = runtime
-            .block_on(hyperbox_auth::revoke_token(
+            .block_on(mailbox_auth::revoke_token(
                 &endpoints,
                 "Google",
                 "secret-grant",

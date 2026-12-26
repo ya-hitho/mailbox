@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An icon-only button. `text` is required: it is the accessible name and the tooltip.
 // IconButton { icon.name: "archive"; text: qsTr("Archive"); kbd: "E" }

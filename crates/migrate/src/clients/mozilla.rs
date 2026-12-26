@@ -7,7 +7,7 @@ use crate::client::{Files, Profile};
 use crate::config::ini::Ini;
 use crate::config::prefs::Prefs;
 use crate::found::{AccountKind, FoundAccount, Server};
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 use std::path::{Path, PathBuf};
 
 /// Thunderbird's `authMethod` values (`nsMsgAuthMethod`).

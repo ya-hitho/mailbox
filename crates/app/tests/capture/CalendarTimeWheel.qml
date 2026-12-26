@@ -1,14 +1,14 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The event time wheel on the app's week page and the demo store (artboards EventTimeStart,
 // EventTimeEnd): quick create from a dragged slot, or (an out file name with "edit") the editor of
 // the saved event; then the start ("start" in the name) or the end time opens its wheel, Down
 // turns it two rows, and the capture shows the wheel with the form and the week following it.
 // Prints "WALK: …" lines; a failed check is an error.
-//   hyperbox-capture file://…/CalendarTimeWheel.qml create-start-dark.png 1280 800 dark
+//   mailbox-capture file://…/CalendarTimeWheel.qml create-start-dark.png 1280 800 dark
 Item {
     id: test
     readonly property string name: String(Qt.application.arguments[2]).replace(/^.*\//, "")

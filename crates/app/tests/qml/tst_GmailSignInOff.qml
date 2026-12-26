@@ -1,10 +1,10 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. Gmail while Hyperbox's own Google sign-in is off (until Google's
+// Run by crates/app/tests/qml.rs. Gmail while Mailbox's own Google sign-in is off (until Google's
 // security review ends): the chooser's Gmail button, a typed gmail.com address and the own app's
 // Back all lead to the app password page, with its notice and the own app as the only link, and
 // no page offers the Google sign-in. The save ends on "Gmail is connected" with no calendar
@@ -74,7 +74,7 @@ Item {
             { what: "Gmail opens the app password page, not the Google sign-in", until: () => flow.settled && flow.step === "gmailPassword" && flow.addressField.input.activeFocus,
               then: () => {
                   check(flow.sceneTitle.text === "Sign in with an app password", "the title, got " + flow.sceneTitle.text)
-                  check(flow.signInOffBanner.visible && flow.signInOffBanner.text.includes("review of Hyperbox"), "the notice")
+                  check(flow.signInOffBanner.visible && flow.signInOffBanner.text.includes("review of Mailbox"), "the notice")
                   check(flow.quietLinks.visible && test.linkKeys() === "ownapp", "only the own app link, got " + test.linkKeys())
                   check(flow.backButton.text === "Back", "Back")
                   click(flow.quietLinks.link("ownapp"))

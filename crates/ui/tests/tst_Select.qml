@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. Select: every row of its README's interaction table

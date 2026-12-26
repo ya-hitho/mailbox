@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fast Hyperbox dev loop: compile only what the change needs, and skip cargo for QML.
+"""Fast Mailbox dev loop: compile only what the change needs, and skip cargo for QML.
 
     hb check [crate ...]          cargo check --tests for the crates you changed (default: from git)
     hb build [app|capture|bench]  build only these binaries (default: app)
     hb test <crate> [filter]      cargo test -p <crate> [filter]
     hb qmltest <tst_Name> ...     run QML tests from the source tree, several at once: no cargo build
     hb qmltest --changed          the tests that use what the branch changed (the dev loop)
-    hb qmltest --all              every QML test but the `// nightly` ones (HYPERBOX_QML_JOBS or -j N: how many at once)
+    hb qmltest --all              every QML test but the `// nightly` ones (MAILBOX_QML_JOBS or -j N: how many at once)
     hb qmltest --nightly          every QML test, the speed tests marked `// nightly` too
     hb qmltest --retry ...        a failed test runs up to twice more, alone: a pass then is flaky, not failed
     hb gate [--full]              the checks CI runs, on what the branch changed (tools/ci.py)
@@ -15,14 +15,14 @@
     hb run --fresh                the real app with no account (first-run setup), in a new temp
                                   folder with its own keyring: your data and keyring stay untouched
 
-QML tests and captures run on a private D-Bus session: a Hyperbox that already runs on the desktop
+QML tests and captures run on a private D-Bus session: a Mailbox that already runs on the desktop
 owns the app's bus name, and a second copy waited for it until its time limit (33 min lost once).
 `hb run` sees only xdg-desktop-portal on the desktop's bus (file dialogs, links), owns no name.
-They read QML from crates/*/qml (HYPERBOX_QML_SOURCE=1, debug builds), so a QML edit needs
+They read QML from crates/*/qml (MAILBOX_QML_SOURCE=1, debug builds), so a QML edit needs
 no build: run the command again. They build the binary once if it is missing. Rust edits need
 `hb build`. Every cargo run is niced and uses 4 jobs, and prints its time.
 On macOS there is no bus, and `hb run` starts the binary inside its dev app bundle
-(target/debug/Hyperbox Devel.app), so notifications, the Keychain and the Dock work as installed.
+(target/debug/Mailbox Devel.app), so notifications, the Keychain and the Dock work as installed.
 
 Every command first compares Qt's version with target/qt-version: after a Qt upgrade it cleans
 the packages that compile Qt's headers, so no build links C++ of two Qt versions.
@@ -42,7 +42,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BINS = {"app": "hyperbox", "capture": "hyperbox-capture", "bench": "hyperbox-bench"}
+BINS = {"app": "mailbox", "capture": "mailbox-capture", "bench": "mailbox-bench"}
 CARGO_ENV = {**os.environ, "CARGO_BUILD_JOBS": os.environ.get("CARGO_BUILD_JOBS", "4")}
 MACOS = sys.platform == "darwin"
 
@@ -136,20 +136,20 @@ def changed_crates(meta):
 def binary(name, meta):
     path = Path(meta["target_directory"]) / "debug" / BINS[name]
     if not path.exists():
-        cargo("build", "-p", "hyperbox", "--bin", BINS[name])
+        cargo("build", "-p", "mailbox", "--bin", BINS[name])
     if MACOS and name == "app":
         return mac_bundle(path)
     return path
 
 
 def profile_name():
-    """The build's dev profile (crates/core/build.rs): HYPERBOX_PROFILE, else the project's .env, else Devel."""
-    chosen = os.environ.get("HYPERBOX_PROFILE")
+    """The build's dev profile (crates/core/build.rs): MAILBOX_PROFILE, else the project's .env, else Devel."""
+    chosen = os.environ.get("MAILBOX_PROFILE")
     env_file = ROOT / ".env"
     if chosen is None and env_file.exists():
         for line in env_file.read_text().splitlines():
             key, sep, value = line.partition("=")
-            if sep and key.strip() == "HYPERBOX_PROFILE":
+            if sep and key.strip() == "MAILBOX_PROFILE":
                 chosen = value.strip().strip("'\"")
     chosen = (chosen or "").strip()
     return "" if chosen == "release" else chosen or "Devel"
@@ -159,8 +159,8 @@ def mac_bundle(path):
     """The debug binary in its own app bundle (packaging/macos/bundle.py): macOS gives notifications, the
     Keychain's app name and the Dock icon only to a bundle. Made again when the binary changed."""
     profile = profile_name()
-    app = path.parent / (f"Hyperbox {profile}.app" if profile else "Hyperbox.app")
-    exe = app / "Contents" / "MacOS" / "hyperbox"
+    app = path.parent / (f"Mailbox {profile}.app" if profile else "Mailbox.app")
+    exe = app / "Contents" / "MacOS" / "mailbox"
     if not exe.exists() or exe.stat().st_mtime < path.stat().st_mtime:
         cmd = [sys.executable, ROOT / "packaging/macos/bundle.py", path, app, "--version", "0.0.0-dev"]
         subprocess.run([*cmd, *(["--dev", profile] if profile else [])], check=True, stdout=subprocess.DEVNULL)
@@ -200,14 +200,14 @@ def run_app(cmd, env):
     if MACOS or not desktop_bus or not proxy_bin:
         return run_private(cmd, env)
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
-    for old in runtime.glob("hyperbox-bus-*"):
+    for old in runtime.glob("mailbox-bus-*"):
         # A killed hb.py leaves its folder; its proxy is gone, so nothing answers on the socket.
         if time.time() - old.stat().st_mtime < 10:
             continue
         with sock.socket(sock.AF_UNIX) as probe:
             if probe.connect_ex(str(old / "bus")) != 0:
                 shutil.rmtree(old, ignore_errors=True)
-    folder = Path(tempfile.mkdtemp(prefix="hyperbox-bus-", dir=runtime))
+    folder = Path(tempfile.mkdtemp(prefix="mailbox-bus-", dir=runtime))
     socket = folder / "bus"
     # The proxy stops when this process ends and its end of the socket pair closes, a killed hb.py too.
     keep, alive = sock.socketpair()
@@ -240,23 +240,23 @@ def run_app(cmd, env):
 
 
 # A dev run never sends usage analytics (docs/adr/0026): the app shows its switch off and disabled.
-NO_ANALYTICS = {"HYPERBOX_NO_ANALYTICS": "1"}
+NO_ANALYTICS = {"MAILBOX_NO_ANALYTICS": "1"}
 
 
 def qml_env(extra=()):
-    # The caller's logging rules stay (`QT_LOGGING_RULES=hyperbox.page.debug=true` times each mail's layout).
+    # The caller's logging rules stay (`QT_LOGGING_RULES=mailbox.page.debug=true` times each mail's layout).
     rules = ";".join(filter(None, [os.environ.get("QT_LOGGING_RULES"), "qml.info=false"]))
-    return {**os.environ, "HYPERBOX_QML_SOURCE": "1", "QT_LOGGING_RULES": rules, **dict(extra)}
+    return {**os.environ, "MAILBOX_QML_SOURCE": "1", "QT_LOGGING_RULES": rules, **dict(extra)}
 
 
 def run_fresh(meta):
     """The real app as on a new computer: its home folder, the desktop's folders and a GNOME
     keyring in a temp folder. The private bus has no keyring, and the desktop's keyring holds the
     real accounts' passwords. On macOS the Keychain is the system's: only the home folder is new."""
-    home = Path(tempfile.mkdtemp(prefix="hyperbox-fresh-"))
+    home = Path(tempfile.mkdtemp(prefix="mailbox-fresh-"))
     if MACOS:
         print(f"hb: fresh profile in {home} (delete it when done)", file=sys.stderr)
-        sys.exit(run_private([binary("app", meta)], qml_env({**NO_ANALYTICS, "HYPERBOX_HOME": str(home)})))
+        sys.exit(run_private([binary("app", meta)], qml_env({**NO_ANALYTICS, "MAILBOX_HOME": str(home)})))
     for d in ("data", "config", "cache", "keyring"):
         (home / d).mkdir()
     print(f"hb: fresh profile in {home} (delete it when done)", file=sys.stderr)
@@ -265,7 +265,7 @@ def run_fresh(meta):
               f'--control-directory="{home}/keyring" >/dev/null 2>&1 & "$0"; s=$?; '
               f'pkill -f "^gnome-keyring-daemon .*--control-directory={home}/keyring"; exit $s')
     env = qml_env({**NO_ANALYTICS, **{f"XDG_{d.upper()}_HOME": str(home / d) for d in ("data", "config", "cache")},
-                   "HYPERBOX_HOME": str(home / "hyperbox")})
+                   "MAILBOX_HOME": str(home / "mailbox")})
     sys.exit(run_private(["sh", "-c", script, binary("app", meta)], env))
 
 
@@ -346,8 +346,8 @@ def changed_types(files):
 def changed_tests():
     """The tests that use a type the branch changed, or a QML type that uses one (one step out).
     A changed test always runs; a change to the demo data runs every test. The base is the
-    branch's merge base with origin/main, or HYPERBOX_CI_BASE (CI's main)."""
-    base = os.environ.get("HYPERBOX_CI_BASE") or subprocess.run(
+    branch's merge base with origin/main, or MAILBOX_CI_BASE (CI's main)."""
+    base = os.environ.get("MAILBOX_CI_BASE") or subprocess.run(
         ["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     files = subprocess.run(["git", "diff", "--name-only", base], cwd=ROOT, capture_output=True, text=True).stdout.split()
     files += subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True).stdout.split()
@@ -390,8 +390,8 @@ def run_test(capture, test):
 
 def qml_jobs():
     """Tests at once: they mostly wait on timers and animations, not the CPU. Half the cores, at
-    most 8, leaves room for a build; HYPERBOX_QML_JOBS sets it (1: one at a time)."""
-    return int(os.environ.get("HYPERBOX_QML_JOBS") or max(1, min(8, (os.cpu_count() or 2) // 2)))
+    most 8, leaves room for a build; MAILBOX_QML_JOBS sets it (1: one at a time)."""
+    return int(os.environ.get("MAILBOX_QML_JOBS") or max(1, min(8, (os.cpu_count() or 2) // 2)))
 
 
 def qmltest(names, meta):
@@ -476,7 +476,7 @@ def main():
         names = rest or ["app"]
         if unknown := [n for n in names if n not in BINS]:
             sys.exit(f"hb: unknown binary {unknown}; use {list(BINS)}")
-        cargo("build", "-p", "hyperbox", *(a for n in names for a in ("--bin", BINS[n])))
+        cargo("build", "-p", "mailbox", *(a for n in names for a in ("--bin", BINS[n])))
     elif cmd == "test" and rest:
         cargo("test", "-p", *rest[:1], *(["--", *rest[1:]] if rest[1:] else []))
     elif cmd == "qmltest" and rest:

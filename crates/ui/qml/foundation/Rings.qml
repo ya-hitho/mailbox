@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Sharp outline rings around the parent, as CSS `0 0 0 <width> <color>` shadow layers.
 // The first ring in the list paints on top, as in CSS.

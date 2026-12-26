@@ -1,15 +1,15 @@
 //! Server copies of local drafts (`mirror_draft`) on the fake Graph mail service: a copy in
 //! Drafts from the signed MIME, a new revision that replaces it, a lost answer that makes no
-//! second copy, a delete, drafts that Hyperbox did not write (or that Outlook changed), a save
+//! second copy, a delete, drafts that Mailbox did not write (or that Outlook changed), a save
 //! cut before the old copy went, a large draft built whole before it shows in Drafts, and the
 //! error kinds.
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph_mail::{DRAFTS, FakeGraphMail, TOKEN, TRASH};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::source::{Change, DraftMirror, MailSource};
-use hyperbox_graph::{GraphMail, MailboxLimit};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph_mail::{DRAFTS, FakeGraphMail, TOKEN, TRASH};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::source::{Change, DraftMirror, MailSource};
+use mailbox_graph::{GraphMail, MailboxLimit};
 
 const KEY: &str = "01234567-89ab-4cde-8fab-0123456789ab";
 const SECRET: [u8; 32] = [7; 32];
@@ -216,10 +216,10 @@ async fn a_newer_copy_is_never_replaced_by_a_late_save() {
     assert_eq!(items(&fake, DRAFTS), [pair(&kept, "Plans v3")]);
 }
 
-/// Drafts with the Message-ID that Hyperbox did not write, or that Outlook changed after
-/// Hyperbox wrote them, stay through a new revision and a delete.
+/// Drafts with the Message-ID that Mailbox did not write, or that Outlook changed after
+/// Mailbox wrote them, stay through a new revision and a delete.
 #[tokio::test]
-async fn a_draft_hyperbox_did_not_write_or_that_outlook_changed_is_never_touched() {
+async fn a_draft_mailbox_did_not_write_or_that_outlook_changed_is_never_touched() {
     let fake = FakeGraphMail::start().await;
     let mail = source(&fake);
     // Another client saved a draft with the same Message-ID and no revision header.

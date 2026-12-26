@@ -5,7 +5,7 @@
 //! file.
 use super::original::{self, Named, Original};
 use super::*;
-use hyperbox_core::contract::model::{DraftAttachment, MessageMeta};
+use mailbox_core::contract::model::{DraftAttachment, MessageMeta};
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -48,27 +48,27 @@ impl Missing {
                 return "";
             }
             Self::NotInSent { .. } => {
-                return "Hyperbox can add its files once the message is in Sent.";
+                return "Mailbox can add its files once the message is in Sent.";
             }
             Self::Files { .. } if kind.is_reply() => {
-                return "Hyperbox could not download the images of the original message. The reply is sent without them.";
+                return "Mailbox could not download the images of the original message. The reply is sent without them.";
             }
             Self::Body(error) | Self::Files { error, .. } => error,
         };
         match (error, kind.is_reply()) {
             (_, true) => {
-                "Hyperbox could not download the original message. The reply is sent without it."
+                "Mailbox could not download the original message. The reply is sent without it."
             }
             (Error::Offline(_), false) => {
-                "Hyperbox could not download the original message. Connect to the internet to forward it."
+                "Mailbox could not download the original message. Connect to the internet to forward it."
             }
             (Error::Auth(_), false) => {
-                "Hyperbox could not download the original message. Sign in to its account to forward it."
+                "Mailbox could not download the original message. Sign in to its account to forward it."
             }
             (Error::Server { .. }, false) => {
-                "Hyperbox could not download the original message. It tries again."
+                "Mailbox could not download the original message. It tries again."
             }
-            (_, false) => "Hyperbox could not find the original message.",
+            (_, false) => "Mailbox could not find the original message.",
         }
     }
 }
@@ -149,7 +149,7 @@ pub(crate) fn eml_name(subject: &str) -> String {
     let subject = subject.replace(['/', '\\'], "-");
     let name = match subject.trim() {
         "" => "message".to_string(),
-        text => hyperbox_sync::safe_name(text),
+        text => mailbox_sync::safe_name(text),
     };
     format!("{name}.eml")
 }
@@ -157,8 +157,8 @@ pub(crate) fn eml_name(subject: &str) -> String {
 /// Writes `data` to a new file only this user can read, in a new private folder.
 pub(crate) fn private_file(name: &str, data: &[u8]) -> std::io::Result<PathBuf> {
     let dir = crate::attachment_files::open_dir(&Uuid::new_v4().to_string())?;
-    let path = dir.join(hyperbox_sync::safe_name(name));
-    hyperbox_core::private_fs::file_options()
+    let path = dir.join(mailbox_sync::safe_name(name));
+    mailbox_core::private_fs::file_options()
         .write(true)
         .create_new(true)
         .open(&path)?
@@ -234,7 +234,7 @@ mod tests {
         ];
         for (missing, passes) in cases {
             let text = missing.text(Kind::Forward);
-            assert!(text.starts_with("Hyperbox "), "{missing:?}: {text}");
+            assert!(text.starts_with("Mailbox "), "{missing:?}: {text}");
             assert!(!text.contains("secret") && text.ends_with('.'), "{text}");
             assert_eq!(missing.passes(), passes, "{missing:?}");
         }

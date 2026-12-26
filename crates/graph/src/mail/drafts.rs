@@ -5,26 +5,26 @@
 //! copy that the lost request made and makes no second one.
 //!
 //! - A copy is found by its Message-ID (`$filter=internetMessageId eq '…'`, a property
-//!   filter: a copy made a moment ago is found at once). Hyperbox calls a copy its own only
+//!   filter: a copy made a moment ago is found at once). Mailbox calls a copy its own only
 //!   when Graph says it is a draft, its Message-ID is the draft's and it has one revision
 //!   header ([`DraftMirror::owned_revision`]).
 //! - Exchange stores a MIME draft as parts and makes new MIME from them, so the signature
 //!   ([`DraftMirror::matches_bytes`]) cannot be checked again on Graph. A copy that another
 //!   client edited keeps its id and its headers (Outlook saves a draft in place), so a copy is
-//!   also Hyperbox's own only while Graph's `lastModifiedDateTime` is at most [`EDIT_GRACE`]
-//!   after its `createdDateTime`: Hyperbox never changes a copy after it made it. A copy that a
+//!   also Mailbox's own only while Graph's `lastModifiedDateTime` is at most [`EDIT_GRACE`]
+//!   after its `createdDateTime`: Mailbox never changes a copy after it made it. A copy that a
 //!   person changed is theirs and stays.
 //! - ASSUMPTION (for the real-account probe): Graph gives the custom `X-` headers of a MIME
 //!   draft in `internetMessageHeaders`, or else as named properties of the internet headers
 //!   (`PS_INTERNET_HEADERS`, MS-OXCMAIL), which this asks for too; and the two times of a copy
 //!   that nobody changed are at most [`EDIT_GRACE`] apart. When a part of this is wrong,
-//!   Hyperbox does not find its copies: old revisions stay in Drafts, and no draft is lost.
+//!   Mailbox does not find its copies: old revisions stay in Drafts, and no draft is lost.
 //! - A draft over Graph's request limit is made in the hidden folder of large sends
 //!   (`outgoing.rs`), with its attachments added one by one, and then copied to Drafts whole
 //!   (`copy`): Drafts never holds a copy without all its attachments. The hidden draft is then
 //!   removed; one that a cut try left goes at the next large save of the draft, or when the
 //!   draft is sent or deleted.
-//! - Hyperbox's old copies go with `permanentDelete`, as the hidden drafts of large sends do:
+//! - Mailbox's old copies go with `permanentDelete`, as the hidden drafts of large sends do:
 //!   they are not the person's mail, and Deleted Items would fill with every revision.
 
 use std::collections::HashSet;
@@ -40,7 +40,7 @@ use crate::api::{self, Request};
 use crate::error::{self, Asked, Result};
 use crate::send::fits;
 use crate::split;
-use hyperbox_core::contract::source::DraftMirror;
+use mailbox_core::contract::source::DraftMirror;
 
 /// Graph's well-known name of the Drafts folder.
 const DRAFTS: &str = "drafts";
@@ -121,7 +121,7 @@ impl Copy {
         }
     }
 
-    /// The revision of `draft` this copy holds, when it is Hyperbox's own copy of it.
+    /// The revision of `draft` this copy holds, when it is Mailbox's own copy of it.
     fn owned(&self, draft: &DraftMirror) -> Option<i64> {
         if self.is_draft != Some(true) || !self.untouched() {
             return None;
@@ -191,7 +191,7 @@ impl GraphMail {
         Ok(accepted)
     }
 
-    /// Every copy in Drafts that is Hyperbox's own copy of `draft`: its revision and id.
+    /// Every copy in Drafts that is Mailbox's own copy of `draft`: its revision and id.
     async fn owned_copies(&self, draft: &DraftMirror) -> Result<Vec<(i64, String)>> {
         let mut url = self.api.url(&["me", "mailFolders", DRAFTS, "messages"]);
         let property = |name: &str| {
@@ -307,7 +307,7 @@ mod tests {
             "createdDateTime": created,
             "lastModifiedDateTime": changed,
             "internetMessageHeaders": [
-                { "name": "X-Hyperbox-Draft-Revision", "value": revision },
+                { "name": "X-Mailbox-Draft-Revision", "value": revision },
             ],
         })
     }
@@ -337,13 +337,13 @@ mod tests {
         sent["isDraft"] = false.into();
         assert_eq!(copy(sent).owned(&draft), None);
         let mut other = ours("2", "2026-12-02T09:00:00Z", "2026-12-02T09:00:00Z");
-        other["internetMessageId"] = "<hyperbox-draft-x@hyperbox.invalid>".into();
+        other["internetMessageId"] = "<mailbox-draft-x@mailbox.invalid>".into();
         assert_eq!(copy(other).owned(&draft), None);
         let mut two = ours("2", "2026-12-02T09:00:00Z", "2026-12-02T09:00:00Z");
         two["internetMessageHeaders"]
             .as_array_mut()
             .unwrap()
-            .push(json!({ "name": "x-hyperbox-draft-revision", "value": "4" }));
+            .push(json!({ "name": "x-mailbox-draft-revision", "value": "4" }));
         assert_eq!(copy(two).owned(&draft), None);
     }
 
@@ -353,12 +353,12 @@ mod tests {
         let mut made = ours("2", "2026-12-02T09:00:00Z", "2026-12-02T09:00:00Z");
         made["internetMessageHeaders"] = Value::Null;
         made["singleValueExtendedProperties"] = json!([{
-            "id": "String {00020386-0000-0000-c000-000000000046} Name x-hyperbox-draft-revision",
+            "id": "String {00020386-0000-0000-c000-000000000046} Name x-mailbox-draft-revision",
             "value": "2",
         }]);
         assert_eq!(copy(made).owned(&draft), Some(2));
         assert!(!is_property(
-            "String {00062008-0000-0000-C000-000000000046} Name X-Hyperbox-Draft-Revision",
+            "String {00062008-0000-0000-C000-000000000046} Name X-Mailbox-Draft-Revision",
             DraftMirror::REVISION_HEADER
         ));
     }

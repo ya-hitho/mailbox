@@ -145,15 +145,15 @@ fn relief() -> std::sync::MutexGuard<'static, Relief> {
 }
 
 unsafe extern "C" {
-    fn hyperbox_app_watch_idle();
-    fn hyperbox_app_release_qt_caches();
+    fn mailbox_app_watch_idle();
+    fn mailbox_app_release_qt_caches();
 }
 
 /// Starts giving memory back at idle moments and on the system's memory pressure. Call after the
 /// QGuiApplication exists, from the GUI thread.
 pub fn start() {
     // SAFETY: the app object exists and this is the GUI thread.
-    unsafe { hyperbox_app_watch_idle() };
+    unsafe { mailbox_app_watch_idle() };
     crate::platform::current().watch_memory_pressure(relieve);
 }
 
@@ -164,20 +164,20 @@ pub fn after_burst() {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn hyperbox_memory_burst() {
+extern "C" fn mailbox_memory_burst() {
     after_burst();
 }
 
 /// Whether the GUI thread waits for an idle moment (`cpp/memory.cpp`, each time it goes to
 /// sleep: an uncontended lock and a clock read).
 #[unsafe(no_mangle)]
-extern "C" fn hyperbox_memory_due() -> bool {
+extern "C" fn mailbox_memory_due() -> bool {
     relief().due(Instant::now())
 }
 
 /// A real idle moment on the GUI thread (`cpp/memory.cpp`); `hidden`: no window shows.
 #[unsafe(no_mangle)]
-extern "C" fn hyperbox_memory_idle(hidden: bool) {
+extern "C" fn mailbox_memory_idle(hidden: bool) {
     let step = relief().idle(Instant::now(), hidden);
     if step.release {
         log::info!("every window is hidden: the caches of pages that do not show go");
@@ -197,12 +197,12 @@ extern "C" fn relieve() {
 }
 
 /// Drops what does not show: the pages on the shelf, the decoded images of every page whose
-/// textures exist (`hyperbox_render`), Qt's pixmap cache and the windows' cached graphics
+/// textures exist (`mailbox_render`), Qt's pixmap cache and the windows' cached graphics
 /// resources. GUI thread.
 fn release_caches() {
-    hyperbox_render::release_memory();
+    mailbox_render::release_memory();
     // SAFETY: called on the GUI thread, with the app object alive.
-    unsafe { hyperbox_app_release_qt_caches() };
+    unsafe { mailbox_app_release_qt_caches() };
 }
 
 fn trim() {

@@ -6,10 +6,10 @@
 //!   the Account back.
 //! - Sign in again ([`Service::reconnect`]): the new grant must be for the same address; the new
 //!   refresh token goes to the keyring and the loop resumes.
-//! - Tokens: `hyperbox-backends` gives each OAuth Account's loop its token source. A new sign-in
+//! - Tokens: `mailbox-backends` gives each OAuth Account's loop its token source. A new sign-in
 //!   puts new tokens in place ([`Backends::signed_in`]) and wakes the loop.
 //!
-//! [`Backends::signed_in`]: hyperbox_backends::Backends::signed_in
+//! [`Backends::signed_in`]: mailbox_backends::Backends::signed_in
 
 use std::collections::HashMap;
 use std::fmt;
@@ -17,15 +17,15 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use hyperbox_auth::{
+use mailbox_auth::{
     ADMIN_POLICY_ENFORCED, CLIENT_ID_VAR, CLIENT_SECRET_VAR, ClientError, Grant, IssuerId,
     MICROSOFT_CLIENT_ID_VAR, OAuth, SecretKind, Secrets, SignInFailure, Tokens, grants,
     refusal_code,
 };
-use hyperbox_backends::{ClientUnavailable, signs_in_with_google, signs_in_with_microsoft};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{Account, AccountId, Issuer, MailBackend};
-use hyperbox_sync::DEFAULT_POLL;
+use mailbox_backends::{ClientUnavailable, signs_in_with_google, signs_in_with_microsoft};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{Account, AccountId, Issuer, MailBackend};
+use mailbox_sync::DEFAULT_POLL;
 use tokio::sync::oneshot;
 
 use super::Service;
@@ -197,7 +197,7 @@ pub enum SignInError {
     Failed(Error),
 }
 
-/// Only [`SignIn::finish`](hyperbox_auth::SignIn::finish) can say that the person refused, so any
+/// Only [`SignIn::finish`](mailbox_auth::SignIn::finish) can say that the person refused, so any
 /// other error, `Auth` too, is `Failed`.
 impl From<Error> for SignInError {
     fn from(e: Error) -> Self {
@@ -270,7 +270,7 @@ impl SignInError {
         };
         match self {
             SignInError::NotSetUp(ClientError::NotSetUp { file }) => format!(
-                "{name} sign-in is not set up. Put the Hyperbox {name} client in {}, then try \
+                "{name} sign-in is not set up. Put the Mailbox {name} client in {}, then try \
                  again.",
                 file.display()
             ),
@@ -279,14 +279,14 @@ impl SignInError {
                 file.display()
             ),
             SignInError::NotSetUp(ClientError::Unreadable { file, reason }) => format!(
-                "Hyperbox cannot read {} ({reason}). Fix the file, then try again.",
+                "Mailbox cannot read {} ({reason}). Fix the file, then try again.",
                 file.display()
             ),
             SignInError::BadClient(_) if issuer == Issuer::Fastmail => {
-                "Fastmail does not accept this device's Hyperbox client. Try again.".into()
+                "Fastmail does not accept this device's Mailbox client. Try again.".into()
             }
             SignInError::BadClient(_) => format!(
-                "{name} does not accept the Hyperbox {name} client. Check {client} in the client \
+                "{name} does not accept the Mailbox {name} client. Check {client} in the client \
                  file, then try again."
             ),
             SignInError::AdminPolicy(_) => format!(
@@ -299,23 +299,23 @@ impl SignInError {
             ),
             // The Gmail box of Google's consent was not checked.
             SignInError::NotGranted(_) if issuer == Issuer::Google => {
-                "Google did not give Hyperbox access to mail. Sign in again, and check \
+                "Google did not give Mailbox access to mail. Sign in again, and check \
                  “Select all”."
                     .into()
             }
             SignInError::Denied(_) | SignInError::NotGranted(_) => match issuer {
-                Issuer::Google => "Google did not give Hyperbox access to Gmail. Sign in again, \
+                Issuer::Google => "Google did not give Mailbox access to Gmail. Sign in again, \
                                    and allow access to Gmail and your email address."
                     .into(),
                 Issuer::Microsoft | Issuer::Fastmail => format!(
-                    "{name} did not give Hyperbox access to your mail. Try again, and allow \
+                    "{name} did not give Mailbox access to your mail. Try again, and allow \
                      access to your mail and your email address."
                 ),
             },
             SignInError::WrongAccount { expected, got } => {
                 format!("You signed in as {got}. Sign in with {expected} to fix this account.")
             }
-            SignInError::AlreadyAdded(_) => "This account is already in Hyperbox.".into(),
+            SignInError::AlreadyAdded(_) => "This account is already in Mailbox.".into(),
             SignInError::TimedOut => match issuer {
                 Issuer::Google => "The sign-in took too long. Try again. If Google said \
                                    “Access blocked”, add Gmail with an app password."
@@ -325,7 +325,7 @@ impl SignInError {
                 }
             },
             SignInError::Cancelled | SignInError::Replaced => "Sign-in cancelled.".into(),
-            SignInError::Keyring(_) => "Hyperbox keeps your password in the system keyring, but \
+            SignInError::Keyring(_) => "Mailbox keeps your password in the system keyring, but \
                                         no keyring is running. Start one, for example GNOME \
                                         Keyring or KeePassXC."
                 .into(),
@@ -334,7 +334,7 @@ impl SignInError {
             }
             // Microsoft's "Need admin approval": the contract's text for it.
             SignInError::Failed(Error::Blocked { reason, .. }) => reason.to_string(),
-            SignInError::Failed(_) => "Hyperbox could not finish the sign-in. Try again.".into(),
+            SignInError::Failed(_) => "Mailbox could not finish the sign-in. Try again.".into(),
         }
     }
 
@@ -420,7 +420,7 @@ impl Service {
                 // `browser_issuer` gives no Fastmail yet: its sign-in waits for its artboard.
                 Issuer::Fastmail => {
                     return Err(SignInError::Failed(Error::Invalid(
-                        "Hyperbox cannot sign in to Fastmail in the browser yet.".into(),
+                        "Mailbox cannot sign in to Fastmail in the browser yet.".into(),
                     )));
                 }
             };

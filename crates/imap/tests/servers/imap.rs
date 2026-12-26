@@ -1,20 +1,20 @@
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{FlagChanges, Flags, FolderRole};
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{FlagChanges, Flags, FolderRole};
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, MailSource, Priority, RemoteSummary, SyncCursor,
 };
 use std::net::SocketAddr;
 
-use hyperbox_imap::{Credentials, ImapSource, Sasl};
+use mailbox_imap::{Credentials, ImapSource, Sasl};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
-use hyperbox_conformance::imap::{FakeImap, PASSWORD, TOKEN};
-use hyperbox_conformance::servers::{
+use mailbox_conformance::imap::{FakeImap, PASSWORD, TOKEN};
+use mailbox_conformance::servers::{
     Mode, Tokens, bearer, closed_port, message, password, settings, source, token,
 };
-use hyperbox_conformance::tls::{Tls, localhost};
+use mailbox_conformance::tls::{Tls, localhost};
 
 pub(crate) const PLAIN: &[&str] = &["UIDPLUS"];
 pub(crate) const CONDSTORE: &[&str] = &["UIDPLUS", "CONDSTORE"];
@@ -44,7 +44,7 @@ impl World {
         self.source_with(password(PASSWORD))
     }
 
-    pub(crate) fn source_with(&self, credentials: hyperbox_imap::Credentials) -> ImapSource {
+    pub(crate) fn source_with(&self, credentials: mailbox_imap::Credentials) -> ImapSource {
         let address = self.imap.address;
         let settings = settings((address, Mode::Tls), (closed_port(), Mode::Tls));
         source(settings, credentials, &self.tls)
@@ -1310,7 +1310,7 @@ async fn idle_on_sent_reports_a_change_and_leaves_the_command_connection_free() 
 
 #[tokio::test]
 async fn gmail_identity_survives_archive_and_keeps_distinct_messages_in_one_thread() {
-    use hyperbox_conformance::imap::Gmail;
+    use mailbox_conformance::imap::Gmail;
 
     const ALL: &str = "[Gmail]/Tous les messages";
     const LABEL: &str = r#"My "label"\work"#;
@@ -1540,7 +1540,7 @@ async fn reader_loads_uncached_bodies_while_sync_or_prefetch_is_waiting_on_the_s
 
 #[tokio::test]
 async fn a_kept_gmail_reader_finds_a_message_in_a_newly_exposed_label() {
-    use hyperbox_conformance::imap::Gmail;
+    use mailbox_conformance::imap::Gmail;
     let world = World::new(&["X-GM-EXT-1"]).await;
     let raw = message("fresh@example.com", "Stored under one label");
     let source = world.source().with_gmail_extensions();
@@ -1655,7 +1655,7 @@ async fn a_server_refusing_a_third_connection_can_still_serve_the_reader() {
 /// that keeps the account offline.
 #[tokio::test]
 async fn a_search_without_a_search_line_finds_nothing() {
-    use hyperbox_core::contract::query::parse;
+    use mailbox_core::contract::query::parse;
     let world = World::new(PLAIN).await;
     {
         let mut s = world.imap.lock();
@@ -1683,7 +1683,7 @@ async fn a_search_without_a_search_line_finds_nothing() {
 
 #[tokio::test]
 async fn search_fetches_only_matching_headers_and_tracks_copies_without_skipping_sync() {
-    use hyperbox_core::contract::query::parse;
+    use mailbox_core::contract::query::parse;
     let world = World::new(PLAIN).await;
     {
         let mut s = world.imap.lock();
@@ -1837,8 +1837,8 @@ async fn search_fetches_only_matching_headers_and_tracks_copies_without_skipping
 
 #[tokio::test]
 async fn search_gmail_uses_all_mail_stable_ids_and_one_header_batch() {
-    use hyperbox_conformance::imap::Gmail;
-    use hyperbox_core::contract::query::parse;
+    use mailbox_conformance::imap::Gmail;
+    use mailbox_core::contract::query::parse;
 
     let world = World::new(&["X-GM-EXT-1"]).await;
     {
@@ -2074,7 +2074,7 @@ async fn foreground_body_reads_overlap_without_occupying_the_command_connection(
 
 #[tokio::test]
 async fn gmail_catchup_defers_completed_labels_then_checks_them_before_finishing() {
-    use hyperbox_conformance::imap::Gmail;
+    use mailbox_conformance::imap::Gmail;
     let world = World::new(&["X-GM-EXT-1"]).await;
     let (inbox, in_all) = {
         let mut server = world.imap.lock();
@@ -2195,7 +2195,7 @@ async fn gmail_catchup_defers_completed_labels_then_checks_them_before_finishing
 
 #[tokio::test]
 async fn cached_folder_reopen_rechecks_flags_labels_and_only_fetches_missing_headers() {
-    use hyperbox_conformance::imap::Gmail;
+    use mailbox_conformance::imap::Gmail;
     use std::collections::HashSet;
 
     for gmail in [false, true] {
@@ -2363,7 +2363,7 @@ async fn delivery_from_a_folder_refresh_uses_the_previous_uid_boundary() {
 
 #[tokio::test]
 async fn draft_reconciliation_recovers_after_append_and_mailbox_uid_reuse() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
     const KEY: &str = "11111111-1234-4123-8123-111111111111";
     let world = World::new(PLAIN).await;
     let source = world.source();
@@ -2431,7 +2431,7 @@ async fn draft_reconciliation_recovers_after_append_and_mailbox_uid_reuse() {
 
 #[tokio::test]
 async fn draft_cleanup_without_uidplus_marks_the_verified_uid_and_expunges_drafts() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
     let world = World::new(&[]).await;
     let source = world.source();
     let draft = DraftMirror::new("11111111-1234-4123-8123-111111111111", 1, [3; 32]).unwrap();
@@ -2555,7 +2555,7 @@ async fn uid_search_or_refused_falls_back_to_single_message_id_searches() {
 
 #[tokio::test]
 async fn uid_search_header_refused_syncs_all_mail_and_reconciles_drafts() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
     let world = World::new(&[]).await;
     let draft_v1 = DraftMirror::new("11111111-1234-4123-8123-111111111111", 1, [3; 32]).unwrap();
     let draft_v2 = DraftMirror::new("11111111-1234-4123-8123-111111111111", 2, [3; 32]).unwrap();
@@ -2810,7 +2810,7 @@ async fn transient_uid_search_failure_still_retries_without_disabling_search() {
 
 #[tokio::test]
 async fn plain_no_on_uid_search_never_disables_search_forms() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
 
     // 1. copies_selected: a plain NO (Exchange's passing session error) fails the sync as a
     //    server error instead of turning copy search off and splitting copies into new messages.
@@ -3016,7 +3016,7 @@ async fn unopenable_folder_does_not_turn_archive_move_into_unknown() {
 
 #[tokio::test]
 async fn temporary_bad_on_uid_search_never_disables_search_forms() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
 
     const EXCHANGE_BAD: &str = "BAD User is authenticated but not connected.";
 
@@ -3401,7 +3401,7 @@ async fn trashing_when_header_search_refused_moves_own_copy() {
 
 #[tokio::test]
 async fn excluded_folder_search_when_header_search_refused_is_rejected() {
-    use hyperbox_core::contract::query::parse;
+    use mailbox_core::contract::query::parse;
     use std::collections::HashSet;
 
     let world = World::new(PLAIN).await;

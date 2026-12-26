@@ -1,10 +1,10 @@
-// Driver for hyperbox-bench: runs the Inbox screen on the real display, plays one scenario after
+// Driver for mailbox-bench: runs the Inbox screen on the real display, plays one scenario after
 // the other, and records the time between frames. Prints "BENCH <json>" and quits.
 // Arguments: [rows] [scenario,scenario…] (all scenarios by default; idle always runs, for the refresh)
 // [soak options as JSON] (tools/soak.py: the soak's length, its cycle and the Accounts it adds)
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 Window {
     id: root
@@ -30,7 +30,7 @@ Window {
     height: 1000
     visible: true
     color: Theme.canvas
-    title: "hyperbox-bench"
+    title: "mailbox-bench"
 
     // As in Main.qml: a theme change cross-fades over the stage.
     ThemeStage {
@@ -484,7 +484,7 @@ Window {
         swiper.restart()
     }
 
-    // --- Real-mail scenarios (a copy of real mail: HYPERBOX_DATA_DIR) ---
+    // --- Real-mail scenarios (a copy of real mail: MAILBOX_DATA_DIR) ---
     property var latencies: []
     property real since: -1
     property var pending: null // () => bool: the change the next frame should show
@@ -579,7 +579,7 @@ Window {
         shell.density = "compact" // over a value an earlier run stored
         addSoakAccounts()
     }
-    // The demo syncs `rows` threads through the engine (hyperbox-bench sets HYPERBOX_DEMO_COPIES):
+    // The demo syncs `rows` threads through the engine (mailbox-bench sets MAILBOX_DEMO_COPIES):
     // start when the first sync is done and the list has its first pages; at least 1.5 s, so the
     // window maps and the GPU warms up.
     Timer {

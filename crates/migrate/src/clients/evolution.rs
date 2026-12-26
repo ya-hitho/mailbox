@@ -7,7 +7,7 @@ use crate::config::ini::Ini;
 use crate::config::mailbox;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server};
 use crate::roots::Platform::Linux;
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 use std::collections::BTreeMap;
 use std::path::Path;
 

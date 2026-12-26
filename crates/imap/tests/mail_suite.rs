@@ -1,15 +1,15 @@
-use hyperbox_conformance::{
+use mailbox_conformance::{
     imap::{FakeImap, PASSWORD},
     servers::{Mode, password, settings, source, submission},
     smtp::FakeSmtp,
     suite::{self, MailFixture, PushFixture},
     tls::localhost,
 };
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     model::{Account, MailSemantics},
     source::{MailSource, MailSubmission},
 };
-use hyperbox_imap::ImapLimits;
+use mailbox_imap::ImapLimits;
 use std::sync::Arc;
 use tokio::sync::Notify;
 
@@ -90,7 +90,7 @@ impl MailFixture for Fixture {
         for i in 1..=4 {
             let uid = server.append(
                 "INBOX",
-                &hyperbox_conformance::servers::message(
+                &mailbox_conformance::servers::message(
                     &format!("m{i}@example.com"),
                     &format!("Fixture {i}"),
                 ),
@@ -98,7 +98,7 @@ impl MailFixture for Fixture {
                 &[],
             );
             if self.gmail {
-                server.message("INBOX", uid).gmail = Some(hyperbox_conformance::imap::Gmail {
+                server.message("INBOX", uid).gmail = Some(mailbox_conformance::imap::Gmail {
                     id: i,
                     thread: i,
                     labels: ["\\Inbox".into()].into(),
@@ -136,7 +136,7 @@ impl MailFixture for Fixture {
         self.refused.clone()
     }
     fn account(&self) -> Account {
-        hyperbox_conformance::engine::imap_account()
+        mailbox_conformance::engine::imap_account()
     }
     fn source(&self) -> Arc<dyn MailSource> {
         self.source.clone()
@@ -165,7 +165,7 @@ impl PushFixture for Fixture {
         "Archive".into()
     }
     async fn deliver_to_inbox(&self) -> String {
-        let raw = hyperbox_conformance::servers::message("new@example.com", "Pushed");
+        let raw = mailbox_conformance::servers::message("new@example.com", "Pushed");
         let uid = self
             .imap
             .lock()

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A message's edge light draws each mode as the design's CSS does: the still frames of

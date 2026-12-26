@@ -5,10 +5,10 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use hyperbox_conformance::calendar_suite::Run;
-use hyperbox_conformance::google_calendar::{FakeGoogle, HOME, basic};
-use hyperbox_core::contract::calendar::{CalendarObject, Scope};
-use hyperbox_sync::{CalendarOutcome, Event};
+use mailbox_conformance::calendar_suite::Run;
+use mailbox_conformance::google_calendar::{FakeGoogle, HOME, basic};
+use mailbox_core::contract::calendar::{CalendarObject, Scope};
+use mailbox_sync::{CalendarOutcome, Event};
 use serde_json::json;
 
 const E1: &str = "00000000-0000-4000-8000-0000000000e1";
@@ -169,8 +169,8 @@ async fn create_cut_after_request_replays_with_same_request_and_makes_one_event(
         let state = f.state();
         let posts: Vec<_> = state.writes.iter().filter(|w| w.method == "POST").collect();
         assert_eq!(posts.len(), 2);
-        let made = |w: &&hyperbox_conformance::google_calendar::FakeWrite| {
-            w.body["extendedProperties"]["private"]["hyperboxCreateId"].clone()
+        let made = |w: &&mailbox_conformance::google_calendar::FakeWrite| {
+            w.body["extendedProperties"]["private"]["mailboxCreateId"].clone()
         };
         assert_eq!(made(&posts[0]), made(&posts[1]));
         assert_eq!(state.events.len(), 1, "one event");
@@ -184,7 +184,7 @@ async fn create_cut_after_request_replays_with_same_request_and_makes_one_event(
 
 /// The request id of the `n`-th write the fake took.
 fn request(f: &FakeGoogle, n: usize) -> String {
-    f.state().writes[n].body["extendedProperties"]["private"]["hyperboxCreateId"]
+    f.state().writes[n].body["extendedProperties"]["private"]["mailboxCreateId"]
         .as_str()
         .unwrap()
         .to_owned()
@@ -253,7 +253,7 @@ async fn pending_edit_survives_snapshot_after_old_cursor() {
     run.stop().await;
     run.edit_as("a", "Mine", E1);
     run.hold();
-    hyperbox_conformance::calendar_suite::CalendarFixture::expire_cursors(&f);
+    mailbox_conformance::calendar_suite::CalendarFixture::expire_cursors(&f);
     let before = f.state().reads.len();
 
     run.open().await;
@@ -267,7 +267,7 @@ async fn pending_edit_survives_snapshot_after_old_cursor() {
     {
         let mut store = run.store();
         let now = jiff::Timestamp::now().as_millisecond();
-        let hyperbox_core::contract::calendar::NextAction::Due(queued) =
+        let mailbox_core::contract::calendar::NextAction::Due(queued) =
             store.next_calendar_action(run.account, i64::MAX).unwrap()
         else {
             panic!("the edit waits")

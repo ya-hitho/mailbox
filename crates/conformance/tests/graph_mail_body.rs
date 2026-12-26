@@ -4,19 +4,19 @@
 //! sync without them when Graph refuses the field).
 use std::collections::BTreeSet;
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph_mail::{CLIENTS, FakeFolder, FakeGraphMail, INBOX, SENT, TOKEN};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::source::{Change, MailSource, Priority, SyncCursor};
-use hyperbox_graph::{GraphMail, MailboxLimit};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph_mail::{CLIENTS, FakeFolder, FakeGraphMail, INBOX, SENT, TOKEN};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::source::{Change, MailSource, Priority, SyncCursor};
+use mailbox_graph::{GraphMail, MailboxLimit};
 use serde_json::json;
 
 fn source(fake: &FakeGraphMail) -> GraphMail {
     GraphMail::routed(FakeToken::new(TOKEN), &fake.uri(), &MailboxLimit::new()).unwrap()
 }
 
-const PDF: &[u8] = b"%PDF-1.4\n% Hyperbox test file\n";
+const PDF: &[u8] = b"%PDF-1.4\n% Mailbox test file\n";
 
 /// A message with a text and an HTML body, a PDF, a text file and a forwarded message.
 fn mime() -> Vec<u8> {
@@ -78,7 +78,7 @@ async fn a_body_is_the_mime_of_value_byte_for_byte() {
         assert!(request.prefer.contains(r#"IdType="ImmutableId""#));
     }
 
-    let (meta, body) = hyperbox_mime::parse(&mime(), AccountId(1), "m1", None).unwrap();
+    let (meta, body) = mailbox_mime::parse(&mime(), AccountId(1), "m1", None).unwrap();
     assert_eq!(meta.subject, "Tickets");
     assert_eq!(
         body.text.as_deref().map(str::trim),
@@ -94,7 +94,7 @@ async fn an_attachment_is_its_part_of_the_mime_decoded() {
     fake.deliver(INBOX, "m1", "Tickets", "2026-11-20T09:00:00Z");
     fake.set_mime("m1", &mime());
     let mail = source(&fake);
-    let (meta, _) = hyperbox_mime::parse(&mime(), AccountId(1), "m1", None).unwrap();
+    let (meta, _) = mailbox_mime::parse(&mime(), AccountId(1), "m1", None).unwrap();
 
     let parts: Vec<&str> = meta.attachments.iter().map(|a| a.part.as_str()).collect();
     assert_eq!(parts, ["2", "3", "4"]);
@@ -148,7 +148,7 @@ impl Rng {
 
 /// Graph's bytes are untrusted: mangled, cut and random MIME comes back unchanged and goes
 /// through the parser and the part search without a panic. Few rounds: each request waits
-/// for the mailbox's limiter; `hyperbox-mime`'s fuzz tests take many more inputs offline.
+/// for the mailbox's limiter; `mailbox-mime`'s fuzz tests take many more inputs offline.
 #[tokio::test]
 async fn hostile_mime_reaches_the_parser_unchanged_and_never_panics() {
     let fake = FakeGraphMail::start().await;
@@ -176,7 +176,7 @@ async fn hostile_mime_reaches_the_parser_unchanged_and_never_panics() {
         }
         fake.set_mime("m1", &bytes);
         assert_eq!(mail.body("m1").await.unwrap(), bytes, "round {round}");
-        if let Ok((meta, _)) = hyperbox_mime::parse(&bytes, AccountId(1), "m1", None) {
+        if let Ok((meta, _)) = mailbox_mime::parse(&bytes, AccountId(1), "m1", None) {
             for a in &meta.attachments {
                 match mail.attachment("m1", &a.part).await {
                     Ok(_) | Err(Error::NotFound(_)) => {}
@@ -185,7 +185,7 @@ async fn hostile_mime_reaches_the_parser_unchanged_and_never_panics() {
             }
         }
         for part in ["1", "2", "4", "1.2"] {
-            hyperbox_mime::part(&bytes, part);
+            mailbox_mime::part(&bytes, part);
         }
         if round % 4 == 0 {
             match mail.attachment("m1", "2").await {
@@ -317,7 +317,7 @@ async fn list_mail_is_automated_from_the_sync_headers() {
         .filter_map(|c| match c {
             Change::Summary(s) => {
                 let (meta, _) =
-                    hyperbox_mime::parse(&s.headers, AccountId(1), &s.remote_id, s.received)
+                    mailbox_mime::parse(&s.headers, AccountId(1), &s.remote_id, s.received)
                         .unwrap();
                 Some((s.remote_id.clone(), meta.automated))
             }

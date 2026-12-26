@@ -1,12 +1,12 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
 // Run by crates/app/tests/qml.rs. Settings › Accounts › an IMAP account, "Archive folder":
-// Automatic names the folder Hyperbox found ("Архив", or None with a warning); the list offers
+// Automatic names the folder Mailbox found ("Архив", or None with a warning); the list offers
 // the account's folders and a click hands the chosen one's id on; Automatic hands on ""; a chosen
 // folder that left the server shows as not on the server, with a warning that Archive is off;
 // a Gmail account has no row.

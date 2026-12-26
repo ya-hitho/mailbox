@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     CredentialRef, Endpoint, MailBackend, MailSemantics, ProfileId, Security, ServiceConfig, Smtp,
     SubmitBackend,
 };
@@ -72,7 +72,7 @@ fn writer(dir: &TempDir, password: Option<&str>) -> Writer {
 }
 
 fn made(dir: &TempDir, password: Option<&str>) -> PathBuf {
-    let path = dir.path().join("Hyperbox.hyperbox");
+    let path = dir.path().join("Mailbox.mailbox");
     let w = writer(dir, password);
     if password.is_some() {
         w.sign_ins(&[sign_in()]).unwrap();
@@ -113,7 +113,7 @@ fn a_file_gives_back_what_went_in_and_leaves_nothing_beside_it() {
     check(&archive);
     assert!(archive.sign_ins().unwrap().is_empty());
     drop(archive);
-    assert_eq!(names(&dir), ["Hyperbox.hyperbox"]);
+    assert_eq!(names(&dir), ["Mailbox.mailbox"]);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn a_locked_file_needs_its_password_and_shows_nothing_without_it() {
     let copy = std::fs::read(path.with_extension("open")).unwrap();
     assert!(!copy.windows(6).any(|w| w == b"sesame"));
     drop(archive);
-    assert_eq!(names(&dir), ["Hyperbox.hyperbox"]);
+    assert_eq!(names(&dir), ["Mailbox.mailbox"]);
 }
 
 #[test]
@@ -154,14 +154,14 @@ fn sign_ins_never_go_in_a_file_without_a_password() {
 #[test]
 fn a_stopped_export_keeps_the_old_file_and_removes_only_its_own() {
     let dir = TempDir::new().unwrap();
-    let path = dir.path().join("Hyperbox.hyperbox");
+    let path = dir.path().join("Mailbox.mailbox");
     std::fs::write(&path, "the last export").unwrap();
     for password in [None, Some("p")] {
         let w = writer(&dir, password);
         assert!(w.finish(&path, &|| false).is_err());
         drop(w);
         assert_eq!(std::fs::read(&path).unwrap(), b"the last export");
-        assert_eq!(names(&dir), ["Hyperbox.hyperbox"]);
+        assert_eq!(names(&dir), ["Mailbox.mailbox"]);
     }
 }
 
@@ -176,7 +176,7 @@ fn changed(sql: &str) -> std::result::Result<Archive, OpenError> {
 }
 
 #[test]
-fn a_later_hyperbox_can_add_to_the_file() {
+fn a_later_mailbox_can_add_to_the_file() {
     let archive = changed(
         "CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT);
          ALTER TABLE accounts ADD COLUMN pronouns TEXT;
@@ -230,7 +230,7 @@ fn changed_and_cut_files_never_panic() {
     let dir = TempDir::new().unwrap();
     let path = made(&dir, None);
     let good = std::fs::read(&path).unwrap();
-    let bad = dir.path().join("bad.hyperbox");
+    let bad = dir.path().join("bad.mailbox");
     let mut seed = 0x2545_f491_4f6c_dd1du64;
     let mut random = move |below: usize| {
         seed ^= seed << 13;
@@ -267,13 +267,13 @@ fn a_changed_or_cut_locked_file_is_damaged() {
         std::fs::write(&path, bytes).unwrap();
         assert_eq!(open(&path, Some("p")).err(), Some(OpenError::Damaged));
     }
-    assert_eq!(names(&dir), ["Hyperbox.hyperbox"]);
+    assert_eq!(names(&dir), ["Mailbox.mailbox"]);
 }
 
 #[test]
-fn other_files_are_not_hyperbox_files() {
+fn other_files_are_not_mailbox_files() {
     let dir = TempDir::new().unwrap();
-    let path = dir.path().join("x.hyperbox");
+    let path = dir.path().join("x.mailbox");
     for bytes in [&b""[..], b"PK\x03\x04", b"SQLite format 3\0"] {
         std::fs::write(&path, bytes).unwrap();
         assert_eq!(open(&path, None).err(), Some(OpenError::Damaged));
@@ -282,17 +282,17 @@ fn other_files_are_not_hyperbox_files() {
     assert!(matches!(open(&path, None).err(), Some(OpenError::Io(_))));
 }
 
-/// A file that the first release of the format wrote: every later Hyperbox reads it.
-/// `HYPERBOX_BLESS=1` writes it, for a new format version only.
+/// A file that the first release of the format wrote: every later Mailbox reads it.
+/// `MAILBOX_BLESS=1` writes it, for a new format version only.
 #[test]
 fn the_first_format_still_reads() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/file/v1.hyperbox");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/file/v1.mailbox");
     let dir = TempDir::new().unwrap();
-    if std::env::var_os("HYPERBOX_BLESS").is_some() {
+    if std::env::var_os("MAILBOX_BLESS").is_some() {
         std::fs::create_dir_all(fixture.parent().unwrap()).unwrap();
         std::fs::copy(made(&dir, None), &fixture).unwrap();
     }
-    let path = dir.path().join("v1.hyperbox");
+    let path = dir.path().join("v1.mailbox");
     std::fs::copy(&fixture, &path).unwrap();
     check(&open(&path, None).unwrap());
 }

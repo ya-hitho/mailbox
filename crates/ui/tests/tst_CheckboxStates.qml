@@ -1,9 +1,9 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
-// Run by crates/app/tests/qml.rs. Checkbox states for select-all and locked boxes (Hyperbox UI,
+// Run by crates/app/tests/qml.rs. Checkbox states for select-all and locked boxes (Mailbox UI,
 // Checkbox README): mixed draws the on fill with a 7 × 2 dash; locked draws control-locked on
 // control-locked-fill, never toggles on a click or Space, stays in the keyboard path and shows
 // its reason; an animated box ends checked.

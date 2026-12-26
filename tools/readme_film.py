@@ -75,7 +75,7 @@ def main():
     ap.add_argument("themes", nargs="*", default=["dark", "light"])
     ap.add_argument("--frames", type=Path, help="a folder with <theme>/f*.bmp from an earlier capture")
     args = ap.parse_args()
-    with tempfile.TemporaryDirectory(prefix="hyperbox-film-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="mailbox-film-") as scratch:
         folder = args.frames or Path(scratch)
         for theme in args.themes:
             if not args.frames:

@@ -1,11 +1,11 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Quick create on the app's week page and the demo store (artboard EventCreate): a dragged slot,
 // a title, then "All day" on ("on" in the out file name) or off, the pointer over it ("hover").
-//   hyperbox-capture file://…/CalendarAllDay.qml on-dark.png 1280 800 dark
+//   mailbox-capture file://…/CalendarAllDay.qml on-dark.png 1280 800 dark
 Item {
     id: test
     readonly property string name: String(Qt.application.arguments[2]).replace(/^.*\//, "")

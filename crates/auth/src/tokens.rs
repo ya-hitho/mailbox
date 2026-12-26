@@ -3,9 +3,9 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as SyncMutex};
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use tokio::sync::Mutex;
 use zeroize::Zeroizing;
 

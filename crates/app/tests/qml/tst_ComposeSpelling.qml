@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Spell check in the real composer with the app's checker and the

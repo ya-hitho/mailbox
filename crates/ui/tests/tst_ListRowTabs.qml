@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. ListRow: a click fires once; the title, its line and the chevron

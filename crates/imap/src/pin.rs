@@ -8,7 +8,7 @@
 //! certificate for one, so a pin never replaces a CA check that could pass. Every other host
 //! keeps the CA check, whatever its record holds.
 //!
-//! [`Blocked::TrustChanged`]: hyperbox_core::contract::Blocked::TrustChanged
+//! [`Blocked::TrustChanged`]: mailbox_core::contract::Blocked::TrustChanged
 
 use std::fmt;
 use std::io;

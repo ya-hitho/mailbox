@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 // The fidelity driver (tools/fidelity/run.py): shows one page (the out file's name with .html,
 // under ../html/) in an HtmlBody with images allowed, logs the page height, the scale and the
 // widest and tallest draws, then grabs. For an out file named `<page>-dump.png` it also logs the

@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 // OKLCH colors in QML, for parts that make colors at run time (the theme editor's tracks and quick
-// hues). The math is the CSS Color 4 OKLab conversion, as `hyperbox-tokens` uses it.
+// hues). The math is the CSS Color 4 OKLab conversion, as `mailbox-tokens` uses it.
 //     Oklch.color(0.66, 0.14, 152)        → a QML color
 //     Oklch.parse("oklch(0.66 0.14 152)") → { l, c, h, alpha }
 QtObject {

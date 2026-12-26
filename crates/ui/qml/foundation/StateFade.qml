@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A state color: instant in, eased out over duration-fast (system README, "State colors"):
 //     StateFade on color { instant: () => control.showHover || control.showActive }

@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A count that rolls to its new value (sidebar.md Motion S8): the old number goes up 6 px and
 // fades, the new one comes from below; down when the count falls. Figures are tabular, so the

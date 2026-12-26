@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Every shortcut on one sheet, opened with ? from anywhere and from the command palette's footer:
 //     ShortcutSheet { id: shortcuts }

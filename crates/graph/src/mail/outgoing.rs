@@ -1,7 +1,7 @@
 //! A message too large for `sendMail`: a draft from the person's MIME, its largest
 //! attachments added one by one, then `send`.
 //!
-//! - The draft is in a hidden folder, `Hyperbox outgoing` (made with `isHidden: true`). The
+//! - The draft is in a hidden folder, `Mailbox outgoing` (made with `isHidden: true`). The
 //!   folder list asks for no hidden folders, so the engine never syncs the draft and never shows
 //!   it as the person's draft; Outlook does not show it either. `send` moves the draft to Sent
 //!   Items: that is the one sent copy.
@@ -32,7 +32,7 @@ use crate::send::{MAX_REQUEST, ServerKept};
 use crate::split::{Part, Split};
 
 /// The hidden folder of the drafts being sent.
-const FOLDER: &str = "Hyperbox outgoing";
+const FOLDER: &str = "Mailbox outgoing";
 /// Bytes per `PUT` of an upload session: under Microsoft's 4 MB per request
 /// (outlook-large-attachments, checked 2026-11-20), and a multiple of 320 KiB, as Microsoft asks
 /// for the upload sessions of OneDrive.

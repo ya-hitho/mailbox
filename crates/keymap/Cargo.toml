@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-keymap"
-description = "Hyperbox's keymap: every action's keys, the built-in ones and the person's own, and the conflict rules. No Qt."
+name = "mailbox-keymap"
+description = "Mailbox's keymap: every action's keys, the built-in ones and the person's own, and the conflict rules. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

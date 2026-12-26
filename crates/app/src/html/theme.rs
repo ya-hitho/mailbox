@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use hyperbox_tokens::color::{Oklch, contrast};
+use mailbox_tokens::color::{Oklch, contrast};
 use lol_html::html_content::{ContentType, Element};
 use lol_html::{RewriteStrSettings, element, rewrite_str, text};
 
@@ -1006,7 +1006,7 @@ fn rewrite_css(
 mod tests {
     use super::*;
     use crate::html::{THEMED, document};
-    use hyperbox_tokens::color::contrast;
+    use mailbox_tokens::color::contrast;
     use std::time::Instant;
     const DARK: &str =
         "--hb-scheme:dark;--hb-surface:#18191c;--hb-fg:#eeeef1;--hb-link:#a4bbff;--hb-quote:#777";
@@ -1297,7 +1297,7 @@ mod tests {
 
     #[test]
     fn themed_demo_fixture_text_meets_aaa_in_all_four_palettes() {
-        let tokens: hyperbox_tokens::Tokens =
+        let tokens: mailbox_tokens::Tokens =
             serde_json::from_str(include_str!("../../../tokens/data/tokens.json")).unwrap();
         for id in tokens.theme_ids() {
             let colors = tokens.colors(id).unwrap();
@@ -1317,7 +1317,7 @@ mod tests {
             for (source, selector, background) in [
                 (
                     include_str!("../../../demo/mail/taskline-digest.html"),
-                    "a[href='https://taskline.example.com/hyperbox/digest']",
+                    "a[href='https://taskline.example.com/mailbox/digest']",
                     "background",
                 ),
                 (

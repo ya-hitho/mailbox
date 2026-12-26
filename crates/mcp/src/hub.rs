@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::AccountId;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::AccountId;
 use serde_json::{Map, Value, json};
 
 use crate::access::{Action, Column};
@@ -37,12 +37,12 @@ impl From<Error> for Refusal {
     fn from(e: Error) -> Self {
         Refusal(match e {
             Error::Auth(_) => {
-                "The account needs sign-in in Hyperbox. Ask the person to sign in again \
-                 (Hyperbox › Settings › Accounts), then retry."
+                "The account needs sign-in in Mailbox. Ask the person to sign in again \
+                 (Mailbox › Settings › Accounts), then retry."
                     .into()
             }
             Error::Offline(m) => format!(
-                "Offline: {m} Hyperbox keeps changes and sends them when the account is online."
+                "Offline: {m} Mailbox keeps changes and sends them when the account is online."
             ),
             Error::Server { message, .. } => {
                 format!("The mail server is busy ({message}). Try again in a few minutes.")
@@ -120,7 +120,7 @@ impl<H: Host> Hub<H> {
         };
         let a = Args(&args);
         match tool.name {
-            "hyperbox_status" => self.status(&agent).await,
+            "mailbox_status" => self.status(&agent).await,
             "search_threads" => {
                 let accounts = self.accounts_arg(&agent, &a, Action::Read)?;
                 let limit = a.int("limit")?.unwrap_or(20).clamp(1, 50) as u32;
@@ -293,8 +293,8 @@ impl<H: Host> Hub<H> {
                 }
                 if a.str("scope")?.is_some_and(|s| s != "this") {
                     return refuse(
-                        "Hyperbox can change only this occurrence for now (scope: this). \
-                         The person can change the series in Hyperbox.",
+                        "Mailbox can change only this occurrence for now (scope: this). \
+                         The person can change the series in Mailbox.",
                     );
                 }
                 let edit = EventEdit {
@@ -338,13 +338,13 @@ impl<H: Host> Hub<H> {
             "get_settings" => self.get_settings(&agent).await,
             "change_settings" => self.change_settings(&agent, &a).await,
             "list_themes" => {
-                self.allow_hyperbox(&agent, Action::Appearance)?;
+                self.allow_mailbox(&agent, Action::Appearance)?;
                 let themes = self.host.list_themes().await?;
                 let in_use = self.read_keys(&["theme", "theme_light"]).await?;
                 Ok(json!({"themes": themes, "theme": in_use[0], "light_theme": in_use[1]}))
             }
             "create_theme" | "update_theme" => {
-                self.allow_hyperbox(&agent, Action::Appearance)?;
+                self.allow_mailbox(&agent, Action::Appearance)?;
                 let id = if tool.name == "update_theme" {
                     Some(self.own_theme(&a.str("theme")?.unwrap_or_default()).await?)
                 } else {
@@ -372,7 +372,7 @@ impl<H: Host> Hub<H> {
                 self.logged(&agent, written, "droplet", text, &[], None)
             }
             "delete_theme" => {
-                self.allow_hyperbox(&agent, Action::Appearance)?;
+                self.allow_mailbox(&agent, Action::Appearance)?;
                 let id = self.own_theme(&a.str("theme")?.unwrap_or_default()).await?;
                 let written = self.host.delete_theme(id).await?;
                 let title = written.title.clone().unwrap_or_default();
@@ -386,7 +386,7 @@ impl<H: Host> Hub<H> {
                 )
             }
             "use_theme" => {
-                self.allow_hyperbox(&agent, Action::Appearance)?;
+                self.allow_mailbox(&agent, Action::Appearance)?;
                 let themes = self.host.list_themes().await?;
                 let name_of = |id: &str| {
                     themes
@@ -462,11 +462,11 @@ impl<H: Host> Hub<H> {
                 )
             }
             "list_snippets" => {
-                self.allow_hyperbox(&agent, Action::Compose)?;
+                self.allow_mailbox(&agent, Action::Compose)?;
                 Ok(self.host.snippets().await?)
             }
             "create_snippet" | "change_snippet" | "delete_snippet" => {
-                self.allow_hyperbox(&agent, Action::Compose)?;
+                self.allow_mailbox(&agent, Action::Compose)?;
                 let name = a
                     .text("name", 200)?
                     .map(|n| n.trim().to_owned())
@@ -516,7 +516,7 @@ impl<H: Host> Hub<H> {
                 let written = self.host.change_snippet(change).await?;
                 self.logged(&agent, written, icon, text, &[], None)
             }
-            "open_in_hyperbox" => {
+            "open_in_mailbox" => {
                 let id = a.id("id", |id| {
                     matches!(id, Id::Thread(_) | Id::Draft(_) | Id::Event(_))
                 })?;
@@ -567,12 +567,12 @@ impl<H: Host> Hub<H> {
                 entry["you_may"] = json!(allowed);
             }
         }
-        let boxes: Vec<&str> = Action::HYPERBOX
+        let boxes: Vec<&str> = Action::MAILBOX
             .into_iter()
-            .filter(|&b| agent.access.allows_hyperbox(b))
+            .filter(|&b| agent.access.allows_mailbox(b))
             .map(Action::key)
             .collect();
-        status["hyperbox_may"] = json!(boxes);
+        status["mailbox_may"] = json!(boxes);
         if !boxes.is_empty() {
             status["settings"] = json!(
                 "get_settings lists the settings you may change. Settings › AI, the accounts, \
@@ -591,10 +591,10 @@ impl<H: Host> Hub<H> {
     async fn get_settings(&self, agent: &Agent) -> Outcome {
         let keys: Vec<&settings::Key> = settings::KEYS
             .iter()
-            .filter(|k| agent.access.allows_hyperbox(k.needs))
+            .filter(|k| agent.access.allows_mailbox(k.needs))
             .collect();
         if keys.is_empty() {
-            return refuse(no_access_anywhere(agent, &Action::HYPERBOX));
+            return refuse(no_access_anywhere(agent, &Action::MAILBOX));
         }
         let values = self
             .host
@@ -659,7 +659,7 @@ impl<H: Host> Hub<H> {
                     name.chars().take(60).collect::<String>()
                 ));
             };
-            self.allow_hyperbox(agent, key.needs)?;
+            self.allow_mailbox(agent, key.needs)?;
             keys.push((key, value));
         }
         let mut themes: Option<Vec<Value>> = None;
@@ -722,7 +722,7 @@ impl<H: Host> Hub<H> {
         match themes.iter().find(|t| t["id"] == id) {
             Some(t) if t["kind"] == "custom" => Ok(id.to_owned()),
             Some(_) => refuse(
-                "Hyperbox's own theme, Desktop and the stock themes cannot change. Make a \
+                "Mailbox's own theme, Desktop and the stock themes cannot change. Make a \
                  theme with create_theme instead.",
             ),
             None => refuse(format!(
@@ -737,18 +737,18 @@ impl<H: Host> Hub<H> {
         let id = a.id("account", |id| matches!(id, Id::Account(_)))?;
         let Id::Account(n) = id else { unreachable!() };
         if !self.host.accounts().iter().any(|a| a.id.0 == n) {
-            return refuse(format!("{id} is not an account id from hyperbox_status."));
+            return refuse(format!("{id} is not an account id from mailbox_status."));
         }
         Ok(AccountId(n))
     }
 
-    fn allow_hyperbox(&self, agent: &Agent, action: Action) -> Result<(), Refusal> {
-        if agent.access.allows_hyperbox(action) {
+    fn allow_mailbox(&self, agent: &Agent, action: Action) -> Result<(), Refusal> {
+        if agent.access.allows_mailbox(action) {
             return Ok(());
         }
         refuse(format!(
-            "{NO_ACCESS}{} may not do this. The person can allow it in Hyperbox › Settings › \
-             AI › {} (the box “{}” in the Hyperbox group). Do not retry before that.",
+            "{NO_ACCESS}{} may not do this. The person can allow it in Mailbox › Settings › \
+             AI › {} (the box “{}” in the Mailbox group). Do not retry before that.",
             agent.name,
             agent.name,
             action.label()
@@ -950,7 +950,7 @@ impl<H: Host> Hub<H> {
             format!("“{}”", action.label())
         };
         refuse(format!(
-            "{NO_ACCESS}{} may not do this in {name}. The person can allow it in Hyperbox › \
+            "{NO_ACCESS}{} may not do this in {name}. The person can allow it in Mailbox › \
              Settings › AI › {} (the box {what} for {name}). Do not retry before that.",
             agent.name, agent.name
         ))
@@ -972,7 +972,7 @@ impl<H: Host> Hub<H> {
                         self.allow(agent, AccountId(n), action)?;
                         Ok(AccountId(n))
                     }
-                    _ => refuse(format!("{text} is not an account id from hyperbox_status.")),
+                    _ => refuse(format!("{text} is not an account id from mailbox_status.")),
                 })
                 .collect(),
             _ => Ok(now
@@ -1038,14 +1038,14 @@ fn no_access_anywhere(agent: &Agent, needs: &[Action]) -> String {
     let boxes: Vec<String> = needs.iter().map(|a| format!("“{}”", a.label())).collect();
     let (scope, group) = if needs
         .iter()
-        .all(|a| a.group() == crate::access::Group::Hyperbox)
+        .all(|a| a.group() == crate::access::Group::Mailbox)
     {
-        ("", " in the Hyperbox group")
+        ("", " in the Mailbox group")
     } else {
         (" in any account", "")
     };
     format!(
-        "{NO_ACCESS}{} may not use this tool{scope}. The person can allow it in Hyperbox › \
+        "{NO_ACCESS}{} may not use this tool{scope}. The person can allow it in Mailbox › \
          Settings › AI › {} (the box {}{group}).",
         agent.name,
         agent.name,

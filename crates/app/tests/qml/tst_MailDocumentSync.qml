@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
-import Hyperbox.Render
+import Mailbox.Ui
+import Mailbox.Render
 import "../../../ui/tests/support"
 
 // The scene graph's sync runs with the GUI thread blocked: a page's text is shaped in the layout

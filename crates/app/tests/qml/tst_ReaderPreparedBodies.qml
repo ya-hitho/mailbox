@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // A collapsed card that may open next (the keyboard focus rests on it) loads its page hidden, so a

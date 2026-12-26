@@ -3,11 +3,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_mcp::access::{Access, Column};
-use hyperbox_mcp::agents::{Agents, Kind};
-use hyperbox_mcp::hub::Hub;
-use hyperbox_mcp::server;
+use mailbox_core::contract::model::AccountId;
+use mailbox_mcp::access::{Access, Column};
+use mailbox_mcp::agents::{Agents, Kind};
+use mailbox_mcp::hub::Hub;
+use mailbox_mcp::server;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -79,7 +79,7 @@ async fn an_agent_connects_with_its_key_only_and_a_new_key_cuts_it_off() {
     let hub = Arc::new(Hub::new(Arc::clone(&agents), Arc::new(FakeHost::default())));
     let listener = server::bind(dir.path())
         .unwrap()
-        .expect("no other Hyperbox");
+        .expect("no other Mailbox");
     tokio::spawn(server::serve(Arc::clone(&hub), listener));
     let path = server::socket_path(dir.path());
     {
@@ -104,7 +104,7 @@ async fn an_agent_connects_with_its_key_only_and_a_new_key_cuts_it_off() {
         )
         .await;
     let init = client.answer(1).await.unwrap();
-    assert_eq!(init["result"]["serverInfo"]["name"], "hyperbox");
+    assert_eq!(init["result"]["serverInfo"]["name"], "mailbox");
     client
         .send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         .await;

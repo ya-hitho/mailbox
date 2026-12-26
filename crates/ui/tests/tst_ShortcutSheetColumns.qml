@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. The shortcut sheet fits its window: in a 700 px window its

@@ -3,7 +3,7 @@
 //! [`OAuthClient::from_config_for`] reads the environment first (the profile's
 //! [`client_id_var`](crate::OAuthProfile::client_id_var) and, for a client with a secret, its
 //! secret variable), else the client file `<file>` in the profile's home folder
-//! ([`hyperbox_core::profile::home`]): `KEY=VALUE` lines with the same names.
+//! ([`mailbox_core::profile::home`]): `KEY=VALUE` lines with the same names.
 //! Google's file is `google.env` ([`CLIENT_ID_VAR`], [`CLIENT_SECRET_VAR`]); Microsoft's is
 //! `microsoft.env` ([`MICROSOFT_CLIENT_ID_VAR`](crate::MICROSOFT_CLIENT_ID_VAR)). The file must
 //! be private (mode 600): a file that other users can read is refused.
@@ -15,16 +15,16 @@ use std::fmt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use url::Url;
 
 use crate::issuers::{ClientKind, GOOGLE, OAuthProfile, PROFILES};
 
-/// The environment variable with the client id of the Hyperbox "Desktop app" OAuth client.
-pub const CLIENT_ID_VAR: &str = "HYPERBOX_GOOGLE_CLIENT_ID";
+/// The environment variable with the client id of the Mailbox "Desktop app" OAuth client.
+pub const CLIENT_ID_VAR: &str = "MAILBOX_GOOGLE_CLIENT_ID";
 /// The environment variable with the client secret Google issues to that client. Google says it
 /// is not a secret for installed apps, but its token endpoint asks for it.
-pub const CLIENT_SECRET_VAR: &str = "HYPERBOX_GOOGLE_CLIENT_SECRET";
+pub const CLIENT_SECRET_VAR: &str = "MAILBOX_GOOGLE_CLIENT_SECRET";
 
 /// The clients this build carries: (variable, value) pairs from the build environment (`build.rs`).
 /// Empty in a build without them.
@@ -90,7 +90,7 @@ impl OAuthClient {
     }
 
     /// The environment first; without a client id there, the client file (see the module
-    /// docs). The file is read at each call, so a file made while Hyperbox runs works at once.
+    /// docs). The file is read at each call, so a file made while Mailbox runs works at once.
     pub fn from_config_for(
         profile: &'static OAuthProfile,
     ) -> std::result::Result<Self, ClientError> {
@@ -98,7 +98,7 @@ impl OAuthClient {
         Self::load(
             profile,
             var,
-            &hyperbox_core::profile::home().join(profile.client_file),
+            &mailbox_core::profile::home().join(profile.client_file),
         )
         .or_else(|e| match e {
             ClientError::NotSetUp { .. } => Self::built_in(profile, BUILT_IN).ok_or(e),
@@ -288,7 +288,7 @@ impl fmt::Debug for OAuthClient {
 fn not_set_up() -> Error {
     let vars: Vec<&str> = PROFILES.iter().map(|p| p.client_id_var).collect();
     Error::Invalid(format!(
-        "Sign-in is not set up: set {} to the Hyperbox OAuth client",
+        "Sign-in is not set up: set {} to the Mailbox OAuth client",
         vars.join(" or ")
     ))
 }
@@ -368,7 +368,7 @@ mod tests {
     impl TempDir {
         fn new(name: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
-                "hyperbox-auth-config-{name}-{}",
+                "mailbox-auth-config-{name}-{}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&dir);
@@ -398,9 +398,9 @@ mod tests {
         }
     }
 
-    const FILE: &str = "# The Hyperbox Desktop client\n\
-        HYPERBOX_GOOGLE_CLIENT_ID=fake-id.apps.example.com\n\
-        export HYPERBOX_GOOGLE_CLIENT_SECRET=\"fake-secret\"\n";
+    const FILE: &str = "# The Mailbox Desktop client\n\
+        MAILBOX_GOOGLE_CLIENT_ID=fake-id.apps.example.com\n\
+        export MAILBOX_GOOGLE_CLIENT_SECRET=\"fake-secret\"\n";
 
     #[test]
     fn reads_the_client_file() {
@@ -484,7 +484,7 @@ mod tests {
     fn a_file_without_a_client_id_is_unreadable_and_not_quoted() {
         let dir = TempDir::new("no-id");
         dir.client_file(
-            "HYPERBOX_GOOGLE_CLIENT_SECRET=fake-secret\nnot a pair\n",
+            "MAILBOX_GOOGLE_CLIENT_SECRET=fake-secret\nnot a pair\n",
             0o600,
         );
         match OAuthClient::load(&GOOGLE, vars(&[]), &dir.file()) {
@@ -526,8 +526,8 @@ mod tests {
         let file = dir.0.join("microsoft.env");
         std::fs::write(
             &file,
-            "HYPERBOX_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000001\n\
-             HYPERBOX_GOOGLE_CLIENT_SECRET=not-for-microsoft\n",
+            "MAILBOX_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000001\n\
+             MAILBOX_GOOGLE_CLIENT_SECRET=not-for-microsoft\n",
         )
         .unwrap();
         #[cfg(unix)]
@@ -555,7 +555,7 @@ mod tests {
         let e = OAuthClient::load(&MICROSOFT, vars(&[]), &file).unwrap_err();
         let text = e.to_string();
         assert!(text.starts_with("Microsoft sign-in"), "{text}");
-        assert!(text.contains("HYPERBOX_MICROSOFT_CLIENT_ID"), "{text}");
+        assert!(text.contains("MAILBOX_MICROSOFT_CLIENT_ID"), "{text}");
         assert!(text.contains(&file.display().to_string()), "{text}");
         assert!(!text.contains(CLIENT_SECRET_VAR), "{text}");
     }

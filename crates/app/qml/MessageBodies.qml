@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // The bodies of a MessageStack: which ones download now, the ones that failed, and when they
 // download again. MessageStack makes one and keeps its inputs.

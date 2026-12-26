@@ -4,10 +4,10 @@
 #   architecture on a native runner, makes the AppImage, its Velopack update files and the AUR
 #   tarball from that one build, and uploads them to the draft; `build-macos` makes the DMG and
 #   the app's update files on a Mac runner; `publish` adds SHA256SUMS and install.sh and
-#   publishes the release; `aur` updates the AUR package hyperbox-bin; `manifests` updates the
+#   publishes the release; `aur` updates the AUR package mailbox-bin; `manifests` updates the
 #   Homebrew tap and the Scoop bucket; `winget` opens a pull request to microsoft/winget-pkgs.
 #   The version is the tag, not a line in Cargo.toml (which keeps a placeholder): the build gets it
-#   as HYPERBOX_VERSION, and only the app's main.rs reads it. A release with no code change then
+#   as MAILBOX_VERSION, and only the app's main.rs reads it. A release with no code change then
 #   compiles that one file; sccache serves every crate.
 #   A dry run does the same without a tag, a release or an AUR push: the files are the run's
 #   artifacts, and the aur job stops before its push. A tag vX.Y.Z pushed by hand also starts a
@@ -67,8 +67,8 @@ jobs:
         run: |
           draft() {
             gh release create "v$1" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-              --title "Hyperbox $1" --generate-notes \
-              --notes "Install: curl -fsSL https://hyperbox.email/install.sh | sh on Linux and macOS, irm https://hyperbox.email/install.ps1 | iex in Windows PowerShell (or see https://github.com/$GITHUB_REPOSITORY#install). Linux: the AppImage (x86_64; aarch64 is a beta); macOS: the DMG (arm64 for Apple silicon, x86_64 for Intel); Windows: Setup.exe or the portable zip (x86_64; arm64 is a beta). Check the files against SHA256SUMS. An installed app updates itself."
+              --title "Mailbox $1" --generate-notes \
+              --notes "Install: curl -fsSL https://mailbox.email/install.sh | sh on Linux and macOS, irm https://mailbox.email/install.ps1 | iex in Windows PowerShell (or see https://github.com/$GITHUB_REPOSITORY#install). Linux: the AppImage (x86_64; aarch64 is a beta); macOS: the DMG (arm64 for Apple silicon, x86_64 for Intel); Windows: Setup.exe or the portable zip (x86_64; arm64 is a beta). Check the files against SHA256SUMS. An installed app updates itself."
           }
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             version=${GITHUB_REF_NAME#v}
@@ -104,7 +104,7 @@ jobs:
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "v$next" -m "Hyperbox $next"
+            git tag -a "v$next" -m "Mailbox $next"
             git push origin "v$next"
             draft "$next"
             secrets=true
@@ -138,10 +138,10 @@ jobs:
     environment: ${{ needs.prepare.outputs.secrets == 'true' && 'release' || '' }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      HYPERBOX_GOOGLE_CLIENT_ID: ${{ secrets.HYPERBOX_GOOGLE_CLIENT_ID }}
-      HYPERBOX_GOOGLE_CLIENT_SECRET: ${{ secrets.HYPERBOX_GOOGLE_CLIENT_SECRET }}
-      HYPERBOX_MICROSOFT_CLIENT_ID: ${{ secrets.HYPERBOX_MICROSOFT_CLIENT_ID }}
-      HYPERBOX_LOGO_DEV_TOKEN: ${{ secrets.HYPERBOX_LOGO_DEV_TOKEN }}
+      MAILBOX_GOOGLE_CLIENT_ID: ${{ secrets.MAILBOX_GOOGLE_CLIENT_ID }}
+      MAILBOX_GOOGLE_CLIENT_SECRET: ${{ secrets.MAILBOX_GOOGLE_CLIENT_SECRET }}
+      MAILBOX_MICROSOFT_CLIENT_ID: ${{ secrets.MAILBOX_MICROSOFT_CLIENT_ID }}
+      MAILBOX_LOGO_DEV_TOKEN: ${{ secrets.MAILBOX_LOGO_DEV_TOKEN }}
       # sccache keeps compiled Rust and the C++ of cxx-qt in the GitHub Actions cache.
       SCCACHE_GHA_ENABLED: "true"
       CARGO_BUILD_RUSTC_WRAPPER: sccache
@@ -149,7 +149,7 @@ jobs:
     steps:
       - name: Sign-in clients
         run: |
-          for name in HYPERBOX_GOOGLE_CLIENT_ID HYPERBOX_GOOGLE_CLIENT_SECRET HYPERBOX_MICROSOFT_CLIENT_ID; do
+          for name in MAILBOX_GOOGLE_CLIENT_ID MAILBOX_GOOGLE_CLIENT_SECRET MAILBOX_MICROSOFT_CLIENT_ID; do
             [ -n "${!name}" ] || echo "::warning::secret $name is not set: this build has no built-in sign-in client"
           done
       - uses: actions/checkout@v4
@@ -162,13 +162,13 @@ jobs:
         run: |
           qt=$(sed -n 's/^ARG QT_VERSION=//p' packaging/appimage/Dockerfile)
           hash=$(sha256sum packaging/appimage/Dockerfile | cut -c1-12)
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hyperbox-build:$qt-${{ matrix.arch }}-$hash"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mailbox-build:$qt-${{ matrix.arch }}-$hash"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if ! docker pull -q "$image"; then
             docker build --build-arg BASE=${{ matrix.base }} -t "$image" packaging/appimage
             docker push -q "$image"
           fi
-          docker tag "$image" hyperbox-appimage
+          docker tag "$image" mailbox-appimage
       # The cargo registry and git sources only; sccache caches the compiled code.
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -191,11 +191,11 @@ jobs:
             -e SCCACHE_GHA_ENABLED -e ACTIONS_RESULTS_URL -e ACTIONS_RUNTIME_TOKEN -e ACTIONS_CACHE_URL \
             -e ACTIONS_CACHE_SERVICE_V2 -e CARGO_BUILD_RUSTC_WRAPPER -e RUSTC_WRAPPER \
             -e CARGO_TERM_COLOR -e CARGO_INCREMENTAL \
-            -e HYPERBOX_VERSION="$VERSION" \
-            -e HYPERBOX_GOOGLE_CLIENT_ID -e HYPERBOX_GOOGLE_CLIENT_SECRET \
-            -e HYPERBOX_MICROSOFT_CLIENT_ID -e HYPERBOX_LOGO_DEV_TOKEN \
+            -e MAILBOX_VERSION="$VERSION" \
+            -e MAILBOX_GOOGLE_CLIENT_ID -e MAILBOX_GOOGLE_CLIENT_SECRET \
+            -e MAILBOX_MICROSOFT_CLIENT_ID -e MAILBOX_LOGO_DEV_TOKEN \
             -e PREVIOUS_RELEASES="https://github.com/$GITHUB_REPOSITORY" \
-            hyperbox-appimage bash -c "packaging/appimage/build.sh && sccache --show-stats"
+            mailbox-appimage bash -c "packaging/appimage/build.sh && sccache --show-stats"
           # The container wrote as root; rust-cache saves as the runner's user.
           sudo chown -R "$(id -u):$(id -g)" target dist ~/.cargo
       # aarch64 is a beta, built only (the owner, 2026-12-17).
@@ -203,7 +203,7 @@ jobs:
         if: matrix.arch == 'x86_64'
         run: |
           docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/packaging:/p:ro" ubuntu:24.04 \
-            /p/appimage/smoke.sh "/dist/appimage/Hyperbox-$VERSION-linux-${{ matrix.arch }}.AppImage"
+            /p/appimage/smoke.sh "/dist/appimage/Mailbox-$VERSION-linux-${{ matrix.arch }}.AppImage"
       # The release's files of this architecture: the AppImage, this version's update packages and
       # the feed (releases.linux-<arch>.json) that installed AppImages read (docs/adr/0017), and the
       # AUR tarball. The earlier release's full package (downloaded for the delta) stays out. The
@@ -213,13 +213,13 @@ jobs:
           mkdir files
           for f in dist/appimage/*; do
             case "$(basename "$f")" in
-              *.nupkg) [[ "$(basename "$f")" == Hyperbox-"$VERSION"-* ]] || continue ;;
+              *.nupkg) [[ "$(basename "$f")" == Mailbox-"$VERSION"-* ]] || continue ;;
             esac
             cp "$f" files/
           done
-          cp dist/hyperbox-"$VERSION"-*.tar.gz files/
+          cp dist/mailbox-"$VERSION"-*.tar.gz files/
           sudo apt-get update -qq && sudo apt-get install -y -qq zsync
-          appimage="Hyperbox-$VERSION-linux-${{ matrix.arch }}.AppImage"
+          appimage="Mailbox-$VERSION-linux-${{ matrix.arch }}.AppImage"
           (cd files && zsyncmake -u "$appimage" "$appimage")
           (cd files && sha256sum -- * | tee "../dist/SHA256SUMS-${{ matrix.arch }}")
       - name: Upload to the draft release
@@ -238,11 +238,11 @@ jobs:
           POSTHOG_CLI_PROJECT_ID: "388262"
         run: |
           if [ -z "$POSTHOG_CLI_API_KEY" ]; then
-            echo "::warning::secret POSTHOG_CLI_API_KEY is not set: the crash stacks of this release name no Hyperbox function"
+            echo "::warning::secret POSTHOG_CLI_API_KEY is not set: the crash stacks of this release name no Mailbox function"
             exit 0
           fi
           npm install -g @posthog/cli@0.20.2
-          posthog-cli symbol-sets upload --directory dist/symbols --release-name hyperbox --release-version "$VERSION"
+          posthog-cli symbol-sets upload --directory dist/symbols --release-name mailbox --release-version "$VERSION"
       # The sums, for publish and aur (small; the files themselves go to the release).
       - uses: actions/upload-artifact@v4
         with:
@@ -259,9 +259,9 @@ jobs:
 
   # The macOS build (docs/adr/0017, packaging/macos/build.sh): the DMG and the app's update
   # packages for Apple silicon. Qt comes from Qt's own builds (the same 6.12.0 as Linux). The app
-  # is signed with the certificate in the "release" environment (docs/release.md): Hyperbox's
+  # is signed with the certificate in the "release" environment (docs/release.md): Mailbox's
   # self-signed one now, a Developer ID with notarization later; without it, ad hoc.
-  # RUNNER_MACOS_ARM64 = hyperbox-mac runs it on the Mac mini (docs/release.md): no queue for a
+  # RUNNER_MACOS_ARM64 = mailbox-mac runs it on the Mac mini (docs/release.md): no queue for a
   # GitHub Mac, and its target folder, Qt and tools stay between runs.
   build-macos:
     needs: prepare
@@ -285,10 +285,10 @@ jobs:
     environment: ${{ needs.prepare.outputs.secrets == 'true' && 'release' || '' }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      HYPERBOX_GOOGLE_CLIENT_ID: ${{ secrets.HYPERBOX_GOOGLE_CLIENT_ID }}
-      HYPERBOX_GOOGLE_CLIENT_SECRET: ${{ secrets.HYPERBOX_GOOGLE_CLIENT_SECRET }}
-      HYPERBOX_MICROSOFT_CLIENT_ID: ${{ secrets.HYPERBOX_MICROSOFT_CLIENT_ID }}
-      HYPERBOX_LOGO_DEV_TOKEN: ${{ secrets.HYPERBOX_LOGO_DEV_TOKEN }}
+      MAILBOX_GOOGLE_CLIENT_ID: ${{ secrets.MAILBOX_GOOGLE_CLIENT_ID }}
+      MAILBOX_GOOGLE_CLIENT_SECRET: ${{ secrets.MAILBOX_GOOGLE_CLIENT_SECRET }}
+      MAILBOX_MICROSOFT_CLIENT_ID: ${{ secrets.MAILBOX_MICROSOFT_CLIENT_ID }}
+      MAILBOX_LOGO_DEV_TOKEN: ${{ secrets.MAILBOX_LOGO_DEV_TOKEN }}
       SCCACHE_GHA_ENABLED: "true"
       CARGO_BUILD_RUSTC_WRAPPER: sccache
       RUSTC_WRAPPER: sccache
@@ -302,7 +302,7 @@ jobs:
       - name: Self-hosted runner
         if: runner.environment == 'self-hosted'
         run: |
-          echo "CARGO_TARGET_DIR=$HOME/hyperbox-target/qt-$QT_VERSION" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_DIR=$HOME/mailbox-target/qt-$QT_VERSION" >> "$GITHUB_ENV"
           echo "SCCACHE_GHA_ENABLED=false" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -355,7 +355,7 @@ jobs:
             dotnet tool install -g vpk --version "$vpk" || dotnet tool update -g vpk --version "$vpk"
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
           echo "$venv/bin" >> "$GITHUB_PATH"
-      # The signing certificate (a base64 .p12) in a keychain of this run. Hyperbox's self-signed
+      # The signing certificate (a base64 .p12) in a keychain of this run. Mailbox's self-signed
       # certificate gives every release the same designated requirement, so the keychain items
       # and the permissions (notifications, login item) stay with the app after an update; an
       # ad hoc signature changes with each build. A Developer ID certificate also gets the
@@ -397,35 +397,35 @@ jobs:
           echo "APPLE_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
           case "$line" in *'"Developer ID Application:'*) ;; *) exit 0 ;; esac
           if [ -n "$APPLE_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_APP_PASSWORD" ]; then
-            xcrun notarytool store-credentials hyperbox --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            xcrun notarytool store-credentials mailbox --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
               --password "$APPLE_APP_PASSWORD" --keychain "$keychain"
-            echo "APPLE_NOTARY_PROFILE=hyperbox" >> "$GITHUB_ENV"
+            echo "APPLE_NOTARY_PROFILE=mailbox" >> "$GITHUB_ENV"
           else
             echo "::warning::no notary credentials: the app is signed but not notarized"
           fi
       # The x86_64 ICU (packaging/macos/icu.sh, about 10 min under Rosetta); the Mac mini keeps
-      # it in ~/hyperbox-icu.
+      # it in ~/mailbox-icu.
       - name: ICU for x86_64 (cache)
         if: matrix.arch == 'x86_64' && runner.environment == 'github-hosted'
         uses: actions/cache@v4
         with:
-          path: ~/hyperbox-icu
+          path: ~/mailbox-icu
           key: icu-79.1-x86_64-${{ hashFiles('packaging/macos/icu.sh') }}
       - name: Build
         env:
-          HYPERBOX_VERSION: ${{ needs.prepare.outputs.version }}
-          HYPERBOX_MAC_ARCH: ${{ matrix.arch }}
+          MAILBOX_VERSION: ${{ needs.prepare.outputs.version }}
+          MAILBOX_MAC_ARCH: ${{ matrix.arch }}
           PREVIOUS_RELEASES: https://github.com/${{ github.repository }}
           QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
         run: packaging/macos/build.sh && sccache --show-stats
       - name: Smoke check
-        run: packaging/macos/smoke.sh "dist/macos/Hyperbox-$VERSION-macos-${{ matrix.arch }}.dmg"
+        run: packaging/macos/smoke.sh "dist/macos/Mailbox-$VERSION-macos-${{ matrix.arch }}.dmg"
       - name: The release files
         run: |
           mkdir files
           for f in dist/macos/*; do
             case "$(basename "$f")" in
-              *.nupkg) [[ "$(basename "$f")" == Hyperbox-"$VERSION"-* ]] || continue ;;
+              *.nupkg) [[ "$(basename "$f")" == Mailbox-"$VERSION"-* ]] || continue ;;
             esac
             cp "$f" files/
           done
@@ -451,11 +451,11 @@ jobs:
           POSTHOG_CLI_PROJECT_ID: "388262"
         run: |
           if [ -z "$POSTHOG_CLI_API_KEY" ]; then
-            echo "::warning::secret POSTHOG_CLI_API_KEY is not set: the crash stacks of this release name no Hyperbox function"
+            echo "::warning::secret POSTHOG_CLI_API_KEY is not set: the crash stacks of this release name no Mailbox function"
             exit 0
           fi
           npm install -g @posthog/cli@0.20.2
-          posthog-cli symbol-sets upload --directory dist/symbols --release-name hyperbox --release-version "$VERSION"
+          posthog-cli symbol-sets upload --directory dist/symbols --release-name mailbox --release-version "$VERSION"
       # The Mac mini keeps no signing key after a run (deleting the keychain also takes it out of
       # the search list).
       - name: Remove the signing keychain
@@ -476,7 +476,7 @@ jobs:
   # Windows, built on Linux (docs/adr/0028): the cross toolchain of packaging/windows/cross-setup.sh,
   # then packaging/windows/build.sh makes Setup.exe, the portable zip and the update packages,
   # signed when the "release" environment has a certificate. The repo variable RUNNER_WINDOWS
-  # (hyperbox-win) sends it to the self-hosted runner on agent-env, beside the Linux job. Both
+  # (mailbox-win) sends it to the self-hosted runner on agent-env, beside the Linux job. Both
   # architectures build there, one after the other (one runner). arm64 is cross-compiled the same
   # way, with Qt's arm64 build and Rust's aarch64-pc-windows-msvc.
   build-windows:
@@ -497,10 +497,10 @@ jobs:
     environment: ${{ needs.prepare.outputs.secrets == 'true' && 'release' || '' }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      HYPERBOX_GOOGLE_CLIENT_ID: ${{ secrets.HYPERBOX_GOOGLE_CLIENT_ID }}
-      HYPERBOX_GOOGLE_CLIENT_SECRET: ${{ secrets.HYPERBOX_GOOGLE_CLIENT_SECRET }}
-      HYPERBOX_MICROSOFT_CLIENT_ID: ${{ secrets.HYPERBOX_MICROSOFT_CLIENT_ID }}
-      HYPERBOX_LOGO_DEV_TOKEN: ${{ secrets.HYPERBOX_LOGO_DEV_TOKEN }}
+      MAILBOX_GOOGLE_CLIENT_ID: ${{ secrets.MAILBOX_GOOGLE_CLIENT_ID }}
+      MAILBOX_GOOGLE_CLIENT_SECRET: ${{ secrets.MAILBOX_GOOGLE_CLIENT_SECRET }}
+      MAILBOX_MICROSOFT_CLIENT_ID: ${{ secrets.MAILBOX_MICROSOFT_CLIENT_ID }}
+      MAILBOX_LOGO_DEV_TOKEN: ${{ secrets.MAILBOX_LOGO_DEV_TOKEN }}
       # sccache keeps compiled Rust and the clang-cl C++ in the GitHub Actions cache, as in the
       # Linux build: a cold compile took 27 min (2026-12-17).
       SCCACHE_GHA_ENABLED: "true"
@@ -524,9 +524,9 @@ jobs:
           # The disk is shared with other work: the target folder of another Qt version goes, and
           # this one goes when it grows past 30 GB (cargo keeps every old build) or when the disk
           # has less than 40 GB free. sccache then fills it again in a few minutes.
-          target=$HOME/hyperbox-target/windows-qt-6.12.0
-          mkdir -p "$HOME/hyperbox-target"
-          find "$HOME/hyperbox-target" -mindepth 1 -maxdepth 1 ! -path "$target" -exec rm -rf {} +
+          target=$HOME/mailbox-target/windows-qt-6.12.0
+          mkdir -p "$HOME/mailbox-target"
+          find "$HOME/mailbox-target" -mindepth 1 -maxdepth 1 ! -path "$target" -exec rm -rf {} +
           if [ -d "$target" ]; then
             used=$(du -s --block-size=1G "$target" | cut -f1)
             free=$(df --output=avail --block-size=1G "$HOME" | tail -1 | tr -d ' ')
@@ -604,9 +604,9 @@ jobs:
           key: qt-win-${{ matrix.arch }}-6.12.0-${{ hashFiles('packaging/windows/cross-setup.sh') }}
       - name: Cross toolchain
         env:
-          HYPERBOX_WIN_ARCH: ${{ matrix.arch }}
-        run: packaging/windows/cross-setup.sh "$QT_ROOT_DIR" "$HOME/qt-win-$HYPERBOX_WIN_ARCH"
-      # The code signing certificate (a base64 PKCS #12) and its password. Hyperbox's self-signed
+          MAILBOX_WIN_ARCH: ${{ matrix.arch }}
+        run: packaging/windows/cross-setup.sh "$QT_ROOT_DIR" "$HOME/qt-win-$MAILBOX_WIN_ARCH"
+      # The code signing certificate (a base64 PKCS #12) and its password. Mailbox's self-signed
       # certificate for now: every file is signed, but no PC trusts it yet, so SmartScreen still
       # warns. A trusted certificate (SignPath, Certum) replaces it.
       - name: Signing
@@ -625,10 +625,10 @@ jobs:
           echo "WINDOWS_SIGN_PASSWORD_FILE=$RUNNER_TEMP/windows.pfx.password" >> "$GITHUB_ENV"
       - name: Build
         env:
-          HYPERBOX_VERSION: ${{ needs.prepare.outputs.version }}
+          MAILBOX_VERSION: ${{ needs.prepare.outputs.version }}
           PREVIOUS_RELEASES: https://github.com/${{ github.repository }}
-          HYPERBOX_WIN_ARCH: ${{ matrix.arch }}
-        run: CROSS="$HOME/qt-win-$HYPERBOX_WIN_ARCH" packaging/windows/build.sh && sccache --show-stats
+          MAILBOX_WIN_ARCH: ${{ matrix.arch }}
+        run: CROSS="$HOME/qt-win-$MAILBOX_WIN_ARCH" packaging/windows/build.sh && sccache --show-stats
       - name: Remove the key
         if: always()
         run: rm -f "$RUNNER_TEMP/windows.pfx" "$RUNNER_TEMP/windows.pfx.password"
@@ -637,7 +637,7 @@ jobs:
           mkdir files
           for f in dist/windows/*; do
             case "$(basename "$f")" in
-              *.nupkg) [[ "$(basename "$f")" == Hyperbox-"$VERSION"-* ]] || continue ;;
+              *.nupkg) [[ "$(basename "$f")" == Mailbox-"$VERSION"-* ]] || continue ;;
             esac
             cp "$f" files/
           done
@@ -670,7 +670,7 @@ jobs:
       contents: write
     steps:
       # The installers (packaging/install.sh, packaging/install.ps1) of the release commit:
-      # hyperbox.email/install.sh and /install.ps1 send people to the latest release's copies.
+      # mailbox.email/install.sh and /install.ps1 send people to the latest release's copies.
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.sha }}
@@ -755,11 +755,11 @@ jobs:
           cat sums/SHA256SUMS-* > /home/aur/SHA256SUMS
           chown -R aur: /home/aur
           runuser -u aur -- bash -euc '
-            git clone -q https://aur.archlinux.org/hyperbox-bin.git ~/hyperbox-bin
-            git -C ~/hyperbox-bin config user.name "Hyperbox Release Bot"
-            git -C ~/hyperbox-bin config user.email hello@hyperbox.email
-            ~/packaging/publish.sh "$1" ~/hyperbox-bin ~/SHA256SUMS
-            git -C ~/hyperbox-bin show --stat HEAD' _ "$VERSION"
+            git clone -q https://aur.archlinux.org/mailbox-bin.git ~/mailbox-bin
+            git -C ~/mailbox-bin config user.name "Mailbox Release Bot"
+            git -C ~/mailbox-bin config user.email hello@mailbox.email
+            ~/packaging/publish.sh "$1" ~/mailbox-bin ~/SHA256SUMS
+            git -C ~/mailbox-bin show --stat HEAD' _ "$VERSION"
       - name: Push to the AUR
         if: ${{ !inputs.dry_run }}
         env:
@@ -771,7 +771,7 @@ jobs:
           (umask 077 && printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > /home/aur/.ssh/aur && printf '%s\n' "$AUR_KNOWN_HOSTS" > /home/aur/.ssh/known_hosts)
           chown aur: /home/aur/.ssh/aur /home/aur/.ssh/known_hosts
           runuser -u aur -- env GIT_SSH_COMMAND="ssh -i /home/aur/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/aur/.ssh/known_hosts" \
-            git -C /home/aur/hyperbox-bin push ssh://aur@aur.archlinux.org/hyperbox-bin.git HEAD:master
+            git -C /home/aur/mailbox-bin push ssh://aur@aur.archlinux.org/mailbox-bin.git HEAD:master
 
   # The Homebrew tap (macOS DMGs) and the Scoop bucket (Windows portable zips): the cask or the
   # manifest with the release's files and SHA256SUMS (packaging/publish-manifest.sh), pushed with a
@@ -808,8 +808,8 @@ jobs:
           (umask 077 && printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy && printf '%s\n' "$KNOWN_HOST" > ~/.ssh/known_hosts)
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
           git clone -q "git@github.com:${{ matrix.repo }}.git" clone
-          git -C clone config user.name "Hyperbox Release Bot"
-          git -C clone config user.email hello@hyperbox.email
+          git -C clone config user.name "Mailbox Release Bot"
+          git -C clone config user.email hello@mailbox.email
           packaging/publish-manifest.sh ${{ matrix.kind }} "$VERSION" clone
           git -C clone push -q origin HEAD
 
@@ -840,13 +840,13 @@ jobs:
           echo "$KOMAC_SHA256  komac.tar.gz" | sha256sum -c -
           tar xzf komac.tar.gz komac
           status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
-            https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/h/Hyperbox/Hyperbox)
+            https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/h/Mailbox/Mailbox)
           if [ "$status" = 404 ]; then
-            echo "::warning::Hyperbox.Hyperbox is not in winget-pkgs yet (its first pull request is open): v$VERSION is not submitted"
+            echo "::warning::Mailbox.Mailbox is not in winget-pkgs yet (its first pull request is open): v$VERSION is not submitted"
             exit 0
           fi
           [ "$status" = 200 ] || { echo "::error::GitHub answered $status for the winget-pkgs manifest folder"; exit 1; }
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION"
-          ./komac update Hyperbox.Hyperbox --version "$VERSION" \
-            --urls "$base/Hyperbox-$VERSION-windows-x86_64-Setup.exe" "$base/Hyperbox-$VERSION-windows-arm64-Setup.exe" \
+          ./komac update Mailbox.Mailbox --version "$VERSION" \
+            --urls "$base/Mailbox-$VERSION-windows-x86_64-Setup.exe" "$base/Mailbox-$VERSION-windows-arm64-Setup.exe" \
             --release-notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" --submit

@@ -2,14 +2,14 @@
 """Run a pull request in the app, fast: `python3 tools/pr.py <number> [app args]`.
 
 The PR runs in one fixed review worktree (.claude/worktrees/review) that keeps a warm target/.
-A debug app reads its QML from the source tree it was built in (HYPERBOX_QML_SOURCE), so a PR
+A debug app reads its QML from the source tree it was built in (MAILBOX_QML_SOURCE), so a PR
 that changes only QML starts in seconds with the binary that is already there: no build. A PR
 that changes what goes into the binary (Rust, C++, build scripts, Cargo) gets an incremental
 build in the warm worktree. The PR runs merged into origin/main, as it would land.
 
     python3 tools/pr.py 324                  # the PR in the demo (default --demo)
     python3 tools/pr.py 324 --fresh          # the real app with no account, in a temp home
-    HYPERBOX_DEMO_STATE=slow python3 tools/pr.py 324   # any app environment passes through
+    MAILBOX_DEMO_STATE=slow python3 tools/pr.py 324   # any app environment passes through
     python3 tools/pr.py warm                 # build origin/main there (slot.py warm runs it)
 
 The tools that build and run it are this checkout's, never the PR's. A PR that changes a build
@@ -64,7 +64,7 @@ def prepare(repo, review):
 def build(review):
     hb.ROOT = review
     hb.match_qt(review, review / "target")
-    hb.cargo("build", "-p", "hyperbox", "--bin", "hyperbox")
+    hb.cargo("build", "-p", "mailbox", "--bin", "mailbox")
     (review / "target" / BUILT).write_text(git("rev-parse", "HEAD", cwd=review).stdout)
 
 

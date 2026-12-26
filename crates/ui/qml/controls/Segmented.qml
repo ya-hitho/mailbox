@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A choice of two to four options that applies at once, sized to its content:
 //     Segmented { label: qsTr("Theme"); options: ["System", "Dark", "Light"]; value: "System"

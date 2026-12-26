@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One range of days (a day or a week) for one frozen frame: the day header, the all-day lane and
 // the hour grid, as one item that a CalendarStrip moves as one (docs/adr/0012). Events are reused

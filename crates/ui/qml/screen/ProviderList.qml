@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The providers a person picks when they add an account (design system ProviderList, artboard
 // SetupChooser), under the browser sign-in buttons:

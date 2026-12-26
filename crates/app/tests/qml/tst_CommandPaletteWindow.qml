@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Ctrl K on the real window (the capture tool's demo account): one palette on every page, with

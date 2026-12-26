@@ -1,5 +1,5 @@
 //! A remote image comes from a URL in mail: the sender picks it. Without a guard, an allowed
-//! image could make Hyperbox ask a server on this computer or its network (a router page, a
+//! image could make Mailbox ask a server on this computer or its network (a router page, a
 //! local service, a cloud metadata address), or send the request in plain text. So an image
 //! goes over https only, to a host whose every address is public:
 //! - an `http:` URL is asked over `https:` (most image hosts serve both);

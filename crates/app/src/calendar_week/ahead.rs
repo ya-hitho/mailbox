@@ -102,13 +102,13 @@ impl Ahead {
 }
 
 /// Lays out one range on the read pool; returns the store epoch it was made at.
-pub(super) async fn layout(key: Key) -> (u64, hyperbox_core::contract::Result<String>) {
+pub(super) async fn layout(key: Key) -> (u64, mailbox_core::contract::Result<String>) {
     let s = service();
     let epoch = s.calendar_epoch();
     let Some(days) = key.days() else {
         return (
             epoch,
-            Err(hyperbox_core::contract::Error::Invalid(
+            Err(mailbox_core::contract::Error::Invalid(
                 "Unknown calendar range.".into(),
             )),
         );

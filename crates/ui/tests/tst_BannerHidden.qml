@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. A hidden banner is out of its layout and takes its
 // implicit width. During a server wait its text counts down each second, and with some texts the
@@ -9,7 +9,7 @@ import Hyperbox.Ui
 Item {
     id: root
 
-    readonly property var reasons: ["Gmail asked Hyperbox to wait.", "Gmail is busy."]
+    readonly property var reasons: ["Gmail asked Mailbox to wait.", "Gmail is busy."]
     property int reason: 0
     property int seconds: 90
     readonly property bool busy: reason < reasons.length

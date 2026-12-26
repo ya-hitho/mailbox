@@ -1,7 +1,7 @@
 // env: QSG_USE_SIMPLE_ANIMATION_DRIVER=1
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. SendToast, a send's pill, and the Toast hooks it stands on:
@@ -94,8 +94,8 @@ Item {
     Repeater {
         id: pairs
         model: [{ tone: "", message: "Archived “Car for Friday”", action: "Undo", icon: "check" },
-                { tone: "error", message: "Hyperbox could not move 3 threads to Travel. The server did not answer.", action: "Try again", icon: "check" },
-                { tone: "inverse", message: "Hyperbox 0.2 is ready", action: "Restart", icon: "download" }]
+                { tone: "error", message: "Mailbox could not move 3 threads to Travel. The server did not answer.", action: "Try again", icon: "check" },
+                { tone: "inverse", message: "Mailbox 0.2 is ready", action: "Restart", icon: "download" }]
         delegate: Item {
             required property var modelData
             required property int index

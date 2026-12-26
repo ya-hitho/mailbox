@@ -11,7 +11,7 @@ use calcard::icalendar::{
 };
 use calcard::{Entry, Parser};
 use chrono::Datelike;
-use hyperbox_core::contract::calendar::When;
+use mailbox_core::contract::calendar::When;
 use jiff::tz::TimeZone;
 use std::collections::{HashMap, HashSet};
 
@@ -63,7 +63,7 @@ pub(crate) struct Tree {
     children: Vec<Tree>,
 }
 
-const PRODID: &str = "-//Hyperbox//Hyperbox Calendar//EN";
+const PRODID: &str = "-//Mailbox//Mailbox Calendar//EN";
 /// iCalendar nests three levels (VCALENDAR > VEVENT > VALARM); deeper input is hostile.
 const MAX_DEPTH: usize = 8;
 
@@ -720,7 +720,7 @@ impl Zones {
 mod tests {
     use super::*;
     use crate::{Attendee, PartStat, Person, Recurrence};
-    use hyperbox_core::contract::calendar::{CalendarRange, When};
+    use mailbox_core::contract::calendar::{CalendarRange, When};
 
     fn calendar(events: &str) -> String {
         format!(

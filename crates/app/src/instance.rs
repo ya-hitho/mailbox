@@ -20,8 +20,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 #[cfg(unix)]
-use hyperbox_core::ipc::SocketPath;
-use hyperbox_desktop::launch::Launch;
+use mailbox_core::ipc::SocketPath;
+use mailbox_desktop::launch::Launch;
 
 #[cfg(windows)]
 mod windows;
@@ -40,10 +40,10 @@ mod ffi {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
         include!("instance.h");
-        fn hyperbox_app_activate_window(token: &QString);
-        fn hyperbox_app_watch_launcher(engine: Pin<&mut QQmlApplicationEngine>, socket: i32);
-        fn hyperbox_app_launch(token: &QString, compose: bool, mailto: &QString);
-        fn hyperbox_app_notification_activated();
+        fn mailbox_app_activate_window(token: &QString);
+        fn mailbox_app_watch_launcher(engine: Pin<&mut QQmlApplicationEngine>, socket: i32);
+        fn mailbox_app_launch(token: &QString, compose: bool, mailto: &QString);
+        fn mailbox_app_notification_activated();
     }
 }
 
@@ -54,7 +54,7 @@ pub fn launch(token: &str, launch: &Launch) {
         Launch::Mailto(fields) => fields.to_json(),
         Launch::Open | Launch::Compose => String::new(),
     };
-    ffi::hyperbox_app_launch(
+    ffi::mailbox_app_launch(
         &cxx_qt_lib::QString::from(token),
         *launch == Launch::Compose,
         &cxx_qt_lib::QString::from(&mailto),
@@ -63,12 +63,12 @@ pub fn launch(token: &str, launch: &Launch) {
 
 /// Raises the main window for a desktop notification click. Call on the GUI thread.
 pub(crate) fn activate_window(token: &cxx_qt_lib::QString) {
-    ffi::hyperbox_app_activate_window(token);
+    ffi::mailbox_app_activate_window(token);
 }
 
 /// Raises the main window for a Windows notification activation from a COM thread.
 pub fn notification_activated() {
-    ffi::hyperbox_app_notification_activated();
+    ffi::mailbox_app_notification_activated();
 }
 
 /// A launch for the owner's socket, before the activation token (empty without one):
@@ -152,7 +152,7 @@ impl Instance {
 
     /// Dispatch queued launches on Qt's event loop, to this engine's main window.
     pub fn watch(&self, engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
-        ffi::hyperbox_app_watch_launcher(engine, self.socket.as_raw_fd());
+        ffi::mailbox_app_watch_launcher(engine, self.socket.as_raw_fd());
     }
 
     /// Stop accepting launches after the windows close. The lock stays held until process exit,
@@ -167,7 +167,7 @@ impl Instance {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use hyperbox_desktop::mailto::{MAX_LINK, Mailto};
+    use mailbox_desktop::mailto::{MAX_LINK, Mailto};
 
     /// A second start with a link hands it to the owner through the socket, and makes no window.
     #[test]

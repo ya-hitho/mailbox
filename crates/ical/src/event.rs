@@ -1,4 +1,4 @@
-//! The event model: one VEVENT, a series master or one of its overrides. The fields Hyperbox
+//! The event model: one VEVENT, a series master or one of its overrides. The fields Mailbox
 //! reads are typed; every property keeps its line as the server wrote it. A write patches
 //! those lines (CTO): a field that did not change keeps its line with its parameters,
 //! a changed field gets a new value in its own line, and a field the source did not have is
@@ -16,18 +16,18 @@ use calcard::icalendar::{
     ICalendarProperty, ICalendarStatus, ICalendarValue, ICalendarValueType, Uri,
 };
 use chrono::{Duration, NaiveDateTime, NaiveTime};
-use hyperbox_core::contract::calendar::When;
+use mailbox_core::contract::calendar::When;
 use jiff::tz::TimeZone;
 use std::collections::HashSet;
 
 /// The largest SEQUENCE: an RFC 5545 INTEGER is at most 2147483647.
 pub const MAX_SEQUENCE: u32 = i32::MAX as u32;
 
-/// State that Hyperbox keeps on a received copy, as an `X-HYPERBOX-` line. A mark is set by
+/// State that Mailbox keeps on a received copy, as an `X-MAILBOX-` line. A mark is set by
 /// the receiving code only: an incoming copy never brings one, and none stays by itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mark {
-    /// A THISANDFUTURE override that Hyperbox made from another one in this calendar only: it
+    /// A THISANDFUTURE override that Mailbox made from another one in this calendar only: it
     /// carries a shift on after its occurrence was answered or changed alone.
     Carrier,
     /// A copy taken from a first REQUEST that the organizer's SENT-BY sent, which named
@@ -41,9 +41,9 @@ pub(crate) enum Mark {
 impl Mark {
     fn name(self) -> &'static str {
         match self {
-            Self::Carrier => "X-HYPERBOX-CARRIER",
-            Self::Unconfirmed => "X-HYPERBOX-UNCONFIRMED",
-            Self::Heard => "X-HYPERBOX-HEARD",
+            Self::Carrier => "X-MAILBOX-CARRIER",
+            Self::Unconfirmed => "X-MAILBOX-UNCONFIRMED",
+            Self::Heard => "X-MAILBOX-HEARD",
         }
     }
 }
@@ -62,15 +62,15 @@ fn is_mark(line: &Line) -> bool {
 }
 
 /// The CANCEL of one occurrence that a copy took, on its master.
-const CANCELLED: &str = "X-HYPERBOX-CANCELLED";
+const CANCELLED: &str = "X-MAILBOX-CANCELLED";
 /// The CANCEL of an occurrence and the later ones (RANGE=THISANDFUTURE) that a copy took.
-const ENDED: &str = "X-HYPERBOX-ENDED";
+const ENDED: &str = "X-MAILBOX-ENDED";
 
 /// The CANCELs that a master keeps: the newest.
 const MAX_CANCELLED: usize = 50;
 
-/// A CANCEL that a received copy took, kept on its master (`X-HYPERBOX-CANCELLED`, or
-/// `X-HYPERBOX-ENDED` with `range`). A message without a master never raises the master's
+/// A CANCEL that a received copy took, kept on its master (`X-MAILBOX-CANCELLED`, or
+/// `X-MAILBOX-ENDED` with `range`). A message without a master never raises the master's
 /// SEQUENCE, so a delayed REQUEST older than the CANCEL is found by these.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Cancelled {
@@ -240,7 +240,7 @@ struct Line {
 /// The typed field that a line gave.
 #[derive(Clone, Debug, PartialEq)]
 enum Field {
-    /// A property Hyperbox does not read, or a second value of one it reads.
+    /// A property Mailbox does not read, or a second value of one it reads.
     Other,
     Uid,
     RecurrenceId,
@@ -482,12 +482,12 @@ impl Event {
     }
 
     /// The receiving client's own state on an incoming copy: the sender's client properties
-    /// (`X-MOZ-…`, `X-EVOLUTION-…`, `X-HYPERBOX-…`, Apple's alarm and travel settings; names
+    /// (`X-MOZ-…`, `X-EVOLUTION-…`, `X-MAILBOX-…`, Apple's alarm and travel settings; names
     /// compare without case) never come in, and every one of `own` stays, except its
     /// [`Mark`]s and [`Cancelled`] records, which the receiving code sets. Other X- properties are the organizer's: they follow the organizer, also
     /// when the organizer removes one.
     pub(crate) fn keep_client_lines(&mut self, own: Option<&Event>) {
-        const PREFIXES: [&str; 3] = ["X-MOZ-", "X-EVOLUTION-", "X-HYPERBOX-"];
+        const PREFIXES: [&str; 3] = ["X-MOZ-", "X-EVOLUTION-", "X-MAILBOX-"];
         const NAMES: [&str; 2] = ["X-APPLE-DEFAULT-ALARM", "X-APPLE-TRAVEL-ADVISORY-BEHAVIOR"];
         let client = |line: &Line| {
             let name = line.entry.name.as_str().to_ascii_uppercase();

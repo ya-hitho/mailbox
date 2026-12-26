@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One folder in the FolderPanel: icon, name, and the unread count when there is unread mail.
 // FolderItem { icon.name: "inbox"; text: qsTr("Inbox"); count: 2; current: true }

@@ -1,11 +1,11 @@
 //! The vault of the macOS Keychain (`keychain.rs`): all secrets of one app ID live in one generic
-//! password item (`service` = [`hyperbox_core::profile::APP_ID`], `account` = `secrets`), so an
+//! password item (`service` = [`mailbox_core::profile::APP_ID`], `account` = `secrets`), so an
 //! update to an unsigned or ad-hoc-signed app asks the person for Keychain access at most once
 //! instead of once per account.
 //!
-//! The default profile home (`~/.hyperbox` or `~/.hyperbox-<profile>`) keeps plain
+//! The default profile home (`~/.mailbox` or `~/.mailbox-<profile>`) keeps plain
 //! `<account id>/<kind>` entries in the JSON map and migrates pre-consolidation per-secret
-//! Keychain items (`account` = `<account id>/<kind>`). Any other `HYPERBOX_HOME` prefixes its
+//! Keychain items (`account` = `<account id>/<kind>`). Any other `MAILBOX_HOME` prefixes its
 //! entries with `<sha256(home)>/` (canonicalized) so separate copies never collide with the
 //! default home or with each other, and never read or delete the default home's secrets. Every
 //! [`KeychainStore`] call runs off the async runtime's threads.
@@ -21,8 +21,8 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::{Zeroize, Zeroizing};
@@ -31,7 +31,7 @@ use crate::secrets::{SecretKind, Secrets};
 
 /// The service of every item: the app ID of this profile (a dev profile has its own, so it never
 /// reads the release app's secrets).
-pub(crate) const SERVICE: &str = hyperbox_core::profile::APP_ID;
+pub(crate) const SERVICE: &str = mailbox_core::profile::APP_ID;
 /// The account name of the single consolidated Keychain item. Legacy per-secret items always
 /// contain `/` (`<account id>/<kind>`), so this name never collides with them.
 const VAULT_ACCOUNT: &str = "secrets";
@@ -43,13 +43,13 @@ fn account_name(account: AccountId, kind: SecretKind) -> String {
     format!("{}/{}", account.0, kind.name())
 }
 
-/// The default home folder of this build when `HYPERBOX_HOME` is unset, matching
-/// [`hyperbox_core::profile::home`].
+/// The default home folder of this build when `MAILBOX_HOME` is unset, matching
+/// [`mailbox_core::profile::home`].
 fn default_home_in(user_home: Option<PathBuf>, temp_dir: PathBuf) -> PathBuf {
     user_home
         .filter(|h| h.is_absolute())
         .unwrap_or(temp_dir)
-        .join(format!(".{}", hyperbox_core::profile::SLUG))
+        .join(format!(".{}", mailbox_core::profile::SLUG))
 }
 
 fn normalize_lexical(path: &Path) -> PathBuf {
@@ -111,11 +111,11 @@ fn scope_id_for_canonical(canonical_home: &Path) -> String {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ProfileScope {
-    /// The default profile home (`~/.hyperbox` or `~/.hyperbox-<profile>`): keeps plain
+    /// The default profile home (`~/.mailbox` or `~/.mailbox-<profile>`): keeps plain
     /// `<account id>/<kind>` keys in the consolidated vault and migrates pre-consolidation
     /// per-secret Keychain items.
     Default,
-    /// Any other `HYPERBOX_HOME`: prefixes entries with `<sha256(canonical_home)>/` and never
+    /// Any other `MAILBOX_HOME`: prefixes entries with `<sha256(canonical_home)>/` and never
     /// reads, overwrites, or deletes the default home's plain keys or legacy per-secret items.
     Scoped(String),
 }
@@ -134,7 +134,7 @@ impl ProfileScope {
     // Called only by `keychain.rs` on macOS; this module also builds for Unix tests on Linux.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn current() -> Self {
-        let home = hyperbox_core::profile::home();
+        let home = mailbox_core::profile::home();
         let default_home = default_home_in(std::env::home_dir(), std::env::temp_dir());
         Self::new(&home, &default_home)
     }
@@ -153,7 +153,7 @@ impl ProfileScope {
 }
 
 /// Lock file shared by every process that writes to this profile's Keychain service (`APP_ID`),
-/// regardless of `HYPERBOX_HOME`.
+/// regardless of `MAILBOX_HOME`.
 pub(crate) fn lock_path_in(user_home: Option<PathBuf>, temp_dir: PathBuf) -> PathBuf {
     match user_home.filter(|h| h.is_absolute()) {
         Some(home) => home
@@ -431,7 +431,7 @@ impl<S: KeychainStore> VaultKeychain<S> {
 
     #[cfg(test)]
     fn new(store: S) -> Self {
-        let default_home = PathBuf::from("/Users/test/.hyperbox-test");
+        let default_home = PathBuf::from("/Users/test/.mailbox-test");
         Self::with_scope(store, ProfileScope::new(&default_home, &default_home))
     }
 
@@ -1068,7 +1068,7 @@ mod tests {
     async fn process_connections_share_one_cached_state() {
         let store = FakeStore::default();
         let shared = VaultKeychain::new_state(store.clone());
-        let default_home = PathBuf::from("/Users/test/.hyperbox-test");
+        let default_home = PathBuf::from("/Users/test/.mailbox-test");
         let scope = ProfileScope::new(&default_home, &default_home);
         let a = VaultKeychain::from_state(Arc::clone(&shared), scope.clone());
         let b = VaultKeychain::from_state(shared, scope);
@@ -1254,8 +1254,8 @@ mod tests {
     async fn default_home_keeps_plain_keys_across_renamed_home_and_downgrade() {
         let store = FakeStore::default();
         let dir = tempfile::tempdir().unwrap();
-        let old_default = dir.path().join("alice/.hyperbox");
-        let renamed_default = dir.path().join("bob/.hyperbox");
+        let old_default = dir.path().join("alice/.mailbox");
+        let renamed_default = dir.path().join("bob/.mailbox");
 
         let before_rename =
             VaultKeychain::with_scope(store.clone(), ProfileScope::new(&old_default, &old_default));
@@ -1310,7 +1310,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn custom_hyperbox_home_never_reads_or_deletes_default_plain_or_legacy_secrets() {
+    async fn custom_mailbox_home_never_reads_or_deletes_default_plain_or_legacy_secrets() {
         let store = FakeStore::default();
         let dir = tempfile::tempdir().unwrap();
         let default_home = dir.path().join("default");
@@ -1329,7 +1329,7 @@ mod tests {
         );
         store.insert_raw("2/password", b"default-legacy");
 
-        // A copy with another HYPERBOX_HOME never reads or deletes the default home's secrets.
+        // A copy with another MAILBOX_HOME never reads or deletes the default home's secrets.
         let custom = VaultKeychain::with_scope(store.clone(), custom_scope.clone());
         assert_eq!(
             custom
@@ -1455,7 +1455,7 @@ mod tests {
         );
 
         // Default home helper matches profile::home's fallback rules.
-        let slug = hyperbox_core::profile::SLUG;
+        let slug = mailbox_core::profile::SLUG;
         assert_eq!(
             default_home_in(Some(PathBuf::from("/Users/alice")), PathBuf::from("/tmp")),
             PathBuf::from(format!("/Users/alice/.{slug}"))
@@ -1485,7 +1485,7 @@ mod tests {
             account_name(AccountId(7), SecretKind::RefreshToken),
             "7/refresh-token"
         );
-        assert_eq!(SERVICE, hyperbox_core::profile::APP_ID);
+        assert_eq!(SERVICE, mailbox_core::profile::APP_ID);
         assert!(!VAULT_ACCOUNT.contains('/'));
         assert_eq!(
             lock_path_in(Some(PathBuf::from("/Users/alice")), PathBuf::from("/tmp")),

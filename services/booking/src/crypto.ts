@@ -8,7 +8,7 @@ const encoder = new TextEncoder();
 
 // Every stored credential is sealed with a key derived with this salt: another salt makes them
 // all unreadable.
-const SALT = "hyperbox-booking";
+const SALT = "mailbox-booking";
 
 export async function hostKey(masterKey: string, hostId: string): Promise<CryptoKey> {
   let raw: Uint8Array;

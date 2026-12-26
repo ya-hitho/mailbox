@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // "Spelling ›" in a draft's More menu: Off and the language of each installed dictionary. The
 // choice applies to every draft and is remembered (`chosen`: a code or "off").

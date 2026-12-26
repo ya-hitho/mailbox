@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The outgoing cards take their places by the time each left,

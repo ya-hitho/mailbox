@@ -639,11 +639,11 @@ namespace litehtml
 		element_position_fixed,
 	};
 
-// Hyperbox: start and end (the initial value is start): a block aligns its lines by its own
+// Mailbox: start and end (the initial value is start): a block aligns its lines by its own
 // direction, also when it inherits text-align from a block of the other direction.
 #define text_align_strings		"left;right;center;justify;-webkit-center;start;end"
 
-// Hyperbox: the direction property (dir="rtl"): lines mirror, text-align starts at the right.
+// Mailbox: the direction property (dir="rtl"): lines mirror, text-align starts at the right.
 #define direction_strings		"ltr;rtl"
 	enum direction
 	{
@@ -657,9 +657,9 @@ namespace litehtml
 		text_align_right,
 		text_align_center,
 		text_align_justify,
-		// Hyperbox: the centering of <center> and align=center: it centers blocks too and stops at a table, as in browsers.
+		// Mailbox: the centering of <center> and align=center: it centers blocks too and stops at a table, as in browsers.
 		text_align_legacy_center,
-		// Hyperbox: the line start and end of the element's own direction (resolved_text_align).
+		// Mailbox: the line start and end of the element's own direction (resolved_text_align).
 		text_align_start,
 		text_align_end
 	};
@@ -685,7 +685,7 @@ namespace litehtml
 		white_space_pre_wrap
 	};
 
-// Hyperbox: overflow-wrap (word-wrap) and word-break (CSS Text 3, 5.5 and 5.2): a word wider than
+// Mailbox: overflow-wrap (word-wrap) and word-break (CSS Text 3, 5.5 and 5.2): a word wider than
 // its line breaks inside, where its last letter fits.
 #define overflow_wrap_strings		"normal;break-word;anywhere"
 

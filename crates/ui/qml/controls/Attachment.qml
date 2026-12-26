@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A file on a message or in a draft: Attachment { name: "itinerary-updated.pdf"; size: "84 KB" }
 // Open and Download fade in on hover or focus. `state`: rest | saved | failed | downloading | uploading.
@@ -171,7 +171,7 @@ T.Control {
     Tooltip {
         visible: text !== "" && (root.hovered || root.visualFocus)
         text: root.offline ? qsTr("Connect to the internet to download this file.")
-            : root.runsCode ? qsTr("Hyperbox does not open files that can run programs.") : ""
+            : root.runsCode ? qsTr("Mailbox does not open files that can run programs.") : ""
     }
 
     contentItem: RowLayout {

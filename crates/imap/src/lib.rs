@@ -1,4 +1,4 @@
-//! Hyperbox mail backend for IMAP Accounts: [`MailSource`] over IMAP for reading, and
+//! Mailbox mail backend for IMAP Accounts: [`MailSource`] over IMAP for reading, and
 //! [`SmtpSubmission`] ([`MailSubmission`]) for sending (docs/adr/0006, 0016). Tokio, rustls
 //! (implicit TLS or STARTTLS), no OpenSSL.
 //!
@@ -32,8 +32,8 @@
 //! ([`Sasl`]: XOAUTH2, or OAUTHBEARER of RFC 7628). A refused token is given to [`TokenSource::invalidate`] and the sign-in runs once
 //! more with a new token; a second refusal is [`Error::Auth`].
 //!
-//! [`TokenSource::invalidate`]: hyperbox_core::contract::source::TokenSource::invalidate
-//! [`MailSubmission`]: hyperbox_core::contract::source::MailSubmission
+//! [`TokenSource::invalidate`]: mailbox_core::contract::source::TokenSource::invalidate
+//! [`MailSubmission`]: mailbox_core::contract::source::MailSubmission
 
 mod actions;
 mod clock;
@@ -56,22 +56,22 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
-use hyperbox_core::debug_fetch::{self, Tag};
+use mailbox_core::debug_fetch::{self, Tag};
 use tokio::time::{Instant, timeout};
 
-use hyperbox_core::contract::model::{Flags, MailSemantics};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::{Flags, MailSemantics};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, MailCapabilities, MailSource, Priority, Progress, PushKind,
     RemoteFolder, SearchPage, SyncCursor,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_net::Lane;
 use tokio::sync::{Mutex, Semaphore};
 
 pub use clock::{Clock, SystemClock};
-pub use hyperbox_mime::headers::from_address;
-pub use hyperbox_providers::{ImapLimits, Rate};
+pub use mailbox_mime::headers::from_address;
+pub use mailbox_providers::{ImapLimits, Rate};
 pub use pin::{CertPin, Fingerprint, is_loopback};
 pub use rustls;
 pub use settings::{Credentials, ImapSettings, PasswordSource, Sasl, Security, Server};
@@ -451,7 +451,7 @@ impl MailSource for ImapSource {
         query: &'a Query,
         limit: usize,
         account_cursor: Option<&'a SyncCursor>,
-        stored: &'a dyn hyperbox_core::contract::source::StoredMessages,
+        stored: &'a dyn mailbox_core::contract::source::StoredMessages,
     ) -> BoxFuture<'a, Result<SearchPage>> {
         Box::pin(async move {
             // Validate before signing in or waiting for the account command connection.
@@ -582,7 +582,7 @@ impl MailSource for ImapSource {
         from: Option<&'a SyncCursor>,
         limit: usize,
         account: Option<&'a SyncCursor>,
-        stored: &'a dyn hyperbox_core::contract::source::StoredMessages,
+        stored: &'a dyn mailbox_core::contract::source::StoredMessages,
     ) -> BoxFuture<'a, Result<(Changes, Option<SyncCursor>)>> {
         Box::pin(async move {
             let mut slot = self.connection.lock().await;
@@ -715,7 +715,7 @@ impl MailSource for ImapSource {
 
     fn mirror_draft<'a>(
         &'a self,
-        draft: &'a hyperbox_core::contract::source::DraftMirror,
+        draft: &'a mailbox_core::contract::source::DraftMirror,
         raw: Option<&'a [u8]>,
     ) -> BoxFuture<'a, Result<Option<String>>> {
         Box::pin(async move {

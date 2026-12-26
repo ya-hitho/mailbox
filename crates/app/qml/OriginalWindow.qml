@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // "View original": a message as it was sent, in a window of its own. AppShell makes one window per
 // message and drops it when it closes. As a thread's window (ReaderWindow) it has no transient

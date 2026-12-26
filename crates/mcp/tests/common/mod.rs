@@ -1,21 +1,21 @@
-//! A fake Hyperbox for the tool tests: two Accounts with calendars, and a log of what the tools
+//! A fake Mailbox for the tool tests: two Accounts with calendars, and a log of what the tools
 //! asked for.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_mcp::host::{
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{Error, Result};
+use mailbox_mcp::host::{
     AccountInfo, CallOutcome, DraftInput, EventEdit, EventInput, Host, Organize, SignatureInput,
     SnippetChange, Stored, ThemeInput, Written,
 };
-use hyperbox_mcp::{Id, Kind};
+use mailbox_mcp::{Id, Kind};
 use serde_json::{Value, json};
 
 /// Two Accounts with calendars. An id's last digit is its Account (`thr_11` is in 1); an
 /// Event whose number starts with 2 has guests.
-/// Settings are a map of `category/name` → stored value; the themes are Hyperbox's own and the
+/// Settings are a map of `category/name` → stored value; the themes are Mailbox's own and the
 /// person's `custom:moss`.
 #[derive(Default)]
 pub struct FakeHost {
@@ -236,7 +236,7 @@ impl Host for FakeHost {
 
     async fn list_themes(&self) -> Result<Vec<Value>> {
         Ok(vec![
-            json!({"id": "hyperbox", "kind": "builtin", "name": "Hyperbox"}),
+            json!({"id": "mailbox", "kind": "builtin", "name": "Mailbox"}),
             json!({"id": "custom:moss", "kind": "custom", "name": "Moss"}),
         ])
     }

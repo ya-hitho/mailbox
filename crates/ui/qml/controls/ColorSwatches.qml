@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The account colors to pick from (.hb-swatches, the account page's Color row): the twelve
 // colors as 16 px dots in the order of their hues (AccountMark README); a color another account

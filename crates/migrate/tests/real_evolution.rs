@@ -7,8 +7,8 @@
 //! test machine's home, was removed. The expected values are what Evolution shows for each
 //! account.
 
-use hyperbox_core::contract::model::Security;
-use hyperbox_migrate::{
+use mailbox_core::contract::model::Security;
+use mailbox_migrate::{
     AccountKind, Check, FoundAccount, FoundApp, Install, Platform, Roots, Server, SignIn, scan,
 };
 use std::path::{Path, PathBuf};
@@ -83,14 +83,14 @@ fn evolution_3_56() {
                 AccountKind::Google,
             )
         },
-        // outlook.office365.com with a password: a Microsoft account for Hyperbox.
+        // outlook.office365.com with a password: a Microsoft account for Mailbox.
         account(
             "dave@example.net",
             "Dave Example",
             "dave@example.net",
             AccountKind::Microsoft,
         ),
-        // POP on mail.example.net:995: shown, but Hyperbox cannot add it.
+        // POP on mail.example.net:995: shown, but Mailbox cannot add it.
         account(
             "erin@example.org",
             "Erin Example",

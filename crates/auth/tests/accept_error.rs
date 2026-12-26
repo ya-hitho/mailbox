@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use hyperbox_auth::{Endpoints, GoogleClient, GoogleOAuth, SignInFailure};
-use hyperbox_core::contract::Error;
+use mailbox_auth::{Endpoints, GoogleClient, GoogleOAuth, SignInFailure};
+use mailbox_core::contract::Error;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use url::Url;
@@ -45,7 +45,7 @@ async fn an_accept_error_does_not_end_the_sign_in() {
         .unwrap()
         .port();
     let oauth = GoogleOAuth::new(
-        GoogleClient::new("hyperbox-test.apps.example.com", None).unwrap(),
+        GoogleClient::new("mailbox-test.apps.example.com", None).unwrap(),
         Endpoints {
             authorize: Url::parse("https://accounts.example.com/o/oauth2/auth").unwrap(),
             token: Url::parse(&format!("http://127.0.0.1:{port}/token")).unwrap(),

@@ -1,7 +1,7 @@
 import QtQuick
 import QtCore
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Main reads the person's own keys from the settings file at
@@ -42,7 +42,7 @@ Item {
     }
 
     Settings { id: keyboard; location: AppInfo.settingsFile; category: "keyboard" }
-    Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Component.onCompleted: {
         keyboard.setValue("keymap", test.saved)
         keyboard.setValue("preset", "later")
@@ -58,7 +58,7 @@ Item {
             { what: "the mail loads with the saved key",
               until: () => main && main.visible && test.shellOf(main.contentItem)?.nav.accounts.length > 0,
               then: () => {
-                  check(Keymap.preset === "hyperbox", "an unknown preset is the default, got " + Keymap.preset)
+                  check(Keymap.preset === "mailbox", "an unknown preset is the default, got " + Keymap.preset)
                   check(JSON.stringify(Keymap.hints("mail.archive")) === '["E","Y"]', "the saved key is the archive's, got " + JSON.stringify(Keymap.hints("mail.archive")))
                   const archive = test.shortcutsOf(test.shellOf(main.contentItem), "mail.archive")
                   check(archive.length > 0 && archive.every(s => Array.from(s.sequences).join() === "E,Y"), "the shell's archive shortcut takes E and Y")
@@ -86,7 +86,7 @@ Item {
               then: () => {
                   // As a new start: the engine knows nothing until Main reads the file.
                   KeymapEngine.load(false, "", "")
-                  check(Keymap.preset === "hyperbox", "the default before the file is read")
+                  check(Keymap.preset === "mailbox", "the default before the file is read")
                   mainWindow.active = true
               } },
             { what: "a new window starts with the saved preset",
@@ -98,8 +98,8 @@ Item {
             { what: "the command palette shows the preset's keys", until: () => !!test.paletteKey("newEvent"),
               then: () => {
                   check(test.paletteKey("newEvent") === "B", "New event is B, got " + test.paletteKey("newEvent"))
-                  Keymap.setPreset("hyperbox")
-                  check(test.paletteKey("newEvent") === "N", "and N again in Hyperbox, got " + test.paletteKey("newEvent"))
+                  Keymap.setPreset("mailbox")
+                  check(test.paletteKey("newEvent") === "N", "and N again in Mailbox, got " + test.paletteKey("newEvent"))
                   check(Keymap.setPreset("gmail"), "a third preset")
                   const shell = test.shellOf(main.contentItem)
                   const keysOf = action => test.shortcutsOf(shell, action).map(s => Array.from(s.sequences).join()).join(" / ")

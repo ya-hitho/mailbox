@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A button that opens a list of fixed choices (.hb-select). `field` sits in forms, in the
 // TextField box, with its label above and a hint or an error below; `inline` sits in a line of

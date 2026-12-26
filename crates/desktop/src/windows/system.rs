@@ -1,13 +1,13 @@
-//! What Windows allows Hyperbox, for Settings: the `mailto:` choice of Default apps, the startup
+//! What Windows allows Mailbox, for Settings: the `mailto:` choice of Default apps, the startup
 //! apps entry and the notification setting. Windows sets a default app only from its own
-//! Settings: Hyperbox opens that page, where the person picks it.
+//! Settings: Mailbox opens that page, where the person picks it.
 
 use crate::system::{Login, MailHandler, Page, State};
 
 pub fn read() -> State {
     let mail = super::install::is_mail_handler().map(|chosen| {
         if chosen {
-            MailHandler::Hyperbox
+            MailHandler::Mailbox
         } else {
             MailHandler::Other(super::install::mail_handler_name().unwrap_or_default())
         }
@@ -29,11 +29,11 @@ pub fn read() -> State {
 /// Windows asks for no permission: toasts are on until the person turns them off.
 pub fn ask_notifications() {}
 
-/// Opens Default apps at Hyperbox's page (Windows 11; Windows 10 opens Default apps).
+/// Opens Default apps at Mailbox's page (Windows 11; Windows 10 opens Default apps).
 pub fn make_mail_handler() -> Result<(), String> {
     open_uri(&format!(
         "ms-settings:defaultapps?registeredAppUser={}",
-        hyperbox_core::profile::FOLDER
+        mailbox_core::profile::FOLDER
     ))
 }
 

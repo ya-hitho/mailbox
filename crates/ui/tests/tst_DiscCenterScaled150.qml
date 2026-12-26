@@ -1,4 +1,4 @@
-// env: HYPERBOX_CAPTURE_SCALE=1.5
+// env: MAILBOX_CAPTURE_SCALE=1.5
 import QtQuick
 
 // tst_DiscCenter at a desktop scale of 1.5.

@@ -1,10 +1,10 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Guests capture: quick create (left) and the editor (right), each with three guests entered
-// through the real keys. hyperbox-capture file://…/CalendarGuests.qml out.png 1280 800 dark
+// through the real keys. mailbox-capture file://…/CalendarGuests.qml out.png 1280 800 dark
 Rectangle {
     id: root
     color: Theme.canvas

@@ -1,10 +1,10 @@
-//! `SystemSetup`: what the desktop allows Hyperbox, for Settings: the default email app, the login
+//! `SystemSetup`: what the desktop allows Mailbox, for Settings: the default email app, the login
 //! item, notifications, the badge and the tray icon. Each check has one state, the same words on
-//! every platform; a platform reads what it can (`hyperbox_desktop::system`) and the rest stays
+//! every platform; a platform reads what it can (`mailbox_desktop::system`) and the rest stays
 //! `unsupported`, which Settings does not show:
 //! - `ok`: the system does what the person chose.
-//! - `needsYou`: the person must act (allow, approve, choose Hyperbox); the row says how.
-//! - `unasked`: the system has not asked the person yet; Hyperbox can ask.
+//! - `needsYou`: the person must act (allow, approve, choose Mailbox); the row says how.
+//! - `unasked`: the system has not asked the person yet; Mailbox can ask.
 //! - `unknown`: the system does not tell apps (macOS hides menu bar items without a word).
 //! - `unsupported`: this platform has no such check.
 //!
@@ -22,23 +22,23 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qml_singleton]
-        // Hyperbox opens `mailto:` links.
+        // Mailbox opens `mailto:` links.
         #[qproperty(QString, default_mail, READ, NOTIFY, cxx_name = "defaultMail")]
         // The app that opens them now; empty when none does or the system does not say.
         #[qproperty(QString, mail_handler, READ, NOTIFY, cxx_name = "mailHandler")]
         // The login item runs: `needsYou` while the system waits for the person's approval.
         #[qproperty(QString, login, READ, NOTIFY)]
-        // Hyperbox is in the system's login items (on, or waiting for approval); read where
+        // Mailbox is in the system's login items (on, or waiting for approval); read where
         // `login` is not `unsupported`. The person can remove it there: Settings follows.
         #[qproperty(bool, login_item, READ, NOTIFY, cxx_name = "loginItem")]
         #[qproperty(QString, notifications, READ, NOTIFY)]
-        // Notifications are allowed, but the system shows no banners for Hyperbox (`needsYou`).
+        // Notifications are allowed, but the system shows no banners for Mailbox (`needsYou`).
         #[qproperty(bool, banners_off, READ, NOTIFY, cxx_name = "bannersOff")]
         // The new-mail count on the app icon (the Dock).
         #[qproperty(QString, badge, READ, NOTIFY)]
         // The tray or menu bar icon shows.
         #[qproperty(QString, tray, READ, NOTIFY)]
-        // The system has a notification settings page that Hyperbox can open (`openSettings`);
+        // The system has a notification settings page that Mailbox can open (`openSettings`);
         // a desktop without one gets no button.
         #[qproperty(bool, opens_settings, READ, CONSTANT, cxx_name = "opensSettings")]
         // Every state above was read once: before that, they hold their defaults.
@@ -52,7 +52,7 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "askNotifications"]
         fn ask_notifications(self: Pin<&mut SystemSetup>);
-        /// Makes Hyperbox open email links (the system may ask the person), then reads again.
+        /// Makes Mailbox open email links (the system may ask the person), then reads again.
         #[qinvokable]
         #[cxx_name = "makeDefaultMail"]
         fn make_default_mail(self: Pin<&mut SystemSetup>);
@@ -69,7 +69,7 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_desktop::system::{self, Badge, Login, MailHandler, Notifications, Page, State};
+use mailbox_desktop::system::{self, Badge, Login, MailHandler, Notifications, Page, State};
 
 const UNSUPPORTED: &str = "unsupported";
 
@@ -123,7 +123,7 @@ impl From<State> for Reading {
         Self {
             default_mail: match state.mail {
                 None => UNSUPPORTED,
-                Some(MailHandler::Hyperbox) => "ok",
+                Some(MailHandler::Mailbox) => "ok",
                 Some(MailHandler::Other(_)) => "needsYou",
             },
             mail_handler: match state.mail {
@@ -184,7 +184,7 @@ impl qobject::SystemSetup {
     fn make_default_mail(self: Pin<&mut Self>) {
         self.read_after(|| {
             if let Err(reason) = system::make_mail_handler() {
-                log::warn!("Hyperbox is not the default email app: {reason}");
+                log::warn!("Mailbox is not the default email app: {reason}");
             }
         });
     }

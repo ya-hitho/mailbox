@@ -1,6 +1,6 @@
-// env: HYPERBOX_DEMO_STATE=search
+// env: MAILBOX_DEMO_STATE=search
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // The fake server holds a second copy of the receipt outside the local sync window.

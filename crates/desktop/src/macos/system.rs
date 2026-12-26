@@ -1,8 +1,8 @@
 //! The macOS readings: notifications (with their banners and the Dock badge) from the
 //! notification center, the login item from SMAppService, the default email app from the
-//! workspace. For each one, Hyperbox can also open the System Settings page where the person
+//! workspace. For each one, Mailbox can also open the System Settings page where the person
 //! changes it. macOS does not tell an app whether System Settings › Menu Bar hides its item, so
-//! for the menu bar Hyperbox can only open that page.
+//! for the menu bar Mailbox can only open that page.
 //!
 //! Each reading blocks for at most a few seconds (the notification center answers on its own
 //! queue).
@@ -32,7 +32,7 @@ pub fn read() -> State {
     let center = notifications();
     State {
         mail: Some(match mail_handler() {
-            Some((_, true)) => MailHandler::Hyperbox,
+            Some((_, true)) => MailHandler::Mailbox,
             Some((name, false)) => MailHandler::Other(name),
             None => MailHandler::Other(String::new()),
         }),
@@ -46,7 +46,7 @@ pub fn read() -> State {
     }
 }
 
-/// What Hyperbox asks for: banners, their sound and the Dock badge. macOS shows a Dock badge only
+/// What Mailbox asks for: banners, their sound and the Dock badge. macOS shows a Dock badge only
 /// for an app that asked for badges.
 pub fn authorization_options() -> UNAuthorizationOptions {
     UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge
@@ -132,7 +132,7 @@ fn mail_handler() -> Option<(String, bool)> {
 /// the person to confirm the change.
 pub fn make_mail_handler() -> Result<(), String> {
     if !in_bundle() {
-        return Err("Hyperbox runs outside an app bundle".into());
+        return Err("Mailbox runs outside an app bundle".into());
     }
     let (done, result) = mpsc::channel::<Option<String>>();
     let answered = RcBlock::new(move |error: *mut NSError| {
@@ -159,7 +159,7 @@ pub fn has_settings_page(_page: Page) -> bool {
     true
 }
 
-/// Opens `page` in System Settings: Notifications › Hyperbox, General › Login Items, or Menu
+/// Opens `page` in System Settings: Notifications › Mailbox, General › Login Items, or Menu
 /// Bar, where macOS can hide an app's item (Control Center before macOS 26).
 pub fn open_settings(page: Page) {
     let link = match page {

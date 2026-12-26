@@ -105,7 +105,7 @@ litehtml::pixel_t litehtml::render_item_image::_render(pixel_t x, pixel_t y, con
             m_pos.height = sz.height;
         }
 
-        // Hyperbox: the max-height holds here too: mail hides a full-width spacer image with
+        // Mailbox: the max-height holds here too: mail hides a full-width spacer image with
         // `width:650px; max-height:0px`, and litehtml drew it 650 px tall.
         if(!src_el()->css().get_max_height().is_predefined())
         {

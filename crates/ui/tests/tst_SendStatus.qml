@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. The time slot of your own message on its way (MessageCard

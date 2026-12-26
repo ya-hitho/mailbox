@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The one command palette (Ctrl K) of the window. Each page and the window give CommandSource
 // items; the palette shows the groups of the active ones in rank order: the focus and the

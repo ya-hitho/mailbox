@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Ctrl K from anywhere: one box for actions, folders, people and threads, grouped in that order. The
 // owner matches `query` and sets `groups`:

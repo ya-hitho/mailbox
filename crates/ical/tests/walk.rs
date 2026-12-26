@@ -5,10 +5,10 @@
 //! providers write them (RFC 5545 3.8.7.4: each component has its own).
 
 use chrono::DateTime;
-use hyperbox_core::contract::calendar::{CalendarRange, Change, EventEdit, Rsvp, Scope, When};
-use hyperbox_ical::itip::{self, Holder, Method, Receipt, Received};
-use hyperbox_ical::scope::{Action, ObjectEdit, apply};
-use hyperbox_ical::{Object, PartStat, expand, parse};
+use mailbox_core::contract::calendar::{CalendarRange, Change, EventEdit, Rsvp, Scope, When};
+use mailbox_ical::itip::{self, Holder, Method, Receipt, Received};
+use mailbox_ical::scope::{Action, ObjectEdit, apply};
+use mailbox_ical::{Object, PartStat, expand, parse};
 use std::collections::BTreeMap;
 
 const ALEX: &str = "alex@example.com";
@@ -288,7 +288,7 @@ fn at(days: std::ops::RangeInclusive<i64>, hour: i64) -> Vec<(i64, i64, String)>
 
 #[test]
 fn a_following_split_after_overrides_above_the_master_reaches_guests() {
-    // Hyperbox's own series: 8 November moved twice, so its override is above the master.
+    // Mailbox's own series: 8 November moved twice, so its override is above the master.
     for change in [Change::Delete, rename("Long")] {
         let mut walk = Walk::new(&series(0, ""));
         walk.act(Some(id(8)), Scope::This, move_to(8, 15));
@@ -386,7 +386,7 @@ fn a_guests_own_carrier_follows_another_organizer_client() {
 
 /// Another organizer client ends the series at 6 November with a
 /// CANCEL whose override (5) is above its master (3). The organizer's next full REQUEST from
-/// Hyperbox has a master (4) below that override: every guest takes it.
+/// Mailbox has a master (4) below that override: every guest takes it.
 #[test]
 fn a_full_request_after_a_range_cancel_above_its_master_reaches_guests() {
     let mut walk = Walk::new(&series(2, &override_of(6, 12, 4, true)));

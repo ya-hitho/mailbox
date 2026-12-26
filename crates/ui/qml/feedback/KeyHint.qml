@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One line about a key (Settings › Keyboard: the recorder's line, the key search's hint): an
 // icon and one sentence with keys in it (KeyText markup: ⟦Ctrl‖K⟧, ⟦!Tab⟧ for a refused key).

@@ -20,9 +20,9 @@
 //! `Http`: it holds every lane of the account for that long before the error is made. No text
 //! holds a URL, an href, a user name or a password.
 
-use hyperbox_core::contract::Error;
-use hyperbox_net::Transport;
-use hyperbox_net::http::retry_after;
+use mailbox_core::contract::Error;
+use mailbox_net::Transport;
+use mailbox_net::http::retry_after;
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
 

@@ -84,7 +84,7 @@ async fn a_refused_edit_leaves_the_queue_and_the_next_ones_still_go() {
 async fn newer_edits_of_one_item_replace_older_ones_in_the_queue() {
     let mut local = Local::memory().at(Some(NOW));
     local.data.host = Some(Host {
-        url: "https://book.hyperbox.email/hossam".into(),
+        url: "https://book.mailbox.email/hossam".into(),
         ..Default::default()
     });
     let et = EventType {
@@ -98,7 +98,7 @@ async fn newer_edits_of_one_item_replace_older_ones_in_the_queue() {
     });
     assert_eq!(
         local.data.event_types[0].url,
-        "https://book.hyperbox.email/hossam/chat"
+        "https://book.mailbox.email/hossam/chat"
     );
     local.edit(Edit::PutEventType {
         event_type: EventType {

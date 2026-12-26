@@ -1,4 +1,4 @@
-//! The events Hyperbox may send, as types (docs/adr/0026). There is no event or property that is
+//! The events Mailbox may send, as types (docs/adr/0026). There is no event or property that is
 //! a free string: each value is one of these enums, a number or a checked text, so the app cannot
 //! send what the ADR and `services/telemetry/src/schema.json` do not list. A test compares every
 //! event with that file.
@@ -166,7 +166,7 @@ names!(
 );
 
 names!(
-    /// The contract error kind (`hyperbox_core::contract::Error`), never its text.
+    /// The contract error kind (`mailbox_core::contract::Error`), never its text.
     ErrorKind {
         Auth = "auth", Offline = "offline", Server = "server", Rejected = "rejected",
         SendUnconfirmed = "send_unconfirmed", CursorExpired = "cursor_expired",
@@ -244,21 +244,21 @@ names!(
     UpdateStage { Check = "check", Download = "download", Install = "install" }
 );
 names!(
-    /// The kind of an MCP agent (`hyperbox_mcp::Kind`).
+    /// The kind of an MCP agent (`mailbox_mcp::Kind`).
     AgentKind { Claude = "claude", Codex = "codex", OpenCode = "opencode", Antigravity = "agy", Other = "other" }
 );
 names!(
-    /// How an agent's tool call ended (`hyperbox_mcp::CallOutcome`).
+    /// How an agent's tool call ended (`mailbox_mcp::CallOutcome`).
     CallOutcome {
         Ok = "ok", NoTool = "no_tool", NoAccess = "no_access",
         NeedsApproval = "needs_approval", Refused = "refused",
     }
 );
 names!(
-    /// The MCP tools (`hyperbox_mcp::tools::all`): a test in the app crate checks that each
+    /// The MCP tools (`mailbox_mcp::tools::all`): a test in the app crate checks that each
     /// one is here.
     AgentTool {
-        HyperboxStatus = "hyperbox_status", SearchThreads = "search_threads",
+        MailboxStatus = "mailbox_status", SearchThreads = "search_threads",
         ReadThread = "read_thread", ListFolders = "list_folders", FindPeople = "find_people",
         GetAttachment = "get_attachment", SaveAttachment = "save_attachment",
         OrganizeThreads = "organize_threads", Undo = "undo", ListDrafts = "list_drafts",
@@ -266,7 +266,7 @@ names!(
         SendDraft = "send_draft", CancelSend = "cancel_send", ListEvents = "list_events",
         FindFreeTime = "find_free_time", CreateEvent = "create_event",
         UpdateEvent = "update_event", DeleteEvent = "delete_event",
-        RespondToInvitation = "respond_to_invitation", OpenInHyperbox = "open_in_hyperbox",
+        RespondToInvitation = "respond_to_invitation", OpenInMailbox = "open_in_mailbox",
         GetSettings = "get_settings", ChangeSettings = "change_settings",
         ListThemes = "list_themes", CreateTheme = "create_theme", UpdateTheme = "update_theme",
         DeleteTheme = "delete_theme", UseTheme = "use_theme", GetSignatures = "get_signatures",
@@ -323,8 +323,8 @@ impl Mailbox {
 }
 
 impl Provider {
-    pub fn of(profile: hyperbox_core::contract::model::ProfileId) -> Provider {
-        use hyperbox_core::contract::model::ProfileId as P;
+    pub fn of(profile: mailbox_core::contract::model::ProfileId) -> Provider {
+        use mailbox_core::contract::model::ProfileId as P;
         match profile {
             P::Google => Provider::Gmail,
             P::Microsoft => Provider::Microsoft,
@@ -338,8 +338,8 @@ impl Provider {
 }
 
 impl ErrorKind {
-    pub fn of(error: &hyperbox_core::contract::Error) -> ErrorKind {
-        use hyperbox_core::contract::Error as E;
+    pub fn of(error: &mailbox_core::contract::Error) -> ErrorKind {
+        use mailbox_core::contract::Error as E;
         match error {
             E::Auth(_) => ErrorKind::Auth,
             E::Offline(_) => ErrorKind::Offline,
@@ -377,7 +377,7 @@ impl Version {
     }
 }
 
-/// A place in Hyperbox's own source (`crates/app/src/service.rs:120`), never a path on the
+/// A place in Mailbox's own source (`crates/app/src/service.rs:120`), never a path on the
 /// person's computer: a panic in a dependency gives none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourcePlace(String);
@@ -807,7 +807,7 @@ pub struct Common {
     pub os_version: Option<String>,
     pub arch: Arch,
     pub install: Install,
-    /// The team's own install (`HYPERBOX_ANALYTICS_INTERNAL=1`): its events carry `internal`, so
+    /// The team's own install (`MAILBOX_ANALYTICS_INTERNAL=1`): its events carry `internal`, so
     /// PostHog can leave them out.
     pub internal: bool,
 }

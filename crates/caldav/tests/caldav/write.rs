@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use hyperbox_caldav::{CalDav, Calendar, Deleted, Href, Object, Put, Scheduling, Written};
-use hyperbox_conformance::caldav::{Collection, FakeCalDav, ServerQuirks, event};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_caldav::{CalDav, Calendar, Deleted, Href, Object, Put, Scheduling, Written};
+use mailbox_conformance::caldav::{Collection, FakeCalDav, ServerQuirks, event};
+use mailbox_core::contract::{Error, Result};
 
 use crate::{client, discover};
 
@@ -18,7 +18,7 @@ const SENT: &str = "a1b2%40example.com.ics";
 const NAME: &str = "a1b2@example.com.ics";
 
 /// A change to the fake server that hides its principal, by the case it shows.
-type Breaks = fn(&mut hyperbox_conformance::caldav::DavState);
+type Breaks = fn(&mut mailbox_conformance::caldav::DavState);
 
 struct Account {
     fake: Arc<FakeCalDav>,

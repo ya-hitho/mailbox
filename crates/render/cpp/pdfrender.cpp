@@ -190,7 +190,7 @@ void paintOps(QPainter& painter, const HtmlContainer& c, qreal top, qreal end)
 
 // The images the page asks for, by the key `HbPdfImage` takes: its `cid:` parts, and its remote
 // images when `remote`.
-extern "C" void hyperbox_render_pdf_images(const char* html, size_t len, bool remote, void* ctx,
+extern "C" void mailbox_render_pdf_images(const char* html, size_t len, bool remote, void* ctx,
                                            void (*found)(void*, const char*, size_t))
 {
     const QSizeF page = pageLayout().paintRectPixels(kDpi).size();
@@ -209,7 +209,7 @@ extern "C" void hyperbox_render_pdf_images(const char* html, size_t len, bool re
 }
 
 // Writes the parts to `out`, one after another. Returns a `Result`.
-extern "C" int hyperbox_render_pdf(const HbPdfPart* parts, size_t count, const char* family, size_t familyLen,
+extern "C" int mailbox_render_pdf(const HbPdfPart* parts, size_t count, const char* family, size_t familyLen,
                                    int pixelSize, const char* out, size_t outLen)
 {
     QFont font(QString::fromUtf8(family, qsizetype(familyLen)));

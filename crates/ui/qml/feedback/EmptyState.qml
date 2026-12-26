@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // What a list or reader shows when there is nothing in it, in the pane where content would be:
 //     EmptyState {

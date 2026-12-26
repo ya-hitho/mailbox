@@ -1,4 +1,4 @@
-//! `Spelling` (QML singleton): spell check for the composer (Hyperbox.Ui `SpellCheck`). One
+//! `Spelling` (QML singleton): spell check for the composer (Mailbox.Ui `SpellCheck`). One
 //! worker thread owns the dictionary: it reads the installed dictionaries and loads the chosen
 //! one on the first check, so a session that never writes a message loads nothing, and the GUI
 //! thread never waits for a check, a suggestion or a file.
@@ -62,7 +62,7 @@ use std::sync::mpsc;
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_spell::{Checker, Dictionary, PersonalWords, dictionaries};
+use mailbox_spell::{Checker, Dictionary, PersonalWords, dictionaries};
 
 /// Most corrections a misspelled word's menu shows.
 const SUGGESTIONS: usize = 5;
@@ -190,7 +190,7 @@ struct Worker {
 
 /// The person's own words, in the profile's folder.
 pub(crate) fn personal_words() -> PersonalWords {
-    PersonalWords::new(hyperbox_core::profile::home().join("spelling-words.txt"))
+    PersonalWords::new(mailbox_core::profile::home().join("spelling-words.txt"))
 }
 
 impl Worker {

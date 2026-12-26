@@ -1,16 +1,16 @@
-//! The image host client: uploads a signature's logo and link icons to `r2.hyperbox.email`
+//! The image host client: uploads a signature's logo and link icons to `r2.mailbox.email`
 //! (`services/images/README.md`) and gives their public addresses.
 //!
 //! The one network part of this crate, behind [`ImageHost`], so tests use a fake. The client
-//! is the shared transport (`hyperbox-net`): rustls only, HTTPS only, no redirects for a POST,
+//! is the shared transport (`mailbox-net`): rustls only, HTTPS only, no redirects for a POST,
 //! a connect and a read timeout, and a limiter at the host's own rate. Errors are the contract
 //! kinds; their text never holds the address, the key or the host's own words.
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::{BoxFuture, Error};
-use hyperbox_net::http::retry_after;
-use hyperbox_net::{Budget, Http, Lane, Limiter, Transport};
+use mailbox_core::contract::{BoxFuture, Error};
+use mailbox_net::http::retry_after;
+use mailbox_net::{Budget, Http, Lane, Limiter, Transport};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap};
 use reqwest::{Method, StatusCode, Url};
 use serde::Deserialize;
@@ -18,7 +18,7 @@ use serde::Deserialize;
 use crate::sanitize::is_hosted_image;
 
 /// The image host.
-pub const HOST: &str = "https://r2.hyperbox.email";
+pub const HOST: &str = "https://r2.mailbox.email";
 /// The largest image the host takes.
 pub const MAX_IMAGE_BYTES: usize = 1 << 20;
 
@@ -75,7 +75,7 @@ impl HttpImageHost {
         }
         let http = builder
             .build(Arc::new(Limiter::new(BUDGET)), busy)
-            .map_err(|_| Error::Invalid("Hyperbox could not start the image upload.".into()))?;
+            .map_err(|_| Error::Invalid("Mailbox could not start the image upload.".into()))?;
         Ok(HttpImageHost {
             base: base.trim_end_matches('/').to_owned(),
             key: key.to_owned(),
@@ -104,43 +104,43 @@ impl HttpImageHost {
             .await
             .map_err(|e| match e {
                 Transport::Invalid(_) => {
-                    Error::Rejected("Hyperbox could not make the image upload.".into())
+                    Error::Rejected("Mailbox could not make the image upload.".into())
                 }
                 // The same bytes give the same image: an upload cut midway is safe to send again.
                 Transport::Offline(_) | Transport::Cut { .. } => {
-                    Error::Offline("Hyperbox could not reach the image host.".into())
+                    Error::Offline("Mailbox could not reach the image host.".into())
                 }
             })?;
         let status = answer.status;
         if answer.busy.is_some() || status == StatusCode::TOO_MANY_REQUESTS {
             return Err(Error::Server {
-                message: "The image host asked Hyperbox to wait.".into(),
+                message: "The image host asked Mailbox to wait.".into(),
                 retry_after: answer.busy.or_else(|| retry_after(&answer.headers)),
             });
         }
         if status.is_server_error() {
             return Err(Error::Server {
-                message: "The image host did not answer. Hyperbox will try again.".into(),
+                message: "The image host did not answer. Mailbox will try again.".into(),
                 retry_after: retry_after(&answer.headers),
             });
         }
         if answer.too_large || answer.cut {
             return Err(Error::Offline(
-                "Hyperbox could not read the image host's answer.".into(),
+                "Mailbox could not read the image host's answer.".into(),
             ));
         }
         match status {
             StatusCode::OK | StatusCode::CREATED => {
                 let hosted: Hosted = serde_json::from_slice(&answer.body).map_err(|_| {
                     Error::Server {
-                        message: "The image host gave an answer Hyperbox cannot read.".into(),
+                        message: "The image host gave an answer Mailbox cannot read.".into(),
                         retry_after: None,
                     }
                 })?;
                 // Only an address on the host goes into a signature.
                 if !is_hosted_image(&hosted.url) {
                     return Err(Error::Server {
-                        message: "The image host gave an answer Hyperbox cannot read.".into(),
+                        message: "The image host gave an answer Mailbox cannot read.".into(),
                         retry_after: None,
                     });
                 }
@@ -195,7 +195,7 @@ mod tests {
     }
 
     fn hosted() -> String {
-        format!("https://r2.hyperbox.email/i/{}.png", "b".repeat(64))
+        format!("https://r2.mailbox.email/i/{}.png", "b".repeat(64))
     }
 
     async fn host(status: u16, body: serde_json::Value) -> (MockServer, HttpImageHost) {

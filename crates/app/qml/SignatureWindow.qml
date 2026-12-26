@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 import QtCore
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The signature editor (artboard Signatures): one address's designed signature, in a modal sheet
 // over the app, as large as the window allows (at most 1040 × 720, 24 px from each edge). The
@@ -17,7 +17,7 @@ import Hyperbox.Ui
 T.Popup {
     id: win
 
-    // Settings › AI › AI in Hyperbox: { enabled, tool, model } (QtCore Settings in Main.qml).
+    // Settings › AI › AI in Mailbox: { enabled, tool, model } (QtCore Settings in Main.qml).
     property QtObject ai: null
     property int tone: 1
     readonly property alias editor: editor
@@ -552,7 +552,7 @@ T.Popup {
     Dialog {
         id: designAgainDialog
         title: qsTr("Use a design again?")
-        body: qsTr("Hyperbox removes your HTML changes and makes the signature from the last design again.")
+        body: qsTr("Mailbox removes your HTML changes and makes the signature from the last design again.")
         cancelText: qsTr("Keep my HTML")
         confirmText: qsTr("Use the design")
         danger: true
@@ -561,7 +561,7 @@ T.Popup {
     Dialog {
         id: noLogoDialog
         title: qsTr("Save without the logo?")
-        body: qsTr("Hyperbox could not upload the logo. You can save the signature now and add the logo later.")
+        body: qsTr("Mailbox could not upload the logo. You can save the signature now and add the logo later.")
         cancelText: qsTr("Keep editing")
         confirmText: qsTr("Save without logo")
         onAccepted: win.save(true)

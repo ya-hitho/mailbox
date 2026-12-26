@@ -227,7 +227,7 @@ mod tests {
     use super::*;
     use futures_util::StreamExt;
 
-    /// Gmail's budget (`hyperbox-gmail` `quota.rs`): 80 % of 6,000 units a minute.
+    /// Gmail's budget (`mailbox-gmail` `quota.rs`): 80 % of 6,000 units a minute.
     const RATE: f64 = 80.0;
     const MIN_RATE: f64 = 20.0;
     const BURST: f64 = 100.0;

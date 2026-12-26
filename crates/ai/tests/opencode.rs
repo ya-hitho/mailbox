@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fake, events, result, task};
-use hyperbox_ai::{AiBackend, AiError, Event, Limits, ModelOption, SignIn, driver};
+use mailbox_ai::{AiBackend, AiError, Event, Limits, ModelOption, SignIn, driver};
 use serde_json::{Value, json};
 
 fn fake_opencode_acp(cases: &str) -> String {
@@ -73,9 +73,9 @@ async fn status_uses_initialize_only_and_models_reads_cli_without_session() {
     let cfg: Value = serde_json::from_str(&fake.read("config")).unwrap();
     assert_eq!(cfg["plugin"], json!([]));
     assert_eq!(cfg["permission"], json!("ask"));
-    assert_eq!(cfg["default_agent"], json!("hyperbox"));
+    assert_eq!(cfg["default_agent"], json!("mailbox"));
     assert_eq!(
-        cfg["agent"]["hyperbox"],
+        cfg["agent"]["mailbox"],
         json!({ "mode": "primary", "permission": "ask" })
     );
     assert_eq!(cfg["mcp"]["user_server"], json!({ "enabled": false }));
@@ -258,9 +258,9 @@ async fn run_without_workspace_isolates_config_and_refuses_permissions() {
     let cfg: Value = serde_json::from_str(&fake.read("config")).unwrap();
     assert_eq!(cfg["plugin"], json!([]));
     assert_eq!(cfg["permission"], json!("ask"));
-    assert_eq!(cfg["default_agent"], json!("hyperbox"));
+    assert_eq!(cfg["default_agent"], json!("mailbox"));
     assert_eq!(
-        cfg["agent"]["hyperbox"],
+        cfg["agent"]["mailbox"],
         json!({ "mode": "primary", "permission": "ask" })
     );
     assert_eq!(cfg["mcp"]["sentinel"], json!({ "enabled": false }));

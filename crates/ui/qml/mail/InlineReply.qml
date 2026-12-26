@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The reply box (R, Shift R, F): the recipients with a Reply / Reply all / Reply to list / Forward switch, the body,
 // and a footer with attach, pop out, discard, the draft status and Send (SendButton: Send later,

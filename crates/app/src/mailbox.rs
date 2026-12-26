@@ -2,9 +2,9 @@
 //! query on the store, and the sidebar's list of an Account's Folders. Pure functions; the
 //! bridge objects (`ThreadListModel`, `Mailboxes`) run them.
 
-use hyperbox_core::archive;
-use hyperbox_core::contract::model::{Account, AccountId, Folder, FolderRole};
-use hyperbox_core::contract::query::{Clause, FolderRef, Query, Term};
+use mailbox_core::archive;
+use mailbox_core::contract::model::{Account, AccountId, Folder, FolderRole};
+use mailbox_core::contract::query::{Clause, FolderRef, Query, Term};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -78,7 +78,7 @@ pub fn query(mailbox: &Mailbox, account: Option<AccountId>, archive: Option<&Fol
         Mailbox::Starred => vec![
             clause(
                 false,
-                Term::Is(hyperbox_core::contract::query::State::Starred),
+                Term::Is(mailbox_core::contract::query::State::Starred),
             ),
             role(true, FolderRole::Trash),
             role(true, FolderRole::Spam),
@@ -237,7 +237,7 @@ pub fn row_query(row: &Row, account: &Account, folders: &[Folder]) -> Query {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::FolderId;
+    use mailbox_core::contract::model::FolderId;
 
     fn folder(id: i64, remote_id: &str, name: &str, role: Option<FolderRole>) -> Folder {
         Folder {
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn unified_mailboxes_leave_out_the_accounts_turned_off() {
-        let mut accounts = hyperbox_demo::demo_accounts();
+        let mut accounts = mailbox_demo::demo_accounts();
         accounts[0].settings = serde_json::json!({ "sync_days": 30 });
         assert!(accounts.iter().all(in_unified), "on by default");
         assert_eq!(

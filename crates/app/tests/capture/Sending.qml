@@ -1,13 +1,13 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // From and signatures in the composer, in the demo mail: the Gmail account gets a name, an alias
 // and a signature for each address first. One state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/Sending.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/Sending.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: sheet (a new message with its signature, the From list open) | reply (the inline reply
 // with its From line, the alias chosen)
 Item {
@@ -21,7 +21,7 @@ Item {
     Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         look.sync()
@@ -57,9 +57,9 @@ Item {
                   const id = test.gmail().id
                   const on = { forNew: true, forReplies: true, aboveQuote: true }
                   MailService.setSenderName(id, "Sam Rivera")
-                  MailService.saveIdentity(id, "help@example.com", "Hyperbox help")
-                  MailService.saveSignature(id, "sam@example.com", JSON.stringify(Object.assign({ html: "<p><b>Sam Rivera</b></p><p>Product, Hyperbox</p>" }, on)))
-                  MailService.saveSignature(id, "help@example.com", JSON.stringify(Object.assign({ html: "<p><b>Hyperbox help</b></p><p>We answer within a day.</p>" }, on)))
+                  MailService.saveIdentity(id, "help@example.com", "Mailbox help")
+                  MailService.saveSignature(id, "sam@example.com", JSON.stringify(Object.assign({ html: "<p><b>Sam Rivera</b></p><p>Product, Mailbox</p>" }, on)))
+                  MailService.saveSignature(id, "help@example.com", JSON.stringify(Object.assign({ html: "<p><b>Mailbox help</b></p><p>We answer within a day.</p>" }, on)))
               } },
             { what: "saved", until: () => test.updates >= 4,
               then: () => {

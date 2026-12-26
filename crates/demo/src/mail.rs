@@ -1,11 +1,11 @@
 //! The demo mail: the threads of `demo.json` as RFC 5322 messages, built with
-//! [`hyperbox_mime::build`].
+//! [`mailbox_mime::build`].
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, Address, Draft, DraftAttachment, Flags, Timestamp,
 };
-use hyperbox_core::demo::Demo;
-use hyperbox_core::mail::ThreadSummary;
+use mailbox_core::demo::Demo;
+use mailbox_core::mail::ThreadSummary;
 
 use crate::DEMO_NOW;
 
@@ -116,14 +116,14 @@ const CONTRACT_FILES: [File; 7] = [
     ),
     real(
         "landlord-reply.eml",
-        // `hyperbox_mime::build` encodes every file in base64, which RFC 2046 does not allow for
+        // `mailbox_mime::build` encodes every file in base64, which RFC 2046 does not allow for
         // message/rfc822; the name says what it is.
         "application/octet-stream",
         include_bytes!("../files/landlord-reply.eml"),
     ),
 ];
 
-/// Machine senders use no-reply style addresses: `hyperbox_mime::automated` reads them.
+/// Machine senders use no-reply style addresses: `mailbox_mime::automated` reads them.
 const SENDERS: &[Sender] = &[
     person("Lina Haddad", "lina.haddad@example.com", None),
     person(
@@ -480,15 +480,15 @@ fn quoted_images_thread(owner: &str) -> Vec<DemoMessage> {
         .into_iter()
         .enumerate()
         .map(|(n, (draft, date, message_id))| {
-            let raw = hyperbox_mime::build(&draft, date, &message_id).expect("demo mail builds");
+            let raw = mailbox_mime::build(&draft, date, &message_id).expect("demo mail builds");
             // The photo is a part of `multipart/related`: its number as the mail names it.
-            let files = hyperbox_mime::parse(&raw, AccountId(0), "", None)
+            let files = mailbox_mime::parse(&raw, AccountId(0), "", None)
                 .expect("demo mail parses")
                 .0
                 .attachments
                 .into_iter()
                 .filter_map(|file| {
-                    Some((file.part.clone(), hyperbox_mime::part(&raw, &file.part)?))
+                    Some((file.part.clone(), mailbox_mime::part(&raw, &file.part)?))
                 })
                 .collect();
             DemoMessage {
@@ -592,7 +592,7 @@ fn letters(summary: &ThreadSummary, owner: &str, date: Timestamp) -> Vec<Letter>
         .collect()
 }
 
-/// Thread 1: the Messages of the approved Inbox reader (`hyperbox_core::demo`, `thread(0)`).
+/// Thread 1: the Messages of the approved Inbox reader (`mailbox_core::demo`, `thread(0)`).
 fn approved_reader(demo: &Demo, owner: &str, date: Timestamp) -> Vec<Letter> {
     let reader = demo.thread(0).expect("demo.json has thread 1");
     // The approved collapsed messages have only their one-line snippet: that line is their body.
@@ -686,7 +686,7 @@ fn build_thread(row: usize, summary: &ThreadSummary, letters: Vec<Letter>) -> Ve
             raw.extend_from_slice(list_unsubscribe(&letter.from.email).as_bytes());
         }
         raw.extend(
-            hyperbox_mime::build(&draft, letter.date, &message_id).expect("demo mail builds"),
+            mailbox_mime::build(&draft, letter.date, &message_id).expect("demo mail builds"),
         );
         let mut folders = vec![if letter.mine { SENT } else { INBOX }.to_string()];
         if row == 0 {
@@ -777,7 +777,7 @@ fn fake_file(file: File) -> Vec<u8> {
         return fake_pdf(file.name, file.size);
     }
     let (head, tail): (&[u8], &[u8]) = (b"PK\x03\x04", b"PK\x05\x06");
-    let filler = b"% Hyperbox demo file. ";
+    let filler = b"% Mailbox demo file. ";
     let mut out = head.to_vec();
     let fill = file.size.saturating_sub(head.len() + tail.len());
     out.extend(filler.iter().cycle().take(fill));
@@ -801,7 +801,7 @@ fn fake_pdf(name: &str, size: usize) -> Vec<u8> {
     ];
     let build = |fill: usize| {
         let mut out = b"%PDF-1.4\n".to_vec();
-        let line = b"% Hyperbox demo file.\n";
+        let line = b"% Mailbox demo file.\n";
         out.extend(line.iter().cycle().take(fill / line.len() * line.len()));
         out.extend(std::iter::repeat_n(b' ', fill % line.len()));
         let mut offsets = Vec::new();

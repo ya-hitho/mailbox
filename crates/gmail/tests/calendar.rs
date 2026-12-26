@@ -3,14 +3,14 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-use hyperbox_core::{
+use mailbox_core::{
     contract::calendar::{
         CalendarCursor, CalendarItem, CalendarRange, Coverage, ItemKey, ItemKind, Occurrence, Role,
         Rsvp, When,
     },
     contract::{BoxFuture, Error, Result, source::TokenSource},
 };
-use hyperbox_gmail::calendar::{GoogleCalendar, RemoteCalendar};
+use mailbox_gmail::calendar::{GoogleCalendar, RemoteCalendar};
 use serde_json::json;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -680,7 +680,7 @@ async fn masters_exceptions_and_deleted_occurrences() {
     assert_eq!(
         master.kind,
         ItemKind::Master {
-            recurrence: hyperbox_core::contract::calendar::Recurrence::Rule {
+            recurrence: mailbox_core::contract::calendar::Recurrence::Rule {
                 rrule: vec!["FREQ=WEEKLY;BYDAY=MO".into()],
                 rdate: vec![],
                 exdate: vec!["20261102T080000Z".into()],

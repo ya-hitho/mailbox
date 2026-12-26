@@ -2,7 +2,7 @@
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. Native scrolling (WheelScroller, docs/adr/0008): a real wheel

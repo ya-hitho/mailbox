@@ -2,9 +2,9 @@
 
 use std::sync::Mutex;
 
-use hyperbox_conformance::jmap::FakeJmap;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::source::{CALENDAR_PUSH, MailSource, PushKind};
+use mailbox_conformance::jmap::FakeJmap;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::source::{CALENDAR_PUSH, MailSource, PushKind};
 
 use super::{client, password};
 

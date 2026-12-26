@@ -1,6 +1,6 @@
-//! Hyperbox's keymap (no Qt): the actions a key runs, where each works, their built-in keys (a
+//! Mailbox's keymap (no Qt): the actions a key runs, where each works, their built-in keys (a
 //! preset chooses them), the person's own keys beside them, and the rules that find clashes. The
-//! QML side is `Keymap` (Hyperbox.Ui), through the kit's `KeymapEngine`.
+//! QML side is `Keymap` (Mailbox.Ui), through the kit's `KeymapEngine`.
 
 mod actions;
 mod key;

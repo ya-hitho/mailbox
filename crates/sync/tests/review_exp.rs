@@ -8,14 +8,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, FlagChanges, Flags};
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{Change, Changes, RemoteMessage, SyncCursor};
-use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, FlagChanges, Flags};
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{Change, Changes, RemoteMessage, SyncCursor};
+use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
 
 fn star() -> FlagChanges {
     FlagChanges {

@@ -14,15 +14,15 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use hyperbox_core::contract::source::{MailSubmission, SentCopy};
-use hyperbox_core::contract::{Blocked, BoxFuture, Error, Result};
+use mailbox_core::contract::source::{MailSubmission, SentCopy};
+use mailbox_core::contract::{Blocked, BoxFuture, Error, Result};
 use rustls::ClientConfig;
 
 use crate::ImapSource;
 use crate::net::{self, Conn};
 use crate::pin::{self, CertPin, is_loopback};
 use crate::settings::{Credentials, ImapSettings, Secret, Security, Server, bearer_failure, plain};
-use hyperbox_mime::headers;
+use mailbox_mime::headers;
 
 /// The SMTP server of an Account as its [`MailSubmission`] (contract v14a).
 pub struct SmtpSubmission {

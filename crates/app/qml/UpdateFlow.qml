@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // The update journey (artboard Updates) for every surface: the
 // More dot and menu item, the palette, Settings › General and the toasts at start. It reads the
@@ -48,7 +48,7 @@ QtObject {
         if (s === "failed") return "failed"
         return prefs.checkAutomatically ? "idle" : "checkOff"
     }
-    // The More dot: Hyperbox can finish an update for you (the spec's dot rule).
+    // The More dot: Mailbox can finish an update for you (the spec's dot rule).
     readonly property bool dot: status === "ready" || status === "installed" || status === "installFailed"
         || status === "available" && selfUpdating
     // More › "Update now" (U15) or "Restart to update" (U5, U11, P4); empty: no item.
@@ -65,11 +65,11 @@ QtObject {
     // (download it), "restart" (it is on disk), "details" (a package manager installs it), or "".
     readonly property string offer: status === "available" ? (selfUpdating ? "update" : "details")
         : status === "ready" || status === "installed" ? "restart" : ""
-    readonly property string offerTitle: status === "available" ? qsTr("Hyperbox %1 is available").arg(newVersion)
-        : status === "ready" ? qsTr("Hyperbox %1 is ready").arg(newVersion)
-        : status === "installed" ? qsTr("Hyperbox %1 is installed").arg(newVersion) : ""
+    readonly property string offerTitle: status === "available" ? qsTr("Mailbox %1 is available").arg(newVersion)
+        : status === "ready" ? qsTr("Mailbox %1 is ready").arg(newVersion)
+        : status === "installed" ? qsTr("Mailbox %1 is installed").arg(newVersion) : ""
     readonly property string offerBody: offer === "update" ? qsTr("Update now to download it.")
-        : offer === "restart" ? qsTr("Restart Hyperbox to use it.")
+        : offer === "restart" ? qsTr("Restart Mailbox to use it.")
         : offer === "details" ? qsTr("Update it with your package manager.") : ""
     readonly property string offerAction: offer === "update" ? qsTr("Update now")
         : offer === "restart" ? qsTr("Restart to update")

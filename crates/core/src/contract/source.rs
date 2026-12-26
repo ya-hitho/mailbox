@@ -1,6 +1,6 @@
-//! A mail provider, as the sync engine sees it: Gmail (`hyperbox-gmail`), IMAP and SMTP
-//! (`hyperbox-imap`), Microsoft Graph (`hyperbox-graph`) or JMAP (`hyperbox-jmap`). A source knows the server, never the local database: it returns changes, and
-//! the sync engine parses them (`hyperbox-mime`) and stores them (`hyperbox-store`).
+//! A mail provider, as the sync engine sees it: Gmail (`mailbox-gmail`), IMAP and SMTP
+//! (`mailbox-imap`), Microsoft Graph (`mailbox-graph`) or JMAP (`mailbox-jmap`). A source knows the server, never the local database: it returns changes, and
+//! the sync engine parses them (`mailbox-mime`) and stores them (`mailbox-store`).
 
 use serde::{Deserialize, Serialize};
 
@@ -161,11 +161,11 @@ pub enum Applied {
 }
 
 /// Logical Gmail Archive. The API has no label for mail outside the five standard mailboxes.
-pub const GMAIL_ARCHIVE_VIEW: &str = "\0hyperbox:archive";
+pub const GMAIL_ARCHIVE_VIEW: &str = "\0mailbox:archive";
 
 /// What an account-wide stream ([`PushKind::EventSource`]) gives `changed` when the Account's
 /// calendar changed on the same server: the engine refreshes the calendar, not the mail.
-pub const CALENDAR_PUSH: &str = "\0hyperbox:calendar";
+pub const CALENDAR_PUSH: &str = "\0mailbox:calendar";
 
 pub use super::draft::DraftMirror;
 
@@ -493,7 +493,7 @@ pub trait MailSubmission: Send + Sync {
     ) -> BoxFuture<'a, Result<SentCopy>>;
 }
 
-/// Gives a fresh OAuth access token (`hyperbox-auth`); a source asks for one per request.
+/// Gives a fresh OAuth access token (`mailbox-auth`); a source asks for one per request.
 pub trait TokenSource: Send + Sync {
     fn access_token(&self) -> BoxFuture<'_, Result<String>>;
 
@@ -504,7 +504,7 @@ pub trait TokenSource: Send + Sync {
 }
 
 /// Reads an Account's password from the keyring before each sign-in and never keeps it
-/// (docs/adr/0016 D7). Used by IMAP/SMTP (`hyperbox-imap`) and CalDAV (`hyperbox-caldav`). A
+/// (docs/adr/0016 D7). Used by IMAP/SMTP (`mailbox-imap`) and CalDAV (`mailbox-caldav`). A
 /// missing secret is [`Error::Auth`](super::Error::Auth).
 pub trait PasswordSource: Send + Sync {
     fn password(&self) -> BoxFuture<'_, Result<String>>;

@@ -1,14 +1,14 @@
 //! Event changes go to the local action queue first (docs/adr/0011): checked here, stored with
 //! their local change in one transaction, and sent by the account's engine loop.
 use crate::service::{calendar::valid_guests, service};
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     Error, Result,
     calendar::{
         CalendarRange, Change, ConferenceKind, ConferenceState, EventAction, EventEdit,
         GuestStatus, NewEvent, Occurrence, RepeatRule, Role, RoomState, Rsvp, Scope,
     },
 };
-use hyperbox_store::{
+use mailbox_store::{
     calendar::{Calendar, CalendarEvent, Details, Guest, When},
     calendar_queue::LocalChange,
 };
@@ -48,7 +48,7 @@ async fn destination(id: i64) -> Result<Calendar> {
         .await
 }
 
-/// The uids of the events changed in Hyperbox since it started: the calendar notifications
+/// The uids of the events changed in Mailbox since it started: the calendar notifications
 /// never tell the person about their own changes made on this PC (calendar.md CR2).
 static OWN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
@@ -141,12 +141,12 @@ fn occurrences(uid: &str, when: &When, rule: &str) -> Vec<When> {
             }
         }
     };
-    let mut master = hyperbox_ical::Event::new(uid, when.clone());
-    master.recurrence = Some(hyperbox_ical::Recurrence {
+    let mut master = mailbox_ical::Event::new(uid, when.clone());
+    master.recurrence = Some(mailbox_ical::Recurrence {
         rrule: vec![rule.to_owned()],
-        ..hyperbox_ical::Recurrence::default()
+        ..mailbox_ical::Recurrence::default()
     });
-    let expansion = hyperbox_ical::expand(&master, &[], &range);
+    let expansion = mailbox_ical::expand(&master, &[], &range);
     (expansion.occurrences.into_iter())
         .take(730)
         .map(|o| o.when)
@@ -199,7 +199,7 @@ pub(crate) async fn create(calendar_key: String, draft: Draft) -> Result<()> {
     };
     let repeat = match repeat_zone {
         Some(timezone) => Some((
-            hyperbox_ical::repeat::rule(&draft.recurrence, &when)?,
+            mailbox_ical::repeat::rule(&draft.recurrence, &when)?,
             RepeatRule {
                 draft: draft.recurrence.clone(),
                 timezone,
@@ -465,9 +465,9 @@ pub(crate) async fn act(
 
 /// The account of the local calendar `calendar`, after a write: its engine sends the change.
 fn account_of(
-    store: &hyperbox_store::SqliteStore,
+    store: &mailbox_store::SqliteStore,
     calendar: i64,
-) -> Result<Option<hyperbox_core::contract::model::AccountId>> {
+) -> Result<Option<mailbox_core::contract::model::AccountId>> {
     Ok(store
         .calendars()?
         .into_iter()
@@ -480,7 +480,7 @@ pub(super) async fn keep(
     calendar_key: String,
     uid: String,
     request: String,
-) -> Result<Option<hyperbox_core::contract::model::AccountId>> {
+) -> Result<Option<mailbox_core::contract::model::AccountId>> {
     let calendar = id(&calendar_key, "c:")?;
     let svc = service();
     let account = svc
@@ -500,9 +500,9 @@ pub(super) async fn keep(
 pub(super) async fn use_provider(
     calendar_key: String,
     uid: String,
-) -> Result<(i64, String, hyperbox_core::contract::calendar::Conflict)> {
+) -> Result<(i64, String, mailbox_core::contract::calendar::Conflict)> {
     let calendar = id(&calendar_key, "c:")?;
-    let range = hyperbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond())?;
+    let range = mailbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond())?;
     let copies = service()
         .calendar_write({
             let uid = uid.clone();
@@ -516,10 +516,10 @@ pub(super) async fn use_provider(
 pub(super) async fn reopen(
     calendar: i64,
     uid: String,
-    copies: hyperbox_core::contract::calendar::Conflict,
+    copies: mailbox_core::contract::calendar::Conflict,
     request: String,
 ) -> Result<()> {
-    let range = hyperbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond())?;
+    let range = mailbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond())?;
     let svc = service();
     let account = svc
         .calendar_write(move |store| {

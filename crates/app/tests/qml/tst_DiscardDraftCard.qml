@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Discard on a draft card opens that draft out of sight and

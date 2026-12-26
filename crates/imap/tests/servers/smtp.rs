@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
-use hyperbox_core::contract::source::{MailSource, MailSubmission, SentCopy};
-use hyperbox_core::contract::{Blocked, Error};
-use hyperbox_imap::{Credentials, ImapSource, Sasl, SmtpSubmission};
+use mailbox_core::contract::source::{MailSource, MailSubmission, SentCopy};
+use mailbox_core::contract::{Blocked, Error};
+use mailbox_imap::{Credentials, ImapSource, Sasl, SmtpSubmission};
 
-use hyperbox_conformance::imap::{FakeImap, PASSWORD, TOKEN};
-use hyperbox_conformance::servers::{
+use mailbox_conformance::imap::{FakeImap, PASSWORD, TOKEN};
+use mailbox_conformance::servers::{
     Mode, Tokens, bearer, closed_port, password, settings, source, submission, token,
 };
-use hyperbox_conformance::smtp::FakeSmtp;
-use hyperbox_conformance::tls::{Tls, localhost};
+use mailbox_conformance::smtp::FakeSmtp;
+use mailbox_conformance::tls::{Tls, localhost};
 
-/// A message as `hyperbox-mime` builds it: the Bcc field is still in the header.
+/// A message as `mailbox-mime` builds it: the Bcc field is still in the header.
 const RAW: &str = "From: Lina <lina@example.com>\r\n\
 To: Omar <omar@example.com>\r\n\
 Cc: \"Sam, K\" <sam@example.com>, omar@example.com\r\n\

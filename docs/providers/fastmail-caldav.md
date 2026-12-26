@@ -17,7 +17,7 @@
     - open dynamic client registration, with redirects limited to loopback or private-use schemes;
     - discovery of the auth server through autoconfig, Protected Resource Metadata, or an `openid-configuration` hint in the OAUTHBEARER response;
     - standard scopes: `urn:ietf:params:oauth:scope:mail`, `:calendars` and `:contacts`.
-  - Hyperbox can use one generic OAuth code path for Fastmail now, and for other servers when they adopt the draft.
+  - Mailbox can use one generic OAuth code path for Fastmail now, and for other servers when they adopt the draft.
 - **JMAP mail** (RFC 8620/8621):
   - Session: `https://api.fastmail.com/jmap/session`. It covers mail, submission and contacts.
   - Push uses the session's `eventSourceUrl`, a URI template with `types`, `closeafter` and `ping` ([RFC 8620 §7.3](https://www.rfc-editor.org/rfc/rfc8620.html#section-7.3)). The client gets `StateChange` events and then calls `*/changes`.
@@ -116,7 +116,7 @@ The `<authentication>OAuth2</authentication>` value works. The richer `<oAuth2>`
 - **GNOME Online Accounts:**
   - The WebDAV provider (GNOME 46+) has a simplified Fastmail setup: one app password with DAV scope, all endpoints found automatically ([GOA MR 223](https://gitlab.gnome.org/GNOME/gnome-online-accounts/-/merge_requests/223)).
   - The Microsoft 365 provider gives Mail, Calendar and Contacts from **GNOME 49**; before that it gave only OneDrive files. Evolution needs evolution-ews for it.
-  - GOA can be an optional source of accounts for Hyperbox: tokens over D-Bus, never on the GUI thread.
+  - GOA can be an optional source of accounts for Mailbox: tokens over D-Bus, never on the GUI thread.
 
 **What makes their setup good:**
 1. The first screen asks only for the email address.

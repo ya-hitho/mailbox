@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A file tile is 168 px, and a long name takes the room it needs, up to 320 px, before it is cut:

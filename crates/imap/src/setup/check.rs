@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::{Blocked, Error};
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::{Blocked, Error};
 use rustls::client::WebPkiServerVerifier;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -46,7 +46,7 @@ pub enum ProblemKind {
     CannotConnect,
 }
 
-/// Why a certificate is not valid. Hyperbox never connects anyway (owner decision 2026-11-11).
+/// Why a certificate is not valid. Mailbox never connects anyway (owner decision 2026-11-11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CertificateReason {
     /// No trusted authority signed it; a self-signed certificate is this.

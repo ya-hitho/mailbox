@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The card is a window overlay. Verify focus across its lifetime using real key events.

@@ -10,7 +10,7 @@
 //!   the Message back to the Drafts ([`Event::RepliedFirst`]).
 //!
 //! A watch decides only on a store that has synced after its time: a reply that came while
-//! Hyperbox was closed is in the store before a reminder fires or a scheduled reply leaves
+//! Mailbox was closed is in the store before a reminder fires or a scheduled reply leaves
 //! ([`Synced`]). Automated mail (an out-of-office answer, a bounce) is no reply.
 //!
 //! [`Engine::reminders`]: crate::Engine::reminders
@@ -19,12 +19,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, Address, FolderRole, MessageId, ThreadId, Timestamp,
 };
-use hyperbox_core::contract::query::{FolderRef, Query, Term};
-use hyperbox_core::contract::store::{Page, Store};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::query::{FolderRef, Query, Term};
+use mailbox_core::contract::store::{Page, Store};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, params};
 use tokio::sync::Notify;
 

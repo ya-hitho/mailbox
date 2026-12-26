@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The color of one calendar (design-system page CalendarColorMenu). It opens from "Color"
 // in the calendar menu, in the place of that menu: the server's color, the account color, or one
-// of twelve hues. The choice is kept on this computer only; Hyperbox does not send it.
+// of twelve hues. The choice is kept on this computer only; Mailbox does not send it.
 // Up and Down move between the two rows and the hue grid; in the grid Left and Right move by cell.
 // Enter, Space or a click chooses and closes; Esc closes. The opener gives the focus back.
 T.Popup {

@@ -24,7 +24,7 @@ pub mod qobject {
             cxx_name = "logoDevAvailable"
         )]
         /// Started with `--background` (start at login): the window loads but does not
-        /// show until the user opens Hyperbox.
+        /// show until the user opens Mailbox.
         #[qproperty(bool, start_hidden, READ, CONSTANT, cxx_name = "startHidden")]
         /// The settings file, for every QtCore `Settings`: in the profile's home folder, so
         /// settings never go to Qt's place for the platform (a registry or a plist).
@@ -38,7 +38,7 @@ pub mod qobject {
 }
 
 use cxx_qt_lib::{QString, QUrl};
-use hyperbox_desktop::notifications::BACKGROUND_FLAG;
+use mailbox_desktop::notifications::BACKGROUND_FLAG;
 
 pub struct AppInfoRust {
     version: QString,
@@ -54,11 +54,11 @@ impl Default for AppInfoRust {
     fn default() -> Self {
         Self {
             logo_dev_available: crate::sender_photo::logo_dev_token().is_some(),
-            version: QString::from(hyperbox_core::version()),
-            profile: QString::from(hyperbox_core::profile::NAME),
+            version: QString::from(mailbox_core::version()),
+            profile: QString::from(mailbox_core::profile::NAME),
             start_hidden: std::env::args().any(|a| a == BACKGROUND_FLAG),
             settings_file: QUrl::from_local_file(&QString::from(
-                hyperbox_core::profile::settings_file()
+                mailbox_core::profile::settings_file()
                     .to_string_lossy()
                     .as_ref(),
             )),

@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Parts (artboards ViewOriginalParts, PartsFile, NarrowParts): the MIME tree, and the part that is
 // chosen in it with its type, its sizes and its text. In a narrow window the tree has the whole
@@ -75,7 +75,7 @@ FocusScope {
                 list.push({ label: qsTr("Looks like"), value: info.damaged ? qsTr("Not a %1. The content does not match the type.").arg(kind.arg(info.format))
                                                                           : qsTr("A %1. The content matches the type.").arg(kind.arg(info.format)) })
         } else {
-            list.push({ label: qsTr("In Hyperbox"), value: qsTr("The reader shows this part.") })
+            list.push({ label: qsTr("In Mailbox"), value: qsTr("The reader shows this part.") })
         }
         return list
     }

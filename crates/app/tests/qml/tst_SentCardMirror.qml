@@ -1,12 +1,12 @@
-// env: HYPERBOX_DEMO_STATE=send-copy
+// env: MAILBOX_DEMO_STATE=send-copy
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. A reply typed long enough for Hyperbox to keep its draft on the
+// Run by crates/app/tests/qml.rs. A reply typed long enough for Mailbox to keep its draft on the
 // server has a mirror there, and the next sync brings that mirror into the thread (send-copy).
 // After Send, the composer lets the reply go, but its mirror stays on the server until the
 // message has left: no frame through the countdown and the sending shows it as a Draft card or

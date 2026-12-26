@@ -1,9 +1,9 @@
 //! Local calendar reads. Event identities belong to a calendar and calendar identities to an account.
-pub use hyperbox_core::contract::calendar::{
+pub use mailbox_core::contract::calendar::{
     CalendarCheckpoint, CalendarCursor, CalendarRange, CalendarUpdate, Coverage, Details, Guest,
     RemoteEvent, When,
 };
-use hyperbox_core::contract::{Error, Result, model::AccountId};
+use mailbox_core::contract::{Error, Result, model::AccountId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::calendar_items::{self, EVENT_ID, REMOVED, Row};
@@ -27,7 +27,7 @@ pub struct Calendar {
     pub pick: Option<CalendarPick>,
 }
 
-/// A color the person picked for a calendar in Hyperbox. It is never sent to the server.
+/// A color the person picked for a calendar in Mailbox. It is never sent to the server.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CalendarPick {
     /// The account's shade, also when the server gives a color.
@@ -66,7 +66,7 @@ impl CalendarPick {
     }
 }
 
-pub use hyperbox_core::contract::calendar::{CalendarEvent, CalendarSync, FailedCalendar};
+pub use mailbox_core::contract::calendar::{CalendarEvent, CalendarSync, FailedCalendar};
 
 impl SqliteStore {
     pub(crate) fn load_calendar_checkpoint(
@@ -554,7 +554,7 @@ impl SqliteStore {
     pub fn save_calendar(
         &mut self,
         account: AccountId,
-        info: &hyperbox_core::contract::calendar::CalendarInfo,
+        info: &mailbox_core::contract::calendar::CalendarInfo,
         shade: u8,
     ) -> Result<i64> {
         upsert_calendar(&self.conn, account, info, shade)
@@ -711,7 +711,7 @@ fn apply_changes(
 fn upsert_calendar(
     db: &Connection,
     account: AccountId,
-    info: &hyperbox_core::contract::calendar::CalendarInfo,
+    info: &mailbox_core::contract::calendar::CalendarInfo,
     shade: u8,
 ) -> Result<i64> {
     db.prepare_cached(

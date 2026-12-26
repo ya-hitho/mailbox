@@ -2,15 +2,15 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Captures of Settings › AI › AI in Hyperbox (Hyperbox Screens, page Signatures, section
+// Captures of Settings › AI › AI in Mailbox (Mailbox Screens, page Signatures, section
 // Settings) on the real window in the demo, with fake backends only (`tests/qml/fake-ai`): a real
 // tool is never found or started. Run it with a new scratch TMPDIR each time (the capture keeps
 // its home and settings there).
-//   TMPDIR=<scratch> hyperbox-capture file://$PWD/crates/app/tests/capture/AiBackendsApp.qml <dir>/ready-dark-1280x800.png
+//   TMPDIR=<scratch> mailbox-capture file://$PWD/crates/app/tests/capture/AiBackendsApp.qml <dir>/ready-dark-1280x800.png
 // Views: off, looking (the first look still runs), ready (Claude Code signed in), signedout
 // (Codex chosen, not signed in), missing (no tool on this computer); with Advanced open: advanced
 // (no command), command (one with a variable, works), wrong (no such program), quote (cannot be
@@ -32,7 +32,7 @@ Item {
     Settings { id: ai; location: AppInfo.settingsFile; category: "ai" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", "islands")
         look.setValue("motion", "full")
         look.sync()

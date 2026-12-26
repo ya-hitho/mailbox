@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A short tag: a folder on a thread, a count, a status. Badge { tone: "accent"; text: "3" }
 // With `icon`, an 11 px icon leads the text (Badge { icon: "lock"; text: qsTr("Link only") }).

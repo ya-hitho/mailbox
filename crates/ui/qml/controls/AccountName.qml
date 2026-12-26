@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An account by its display name, with its mark and, where it helps, its address:
 // AccountName { tone: 1; name: "Gmail"; address: "sam@example.com" }

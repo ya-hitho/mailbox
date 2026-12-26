@@ -15,8 +15,8 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_net::{Answer, Budget, ErrorStatusHook, Gate, Http, Lane, Limiter, Transport};
+use mailbox_core::contract::{Error, Result};
+use mailbox_net::{Answer, Budget, ErrorStatusHook, Gate, Http, Lane, Limiter, Transport};
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use reqwest::{Method, StatusCode, Url};
 use serde::Deserialize;

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The words under the onboarding scene on a full page (artboards CalendarOnboard, MailOnboard:
 // .ob__col): the title 16 px under the scene, one line 6 px under the title, at most 380 px wide.

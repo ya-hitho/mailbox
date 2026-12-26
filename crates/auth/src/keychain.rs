@@ -5,8 +5,8 @@ use std::fs::File;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use security_framework::passwords::{
     delete_generic_password, get_generic_password, set_generic_password,
 };
@@ -119,7 +119,7 @@ mod tests {
 
     /// A round trip through the login keychain of this Mac, under the dev profile's app ID.
     /// Ignored: it writes to the person's keychain. Run it once by hand on a Mac:
-    /// `cargo test -p hyperbox-auth keychain -- --ignored`.
+    /// `cargo test -p mailbox-auth keychain -- --ignored`.
     #[test]
     #[ignore]
     fn a_secret_goes_in_and_comes_out_of_the_keychain() {

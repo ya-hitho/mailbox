@@ -1,4 +1,4 @@
-//! Hyperbox mail backend for Gmail: [`MailSource`] and [`MailSubmission`] over the Gmail REST API
+//! Mailbox mail backend for Gmail: [`MailSource`] and [`MailSubmission`] over the Gmail REST API
 //! v1 (docs/adr/0006, 0016).
 //!
 //! - `folders`: `labels.list`. The seven mailbox roles, four sidebar categories and user labels are Folders.
@@ -48,14 +48,14 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::DecodePaddingMode;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, URL_SAFE};
-use hyperbox_core::contract::model::{FlagChanges, Flags};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::{FlagChanges, Flags};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, DeltaKind, MailCapabilities, MailSource, MailSubmission,
     Priority, Progress, PushKind, RemoteFolder, SearchPage, SentCopy, SyncCursor, TokenSource,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_net::Lane;
 
 use crate::cursor::Cursor;
 use crate::http::Api;
@@ -67,7 +67,7 @@ use crate::wire::{
 pub const DEFAULT_BASE_URL: &str = "https://gmail.googleapis.com";
 
 /// Read-only folder-page target for Gmail's computed Archive mailbox.
-pub use hyperbox_core::contract::source::GMAIL_ARCHIVE_VIEW as ARCHIVE_VIEW;
+pub use mailbox_core::contract::source::GMAIL_ARCHIVE_VIEW as ARCHIVE_VIEW;
 
 /// An address Gmail sends from, as [`GmailSource::send_as`] gives it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -334,7 +334,7 @@ impl GmailSource {
     }
 }
 
-/// A cursor of the other kind: from an older Hyperbox, or a mix-up. The engine starts again.
+/// A cursor of the other kind: from an older Mailbox, or a mix-up. The engine starts again.
 fn not_a_cursor(method: &str, cursor: Option<&SyncCursor>) -> Error {
     let text = cursor.map_or("", |c| c.0.as_str());
     Error::CursorExpired(format!("{text:?} is not a Gmail {method} cursor"))
@@ -400,7 +400,7 @@ impl MailSource for GmailSource {
         query: &'a Query,
         limit: usize,
         _account_cursor: Option<&'a SyncCursor>,
-        stored: &'a dyn hyperbox_core::contract::source::StoredMessages,
+        stored: &'a dyn mailbox_core::contract::source::StoredMessages,
     ) -> BoxFuture<'a, Result<SearchPage>> {
         Box::pin(sync::search(&self.api, query, limit, stored))
     }
@@ -494,7 +494,7 @@ impl MailSource for GmailSource {
 
     fn mirror_draft<'a>(
         &'a self,
-        draft: &'a hyperbox_core::contract::source::DraftMirror,
+        draft: &'a mailbox_core::contract::source::DraftMirror,
         raw: Option<&'a [u8]>,
     ) -> BoxFuture<'a, Result<Option<String>>> {
         Box::pin(drafts::mirror(&self.api, draft, raw))

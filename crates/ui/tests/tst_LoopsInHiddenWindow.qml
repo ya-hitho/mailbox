@@ -1,7 +1,7 @@
 // motion: a hidden window runs no animation (the idle CPU bug); it needs motion on to see one run
 // serial
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Each endless loop of the kit stops while its window is hidden (the app in the tray), and runs

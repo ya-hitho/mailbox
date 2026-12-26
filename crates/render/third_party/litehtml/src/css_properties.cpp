@@ -22,10 +22,10 @@ void litehtml::css_properties::compute(const html_tag* el, const document::ptr& 
 	m_box_sizing	 = (box_sizing)			el->get_property<int>( _box_sizing_,		false,	box_sizing_content_box,	 offset(m_box_sizing));
 	m_overflow		 = (overflow)			el->get_property<int>( _overflow_,		false,	overflow_visible,		 offset(m_overflow));
 	m_direction		 = (direction)			el->get_property<int>( _direction_,			true,	direction_ltr,				offset(m_direction));
-	// Hyperbox: the initial value is start (CSS Text 3, 7.1): the computed value keeps the keyword, so a
+	// Mailbox: the initial value is start (CSS Text 3, 7.1): the computed value keeps the keyword, so a
 	// right-to-left block inside a left-to-right one still starts its lines at the right.
 	m_text_align	 = (text_align)			el->get_property<int>( _text_align_,		true,	text_align_start, offset(m_text_align));
-	// Hyperbox: the legacy centering (<center>, align=center) stops at a table, as browsers' -webkit-center does;
+	// Mailbox: the legacy centering (<center>, align=center) stops at a table, as browsers' -webkit-center does;
 	// a CSS text-align:center goes on into the cells.
 	if (m_text_align == text_align_legacy_center && m_display == display_table && el->get_property<int>(_text_align_, false, -1, offset(m_text_align)) == -1)
 	{
@@ -34,7 +34,7 @@ void litehtml::css_properties::compute(const html_tag* el, const document::ptr& 
 	m_vertical_align = (vertical_align)		el->get_property<int>( _vertical_align_,	false,	va_baseline,				 offset(m_vertical_align));
 	m_text_transform = (text_transform)		el->get_property<int>( _text_transform_,	true,	text_transform_none,		 offset(m_text_transform));
 	m_white_space	 = (white_space)		el->get_property<int>( _white_space_,		true,	white_space_normal,		 offset(m_white_space));
-	// Hyperbox: overflow-wrap (word-wrap is its old name) and word-break are inherited; the legacy
+	// Mailbox: overflow-wrap (word-wrap is its old name) and word-break are inherited; the legacy
 	// word-break: break-word is overflow-wrap: anywhere (CSS Text 3, 5.2).
 	m_overflow_wrap	 = (overflow_wrap)		el->get_property<int>( _overflow_wrap_,		true,	overflow_wrap_normal,	 offset(m_overflow_wrap));
 	m_word_break	 = (word_break)			el->get_property<int>( _word_break_,		true,	word_break_normal,		 offset(m_word_break));
@@ -159,7 +159,7 @@ void litehtml::css_properties::compute(const html_tag* el, const document::ptr& 
 	doc->cvt_units(m_css_margins.right,	 m_font_metrics, 0);
 	doc->cvt_units(m_css_margins.top,	 m_font_metrics, 0);
 	doc->cvt_units(m_css_margins.bottom, m_font_metrics, 0);
-	// Hyperbox: margins do not apply to table cells, rows, columns and row groups (CSS 2.1 17.5);
+	// Mailbox: margins do not apply to table cells, rows, columns and row groups (CSS 2.1 17.5);
 	// mail often gives a cell a margin-bottom that browsers ignore.
 	switch (m_display)
 	{
@@ -180,7 +180,7 @@ void litehtml::css_properties::compute(const html_tag* el, const document::ptr& 
 	m_css_padding.right  = el->get_property<css_length>(_padding_right_,  false, 0, offset(m_css_padding.right));
 	m_css_padding.top    = el->get_property<css_length>(_padding_top_,    false, 0, offset(m_css_padding.top));
 	m_css_padding.bottom = el->get_property<css_length>(_padding_bottom_, false, 0, offset(m_css_padding.bottom));
-	// Hyperbox: padding-inline-start and -end are the left and right padding of the element's own
+	// Mailbox: padding-inline-start and -end are the left and right padding of the element's own
 	// direction (CSS Logical 1), so a list's indent (the UA sheet) sits at the right in a
 	// right-to-left list. An unset one leaves the physical padding as it is.
 	{
@@ -249,7 +249,7 @@ void litehtml::css_properties::compute(const html_tag* el, const document::ptr& 
 	doc->cvt_units( m_css_borders.radius.bottom_right_y,		m_font_metrics, 0);
 
 	m_border_collapse = (border_collapse) el->get_property<int>(_border_collapse_, true, border_collapse_separate, offset(m_border_collapse));
-	// Hyperbox: a table in the collapsing border model has no padding (CSS 2.1 17.6.2), as
+	// Mailbox: a table in the collapsing border model has no padding (CSS 2.1 17.6.2), as
 	// browsers draw it; mail resets often collapse every table that also sets a padding.
 	if (m_border_collapse == border_collapse_collapse && (m_display == display_table || m_display == display_inline_table))
 	{
@@ -339,7 +339,7 @@ void litehtml::css_properties::compute_font(const html_tag* el, const document::
 
 	if(sz.is_predefined())
 	{
-		// Hyperbox: the keywords (and <font size>) are fixed sizes from the browser's default of 16 px
+		// Mailbox: the keywords (and <font size>) are fixed sizes from the browser's default of 16 px
 		// (CSS 2.1 15.7: medium is the user's preferred size; xx-small 9 to xx-large 32, as in Chromium),
 		// not sizes relative to the page's base font: <font size="4"> is 18 px in any mail.
 		if(sz.predef() >= font_size_xx_small && sz.predef() <= font_size_xx_large)
@@ -443,7 +443,7 @@ void litehtml::css_properties::compute_font(const html_tag* el, const document::
 		}
 	}
 
-	// Hyperbox: letter-spacing is part of the font (Qt spaces the glyphs), in px here, em by the font's size.
+	// Mailbox: letter-spacing is part of the font (Qt spaces the glyphs), in px here, em by the font's size.
 	m_css_letter_spacing = el->get_property<css_length>(_letter_spacing_, true, css_length::predef_value(0), offset(m_css_letter_spacing));
 	if (!m_css_letter_spacing.is_predefined())
 	{

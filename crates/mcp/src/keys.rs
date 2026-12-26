@@ -1,4 +1,4 @@
-//! Agent keys: Hyperbox shows a key once, in the command it makes, and keeps only its SHA-256.
+//! Agent keys: Mailbox shows a key once, in the command it makes, and keeps only its SHA-256.
 //! A key never goes to a log, a setting or an error text.
 
 use sha2::{Digest, Sha256};

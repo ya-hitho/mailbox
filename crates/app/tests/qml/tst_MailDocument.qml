@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
-import Hyperbox.Render
+import Mailbox.Ui
+import Mailbox.Render
 import "../../../ui/tests/support"
 
 // MailDocument, the app's own mail page (docs/adr/0022): a document lays out at the item's width
@@ -66,7 +66,7 @@ Item {
         + "<table style='width:300px' cellpadding='0' cellspacing='0'><tr><td style='background:#ff0000'>" + "_".repeat(60) + "</td></tr></table>"
         + "<ul dir='rtl' style='width:300px'><li>واحد</li></ul>"
         + "<p>Before <img src='cid:logo@example.com' alt='Company logo' width='120' height='40'> after.</p>"
-        + "<p style=\"font-family:'Open Sans', 'Hyperbox No Such Font'\">Standard font</p>"
+        + "<p style=\"font-family:'Open Sans', 'Mailbox No Such Font'\">Standard font</p>"
     // Hyphenated compounds and a long address: lines break after a hyphen or a slash (Unicode line
     // breaking), never inside a run of letters.
     readonly property string compoundText: "Our well-known state-of-the-art client reads docs.example.com/guides/getting-started/installation-and-configuration today."

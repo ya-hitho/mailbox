@@ -1,11 +1,11 @@
 //! The Outbox rows, how this run's Outbox Messages left, and recovered drafts, displayed in QML.
 //! While a Message leaves, the app shows it as a message under a pending id ([`pending_id`]).
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{
     AccountId, Address, Draft, MessageId, MessageMeta, Timestamp,
 };
-use hyperbox_sync::{OutboxEnd, OutboxId, OutboxItem, OutboxOutcome, OutboxState};
+use mailbox_sync::{OutboxEnd, OutboxId, OutboxItem, OutboxOutcome, OutboxState};
 use serde::Serialize;
 
 use crate::compose::{Field, Recipient};
@@ -382,15 +382,15 @@ impl DraftView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::ThreadId;
-    use hyperbox_sync::SyncedCopy;
+    use mailbox_core::contract::model::ThreadId;
+    use mailbox_sync::SyncedCopy;
     use serde_json::{Value, json};
 
     fn item(state: OutboxState) -> OutboxItem {
         OutboxItem {
             id: OutboxId(7),
             account: AccountId(2),
-            message_id: "a1b2@hyperbox.email".into(),
+            message_id: "a1b2@mailbox.email".into(),
             reply: Some(MessageId(40)),
             subject: "Re: Flight change".into(),
             to: vec![Address {
@@ -448,7 +448,7 @@ mod tests {
         assert_eq!(
             queued,
             json!({
-                "id": 7, "account": 2, "messageId": "a1b2@hyperbox.email", "reply": 40,
+                "id": 7, "account": 2, "messageId": "a1b2@mailbox.email", "reply": 40,
                 "subject": "Re: Flight change", "to": ["Lina Haddad"], "sendAt": 1_800_000_010_i64,
                 "sendAtMs": 1_800_000_010_250_i64, "undoWindow": true, "heldMs": 4200,
                 "sentDate": 1_800_000_011_i64, "state": "queued", "reason": "", "failure": null,
@@ -485,7 +485,7 @@ mod tests {
         let outcome = |how, copy| OutboxOutcome {
             id: OutboxId(3),
             account: AccountId(1),
-            message_id: "c3@hyperbox.email".into(),
+            message_id: "c3@mailbox.email".into(),
             replied_message_id: Some("lina-1@example.com".into()),
             how,
             copy,
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(
             view(&sent),
             json!({
-                "id": 3, "account": 1, "messageId": "c3@hyperbox.email", "how": "sent",
+                "id": 3, "account": 1, "messageId": "c3@mailbox.email", "how": "sent",
                 "atMs": 1_800_000_020_500_i64, "date": 1_800_000_020_i64,
                 "copy": { "message": 91, "thread": 12, "loading": true },
             })
@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(
             view(&undone),
             json!({
-                "id": 3, "account": 1, "messageId": "c3@hyperbox.email", "how": "undone",
+                "id": 3, "account": 1, "messageId": "c3@mailbox.email", "how": "undone",
                 "atMs": 1_800_000_030_000_i64, "date": null, "copy": null,
             })
         );

@@ -2,7 +2,7 @@
 //! shell would split it (`emacsclient -c`, `"/opt/My Editor/bin/ed"`), as git reads its editor
 //! setting, and the file goes at the end. An empty command is `$VISUAL`, then `$EDITOR`.
 //!
-//! Hyperbox has no terminal of its own, so an editor that runs in one (Vim, Nano, Helix) opens
+//! Mailbox has no terminal of its own, so an editor that runs in one (Vim, Nano, Helix) opens
 //! in the person's terminal. Every editor runs inside a small `sh` wrapper that writes the
 //! editor's exit status to a file: a terminal often hands its window to a server process and
 //! ends at once, and the status file is then the only sign that the editor closed.
@@ -75,7 +75,7 @@ const NAMES: &[(&str, &str)] = &[
     ("open", "TextEdit"),
 ];
 
-/// Terminals in the order Hyperbox tries them when `$TERMINAL` names none, with the arguments
+/// Terminals in the order Mailbox tries them when `$TERMINAL` names none, with the arguments
 /// that come before the command they run.
 const TERMINALS: &[(&str, &str, &[&str])] = &[
     ("xdg-terminal-exec", "your terminal", &[]),
@@ -190,7 +190,7 @@ pub enum Problem {
     NotFound { program: String },
     /// A GUI editor that ends at once unless it waits: `fix` is the command that waits.
     NoWait { fix: String },
-    /// A terminal editor, and Hyperbox found no terminal to open it in.
+    /// A terminal editor, and Mailbox found no terminal to open it in.
     NoTerminal,
 }
 

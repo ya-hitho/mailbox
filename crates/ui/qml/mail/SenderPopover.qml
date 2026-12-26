@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The Sender artboard. The anchor belongs to the open message and can disappear on navigation.
 // It closes when its anchor scrolls (the wheel, a touchpad, the keys): it does not follow the

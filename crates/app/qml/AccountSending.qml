@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The account page's sending groups (artboard Signatures): "Sending" (the name people see, the
 // other addresses the account sends from, Gmail's list for a Google account) and "Signature"
@@ -137,7 +137,7 @@ ColumnLayout {
             SettingRow {
                 visible: root.google
                 title: qsTr("Addresses in Gmail")
-                description: qsTr("Hyperbox reads your name, addresses and signatures from Gmail. What you set here stays.")
+                description: qsTr("Mailbox reads your name, addresses and signatures from Gmail. What you set here stays.")
                 Button {
                     id: importButton
                     icon.name: "download"
@@ -157,7 +157,7 @@ ColumnLayout {
 
     SettingGroup {
         title: qsTr("Signature")
-        subtitle: qsTr("Hyperbox adds it to new mail, replies and forwards from this address.")
+        subtitle: qsTr("Mailbox adds it to new mail, replies and forwards from this address.")
         SettingCard {
             SettingRow {
                 visible: root.addresses.length > 1
@@ -176,8 +176,8 @@ ColumnLayout {
                 id: noSignatureRow
                 visible: !root.signature
                 title: qsTr("No signature yet")
-                description: sentSearch.sent === "found" ? qsTr("Hyperbox found one in your sent mail. It can start from that.")
-                    : qsTr("Hyperbox can start from your name and company.")
+                description: sentSearch.sent === "found" ? qsTr("Mailbox found one in your sent mail. It can start from that.")
+                    : qsTr("Mailbox can start from your name and company.")
                 Button {
                     id: makeButton
                     icon.name: "pencil"
@@ -279,7 +279,7 @@ ColumnLayout {
             open()
         }
         title: qsTr("Remove the signature?")
-        body: qsTr("Hyperbox stops adding it to mail from %1.").arg(address)
+        body: qsTr("Mailbox stops adding it to mail from %1.").arg(address)
         confirmText: qsTr("Remove signature")
         danger: true
         onAccepted: root.signatureRemoved(address)

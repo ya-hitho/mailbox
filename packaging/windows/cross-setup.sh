@@ -5,18 +5,18 @@
 # and QML modules come from the Windows Qt. A `qmake-cross` script answers cxx-qt's queries
 # with that split.
 #
-# Usage: [HYPERBOX_WIN_ARCH=arm64] cross-setup.sh <Linux Qt, e.g. ~/Qt/6.12.0/gcc_64> [<prefix>]
+# Usage: [MAILBOX_WIN_ARCH=arm64] cross-setup.sh <Linux Qt, e.g. ~/Qt/6.12.0/gcc_64> [<prefix>]
 #        The architecture is x86_64 (the default, prefix ~/qt-win) or arm64 (~/qt-win-arm64); each
 #        has its own prefix.
 # Then:  source <prefix>/env.sh
-#        cargo xwin build --target "$HYPERBOX_WIN_TARGET" -p hyperbox --bin hyperbox
-#        packaging/windows/deploy.py target/$HYPERBOX_WIN_TARGET/debug/hyperbox.exe \
-#            "$HYPERBOX_QT_WIN" dist/windows/Hyperbox <prefix>/vc-runtime
+#        cargo xwin build --target "$MAILBOX_WIN_TARGET" -p mailbox --bin mailbox
+#        packaging/windows/deploy.py target/$MAILBOX_WIN_TARGET/debug/mailbox.exe \
+#            "$MAILBOX_QT_WIN" dist/windows/Mailbox <prefix>/vc-runtime
 # Needs: clang, lld and LLVM's tools (clang-cl, lld-link, llvm-ar, llvm-lib, llvm-readobj;
 # Ubuntu: `apt install clang lld llvm`), 7z, curl, rustup.
 set -euo pipefail
 
-ARCH=${HYPERBOX_WIN_ARCH:-x86_64}
+ARCH=${MAILBOX_WIN_ARCH:-x86_64}
 case $ARCH in
     # Qt's folder, its package name, Rust's target, and the extra run-time DLLs Qt ships. Qt for
     # arm64 has no d3dcompiler_47 (Windows has it in System32) and no software OpenGL.
@@ -24,7 +24,7 @@ case $ARCH in
             EXTRA_PARTS="d3dcompiler_47 opengl32sw" default_prefix=$HOME/qt-win ;;
     arm64) QT_ARCH=msvc2022_arm64 PKG=win64_msvc2022_arm64_cross_compiled
            TARGET=aarch64-pc-windows-msvc EXTRA_PARTS="" default_prefix=$HOME/qt-win-arm64 ;;
-    *) echo "HYPERBOX_WIN_ARCH is x86_64 or arm64, not $ARCH" >&2; exit 1 ;;
+    *) echo "MAILBOX_WIN_ARCH is x86_64 or arm64, not $ARCH" >&2; exit 1 ;;
 esac
 HOST_QT=$(realpath "$1")
 PREFIX=$(realpath -m "${2:-$default_prefix}")
@@ -114,6 +114,6 @@ cat >"$PREFIX/env.sh" <<EOF
 # caches the Rust and the clang-cl C++ as in the Linux build.
 export PATH=$shim$(printf '%q' "$LLVM"):\$PATH
 export QMAKE=$(printf '%q' "$PREFIX/qmake-cross") XWIN_ACCEPT_LICENSE=1
-export HYPERBOX_WIN_ARCH=$ARCH HYPERBOX_WIN_TARGET=$TARGET HYPERBOX_QT_WIN=$(printf '%q' "$WIN")
+export MAILBOX_WIN_ARCH=$ARCH MAILBOX_WIN_TARGET=$TARGET MAILBOX_QT_WIN=$(printf '%q' "$WIN")
 EOF
 echo "Ready: source $PREFIX/env.sh"

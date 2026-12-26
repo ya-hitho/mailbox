@@ -1,12 +1,12 @@
-//! The build's profile ([`profile`](src/profile.rs)): `HYPERBOX_PROFILE` from the build
+//! The build's profile ([`profile`](src/profile.rs)): `MAILBOX_PROFILE` from the build
 //! environment, else from the project's `.env` (gitignored, copied to each build slot), else
 //! `Devel` in a debug build and the release app in a release build. `release` names the release
 //! app in any build.
 
 use std::path::Path;
 
-const VAR: &str = "HYPERBOX_PROFILE";
-const APP_ID: &str = "email.hyperbox.Hyperbox";
+const VAR: &str = "MAILBOX_PROFILE";
+const APP_ID: &str = "email.mailbox.Mailbox";
 
 fn main() {
     let dir = std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo manifest directory");
@@ -44,25 +44,25 @@ fn main() {
     let (app_id, folder, slug) = if name.is_empty() {
         (
             APP_ID.to_owned(),
-            "Hyperbox".to_owned(),
-            "hyperbox".to_owned(),
+            "Mailbox".to_owned(),
+            "mailbox".to_owned(),
         )
     } else {
         (
             format!("{APP_ID}.{name}"),
-            format!("Hyperbox-{name}"),
-            format!("hyperbox-{}", name.to_lowercase()),
+            format!("Mailbox-{name}"),
+            format!("mailbox-{}", name.to_lowercase()),
         )
     };
     let app_path = format!("/{}", app_id.replace('.', "/"));
-    println!("cargo::rustc-env=HYPERBOX_PROFILE_NAME={name}");
-    println!("cargo::rustc-env=HYPERBOX_APP_ID={app_id}");
-    println!("cargo::rustc-env=HYPERBOX_APP_PATH={app_path}");
-    println!("cargo::rustc-env=HYPERBOX_FOLDER={folder}");
-    println!("cargo::rustc-env=HYPERBOX_SLUG={slug}");
+    println!("cargo::rustc-env=MAILBOX_PROFILE_NAME={name}");
+    println!("cargo::rustc-env=MAILBOX_APP_ID={app_id}");
+    println!("cargo::rustc-env=MAILBOX_APP_PATH={app_path}");
+    println!("cargo::rustc-env=MAILBOX_FOLDER={folder}");
+    println!("cargo::rustc-env=MAILBOX_SLUG={slug}");
     // A URI scheme has no `_`.
     println!(
-        "cargo::rustc-env=HYPERBOX_URL_SCHEME={}",
+        "cargo::rustc-env=MAILBOX_URL_SCHEME={}",
         slug.replace('_', "-")
     );
 }

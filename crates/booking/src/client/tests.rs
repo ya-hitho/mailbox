@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::Error;
+use mailbox_core::contract::Error;
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};

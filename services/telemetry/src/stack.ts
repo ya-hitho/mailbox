@@ -2,7 +2,7 @@
 // code addresses, the modules that hold them by build ID, the exported names of library frames,
 // a panic's static text and the last events before it. cleanStack keeps only those fields, in
 // their shapes; anything else in the object is dropped. errorTracking turns it into PostHog's
-// $exception_list and $debug_images: PostHog names Hyperbox's own frames from the symbols that
+// $exception_list and $debug_images: PostHog names Mailbox's own frames from the symbols that
 // each release uploads.
 
 export interface Frame { addr: string; image?: number; function?: string }
@@ -27,8 +27,8 @@ const SIGNALS = [
   "EXCEPTION_ACCESS_VIOLATION", "EXCEPTION_IN_PAGE_ERROR", "EXCEPTION_ILLEGAL_INSTRUCTION", "EXCEPTION_PRIV_INSTRUCTION",
   "EXCEPTION_INT_DIVIDE_BY_ZERO", "EXCEPTION_STACK_OVERFLOW", "EXCEPTION_BREAKPOINT", "STATUS_STACK_BUFFER_OVERRUN",
 ];
-/** The release binary: its frames are Hyperbox's own code. */
-const APP_FILES = ["hyperbox"];
+/** The release binary: its frames are Mailbox's own code. */
+const APP_FILES = ["mailbox"];
 
 const ADDR = /^0x[0-9a-f]{1,16}$/;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;

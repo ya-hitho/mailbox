@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // The title bar's work, where the window's content runs in the system's title bar's place
 // (Platform.contentUnderTitleBar): the room the macOS window buttons keep at the top of the app

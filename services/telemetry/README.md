@@ -1,6 +1,6 @@
 # Analytics gate
 
-The Cloudflare Worker behind `t.hyperbox.email` (docs/adr/0026). The app sends its usage events here in batches; the Worker keeps only what `src/schema.json` allows and passes them to PostHog (EU cloud, project "Hyperbox"). The IP address goes nowhere: the Worker reads only the country that Cloudflare found for the request.
+The Cloudflare Worker behind `t.mailbox.email` (docs/adr/0026). The app sends its usage events here in batches; the Worker keeps only what `src/schema.json` allows and passes them to PostHog (EU cloud, project "Mailbox"). The IP address goes nowhere: the Worker reads only the country that Cloudflare found for the request.
 
 Zero dependencies, like the other services: TypeScript that `wrangler` bundles and that `node` (v23.6+) runs directly for the tests. No storage and no secrets: the PostHog project key in `wrangler.jsonc` is public (it can only send events).
 
@@ -20,7 +20,7 @@ Zero dependencies, like the other services: TypeScript that `wrangler` bundles a
 
 Each event reaches PostHog with the common properties, its own, `source: "app"` and the country (`$geoip_country_code`), with PostHog's own address lookup off and no person profile.
 
-Once a day (03:17 UTC) the Worker reads the last 10 releases of `daedlock/hyperbox` on GitHub and sends one `release_downloads` event per file (`release`, `file`, `count`: the total so far, `source: "github"`).
+Once a day (03:17 UTC) the Worker reads the last 10 releases of `ya-hitho/mailbox` on GitHub and sends one `release_downloads` event per file (`release`, `file`, `count`: the total so far, `source: "github"`).
 
 ## Change what the app may send
 

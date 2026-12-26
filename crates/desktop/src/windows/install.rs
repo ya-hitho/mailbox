@@ -1,4 +1,4 @@
-//! What makes this install of Hyperbox known to Windows, in the person's own registry hive (no
+//! What makes this install of Mailbox known to Windows, in the person's own registry hive (no
 //! administrator rights): the app identity that toasts and the taskbar use, the `mailto:` handler
 //! that Settings › Apps › Default apps offers, the app's link scheme (the sign-in pages' button
 //! back to the app), and the start at login. Each profile has its own names, so a dev build runs
@@ -12,7 +12,7 @@ use super::registry::{self, set_string};
 use super::shortcut;
 use super::toast_activator::activator_clsid_string;
 use crate::notifications::BACKGROUND_FLAG;
-use hyperbox_core::profile::{APP_ID, FOLDER, URL_SCHEME};
+use mailbox_core::profile::{APP_ID, FOLDER, URL_SCHEME};
 
 const CLASSES: &str = r"Software\Classes";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -37,16 +37,16 @@ fn open_command(exe: &Path) -> String {
 }
 
 /// The app icon that toasts show: Windows reads it from a file.
-const ICON_PNG: &[u8] = include_bytes!("../../../ui/images/hyperbox-icon@2x.png");
+const ICON_PNG: &[u8] = include_bytes!("../../../ui/images/mailbox-icon@2x.png");
 
 /// Writes every registration for the executable `exe`; call at each start, so a moved or
 /// updated install points to its new path. `create_shortcut` is true for a Setup install only.
 /// Returns the first failure.
 pub fn register(exe: &Path, create_shortcut: bool) -> Result<(), String> {
     let hkcu = HKEY_CURRENT_USER;
-    let icon_png = hyperbox_core::profile::home().join("app-icon.png");
+    let icon_png = mailbox_core::profile::home().join("app-icon.png");
     if std::fs::read(&icon_png).ok().as_deref() != Some(ICON_PNG) {
-        std::fs::create_dir_all(hyperbox_core::profile::home())
+        std::fs::create_dir_all(mailbox_core::profile::home())
             .and_then(|()| std::fs::write(&icon_png, ICON_PNG))
             .map_err(|e| format!("the app icon file: {e}"))?;
     }
@@ -90,7 +90,7 @@ pub fn register(exe: &Path, create_shortcut: bool) -> Result<(), String> {
         &mailto_class(),
     )?;
     set_string(hkcu, REGISTERED_APPS, FOLDER, &capabilities)?;
-    // The app's own scheme (`hyperbox:`): a link to it brings the app to the front.
+    // The app's own scheme (`mailbox:`): a link to it brings the app to the front.
     let scheme = format!(r"{CLASSES}\{}", URL_SCHEME.trim_end_matches(':'));
     set_string(hkcu, &scheme, "", &format!("URL:{FOLDER}"))?;
     set_string(hkcu, &scheme, "URL Protocol", "")?;

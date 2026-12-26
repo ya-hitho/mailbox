@@ -13,9 +13,9 @@
 //! - gmx.net CalDAV: https://hilfe.gmx.net/kalender/synchronisieren/thunderbird.html
 //! - Address domains: https://autoconfig.thunderbird.net/v1.1/gmx.com, …/gmx.net
 //!
-//! The SMTP server's own Sent copy is not documented: Hyperbox saves one.
+//! The SMTP server's own Sent copy is not documented: Mailbox saves one.
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

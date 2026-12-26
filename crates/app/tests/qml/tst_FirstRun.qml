@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. First-run setup (AddAccount.qml) on the real AccountSetup, in
@@ -61,7 +61,7 @@ Item {
                   check(!flow.primaryButton.enabled, "Continue is off with no password")
                   type("abcd")
                   check(flow.primaryButton.enabled && flow.primaryButton.text === "Continue", "Continue is on")
-                  // While Hyperbox connects, the read-only fields lose focus; Esc still reaches the page.
+                  // While Mailbox connects, the read-only fields lose focus; Esc still reaches the page.
                   flow.busy = "imap"
                   check(!flow.passwordField.input.activeFocus && flow.activeFocus, "the page has focus while connecting")
                   flow.busy = ""
@@ -70,7 +70,7 @@ Item {
               } },
             { what: "a server not found opens the server form, filled in", until: () => flow.settled && flow.step === "manual",
               then: () => {
-                  check(flow.imapHostField.error === "Hyperbox cannot find imap.fastmail.com. Check the server name.", "the field says it, got " + flow.imapHostField.error)
+                  check(flow.imapHostField.error === "Mailbox cannot find imap.fastmail.com. Check the server name.", "the field says it, got " + flow.imapHostField.error)
                   check(flow.imapHostField.text === "imap.fastmail.com", "the IMAP host is filled in")
                   check(flow.imapPortField.text === "993", "port 993")
                   flow.imapSecurityField.activated("starttls")
@@ -135,7 +135,7 @@ Item {
               } },
             { what: "an added address says so", until: () => flow.settled && flow.problemKind === "duplicate",
               then: () => {
-                  check(flow.problemBanner.text === test.demoAddress + " is already in Hyperbox.", "the F13 words")
+                  check(flow.problemBanner.text === test.demoAddress + " is already in Mailbox.", "the F13 words")
                   check(flow.primaryButton.text === "Open it", "Open it")
                   click(flow.primaryButton)
               } },
@@ -172,7 +172,7 @@ Item {
                         "the manual form suggests an IMAP host and TLS port")
                   check(s.smtp.host === "smtp.north.example" && s.smtp.port === 465 && s.smtp.security === "tls",
                         "the manual form suggests an SMTP host and TLS port")
-                  check(flow.sceneBody.text === "Hyperbox found no settings for north.example. Your provider’s help pages list them.", "the suggestions are not found settings, got " + flow.sceneBody.text)
+                  check(flow.sceneBody.text === "Mailbox found no settings for north.example. Your provider’s help pages list them.", "the suggestions are not found settings, got " + flow.sceneBody.text)
                   check(flow.passwordField.label === "Password", "a plain password")
                   click(flow.backButton)
               } },
@@ -189,7 +189,7 @@ Item {
               then: () => {
                   check(flow.googleUrl === "", "no sign-in page")
                   check(flow.googleError.state === "failed", "failed, got " + flow.googleError.state)
-                  check(flow.googleBannerItem.visible && flow.googleBannerItem.text === "Hyperbox could not finish the sign-in. Try again.",
+                  check(flow.googleBannerItem.visible && flow.googleBannerItem.text === "Mailbox could not finish the sign-in. Try again.",
                         "the failed words, got " + flow.googleBannerItem.text)
                   check(!flow.appPasswordButton, "no app password offer for a failure")
                   check(flow.primaryButton.visible && flow.primaryButton.text === "Try again", "Try again")
@@ -200,7 +200,7 @@ Item {
                   check(flow.detailsButton.text === "Hide details", "Hide details")
                   check(flow.googleError.details.includes("demo"), "the error text, got " + flow.googleError.details)
                   // From here the test sends the sign-in signals (never `browser`: no browser opens).
-                  MailService.googleSignIn(-1, "badClient", "Google does not accept the Hyperbox Google client.", "", "")
+                  MailService.googleSignIn(-1, "badClient", "Google does not accept the Mailbox Google client.", "", "")
               } },
             { what: "a bad client file offers the app password, not a new try",
               until: () => flow.settled && flow.googleError && flow.googleError.state === "badClient",
@@ -229,7 +229,7 @@ Item {
                   check(flow.view === "waiting" && flow.blockedBanner.text.startsWith("If Google shows “Access blocked”"), "the words on the waiting page")
                   check(flow.sceneAppPasswordButton.visible && flow.cancelButton.visible, "Use an app password, Cancel")
                   check(flow.googleError === null, "still waiting")
-                  MailService.googleSignIn(-1, "duplicate", "This account is already in Hyperbox.", "", "")
+                  MailService.googleSignIn(-1, "duplicate", "This account is already in Mailbox.", "", "")
               } },
             { what: "an added Google account offers Open it", until: () => flow.settled && flow.googleError && flow.googleError.state === "duplicate",
               then: () => {

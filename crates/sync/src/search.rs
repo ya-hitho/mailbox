@@ -1,8 +1,8 @@
 //! Server search membership is durable. Headers and bodies remain in the mail store.
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{AccountId, ThreadId};
-use hyperbox_core::contract::query::{Query, Term};
-use hyperbox_core::contract::store::CachedSearch;
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{AccountId, ThreadId};
+use mailbox_core::contract::query::{Query, Term};
+use mailbox_core::contract::store::CachedSearch;
 
 use crate::Engine;
 use crate::clock::Clock;
@@ -87,7 +87,7 @@ impl Engine {
             .get(&account)
             .map(|r| r.worker.clone())
             .ok_or_else(|| {
-                hyperbox_core::contract::Error::Offline("This account is not connected.".into())
+                mailbox_core::contract::Error::Offline("This account is not connected.".into())
             })?;
         worker.search_page(&query, limit.min(200)).await
     }

@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
@@ -18,7 +18,7 @@ use tokio_util::sync::CancellationToken;
 use crate::access::Access;
 use crate::keys;
 
-/// Hyperbox keeps this much of what each Agent did.
+/// Mailbox keeps this much of what each Agent did.
 pub const ACTIVITY_DAYS: i64 = 30;
 const DAY_MS: i64 = 86_400_000;
 
@@ -101,7 +101,7 @@ pub struct Activity {
     pub text: String,
     /// The Accounts it touched, as the line names them ("Gmail and Fastmail").
     pub accounts: String,
-    /// Whether Hyperbox can still undo it.
+    /// Whether Mailbox can still undo it.
     pub undoable: bool,
     pub undone: bool,
     /// The id that "Open" shows (`drf_…`, `thr_…`, `evt_…`), if any.
@@ -475,7 +475,7 @@ impl Agents {
                 Some(undo)
             }
             Some(_) => {
-                return Err(Error::Rejected("Hyperbox cannot undo this change.".into()));
+                return Err(Error::Rejected("Mailbox cannot undo this change.".into()));
             }
             None => None,
         };

@@ -82,7 +82,7 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
 
 #[test]
 fn the_check_sees_a_stray_cfg() {
-    let dir = std::env::temp_dir().join(format!("hyperbox-platform-cfg-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mailbox-platform-cfg-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("nested")).unwrap();
     std::fs::write(
         dir.join("nested/stray.rs"),

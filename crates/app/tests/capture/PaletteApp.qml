@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The command palette in each context of the demo window (example.com accounts, no real mail): a

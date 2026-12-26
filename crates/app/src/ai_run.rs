@@ -3,7 +3,7 @@
 //! answer, in the run's thread) and two callbacks on its QObject; this module runs the backend
 //! on a thread of its own (never the GUI thread), gives a run with tools its own folder and removes
 //! it, stops on request, drops what an old run sends, and reports what happens:
-//! - `Update::Step`: what the run does now, by id ([`hyperbox_ai::steps`], or the feature's own);
+//! - `Update::Step`: what the run does now, by id ([`mailbox_ai::steps`], or the feature's own);
 //! - `Update::Line`: a line of the run's log (each tool call and how it ended, the end), also
 //!   in the app's log;
 //! - `Update::Stream`: the answer as the backend writes it (the last 32 KB, at most every
@@ -25,7 +25,7 @@
 //!
 //! `ai_update` keeps the step, the log ([`add_line`]) and the stream in the object's
 //! properties when [`Runs::is_current`]; `ai_done` starts with [`Runs::ended`]. The kit's
-//! `AiLog` and `AiStep` (Hyperbox.Ui) show them.
+//! `AiLog` and `AiStep` (Mailbox.Ui) show them.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -35,8 +35,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use cxx_qt::{CxxQtThread, Threading};
-use hyperbox_ai::steps::Steps;
-use hyperbox_ai::{AiBackend, AiError, Answer, Env, Event, FailKind, Task};
+use mailbox_ai::steps::Steps;
+use mailbox_ai::{AiBackend, AiError, Answer, Env, Event, FailKind, Task};
 use tokio::sync::Notify;
 
 /// What a run tells its window.
@@ -68,7 +68,7 @@ pub struct Spec<T: Threading, R> {
     pub backend: AiBackend,
     pub env: Env,
     /// The task; for a run with tools it gets the run's new folder (see
-    /// `hyperbox_signature::ai::with_tools` for a brief that says so).
+    /// `mailbox_signature::ai::with_tools` for a brief that says so).
     pub task: Box<dyn FnOnce(Option<PathBuf>) -> Task + Send>,
     /// The agent's tools on: the run gets a folder of its own.
     pub tools: bool,
@@ -191,9 +191,9 @@ impl<T: Threading + 'static> Tell<T> {
     }
 }
 
-/// A new folder for one run with tools, under Hyperbox's AI folder; removed when it drops.
+/// A new folder for one run with tools, under Mailbox's AI folder; removed when it drops.
 fn run_folder() -> std::io::Result<tempfile::TempDir> {
-    let root = hyperbox_core::profile::home().join("ai").join("runs");
+    let root = mailbox_core::profile::home().join("ai").join("runs");
     std::fs::create_dir_all(&root)?;
     tempfile::Builder::new().prefix("run-").tempdir_in(root)
 }
@@ -203,7 +203,7 @@ async fn run<T: Threading + 'static, R>(spec: Spec<T, R>, tell: &Tell<T>) -> Res
     let name = spec.backend.name();
     let folder = if spec.tools {
         Some(run_folder().map_err(|_| {
-            tell.line("Hyperbox could not make the run's folder.".into());
+            tell.line("Mailbox could not make the run's folder.".into());
             AiError::Failed(FailKind::CouldNotStart)
         })?)
     } else {
@@ -211,7 +211,7 @@ async fn run<T: Threading + 'static, R>(spec: Spec<T, R>, tell: &Tell<T>) -> Res
     };
     let path = folder.as_ref().map(|f| f.path().to_owned());
     let task = (spec.task)(path.clone());
-    let mut events = hyperbox_ai::driver(spec.backend, spec.env).run(task);
+    let mut events = mailbox_ai::driver(spec.backend, spec.env).run(task);
     let mut steps = Steps::new(spec.answer_steps);
     let mut stream = String::new();
     let mut sent = Instant::now();
@@ -274,13 +274,13 @@ impl<T: Threading> Clone for Tell<T> {
 }
 
 /// What a window says after a failed run, for the backend that ran; `thing` is what the run
-/// makes ("signature": "Codex gave no signature Hyperbox can use").
+/// makes ("signature": "Codex gave no signature Mailbox can use").
 pub fn error_text(backend: AiBackend, error: &AiError, thing: &str) -> String {
     let name = backend.name();
     match error {
         AiError::NotInstalled => {
             format!(
-                "Hyperbox cannot start {name}. Install it, or correct its command in Settings › AI."
+                "Mailbox cannot start {name}. Install it, or correct its command in Settings › AI."
             )
         }
         AiError::NotSignedIn => {
@@ -292,18 +292,18 @@ pub fn error_text(backend: AiBackend, error: &AiError, thing: &str) -> String {
         AiError::Overloaded { .. } => "The AI service is busy. Try again in a minute.".into(),
         AiError::Timeout { .. } => format!("{name} took too long to answer. Try again."),
         AiError::Failed(FailKind::Outdated) => {
-            format!("{name} is too old for Hyperbox. Update it, then try again.")
+            format!("{name} is too old for Mailbox. Update it, then try again.")
         }
         AiError::Failed(FailKind::PluginsEnabled) => match backend {
             AiBackend::Antigravity => format!(
-                "{name} has hooks or plugins turned on. Hyperbox does not run them. Disable plugins with `agy plugin disable` and remove hooks from `hooks.json`, then try again."
+                "{name} has hooks or plugins turned on. Mailbox does not run them. Disable plugins with `agy plugin disable` and remove hooks from `hooks.json`, then try again."
             ),
             _ => format!(
-                "{name} has hooks or plugins turned on. Hyperbox does not run them. Turn them off, then try again."
+                "{name} has hooks or plugins turned on. Mailbox does not run them. Turn them off, then try again."
             ),
         },
         AiError::NoAnswer | AiError::InvalidAnswer(_) | AiError::Failed(FailKind::BadOutput) => {
-            format!("{name} gave no {thing} Hyperbox can use. Try again.")
+            format!("{name} gave no {thing} Mailbox can use. Try again.")
         }
         _ => format!("{name} stopped with an error. Try again."),
     }
@@ -313,7 +313,7 @@ pub fn error_text(backend: AiBackend, error: &AiError, thing: &str) -> String {
 /// real backend is never found or started in a test), or the person's own commands (Settings › AI ›
 /// Advanced): `{ "<backend id>": "<command>" }`.
 pub fn env(search_path: &str, commands: &str) -> Env {
-    let work_root = hyperbox_core::profile::home().join("ai");
+    let work_root = mailbox_core::profile::home().join("ai");
     let env = if search_path.is_empty() {
         Env::new(work_root)
     } else {
@@ -389,7 +389,7 @@ mod tests {
         );
         assert_eq!(
             error_text(AiBackend::Codex, &AiError::NoAnswer, "reply"),
-            "Codex gave no reply Hyperbox can use. Try again."
+            "Codex gave no reply Mailbox can use. Try again."
         );
         assert_eq!(
             error_text(
@@ -397,7 +397,7 @@ mod tests {
                 &AiError::Failed(FailKind::PluginsEnabled),
                 "signature"
             ),
-            "Antigravity has hooks or plugins turned on. Hyperbox does not run them. Disable plugins with `agy plugin disable` and remove hooks from `hooks.json`, then try again."
+            "Antigravity has hooks or plugins turned on. Mailbox does not run them. Disable plugins with `agy plugin disable` and remove hooks from `hooks.json`, then try again."
         );
         for e in [
             AiError::NotInstalled,

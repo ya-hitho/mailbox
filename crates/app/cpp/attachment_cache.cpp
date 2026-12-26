@@ -101,12 +101,12 @@ protected:
 
 } // namespace
 
-rust::Vec<std::uint8_t> hyperbox_app_thumbnail(const QString &path, bool pdf)
+rust::Vec<std::uint8_t> mailbox_app_thumbnail(const QString &path, bool pdf)
 {
     return png(pdf ? pdf_thumbnail(path) : image_thumbnail(path));
 }
 
-rust::String hyperbox_app_pdf_text(const QString &path, std::size_t max_chars)
+rust::String mailbox_app_pdf_text(const QString &path, std::size_t max_chars)
 {
     QPdfDocument document;
     if (document.load(path) != QPdfDocument::Error::None)
@@ -121,12 +121,12 @@ rust::String hyperbox_app_pdf_text(const QString &path, std::size_t max_chars)
     return rust::String(utf8.constData(), std::size_t(utf8.size()));
 }
 
-QString hyperbox_app_download_dir()
+QString mailbox_app_download_dir()
 {
     return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 }
 
-void hyperbox_app_watch_input()
+void mailbox_app_watch_input()
 {
     auto *app = QCoreApplication::instance();
     if (!app)
@@ -136,7 +136,7 @@ void hyperbox_app_watch_input()
     app->installEventFilter(new InputWatch(app));
 }
 
-std::uint64_t hyperbox_app_quiet_ms()
+std::uint64_t mailbox_app_quiet_ms()
 {
     const std::int64_t last = last_input_ms.load(std::memory_order_relaxed);
     // No watch (tools and tests): never quiet, so nothing downloads ahead.

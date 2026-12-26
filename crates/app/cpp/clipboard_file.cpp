@@ -17,7 +17,7 @@
 #include <QtGui/QImageReader>
 #include <QtGui/QPixmap>
 
-void hyperbox_app_copy_file(const QString &path, bool image)
+void mailbox_app_copy_file(const QString &path, bool image)
 {
     // The image decodes on its own thread; the clipboard is set on the GUI thread.
     std::thread([path, image] {
@@ -45,7 +45,7 @@ void hyperbox_app_copy_file(const QString &path, bool image)
     }).detach();
 }
 
-QString hyperbox_app_clipboard_attachments()
+QString mailbox_app_clipboard_attachments()
 {
     const QMimeData *data = QGuiApplication::clipboard()->mimeData();
     if (!data)
@@ -72,7 +72,7 @@ QString hyperbox_app_clipboard_attachments()
 
         // Each paste keeps its own image.png until the asynchronous draft copy has finished.
         // QTemporaryDir creates the parent owner-only and removes all snapshots on process exit.
-        static const QTemporaryDir snapshots(QDir::tempPath() + QStringLiteral("/hyperbox-paste-XXXXXX"));
+        static const QTemporaryDir snapshots(QDir::tempPath() + QStringLiteral("/mailbox-paste-XXXXXX"));
         if (!snapshots.isValid())
             return {};
         const QString subdir = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -89,12 +89,12 @@ QString hyperbox_app_clipboard_attachments()
     return localFiles.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(localFiles).toJson(QJsonDocument::Compact));
 }
 
-QString hyperbox_app_file_mime(const QString &path)
+QString mailbox_app_file_mime(const QString &path)
 {
     return QMimeDatabase().mimeTypeForFile(path).name();
 }
 
-void hyperbox_app_copy_text(const QString &text)
+void mailbox_app_copy_text(const QString &text)
 {
     QGuiApplication::clipboard()->setText(text);
 }

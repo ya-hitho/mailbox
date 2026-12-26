@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
-import Hyperbox.Render
+import Mailbox.Ui
+import Mailbox.Render
 import "../../../ui/tests/support"
 
 // Images answer one by one over the network, and each layout of a long newsletter holds the one

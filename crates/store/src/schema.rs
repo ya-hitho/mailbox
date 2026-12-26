@@ -1,7 +1,7 @@
 //! The database schema as numbered migrations. `PRAGMA user_version` holds the number of
 //! migrations applied. Never edit a migration that shipped: add a new one.
 
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use rusqlite::{Connection, TransactionBehavior};
 
 use crate::Db;
@@ -389,7 +389,7 @@ const MIGRATIONS: &[Migration] = &[
     // `provider` and `settings`, which stay until their last reader moves; and
     // `oauth_grants`, which names the keyring secret of each OAuth grant. Frozen in `m16`.
     Code(m16::upgrade),
-    // 17: The color a person picks for a calendar in Hyperbox (docs/adr/0016 "Owner
+    // 17: The color a person picks for a calendar in Mailbox (docs/adr/0016 "Owner
     // decisions (2026-11-18)"). It stays on this computer: no sync writes it and no action sends
     // it. NULL: the server's color, else the account's; 'account': the account's color;
     // 'oklch(L C H)': a picked color.

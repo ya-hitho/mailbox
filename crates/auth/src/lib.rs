@@ -1,4 +1,4 @@
-//! Hyperbox sign-in and secrets (docs/adr/0006, docs/adr/0016 D7).
+//! Mailbox sign-in and secrets (docs/adr/0006, docs/adr/0016 D7).
 //!
 //! - OAuth 2 for installed apps (RFC 8252), for each issuer in the profile table
 //!   ([`GOOGLE`], [`MICROSOFT`]): [`OAuth::sign_in`] listens on `127.0.0.1` and a random port,
@@ -22,9 +22,9 @@
 //! A typical sign-in:
 //!
 //! ```no_run
-//! # use hyperbox_auth::*;
+//! # use mailbox_auth::*;
 //! # use std::sync::Arc;
-//! # use hyperbox_core::contract::{model::AccountId, Result};
+//! # use mailbox_core::contract::{model::AccountId, Result};
 //! # async fn example(secrets: Arc<dyn Secrets>, account: AccountId) -> Result<()> {
 //! let client = OAuthClient::from_config_for(&MICROSOFT)?;
 //! let oauth = OAuth::new(client, MICROSOFT.endpoints())?;

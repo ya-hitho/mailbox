@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Settings: the section list in the sidebar column and the section's page (SettingsPages). In a
 // narrow window there is one column: the section list is a page, and a section opens over it.
@@ -23,7 +23,7 @@ AppFrame {
     required property QtObject advanced
     // { defaultReply: reply | replyAll } (QtCore Settings in Main.qml; the mail reads it).
     required property QtObject compose
-    // { enabled, tool, model } (QtCore Settings in Main.qml): Settings › AI › AI in Hyperbox.
+    // { enabled, tool, model } (QtCore Settings in Main.qml): Settings › AI › AI in Mailbox.
     required property QtObject ai
     // UpdateFlow (Main.qml): Settings › General.
     required property QtObject updates

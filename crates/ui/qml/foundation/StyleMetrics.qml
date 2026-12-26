@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The CSS `ch` unit of a type style: StyleMetrics { id: m; style: Theme.text.body } … 52 * m.ch.
 // A property, so bindings follow font changes (a FontMetrics.advanceWidth() call would not).

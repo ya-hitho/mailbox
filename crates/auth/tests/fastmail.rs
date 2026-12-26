@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use hyperbox_auth::{
+use mailbox_auth::{
     CALENDARS_SCOPE, Endpoints, FASTMAIL, FASTMAIL_CALENDAR, FASTMAIL_MAIL, JMAP_SCOPES,
     MAIL_SCOPE, OAuth, OAuthClient, SignInFailure, Tokens, forget_registration,
 };
-use hyperbox_core::contract::Error;
+use mailbox_core::contract::Error;
 use serde_json::{Value, json};
 use url::Url;
 use wiremock::matchers::{method, path};
@@ -41,7 +41,7 @@ async fn registers(server: &MockServer, answer: ResponseTemplate) {
 fn registered() -> ResponseTemplate {
     ResponseTemplate::new(201).set_body_json(json!({
         "client_id": CLIENT_ID,
-        "client_name": "Hyperbox",
+        "client_name": "Mailbox",
         "redirect_uris": ["http://127.0.0.1/"],
         "token_endpoint_auth_method": "none",
     }))
@@ -100,7 +100,7 @@ async fn a_device_registers_once_and_keeps_the_client_id_in_discovered() {
         json!(["authorization_code", "refresh_token"])
     );
     assert_eq!(body["response_types"], json!(["code"]));
-    assert_eq!(body["client_name"], "Hyperbox");
+    assert_eq!(body["client_name"], "Mailbox");
     let scopes: Vec<&str> = body["scope"].as_str().unwrap().split(' ').collect();
     for scope in [
         "openid",
@@ -273,8 +273,8 @@ async fn only_a_registered_client_gets_the_trailing_slash() {
         revoke: None,
     };
     for (profile, slash) in [
-        (&hyperbox_auth::GOOGLE, ""),
-        (&hyperbox_auth::MICROSOFT, ""),
+        (&mailbox_auth::GOOGLE, ""),
+        (&mailbox_auth::MICROSOFT, ""),
         (&FASTMAIL, "/"),
     ] {
         let client = OAuthClient::new(profile, "fake-client", Some("fake-secret".into())).unwrap();

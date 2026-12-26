@@ -11,7 +11,7 @@ el_td::el_td(const shared_ptr<document>& doc) : html_tag(doc)
 
 void el_td::parse_attributes()
 {
-	// Hyperbox: the table's cellpadding attribute pads its own cells (not a nested table's), as a
+	// Mailbox: the table's cellpadding attribute pads its own cells (not a nested table's), as a
 	// presentational hint under the author's CSS. litehtml had no cellpadding at all.
 	for (auto el = parent(); el; el = el->parent())
 	{
@@ -24,7 +24,7 @@ void el_td::parse_attributes()
 			break;
 		}
 	}
-	// Hyperbox: `nowrap` keeps the cell's text on one line.
+	// Mailbox: `nowrap` keeps the cell's text on one line.
 	if (get_attr("nowrap"))
 	{
 		m_style.add_property(_white_space_, "nowrap");
@@ -59,7 +59,7 @@ void el_td::parse_attributes()
 	str = get_attr("align");
 	if(str)
 	{
-		// Hyperbox: align=center is the legacy centering (see text_align_legacy_center).
+		// Mailbox: align=center is the legacy centering (see text_align_legacy_center).
 		m_style.add_property(_text_align_, t_strcasecmp(str, "center") == 0 ? "-webkit-center" : str);
 	}
 

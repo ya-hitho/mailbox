@@ -2,7 +2,7 @@
 """Writes synthetic.json: a Google Calendar fixture for the parity test, with the
 series cases that break local expansion most often. Its `instances` list is what Google's
 singleEvents=true read gives, made here with python-dateutil and zoneinfo: an expander that
-shares no code with hyperbox-ical. The real check is the owner's fixture (see README.md).
+shares no code with mailbox-ical. The real check is the owner's fixture (see README.md).
 
     python3 synthetic.py   # needs python-dateutil
 """

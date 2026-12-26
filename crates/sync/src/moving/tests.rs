@@ -3,10 +3,10 @@
 use std::cell::Cell;
 use std::path::Path;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, CredentialRef, Endpoint, GrantId, MailSemantics, ProfileId, Security, Smtp,
 };
-use hyperbox_store::SqliteStore;
+use mailbox_store::SqliteStore;
 
 use super::*;
 
@@ -95,7 +95,7 @@ fn listed(dir: &Path) -> (State, AccountId) {
         .unwrap();
     for (n, folder) in [(1, 0), (2, 1), (3, 2), (4, 0)] {
         let (mut meta, body) =
-            hyperbox_mime::parse(&raw(n), account, &format!("1/7:{n}"), None).unwrap();
+            mailbox_mime::parse(&raw(n), account, &format!("1/7:{n}"), None).unwrap();
         meta.folders = vec![folders[folder].id];
         s.store.upsert_message(&meta, &body).unwrap();
     }
@@ -265,7 +265,7 @@ fn a_left_row_takes_the_copy_in_its_own_folder_over_the_whole_page() {
         )
         .unwrap();
     for (id, folder) in [("1/7:1", 0), ("2/7:1", 1)] {
-        let (mut meta, body) = hyperbox_mime::parse(&raw(1), account, id, None).unwrap();
+        let (mut meta, body) = mailbox_mime::parse(&raw(1), account, id, None).unwrap();
         meta.folders = vec![imap[folder].id];
         s.store.upsert_message(&meta, &body).unwrap();
     }

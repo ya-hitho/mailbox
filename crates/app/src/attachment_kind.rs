@@ -20,7 +20,7 @@ pub enum Kind {
     Mail,
     /// A binary file that can run a program: a card with Save only.
     Program,
-    /// Anything Hyperbox cannot preview: the honest card.
+    /// Anything Mailbox cannot preview: the honest card.
     Other,
 }
 

@@ -1,11 +1,11 @@
 //! The engine's calendar saving rules beyond the suite (docs/adr/0016 D5), on the Google
 //! adapter and its fake (a page set that loops, a calendar that keeps failing, the window in
 //! whole months) and on a scripted source (a later page wins).
-use hyperbox_conformance::calendar_suite::{CalendarFixture, Read, Run};
-use hyperbox_conformance::google_calendar::{FakeGoogle, HOME, TEAM};
-use hyperbox_core::contract::calendar::*;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_sync::AccountState;
+use mailbox_conformance::calendar_suite::{CalendarFixture, Read, Run};
+use mailbox_conformance::google_calendar::{FakeGoogle, HOME, TEAM};
+use mailbox_core::contract::calendar::*;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_sync::AccountState;
 use std::time::Duration;
 
 const DAY_MS: i64 = 86_400_000;
@@ -145,8 +145,8 @@ async fn in_one_page_set_a_later_page_wins() {
 struct Scripted;
 
 impl CalendarFixture for Scripted {
-    fn account(&self) -> hyperbox_core::contract::model::Account {
-        hyperbox_conformance::engine::gmail_account()
+    fn account(&self) -> mailbox_core::contract::model::Account {
+        mailbox_conformance::engine::gmail_account()
     }
     fn source(&self) -> std::sync::Arc<dyn CalendarSource> {
         std::sync::Arc::new(Scripted)

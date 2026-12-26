@@ -6,22 +6,22 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph_mail::{
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph_mail::{
     FakeFolder, FakeGraphMail, INBOX, JUNK, PROJECTS, SENT, TOKEN, TRASH,
 };
-use hyperbox_conformance::store::file_store;
-use hyperbox_core::contract::model::{
+use mailbox_conformance::store::file_store;
+use mailbox_core::contract::model::{
     Account, AccountId, CredentialRef, FlagChanges, Flags, GrantId, MailBackend, MailSemantics,
     ProfileId, ServiceConfig, SubmitBackend,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, MailCapabilities, MailSource, RemoteFolder, SyncCursor,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_graph::{Graph, GraphMail, MailboxLimit};
-use hyperbox_sync::{DEFAULT_POLL, Engine};
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_graph::{Graph, GraphMail, MailboxLimit};
+use mailbox_sync::{DEFAULT_POLL, Engine};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -376,7 +376,7 @@ fn graph_account() -> Account {
         mail: ServiceConfig::new(MailBackend::Graph, oauth.clone()),
         submit: ServiceConfig::new(SubmitBackend::Graph, oauth),
         semantics: MailSemantics::folders(),
-        ..hyperbox_conformance::engine::imap_account()
+        ..mailbox_conformance::engine::imap_account()
     }
 }
 
@@ -507,7 +507,7 @@ impl Run {
     }
 
     fn idle(&self) -> bool {
-        self.engine.account_state(self.id) == Some(hyperbox_sync::AccountState::Idle)
+        self.engine.account_state(self.id) == Some(mailbox_sync::AccountState::Idle)
     }
 
     async fn rows(&self) -> Vec<String> {
@@ -657,7 +657,7 @@ async fn a_thread_move_leaves_the_sent_reply_in_sent() {
     })
     .await;
     run.until("idle", async |r| {
-        r.engine.account_state(r.id) == Some(hyperbox_sync::AccountState::Idle)
+        r.engine.account_state(r.id) == Some(mailbox_sync::AccountState::Idle)
     })
     .await;
 
@@ -697,7 +697,7 @@ async fn a_refused_sign_in_stops_the_queued_changes_at_the_first() {
     let run = Run { engine, ..run };
     run.start(&fake, Arc::new(source_with(&fake, "refused")));
     run.until("sign-in needed", async |r| {
-        r.engine.account_state(r.id) == Some(hyperbox_sync::AccountState::SignInNeeded)
+        r.engine.account_state(r.id) == Some(mailbox_sync::AccountState::SignInNeeded)
     })
     .await;
 
@@ -761,7 +761,7 @@ async fn a_lost_move_answer_then_a_restart_with_an_old_cursor_loses_nothing() {
     })
     .await;
     run.until("idle", async |r| {
-        r.engine.account_state(r.id) == Some(hyperbox_sync::AccountState::Idle)
+        r.engine.account_state(r.id) == Some(mailbox_sync::AccountState::Idle)
     })
     .await;
 
@@ -820,7 +820,7 @@ async fn a_moved_message_graph_refuses_after_a_restart_stays_in_its_new_folder()
     run.until("the old folder's page failed", async |r| {
         matches!(
             r.engine.account_state(r.id),
-            Some(hyperbox_sync::AccountState::Offline(_))
+            Some(mailbox_sync::AccountState::Offline(_))
         )
     })
     .await;

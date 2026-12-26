@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One CSS box-shadow blur layer around a rounded rectangle the size of the parent,
 // as an exact Gaussian. Surface uses one per layer of its Theme.shadow level.

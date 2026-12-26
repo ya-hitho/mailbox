@@ -4,16 +4,16 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_conformance::engine::{action_failed, imap_account};
-use hyperbox_conformance::imap::{FakeImap, PASSWORD};
-use hyperbox_conformance::servers::{
+use mailbox_conformance::engine::{action_failed, imap_account};
+use mailbox_conformance::imap::{FakeImap, PASSWORD};
+use mailbox_conformance::servers::{
     Mode, closed_port, message, password, settings, source, submission,
 };
-use hyperbox_conformance::store::file_store;
-use hyperbox_conformance::tls::localhost;
-use hyperbox_core::contract::model::{AccountId, FlagChanges, FolderId, MessageMeta};
-use hyperbox_core::contract::session::Session;
-use hyperbox_sync::{DEFAULT_POLL, Engine, Event};
+use mailbox_conformance::store::file_store;
+use mailbox_conformance::tls::localhost;
+use mailbox_core::contract::model::{AccountId, FlagChanges, FolderId, MessageMeta};
+use mailbox_core::contract::session::Session;
+use mailbox_sync::{DEFAULT_POLL, Engine, Event};
 use tempfile::TempDir;
 use tokio::sync::broadcast::{Receiver, error::TryRecvError};
 

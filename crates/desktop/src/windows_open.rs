@@ -95,12 +95,12 @@ mod tests {
     #[test]
     fn converts_qt_forward_slashes_to_windows_backslashes() {
         let wide = native_wide_path(Path::new(
-            "C:/Users/Alice/AppData/Local/hyperbox/attachments/1-2/Q4 Budget.xlsx",
+            "C:/Users/Alice/AppData/Local/mailbox/attachments/1-2/Q4 Budget.xlsx",
         ))
         .unwrap();
         assert_eq!(
             decode(&wide),
-            r"C:\Users\Alice\AppData\Local\hyperbox\attachments\1-2\Q4 Budget.xlsx"
+            r"C:\Users\Alice\AppData\Local\mailbox\attachments\1-2\Q4 Budget.xlsx"
         );
     }
 

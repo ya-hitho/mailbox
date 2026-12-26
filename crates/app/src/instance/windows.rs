@@ -27,7 +27,7 @@ use windows_sys::Win32::System::Pipes::{
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
 use super::{SOCKET, ffi, payload};
-use hyperbox_desktop::launch::Launch;
+use mailbox_desktop::launch::Launch;
 
 /// The lock file's name in the profile's data folder.
 const LOCK: &str = "launcher.lock";
@@ -67,7 +67,7 @@ impl Instance {
             .create(true)
             .truncate(false)
             .open(data.join(LOCK))?;
-        let name = hyperbox_core::ipc::pipe_name(data, SOCKET);
+        let name = mailbox_core::ipc::pipe_name(data, SOCKET);
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
             match lock.try_lock() {
@@ -128,7 +128,7 @@ impl Instance {
     /// Shows the launches that come on the pipe, on this engine's main window. The pipe exists
     /// from `acquire` on, so a launch that came while the window loaded waits in it.
     pub fn watch(&self, engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
-        ffi::hyperbox_app_watch_launcher(engine, -1);
+        ffi::mailbox_app_watch_launcher(engine, -1);
         let pipe = self.pipe.0 as usize;
         let stopped = std::sync::Arc::clone(&self.stopped);
         let reader = match std::thread::Builder::new()
@@ -223,7 +223,7 @@ impl Pipe {
     }
 
     /// A pipe that only this user's medium-integrity processes may write to. DCOM starts the
-    /// out-of-process COM server at medium integrity when Hyperbox itself is elevated.
+    /// out-of-process COM server at medium integrity when Mailbox itself is elevated.
     fn create_activation(name: &str, sid: &str) -> io::Result<Self> {
         let sddl: Vec<u16> = format!("D:(A;;GRGW;;;{sid})S:(ML;;NW;;;ME)")
             .encode_utf16()
@@ -349,11 +349,11 @@ fn current_user_sid() -> io::Result<String> {
 /// The pipe that receives DCOM's activation for this user. Its name is independent of the profile
 /// folder, because DCOM starts the server without the owner's environment.
 fn activation_pipe_name(sid: &str) -> String {
-    hyperbox_core::ipc::pipe_name(Path::new(sid), "toast")
+    mailbox_core::ipc::pipe_name(Path::new(sid), "toast")
 }
 
-/// Hands a DCOM-launched activation to the running Hyperbox. False when no owner is listening.
-/// The handoff carries only `open`: when Hyperbox is elevated, COM cannot reach its class object,
+/// Hands a DCOM-launched activation to the running Mailbox. False when no owner is listening.
+/// The handoff carries only `open`: when Mailbox is elevated, COM cannot reach its class object,
 /// so a button action received only through COM is not forwarded to the elevated instance.
 pub fn notify_existing_activation() -> bool {
     let Ok(sid) = current_user_sid() else {
@@ -446,7 +446,7 @@ fn serve_activation(pipe: HANDLE, stopped: &std::sync::atomic::AtomicBool) {
             return;
         }
         if ok && &buffer[..read as usize] == b"open\n" {
-            ffi::hyperbox_app_launch(
+            ffi::mailbox_app_launch(
                 &cxx_qt_lib::QString::default(),
                 false,
                 &cxx_qt_lib::QString::default(),
@@ -470,7 +470,7 @@ fn dispatch(payload: &[u8]) {
     } else {
         (false, String::new())
     };
-    ffi::hyperbox_app_launch(
+    ffi::mailbox_app_launch(
         &cxx_qt_lib::QString::default(),
         compose,
         &cxx_qt_lib::QString::from(&mailto),

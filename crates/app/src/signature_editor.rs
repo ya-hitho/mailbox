@@ -54,7 +54,7 @@ pub mod qobject {
         #[qproperty(QString, ai_stream, cxx_name = "aiStream")]
         /// The first suggestion of a new signature is being written: the paper shows a skeleton.
         #[qproperty(bool, writing_first, cxx_name = "writingFirst")]
-        /// The AI backend and its model (Settings › AI › AI in Hyperbox: an empty backend is the
+        /// The AI backend and its model (Settings › AI › AI in Mailbox: an empty backend is the
         /// first one on this computer), and the name of the backend a run uses.
         #[qproperty(QString, backend, READ, WRITE, NOTIFY)]
         #[qproperty(QString, ai_model, READ, WRITE, NOTIFY, cxx_name = "aiModel")]
@@ -196,15 +196,15 @@ use std::sync::mpsc;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_ai::{AiBackend, AiError, Answer};
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_signature::ai::{
+use mailbox_ai::{AiBackend, AiError, Answer};
+use mailbox_core::contract::model::AccountId;
+use mailbox_signature::ai::{
     ANSWER_STEPS, Facts, change_task, current_html, images, read_answer_with, suggest_task,
     with_tools,
 };
-use hyperbox_signature::color::Oklch;
-use hyperbox_signature::site::Site;
-use hyperbox_signature::{Accent, Design, ImageHost, Logo, LogoSize, Rgb, Signature, StoredError};
+use mailbox_signature::color::Oklch;
+use mailbox_signature::site::Site;
+use mailbox_signature::{Accent, Design, ImageHost, Logo, LogoSize, Rgb, Signature, StoredError};
 use serde_json::{Value, json};
 
 use crate::ai_run::{self, Runs, Spec, Update};
@@ -418,7 +418,7 @@ fn answer(job: Job, cache: &mut IconCache, done: &impl Fn(Done) -> bool) -> bool
             let set = preview::icons(&sig, cache);
             let result = preview::mail_html(&sig, &set)
                 .ok_or_else(|| {
-                    "The signature is too large. Hyperbox takes at most 64 KB.".to_owned()
+                    "The signature is too large. Mailbox takes at most 64 KB.".to_owned()
                 })
                 .map(|mail| {
                     let mut stored = sig.to_stored();
@@ -431,7 +431,7 @@ fn answer(job: Job, cache: &mut IconCache, done: &impl Fn(Done) -> bool) -> bool
         }
         Job::Logo { generation, path } => {
             let result = std::fs::read(&path)
-                .map_err(|_| "Hyperbox could not read this file.".to_owned())
+                .map_err(|_| "Mailbox could not read this file.".to_owned())
                 .and_then(|bytes| logo::read(bytes).map_err(str::to_owned));
             done(Done::Logo(generation, result))
         }
@@ -444,7 +444,7 @@ fn answer(job: Job, cache: &mut IconCache, done: &impl Fn(Done) -> bool) -> bool
 fn glyphs(cache: &mut IconCache) -> String {
     let tone = |hex: &str| Rgb::from_hex(hex).unwrap_or(Rgb::new(0, 0, 0));
     let mut out = serde_json::Map::new();
-    for kind in hyperbox_signature::LinkKind::ALL {
+    for kind in mailbox_signature::LinkKind::ALL {
         let mut pair = |dark: &str, light: &str| {
             let mut url = |hex: &str| {
                 cache
@@ -461,7 +461,7 @@ fn glyphs(cache: &mut IconCache) -> String {
     Value::Object(out).to_string()
 }
 
-/// The step while Hyperbox makes the answer's images (after the backend answered).
+/// The step while Mailbox makes the answer's images (after the backend answered).
 const MAKING_IMAGES: &str = "images";
 
 /// What a signature run gives: the answer, the images made for it, and the signature it
@@ -472,11 +472,11 @@ type RunResult = (Answer, Vec<images::Made>, Signature);
 fn html_images(html: &str) -> Vec<String> {
     let mut urls = Vec::new();
     let mut rest = html;
-    while let Some(at) = rest.find(hyperbox_signature::IMAGE_HOST) {
+    while let Some(at) = rest.find(mailbox_signature::IMAGE_HOST) {
         let tail = &rest[at..];
         let end = tail.find(['"', '\'', ' ', '>']).unwrap_or(tail.len());
         let url = &tail[..end];
-        if hyperbox_signature::is_hosted_image(url) && !urls.iter().any(|u| u == url) {
+        if mailbox_signature::is_hosted_image(url) && !urls.iter().any(|u| u == url) {
             urls.push(url.to_owned());
         }
         rest = &tail[end..];
@@ -656,7 +656,7 @@ impl qobject::SignatureEditor {
             .and_then(|v| match Signature::from_stored(v) {
                 Ok(sig) => Some(sig),
                 Err(StoredError::Newer) => {
-                    log::warn!("signature: a newer Hyperbox saved this signature");
+                    log::warn!("signature: a newer Mailbox saved this signature");
                     None
                 }
                 Err(StoredError::Invalid) => None,
@@ -726,7 +726,7 @@ impl qobject::SignatureEditor {
 
     /// A saved logo, fetched once for the preview (the mail shows it from the image host).
     fn fetch_logo(self: Pin<&mut Self>, logo: Logo) {
-        if !hyperbox_signature::is_hosted_image(&logo.url) || !self.upload_mode().is_empty() {
+        if !mailbox_signature::is_hosted_image(&logo.url) || !self.upload_mode().is_empty() {
             return;
         }
         let qt = self.qt_thread();
@@ -790,7 +790,7 @@ impl qobject::SignatureEditor {
         });
     }
 
-    fn ai_env(&self) -> hyperbox_ai::Env {
+    fn ai_env(&self) -> mailbox_ai::Env {
         ai_run::env(
             &self.search_path().to_string(),
             &self.commands().to_string(),
@@ -819,14 +819,14 @@ impl qobject::SignatureEditor {
         // A test's search (a fixture) reads no website.
         let domain = fixture
             .is_none()
-            .then(|| hyperbox_signature::site::company_domain(&address))
+            .then(|| mailbox_signature::site::company_domain(&address))
             .flatten();
         let qt = self.qt_thread();
         service().spawn(async move {
             // The company's website, beside the sent-mail search.
             let site = async {
                 match &domain {
-                    Some(d) => hyperbox_signature::site::look(d).await,
+                    Some(d) => mailbox_signature::site::look(d).await,
                     None => Site::default(),
                 }
             };
@@ -844,7 +844,7 @@ impl qobject::SignatureEditor {
             };
             let (site, bodies) = tokio::join!(site, bodies);
             let refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
-            let found = hyperbox_signature::sent::find(&refs);
+            let found = mailbox_signature::sent::find(&refs);
             let count = found.as_ref().map_or(0, |f| {
                 let lines: Vec<&str> = f.block.lines().map(str::trim).collect();
                 refs.iter()
@@ -858,7 +858,7 @@ impl qobject::SignatureEditor {
     fn found(
         mut self: Pin<&mut Self>,
         generation: u64,
-        found: Option<hyperbox_signature::sent::Found>,
+        found: Option<mailbox_signature::sent::Found>,
         count: usize,
         suggest: bool,
         site: Site,
@@ -877,7 +877,7 @@ impl qobject::SignatureEditor {
             _ => None,
         };
         let logo = logo.map(|picked| {
-            let name = hyperbox_signature::site::company_domain(&address).unwrap_or_default();
+            let name = mailbox_signature::site::company_domain(&address).unwrap_or_default();
             self.as_mut().set_logo_name(QString::from(name.as_str()));
             self.as_mut().hold_logo(picked)
         });
@@ -1098,7 +1098,7 @@ impl qobject::SignatureEditor {
         }
         match result {
             Ok(url) => {
-                // The host names an image by its bytes: the address is the one Hyperbox made.
+                // The host names an image by its bytes: the address is the one Mailbox made.
                 if self
                     .rust()
                     .picked
@@ -1116,7 +1116,7 @@ impl qobject::SignatureEditor {
             Err(()) => {
                 self.as_mut().set_logo_state(QString::from("failed"));
                 self.as_mut().set_logo_error(QString::from(
-                    "Hyperbox could not upload the logo. Check your connection, then try again.",
+                    "Mailbox could not upload the logo. Check your connection, then try again.",
                 ));
                 if self.rust().save_waits {
                     self.as_mut().rust_mut().save_waits = false;
@@ -1187,7 +1187,7 @@ impl qobject::SignatureEditor {
                     phone: f.phone.clone(),
                     current: Some(current_html(&current)),
                     name: f.name.clone(),
-                    domain: hyperbox_signature::site::company_domain(&self.address().to_string()),
+                    domain: mailbox_signature::site::company_domain(&self.address().to_string()),
                     company: f.company.clone(),
                     logo: f.logo.clone(),
                     links: f.links.clone(),
@@ -1213,11 +1213,11 @@ impl qobject::SignatureEditor {
         self.as_mut().rust_mut().ai_backend = backend;
         self.as_mut()
             .set_backend_name(QString::from(backend.name()));
-        hyperbox_analytics::record(hyperbox_analytics::Event::FeatureUsed {
-            feature: hyperbox_analytics::Feature::AiAsk,
-            via: hyperbox_analytics::Via::Settings,
-            detail: hyperbox_analytics::Backend::parse(backend.id())
-                .map(hyperbox_analytics::Detail::Backend),
+        mailbox_analytics::record(mailbox_analytics::Event::FeatureUsed {
+            feature: mailbox_analytics::Feature::AiAsk,
+            via: mailbox_analytics::Via::Settings,
+            detail: mailbox_analytics::Backend::parse(backend.id())
+                .map(mailbox_analytics::Detail::Backend),
         });
         let model = Some(self.ai_model().to_string()).filter(|m| !m.is_empty());
         // Every signature run has the agent's tools: its own folder, the web, images.
@@ -1301,7 +1301,7 @@ impl qobject::SignatureEditor {
         let read = result.and_then(|(answer, made, base)| {
             let next = read_answer_with(&answer.value, &base, &made).inspect_err(|e| {
                 self.as_mut()
-                    .log_line(&format!("Hyperbox did not use the answer: {e}."));
+                    .log_line(&format!("Mailbox did not use the answer: {e}."));
             })?;
             Ok((next, made))
         });
@@ -1381,13 +1381,13 @@ impl qobject::SignatureEditor {
         }
         // The first save of a signature that had none makes it; every later one edits it.
         let used = if self.edits().is_some_and(|e| e.saved.is_none()) {
-            hyperbox_analytics::Feature::SignatureCreate
+            mailbox_analytics::Feature::SignatureCreate
         } else {
-            hyperbox_analytics::Feature::SignatureEdit
+            mailbox_analytics::Feature::SignatureEdit
         };
         match self.rust().logo_state.to_string().as_str() {
             "up" => {
-                crate::analytics::used(used, hyperbox_analytics::Via::Settings);
+                crate::analytics::used(used, mailbox_analytics::Via::Settings);
                 self.as_mut().rust_mut().save_waits = true;
                 self.as_mut().set_saving(true);
                 return QString::from("waiting");
@@ -1396,7 +1396,7 @@ impl qobject::SignatureEditor {
             "failed" => self.as_mut().remove_logo(),
             _ => {}
         }
-        crate::analytics::used(used, hyperbox_analytics::Via::Settings);
+        crate::analytics::used(used, mailbox_analytics::Via::Settings);
         self.as_mut().set_saving(true);
         self.start_save();
         QString::from("saved")
@@ -1472,7 +1472,7 @@ impl qobject::SignatureEditor {
             return QString::from("{}");
         };
         let o = rgb.oklch();
-        let lifted = hyperbox_signature::color::custom_tones(rgb).link != rgb;
+        let lifted = mailbox_signature::color::custom_tones(rgb).link != rgb;
         let info = json!({ "l": o.l, "c": o.c, "h": degrees(o.h), "lifted": lifted });
         QString::from(info.to_string().as_str())
     }
@@ -1489,7 +1489,7 @@ impl qobject::SignatureEditor {
 
     fn parse_color(&self, text: &QString) -> QString {
         let text = text.to_string();
-        match hyperbox_signature::color::parse(&text) {
+        match mailbox_signature::color::parse(&text) {
             Some(c) if c.alpha >= 1.0 => QString::from(c.rgb.hex().as_str()),
             _ => QString::default(),
         }
@@ -1509,7 +1509,7 @@ pub(crate) fn stored_with_mail(sig: &Signature) -> Result<(Value, Vec<Vec<u8>>),
     let mut cache = IconCache::default();
     let set = preview::icons(sig, &mut cache);
     let mail = preview::mail_html(sig, &set)
-        .ok_or_else(|| "The signature is too large. Hyperbox takes at most 64 KB.".to_owned())?;
+        .ok_or_else(|| "The signature is too large. Mailbox takes at most 64 KB.".to_owned())?;
     let mut stored = sig.to_stored();
     if let Some(o) = stored.as_object_mut() {
         o.insert(sender::MAIL_HTML.into(), Value::String(mail));
@@ -1537,7 +1537,7 @@ async fn upload_bytes(bytes: Vec<u8>) -> Result<String, ()> {
     let key = service().image_host_key().await.map_err(|e| {
         log::warn!("signature: no image host key: {e}");
     })?;
-    let host = hyperbox_signature::HttpImageHost::new(&key).map_err(|_| ())?;
+    let host = mailbox_signature::HttpImageHost::new(&key).map_err(|_| ())?;
     host.upload(bytes).await.map(|h| h.url).map_err(|e| {
         log::info!("signature: the upload failed: {e}");
     })
@@ -1549,11 +1549,11 @@ mod tests {
 
     #[test]
     fn finds_the_hosted_images_of_a_design() {
-        let a = format!("{}{}.png", hyperbox_signature::IMAGE_HOST, "a".repeat(64));
-        let b = format!("{}{}.jpg", hyperbox_signature::IMAGE_HOST, "b".repeat(64));
+        let a = format!("{}{}.png", mailbox_signature::IMAGE_HOST, "a".repeat(64));
+        let b = format!("{}{}.jpg", mailbox_signature::IMAGE_HOST, "b".repeat(64));
         let html = format!(
             "<img src=\"{a}\"><img src='{b}'><img src=\"{a}\"><img src=\"https://example.com/x.png\"><img src=\"{}zz.png\">",
-            hyperbox_signature::IMAGE_HOST
+            mailbox_signature::IMAGE_HOST
         );
         assert_eq!(html_images(&html), [a.clone(), b]);
         let mut sig = edit::start("Lina Haddad", "lina@acme.example.com");
@@ -1613,7 +1613,7 @@ mod tests {
         let mut cache = IconCache::default();
         let (tx, rx) = mpsc::channel();
         let mut sig = edit::start("Lina Haddad", "lina@acme.example.com");
-        sig.fields.links = vec![hyperbox_signature::Link {
+        sig.fields.links = vec![mailbox_signature::Link {
             url: "github.com/lina".into(),
             label: None,
         }];

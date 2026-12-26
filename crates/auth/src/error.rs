@@ -17,7 +17,7 @@
 //! `error_description`: Microsoft writes trace, correlation and client ids, a timestamp and
 //! sometimes the tenant or the person's address there, and the message reaches Details and logs.
 
-use hyperbox_core::contract::{Blocked, Error};
+use mailbox_core::contract::{Blocked, Error};
 use reqwest::StatusCode;
 use reqwest::header::{HeaderMap, RETRY_AFTER};
 use serde::Deserialize;

@@ -1,9 +1,9 @@
-// env: HYPERBOX_DEMO_STATE=send-reject
+// env: MAILBOX_DEMO_STATE=send-reject
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The demo server refuses every send for good. A reply counts down,
@@ -64,7 +64,7 @@ Item {
               then: () => test.outbox = test.rows[0].id },
             { what: "its failure shows in its card", until: () => test.rows[0]?.state === "failed" && test.card()?.status === "failed"
                                                                && test.note()?.opacity === 1 && compose.stage.idle, then: () => {
-                test.check(test.note().text.includes("Hyperbox kept"), "the card's note, got " + test.note().text)
+                test.check(test.note().text.includes("Mailbox kept"), "the card's note, got " + test.note().text)
                 test.check(shell.sidebarOutbox.count === 1, "the sidebar counts it, got " + shell.sidebarOutbox.count)
             } },
             { what: "once", until: () => driver.waited >= 1500, then: () => {

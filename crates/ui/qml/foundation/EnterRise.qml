@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A page or a step that comes in place rises a few pixels and fades in (.bk-enter in the Booking
 // app artboards: 6 px, duration-slow, ease-enter). With reduced motion it only fades, over

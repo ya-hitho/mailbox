@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../qml"
 
 // Capture driver for the account groups (artboard "Account groups" on the Sidebar page): the mail

@@ -2,9 +2,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use hyperbox_core::contract::model::{AccountId, Draft, DraftAttachment, FolderRole, MessageId};
-use hyperbox_core::contract::source::Action;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{AccountId, Draft, DraftAttachment, FolderRole, MessageId};
+use mailbox_core::contract::source::Action;
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db::State;
@@ -1005,7 +1005,7 @@ impl Engine {
     /// The full server MIME is needed to retain blind recipients and attachment bytes on import.
     pub async fn server_draft(&self, account: AccountId, remote: String) -> Result<Draft> {
         let raw = self.raw_message(account, &remote).await?;
-        tokio::task::spawn_blocking(move || hyperbox_mime::parse_draft(&raw))
+        tokio::task::spawn_blocking(move || mailbox_mime::parse_draft(&raw))
             .await
             .map_err(|_| Error::Storage("Could not read the draft.".into()))?
     }

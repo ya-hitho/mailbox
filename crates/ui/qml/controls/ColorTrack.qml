@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A slider whose track shows the color range it picks (artboard ThemeEditor: Hue, Strength, Tint,
 // Lightness). The kit has no slider; this one part serves every color value of the theme editor.

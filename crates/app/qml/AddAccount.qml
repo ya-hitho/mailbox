@@ -2,16 +2,16 @@ import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Adding an account: first-run setup and "add account" (journey spec
 // the guided setup for every provider).
-// Artboard MailOnboard (Hyperbox Screens): one page for the whole flow. The onboarding scene and
+// Artboard MailOnboard (Mailbox Screens): one page for the whole flow. The onboarding scene and
 // its words stay; under them one 320 px slot holds the step (welcome, address, checking, password,
 // wrong, manual, proton, confirm, calendar, waiting, syncing, done). The states with no board of
 // their own keep the parts of SetupAddress, ImapLimits, SetupCalendar, SetupMicrosoft and
-// SetupProton in that slot: what Hyperbox found, the limits, the calendar on another host, the
+// SetupProton in that slot: what Mailbox found, the limits, the calendar on another host, the
 // Bridge certificate, the browser sign-in that ended badly.
 //
 // The slot follows `step`, `busy` and `problem` (`view`). Google and Microsoft sign in in the
@@ -28,16 +28,16 @@ import Hyperbox.Ui
 // Gmail (artboards GmailConnect and GmailConnectThemes): every Google entry (the chooser, a
 // typed gmail.com address, a Google Workspace domain) opens the Gmail page with three paths: the
 // Google sign-in, an app password, and the person's own Google app. Until Google ends its review
-// of Hyperbox, Google can refuse the sign-in; the next step is always on the page, and
+// of Mailbox, Google can refuse the sign-in; the next step is always on the page, and
 // `refusedBy` hides a link or a Back to a path that already failed.
 // Accounts from other mail apps (artboard MoveIn, docs/adr/0027): Migrate looks for the accounts
 // of Thunderbird, Geary and the others on this computer each time the chooser shows. When it finds
-// one that Hyperbox can add, a card above the provider buttons offers them (importChoose: the
+// one that Mailbox can add, a card above the provider buttons offers them (importChoose: the
 // person picks), then each one comes in through the steps above (importSignIn: the servers come
 // from the other app, the person signs in again; an IMAP account whose servers need a check opens
 // the server form first; Google and Microsoft sign in in the browser), and a summary ends the
 // queue (importSummary). Skip moves on to the next account; an account that is already in
-// Hyperbox is skipped with its reason. Hyperbox never reads the other app's passwords.
+// Mailbox is skipped with its reason. Mailbox never reads the other app's passwords.
 // The capture driver and the tests set the state properties directly.
 Rectangle {
     id: root
@@ -130,13 +130,13 @@ Rectangle {
             text: st === "refused" ? limitText : googleError.text
         }
     }
-    readonly property string limitText: qsTr("Until Google ends its review of Hyperbox, Google limits how many people can sign in to Hyperbox, and that limit is full. An app\u00a0password still connects mail and sending.")
+    readonly property string limitText: qsTr("Until Google ends its review of Mailbox, Google limits how many people can sign in to Mailbox, and that limit is full. An app\u00a0password still connects mail and sending.")
 
     // ---- Gmail (artboard GmailConnect) ----
 
-    // Hyperbox's own Google sign-in. Google lets an unverified app sign in only a fixed number of
+    // Mailbox's own Google sign-in. Google lets an unverified app sign in only a fixed number of
     // people for the life of the project, and that number is almost used up. Until Google's
-    // security assessment (CASA) of Hyperbox ends, every Gmail entry opens the app password page,
+    // security assessment (CASA) of Mailbox ends, every Gmail entry opens the app password page,
     // as after a refusal for the limit; the person's own Google app stays a quiet link.
     property bool googleSignIn: false
     // Where the Gmail page came from: welcome (the chooser) | address (a typed Google address).
@@ -194,12 +194,12 @@ Rectangle {
         : ""
 
     readonly property var warnSteps: [
-        [qsTr("On the warning page, select "), { strong: qsTr("Advanced") }, qsTr(", then "), { strong: qsTr("Go to Hyperbox (unsafe)") }, "."],
+        [qsTr("On the warning page, select "), { strong: qsTr("Advanced") }, qsTr(", then "), { strong: qsTr("Go to Mailbox (unsafe)") }, "."],
         [qsTr("Check "), { strong: qsTr("Select all") }, qsTr(", then select "), { strong: qsTr("Continue") }, "."]
     ]
     readonly property var ownAppSteps: [
         [qsTr("Make a project, then turn on the "), { strong: qsTr("Gmail API") }, qsTr(" and the "), { strong: qsTr("Google Calendar API") }, "."],
-        [qsTr("In "), { strong: qsTr("Google Auth Platform") }, qsTr(", select "), { strong: qsTr("Get\u00a0started") }, qsTr(": app name "), { strong: "Hyperbox" }, qsTr(", your email address, Audience "), { strong: qsTr("External") }, "."],
+        [qsTr("In "), { strong: qsTr("Google Auth Platform") }, qsTr(", select "), { strong: qsTr("Get\u00a0started") }, qsTr(": app name "), { strong: "Mailbox" }, qsTr(", your email address, Audience "), { strong: qsTr("External") }, "."],
         [qsTr("In "), { strong: qsTr("Clients") }, qsTr(", make a "), { strong: qsTr("Desktop\u00a0app") }, qsTr(" client and download its JSON file.")],
         [qsTr("In "), { strong: qsTr("Audience") }, qsTr(", select "), { strong: qsTr("Publish\u00a0app") }, qsTr(". In Testing, Google ends the sign-in every 7\u00a0days.")]
     ]
@@ -226,7 +226,7 @@ Rectangle {
     // ---- Accounts from other mail apps (artboard MoveIn, docs/adr/0027) ----
 
     // Migrate's answer: [{ app, name, install, place, profile_name, accounts }], or null until it comes. Each
-    // account that Hyperbox can add carries `found`, the answer `fill()` takes.
+    // account that Mailbox can add carries `found`, the answer `fill()` takes.
     property var mailApps: null
     // The choose step's rows that are on, by key "<group>/<row>" (ImportList).
     property var importChecked: ({})
@@ -256,7 +256,7 @@ Rectangle {
     property bool fromApps: false
     // The other apps by name (two Thunderbird profiles are one app).
     readonly property var importAppNames: (mailApps ?? []).map(a => a.name).filter((name, i, all) => all.indexOf(name) === i)
-    // The addresses Hyperbox can add: the same address in two apps is one account.
+    // The addresses Mailbox can add: the same address in two apps is one account.
     readonly property var importAddresses: importRows.filter(r => canImport(r.account))
         .map(r => r.account.address.toLowerCase()).filter((a, i, all) => all.indexOf(a) === i)
     readonly property bool importOffered: importAddresses.length > 0
@@ -284,7 +284,7 @@ Rectangle {
     function securityName(security) { return security === "tls" ? "TLS" : "STARTTLS" }
     function canImport(account) { return !account.added && account.kind !== "pop" && !!account.found }
     function sameAddress(a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase() }
-    readonly property string signedInAlreadyIn: qsTr("The account you signed in to is already in Hyperbox.")
+    readonly property string signedInAlreadyIn: qsTr("The account you signed in to is already in Mailbox.")
 
     // "Add them": the choose step, with each address on once (its first app's row).
     function chooseImports() {
@@ -330,7 +330,7 @@ Rectangle {
             const saved = result.saved ?? ""
             if (result.done && saved !== "" && !sameAddress(saved, account.address)) {
                 // A browser sign-in picked another account: that one came in and keeps its
-                // own names; the asked account is not in Hyperbox.
+                // own names; the asked account is not in Mailbox.
                 importResults = importResults.concat([Object.assign({}, row, { address: saved }),
                     Object.assign({}, row, { done: false, calendars: [], reason: qsTr("You signed in to %1 instead.").arg(saved) })])
             } else {
@@ -410,7 +410,7 @@ Rectangle {
         added(done[0].name, done.reduce((all, r) => all.concat(r.calendars ?? []), []))
     }
 
-    // "Import a Hyperbox file" on the first page (docs/adr/0030): FileImport over this page.
+    // "Import a Mailbox file" on the first page (docs/adr/0030): FileImport over this page.
     property bool importingFile: false
     // Every setting now, as JSON (MovedSettings.all).
     property var everySetting: () => "{}"
@@ -578,10 +578,10 @@ Rectangle {
     function serverFact(s) {
         return s.host + " · " + s.port + " · " + (s.security === "tls" ? "TLS" : "STARTTLS")
     }
-    // What Hyperbox found, and what to do next: the title over the scene, the rest in a help card.
+    // What Mailbox found, and what to do next: the title over the scene, the rest in a help card.
     readonly property var foundInfo: {
         const known = found && found.from === "profile"
-        const browser = qsTr("Sign in with %1 in your browser. Hyperbox gets mail, sending and calendar from one sign-in, and never sees your password.")
+        const browser = qsTr("Sign in with %1 in your browser. Mailbox gets mail, sending and calendar from one sign-in, and never sees your password.")
         const servers = () => jmapHost !== ""
             ? [{ label: qsTr("Mail"), value: jmapHost + " · JMAP" }, { label: qsTr("Sending"), value: jmapHost + " · JMAP" }]
             : [{ label: qsTr("Mail"), value: serverFact(settings().imap) },
@@ -601,15 +601,15 @@ Rectangle {
             }
         case "proton":
             // A custom domain found by its mail server records: DNS has no proof, so the
-            // person says yes to Bridge on this computer before Hyperbox connects to it.
+            // person says yes to Bridge on this computer before Mailbox connects to it.
             return known ? {
                 icon: "check", tone: "success", title: qsTr("Proton account found"), subtitle: qsTr("From the known providers"),
-                text: qsTr("Proton Mail works in Hyperbox through Proton Mail Bridge, an app from Proton that runs on this computer. The next step shows how to set it up."),
+                text: qsTr("Proton Mail works in Mailbox through Proton Mail Bridge, an app from Proton that runs on this computer. The next step shows how to set it up."),
                 facts: []
             } : {
                 icon: "alert", tone: "warning", title: qsTr("Proton account found"),
                 subtitle: qsTr("From the mail server records of %1").arg(domain),
-                text: qsTr("Proton Mail works in Hyperbox through Proton Mail Bridge on this computer. Continue only if you use Bridge here: Hyperbox sends your Bridge password to it."),
+                text: qsTr("Proton Mail works in Mailbox through Proton Mail Bridge on this computer. Continue only if you use Bridge here: Mailbox sends your Bridge password to it."),
                 facts: [{ label: qsTr("Mail"), value: qsTr("Proton Mail Bridge on this computer") }]
             }
         case "unverified":
@@ -617,7 +617,7 @@ Rectangle {
                 icon: "alert", tone: "warning", title: qsTr("Servers found, not confirmed"),
                 subtitle: found.from === "probe" ? qsTr("Found by trying the usual server names of %1").arg(domain)
                     : qsTr("From the mail server records of %1").arg(domain),
-                text: qsTr("%1 does not publish its settings. Use these servers only if they belong to your provider: Hyperbox sends your password to them.").arg(domain),
+                text: qsTr("%1 does not publish its settings. Use these servers only if they belong to your provider: Mailbox sends your password to them.").arg(domain),
                 facts: servers()
             }
         case "settings":
@@ -628,7 +628,7 @@ Rectangle {
         case "notFound":
             return {
                 icon: "info", tone: "", title: qsTr("No settings found"), subtitle: domain,
-                text: qsTr("Hyperbox did not find the servers for this address. Type them yourself: the help pages of your provider show them. Also check the address for a spelling error."),
+                text: qsTr("Mailbox did not find the servers for this address. Type them yourself: the help pages of your provider show them. Also check the address for a spelling error."),
                 facts: []
             }
         default:
@@ -639,9 +639,9 @@ Rectangle {
     readonly property string calendarTitle: calendarKind === "other_host" ? qsTr("Your calendar is on another server")
         : calendarKind === "password" ? qsTr("This password is for mail only")
         : qsTr("No calendar found")
-    readonly property string calendarBody: calendarKind === "other_host" ? qsTr("%1 says its calendars are on another server. Hyperbox sends your password there only if you say yes.").arg(domain)
+    readonly property string calendarBody: calendarKind === "other_host" ? qsTr("%1 says its calendars are on another server. Mailbox sends your password there only if you say yes.").arg(domain)
         : calendarKind === "password" ? qsTr("%1 did not let this app password open your calendars. Mail keeps working with it.").arg(providerName)
-        : qsTr("Hyperbox could not find a calendar for %1. If your provider has one, paste its calendar address. Your provider’s help pages list it, often as the CalDAV address.").arg(domain)
+        : qsTr("Mailbox could not find a calendar for %1. If your provider has one, paste its calendar address. Your provider’s help pages list it, often as the CalDAV address.").arg(domain)
     // The host a running re-check asks.
     readonly property string checkingHost: {
         const url = calendarRequest && calendarRequest.url ? calendarRequest.url : ""
@@ -657,7 +657,7 @@ Rectangle {
         ? [{ label: "SHA-256", value: Format.fingerprint(bridgeCertificate.fingerprint), mono: true }] : []
     readonly property string bridgePasswordError: problemKind === "password" && step === "proton"
         ? qsTr("Bridge did not accept this password. In Bridge, open Mailbox details and copy it again.") : ""
-    readonly property string keyringText: qsTr("Hyperbox keeps your password in the system keyring, but no keyring is running. Start one, for example GNOME Keyring or KeePassXC.")
+    readonly property string keyringText: qsTr("Mailbox keeps your password in the system keyring, but no keyring is running. Start one, for example GNOME Keyring or KeePassXC.")
     readonly property var certificateReasons: ({
         unknown_issuer: qsTr("is not from a trusted authority (it may be self‑signed)"),
         expired: qsTr("has expired"),
@@ -675,9 +675,9 @@ Rectangle {
         case "connect":
             return sendingProblem
                 ? { tone: "danger", icon: "alert", action: qsTr("Edit sending settings"),
-                    text: qsTr("Reading mail works, but sending does not: Hyperbox cannot connect to %1 on port %2.").arg(smtpHost).arg(smtpPort) }
+                    text: qsTr("Reading mail works, but sending does not: Mailbox cannot connect to %1 on port %2.").arg(smtpHost).arg(smtpPort) }
                 : { tone: "danger", icon: "alert", action: qsTr("Edit"),
-                    text: qsTr("Hyperbox cannot connect to %1 on port %2. Check the port and security.").arg(imapHost).arg(imapPort) }
+                    text: qsTr("Mailbox cannot connect to %1 on port %2. Check the port and security.").arg(imapHost).arg(imapPort) }
         case "password":
             return sendingProblem
                 ? { tone: "danger", icon: "alert", action: qsTr("Edit sending settings"),
@@ -685,16 +685,16 @@ Rectangle {
                 : null
         case "certificate":
             return { tone: "danger", icon: "shield-off", action: qsTr("Edit"),
-                     text: qsTr("The certificate of %1 %2. Hyperbox connects only to servers it can verify. Check the server name.")
+                     text: qsTr("The certificate of %1 %2. Mailbox connects only to servers it can verify. Check the server name.")
                          .arg(problemHost()).arg(certificateReasons[problem.reason] ?? certificateReasons.other) }
         case "offline":
             return { tone: "warning", icon: "wifi-off", action: "", text: qsTr("You are offline. Connect to the internet.") }
         case "keyring":
             return { tone: "danger", icon: "lock", action: "", text: keyringText }
         case "duplicate":
-            return { tone: "", icon: "check", action: "", text: qsTr("%1 is already in Hyperbox.").arg(address.trim()) }
+            return { tone: "", icon: "check", action: "", text: qsTr("%1 is already in Mailbox.").arg(address.trim()) }
         case "failed":
-            return { tone: "danger", icon: "alert", action: "", text: qsTr("Hyperbox could not save the account. Try again.") }
+            return { tone: "danger", icon: "alert", action: "", text: qsTr("Mailbox could not save the account. Try again.") }
         default:
             return null
         }
@@ -1631,7 +1631,7 @@ Rectangle {
         password = ""
         problem = null
     }
-    // While Hyperbox connects, every field is read-only: focus leaves the field, so none looks
+    // While Mailbox connects, every field is read-only: focus leaves the field, so none looks
     // editable (Esc still cancels, a refused password focuses its field again).
     readonly property bool locked: connecting || connected
     onLockedChanged: if (locked) forceActiveFocus()
@@ -1750,7 +1750,7 @@ Rectangle {
         onTriggered: root.applyFound(root.pendingFound)
     }
     onBusyChanged: if (busy !== "finding") lookingShown = false
-    // SetupProton notRunning: Hyperbox looks for Bridge again every few seconds.
+    // SetupProton notRunning: Mailbox looks for Bridge again every few seconds.
     Timer {
         running: root.step === "proton" && root.bridge === "notRunning" && !root.working
         interval: root.bridgeRetryAfter
@@ -1885,9 +1885,9 @@ Rectangle {
         case "browserError":
             switch (googleState) {
             case "refused":
-            case "refusedAdmin": return [qsTr("Google did not let Hyperbox sign in"), qsTr("Nothing was added to Hyperbox.")]
-            case "denied": return [qsTr("Google did not give Hyperbox access"), qsTr("Nothing was added to Hyperbox.")]
-            case "partial": return [qsTr("Hyperbox needs access to mail"), AccountSetup.isAddress(address) ? address.trim() : qsTr("Nothing was added to Hyperbox.")]
+            case "refusedAdmin": return [qsTr("Google did not let Mailbox sign in"), qsTr("Nothing was added to Mailbox.")]
+            case "denied": return [qsTr("Google did not give Mailbox access"), qsTr("Nothing was added to Mailbox.")]
+            case "partial": return [qsTr("Mailbox needs access to mail"), AccountSetup.isAddress(address) ? address.trim() : qsTr("Nothing was added to Mailbox.")]
             default: return [qsTr("Continue in your browser"), browserBody]
             }
         case "gmail": return [qsTr("Sign in with Google"), gmailFrom !== "address" ? qsTr("One sign-in in your browser gives mail and calendar.")
@@ -1899,16 +1899,16 @@ Rectangle {
             ? [qsTr("Add your calendar?"), qsTr("%1 is connected.").arg(address.trim())]
             : [qsTr("Gmail is connected"), address.trim()]
         case "ownAppTesting": return [qsTr("Your Google app is in Testing"), qsTr("Google ends the sign-in of %1 on %2.").arg(addedName).arg(testingDate)]
-        case "address": return [qsTr("Your email address"), qsTr("Hyperbox finds the settings of your provider.")]
+        case "address": return [qsTr("Your email address"), qsTr("Mailbox finds the settings of your provider.")]
         case "looking": return [qsTr("Looking for your provider"), address.trim()]
         case "found": return [foundInfo ? foundInfo.title : "", address.trim()]
         case "password": return [qsTr("Sign in to %1").arg(providerName), address.trim()]
         case "checking": return [qsTr("Connecting to %1").arg(providerName), address.trim()]
         case "manual": return [qsTr("Server settings"), found && found.source !== "none"
             ? qsTr("Check the settings for %1. Your provider’s help pages list them.").arg(domain)
-            : qsTr("Hyperbox found no settings for %1. Your provider’s help pages list them.").arg(domain)]
+            : qsTr("Mailbox found no settings for %1. Your provider’s help pages list them.").arg(domain)]
         case "proton": return [qsTr("Add Proton Mail"), qsTr("Proton encrypts your mail, so mail apps read it through Proton Mail Bridge, an app from Proton on this computer.")]
-        case "trust": return [qsTr("Trust the Bridge certificate"), qsTr("Bridge makes its own certificate, so no authority can vouch for it. Hyperbox trusts it for Bridge on this computer only, and stops if it ever changes.")]
+        case "trust": return [qsTr("Trust the Bridge certificate"), qsTr("Bridge makes its own certificate, so no authority can vouch for it. Mailbox trusts it for Bridge on this computer only, and stops if it ever changes.")]
         case "limits": return [qsTr("Almost ready"), qsTr("The connection works. One thing to know first.")]
         case "confirm": return [qsTr("Add this account?"), qsTr("Microsoft signed you in as %1.").arg(microsoftSignedIn ? microsoftSignedIn.address : "")]
         case "calendar": return [calendarTitle, calendarBody]
@@ -1951,7 +1951,7 @@ Rectangle {
     }
 
     // The scene follows the step: the stream on the chooser; cards at rest while the person types
-    // or reads; dashes march while Hyperbox checks or the browser is open; the fast stream while
+    // or reads; dashes march while Mailbox checks or the browser is open; the fast stream while
     // the first mail comes in; then done.
     readonly property string sceneMode: hold !== "" ? hold
         : view === "welcome" ? "idle"
@@ -2167,7 +2167,7 @@ Rectangle {
                 googleSignIn: root.googleSignIn
                 onPicked: key => root.pick(key)
             }
-            // MoveIn welcome-file: a quiet way in for a Hyperbox from another computer.
+            // MoveIn welcome-file: a quiet way in for a Mailbox from another computer.
             Button {
                 id: fileButton
                 visible: root.shownView === "welcome" && root.firstRun
@@ -2176,7 +2176,7 @@ Rectangle {
                 variant: "ghost"
                 icon.name: "download"
                 enabled: !root.working
-                text: qsTr("Import a Hyperbox file")
+                text: qsTr("Import a Mailbox file")
                 onClicked: root.importingFile = true
             }
             // Google's warning steps, as a reminder while the person is on Google's pages.
@@ -2227,7 +2227,7 @@ Rectangle {
                 Layout.topMargin: 24
                 stacked: true
                 icon: "info"
-                text: qsTr("If Google shows “Access blocked”, Google does not let Hyperbox sign in to this account.")
+                text: qsTr("If Google shows “Access blocked”, Google does not let Mailbox sign in to this account.")
                 action: qsTr("Use an app password")
                 onActionClicked: root.useAppPassword()
             }
@@ -2244,7 +2244,7 @@ Rectangle {
                 Layout.topMargin: 24
                 spacing: 14
 
-                // MoveIn choose: the accounts of each app, then what Hyperbox reads.
+                // MoveIn choose: the accounts of each app, then what Mailbox reads.
                 ImportList {
                     id: importList
                     visible: root.shownView === "importChoose"
@@ -2259,7 +2259,7 @@ Rectangle {
                     style: Theme.text.caption
                     color: Theme.fgMuted
                     wrapMode: Text.WordWrap
-                    text: qsTr("Hyperbox reads only the account settings, never your passwords: you sign in again. Your mail comes from the server.")
+                    text: qsTr("Mailbox reads only the account settings, never your passwords: you sign in again. Your mail comes from the server.")
                 }
                 // MoveIn summary: each account that came in, and each one skipped.
                 SetupSteps {
@@ -2302,7 +2302,7 @@ Rectangle {
                         return list
                     }
                 }
-                // SetupProton looking and notRunning: Hyperbox looks for Bridge again
+                // SetupProton looking and notRunning: Mailbox looks for Bridge again
                 // every few seconds.
                 SetupSteps {
                     id: bridgeSteps
@@ -2310,7 +2310,7 @@ Rectangle {
                     Layout.fillWidth: true
                     steps: root.bridge === "notRunning"
                         ? [{ state: "warn", label: qsTr("Bridge is not running on this computer"),
-                             detail: qsTr("Open Bridge, then click Try again. Hyperbox also checks again every few seconds.") }]
+                             detail: qsTr("Open Bridge, then click Try again. Mailbox also checks again every few seconds.") }]
                         : [{ state: "run", label: qsTr("Looking for Bridge on this computer…") }]
                 }
                 // SetupCalendar checking: the typed calendar address.
@@ -2336,7 +2336,7 @@ Rectangle {
                     icon: root.ownProject !== "" ? "check" : "info"
                     tone: root.ownProject !== "" ? "success" : ""
                     title: root.ownProject !== "" ? qsTr("Uses your own Google app") : qsTr("Google shows a warning first")
-                    subtitle: root.ownProject !== "" ? root.ownProject : qsTr("Its review of Hyperbox is not finished.")
+                    subtitle: root.ownProject !== "" ? root.ownProject : qsTr("Its review of Mailbox is not finished.")
                     text: root.ownProject !== "" ? qsTr("Google shows its warning again for this account.") : ""
                     steps: root.ownProject !== "" ? root.warnSteps : []
                 }
@@ -2350,17 +2350,17 @@ Rectangle {
                     icon: root.googleBanner ? root.googleBanner.icon : "info"
                     text: root.googleBanner ? root.googleBanner.text : ""
                 }
-                // A Workspace admin can trust Hyperbox by its client ID (public in every sign-in
+                // A Workspace admin can trust Mailbox by its client ID (public in every sign-in
                 // link).
                 CopyField {
                     id: clientIdField
                     visible: root.shownView === "browserError" && root.googleState === "refusedAdmin" && value !== ""
                     Layout.fillWidth: true
-                    label: qsTr("Hyperbox client ID")
+                    label: qsTr("Mailbox client ID")
                     value: root.googleState === "refusedAdmin" ? root.googleError.details : ""
                     action: qsTr("Copy")
                     elide: Text.ElideMiddle
-                    hint: qsTr("The admin can mark Hyperbox as Trusted with this ID in the Google Admin console, under Security › Access and data control › API controls.")
+                    hint: qsTr("The admin can mark Mailbox as Trusted with this ID in the Google Admin console, under Security › Access and data control › API controls.")
                 }
                 RowLayout {
                     visible: root.shownView === "browserError" && root.hasDetails && root.googleState !== "refusedAdmin"
@@ -2395,7 +2395,7 @@ Rectangle {
                     subtitle: root.workspace ? qsTr("%1 uses Google Workspace").arg(root.domain) : ""
                     text: root.workspace
                         ? qsTr("Google shows the App passwords page only when 2\u2011Step Verification is on and the admin allows app passwords. Turn on 2\u2011Step Verification, or ask the admin to allow app passwords.")
-                        : qsTr("Google shows the App passwords page only when 2\u2011Step Verification uses a code or a phone prompt. With security keys only, %1. With\u00a0Advanced Protection, Google lets only verified apps use Gmail, so Hyperbox cannot connect yet.")
+                        : qsTr("Google shows the App passwords page only when 2\u2011Step Verification uses a code or a phone prompt. With security keys only, %1. With\u00a0Advanced Protection, Google lets only verified apps use Gmail, so Mailbox cannot connect yet.")
                             .arg(root.refusedBy === "limit" ? qsTr("use your own Google app") : qsTr("use the Google sign-in"))
                 }
 
@@ -2450,8 +2450,8 @@ Rectangle {
                     readOnly: true
                     error: root.clientFile === null || root.clientFile.ok ? ""
                         : root.clientFile.kind === "web" ? qsTr("This client is a Web application. In Google Cloud, make a client of the type Desktop\u00a0app.")
-                        : root.clientFile.kind === "unreadable" ? qsTr("Hyperbox could not read this file. Choose it again.")
-                        : qsTr("Hyperbox found no Google client in this file. Download the JSON file of a Desktop\u00a0app client.")
+                        : root.clientFile.kind === "unreadable" ? qsTr("Mailbox could not read this file. Choose it again.")
+                        : qsTr("Mailbox found no Google client in this file. Download the JSON file of a Desktop\u00a0app client.")
                     text: fileName.elidedText
                     trailing: Button {
                         id: changeFileButton
@@ -2497,9 +2497,9 @@ Rectangle {
                         : root.calendarSignIn === "waiting" ? { state: "run", label: qsTr("Calendar") }
                         : root.calendarSignIn === "failed" ? { state: "warn", label: qsTr("Calendar"), detail: root.calendarSignInText }
                         : { state: "info", label: qsTr("Calendar"), detail: root.refusedBy === "none"
-                            ? qsTr("An app\u00a0password gives no access to Google Calendar. The Google sign-in does. Google shows a warning first, because its review of Hyperbox is not finished.")
-                            : root.googleSignIn ? qsTr("Google does not let Hyperbox sign in to the calendar now. Add the calendar later in the account settings.")
-                            : qsTr("The calendar needs the Google sign-in. It opens when Google ends its review of Hyperbox.") }
+                            ? qsTr("An app\u00a0password gives no access to Google Calendar. The Google sign-in does. Google shows a warning first, because its review of Mailbox is not finished.")
+                            : root.googleSignIn ? qsTr("Google does not let Mailbox sign in to the calendar now. Add the calendar later in the account settings.")
+                            : qsTr("The calendar needs the Google sign-in. It opens when Google ends its review of Mailbox.") }
                     ]
                 }
 
@@ -2517,7 +2517,7 @@ Rectangle {
                     onHeadActionClicked: root.openUrl(root.googlePages.audience)
                 }
 
-                // SetupAddress: what Hyperbox found, and what to do next (T5). The
+                // SetupAddress: what Mailbox found, and what to do next (T5). The
                 // password of an app-password provider needs no card: its field says how.
                 HelpCard {
                     id: foundCard
@@ -2583,7 +2583,7 @@ Rectangle {
                     tone: "warning"
                     icon: root.importCheck === "security" ? "lock" : "alert"
                     text: root.importCheck === "security"
-                        ? qsTr("%1 connects to this account with no encryption. Hyperbox always encrypts: check the security with your provider.").arg(root.importApp)
+                        ? qsTr("%1 connects to this account with no encryption. Mailbox always encrypts: check the security with your provider.").arg(root.importApp)
                         : qsTr("%1 has no complete server settings for this account. Fill in the missing values.").arg(root.importApp)
                 }
 
@@ -2602,7 +2602,7 @@ Rectangle {
                         label: qsTr("Incoming server (IMAP)")
                         readOnly: root.working || root.connected
                         error: root.problemKind === "not_found" && !root.sendingProblem
-                            ? qsTr("Hyperbox cannot find %1. Check the server name.").arg(root.imapHost) : ""
+                            ? qsTr("Mailbox cannot find %1. Check the server name.").arg(root.imapHost) : ""
                         text: root.imapHost
                         onTextChanged: root.imapHost = text
                     }
@@ -2629,7 +2629,7 @@ Rectangle {
                         label: qsTr("Outgoing server (SMTP)")
                         readOnly: root.working || root.connected
                         error: root.problemKind === "not_found" && root.sendingProblem
-                            ? qsTr("Hyperbox cannot find %1. Check the server name.").arg(root.smtpHost) : ""
+                            ? qsTr("Mailbox cannot find %1. Check the server name.").arg(root.smtpHost) : ""
                         text: root.smtpHost
                         onTextChanged: root.smtpHost = text
                     }
@@ -2665,7 +2665,7 @@ Rectangle {
                     visible: root.shownView === "gmailPassword" && !root.googleSignIn
                     Layout.fillWidth: true
                     icon: "info"
-                    text: qsTr("Until Google ends its review of Hyperbox, an app\u00a0password connects mail and sending. The\u00a0calendar comes later.")
+                    text: qsTr("Until Google ends its review of Mailbox, an app\u00a0password connects mail and sending. The\u00a0calendar comes later.")
                 }
 
                 // SetupAddress: the address. It stays editable: a change starts again (T5).
@@ -2690,7 +2690,7 @@ Rectangle {
                     Layout.fillWidth: true
                     title: qsTr("Make an app password")
                     headAction: qsTr("Open Google")
-                    steps: [[qsTr("Type "), { strong: "Hyperbox" }, qsTr(" as the app name.")],
+                    steps: [[qsTr("Type "), { strong: "Mailbox" }, qsTr(" as the app name.")],
                             [qsTr("Select "), { strong: qsTr("Create") }, qsTr(", then paste the 16\u00a0letters\u00a0below.")]]
                     onHeadActionClicked: root.openUrl(root.googlePages.appPasswords)
                     StepsAction {
@@ -2813,7 +2813,7 @@ Rectangle {
                     icon: "archive"
                     text: root.checked && !root.checked.can_move
                         ? qsTr("This server cannot move mail safely. You can read and send mail; Archive and Move are off for this account.")
-                        : qsTr("Hyperbox found no Archive folder. Archive is off until you choose a folder in Settings › Accounts.")
+                        : qsTr("Mailbox found no Archive folder. Archive is off until you choose a folder in Settings › Accounts.")
                 }
                 Banner {
                     visible: root.shownView === "calendar" && root.calendarKind === "offline" && !root.working
@@ -3018,7 +3018,7 @@ Rectangle {
             size: "lg"
             icon.name: "google"
             text: parent.googleSignIn ? qsTr("Continue with Google") : qsTr("Continue with Gmail")
-            tooltip: parent.googleSignIn ? "" : qsTr("Uses an app password until Google ends its review of Hyperbox")
+            tooltip: parent.googleSignIn ? "" : qsTr("Uses an app password until Google ends its review of Mailbox")
             // Above: below, it would cover the next choice.
             tooltipAbove: true
             Accessible.description: tooltip
@@ -3083,13 +3083,13 @@ Rectangle {
             style: Theme.text.caption
             color: Theme.fgSubtle
             wrapMode: Text.WordWrap
-            text: qsTr("Hyperbox sends anonymous usage data, never your mail. You can turn it off in Settings.")
+            text: qsTr("Mailbox sends anonymous usage data, never your mail. You can turn it off in Settings.")
         }
         TextLink {
             objectName: "usageNoticeLink"
             Layout.alignment: Qt.AlignTop
-            text: qsTr("What Hyperbox sends")
-            onClicked: root.openUrl("https://hyperbox.email/privacy")
+            text: qsTr("What Mailbox sends")
+            onClicked: root.openUrl("https://mailbox.email/privacy")
         }
     }
 

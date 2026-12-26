@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The bar under a page with steps or unsaved changes (.bk-foot, Booking app setup and editor): a
 // note on the left with its mark, the actions on the right, in the page's column, a line above.

@@ -9,12 +9,12 @@
 //! - Custom domains: their MX is mail.protonmail.ch and mailsec.protonmail.ch.
 //!
 //! The password is the one Bridge shows for the account, not the Proton password; no OAuth.
-//! Bridge makes its own certificate at install: `hyperbox-imap` trusts it on the first connect
+//! Bridge makes its own certificate at install: `mailbox-imap` trusts it on the first connect
 //! and pins it (module `pin`), on a loopback address only. Proton keeps every sent message in
-//! Sent, so Hyperbox saves no copy (not checked on a Proton page: the support pages did not
+//! Sent, so Mailbox saves no copy (not checked on a Proton page: the support pages did not
 //! load on 2026-11-19).
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

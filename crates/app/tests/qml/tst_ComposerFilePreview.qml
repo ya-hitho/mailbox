@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Exercise the native compose entry points with local fixtures. Record desktop requests

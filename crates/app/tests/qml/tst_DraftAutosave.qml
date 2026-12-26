@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // A pending address is still editable text. Saving the body must neither commit the
@@ -19,7 +19,7 @@ Item {
     StepDriver {
         id: driver
         interval: 40
-        // As long as hyperbox-capture waits: this test has no shorter limit of its own.
+        // As long as mailbox-capture waits: this test has no shorter limit of its own.
         timeout: 15000
         steps: [
             { what: "the inbox loads", until: () => shell.threads.threadCount !== 0,

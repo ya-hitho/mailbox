@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The first download of an account, as a card at the top of the list: the account dot, the title,
 // "2,340 of 18,200" and a 4 px progress bar, and a line that says reading and search still work.

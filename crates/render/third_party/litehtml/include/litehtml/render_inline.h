@@ -45,7 +45,7 @@ namespace litehtml
 		}
 	};
 
-	// Hyperbox: the render item of a text (a word or a space). A word wider than its line breaks
+	// Mailbox: the render item of a text (a word or a space). A word wider than its line breaks
 	// where its last letter fits (overflow-wrap, word-break; CSS Text 3, 5.5): this item then
 	// holds the first part of the word, and a continuation item of the same element, inserted
 	// after it, holds the rest. The parts are byte ranges of the text the element shows; a

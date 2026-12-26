@@ -1,5 +1,5 @@
 //! Google Calendar window sync and event mutations. Reads are not expanded: a series
-//! comes as its master with `recurrence[]`, which `hyperbox-ical` expands locally, and its
+//! comes as its master with `recurrence[]`, which `mailbox-ical` expands locally, and its
 //! changed or deleted occurrences come as exceptions keyed by the series and their original
 //! start. Google is a windowed backend (docs/adr/0016 D5): a sync token keeps the bounds of the
 //! request that made it, so the cursor carries that window, and a window it does not cover is
@@ -16,15 +16,15 @@ pub use wire::SavedEvent;
 
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
-use hyperbox_core::{
+use mailbox_core::{
     contract::calendar::{
         CalendarCursor, CalendarItem, CalendarPage, CalendarRange, Coverage, Event as Values,
         ItemKey, ItemKind, ObjectInfo, Occurrence, Recurrence as Rules, RemoteEvent, When,
     },
     contract::{Error, Result, source::TokenSource},
 };
-use hyperbox_net::http::retry_after;
-use hyperbox_net::{Answer, Budget, Gate, Http, Lane, Limiter, Transport};
+use mailbox_net::http::retry_after;
+use mailbox_net::{Answer, Budget, Gate, Http, Lane, Limiter, Transport};
 use jiff::Timestamp;
 use reqwest::{
     Method, StatusCode, Url,
@@ -69,7 +69,7 @@ pub struct RequestLimiter {
 }
 
 impl RequestLimiter {
-    // 400 a minute, one every 150 ms: headroom for other Hyperbox clients on this account. Every
+    // 400 a minute, one every 150 ms: headroom for other Mailbox clients on this account. Every
     // page and token retry spends a request. Halves down to 60/min on 429/rate-limit answers.
     const BUDGET: Budget = Budget {
         rate: 400.0 / 60.0,
@@ -141,7 +141,7 @@ impl GoogleCalendar {
             .https_only(!local_test)
             .build(
                 Arc::clone(&limiter.limiter),
-                hyperbox_net::ErrorStatusHook(busy),
+                mailbox_net::ErrorStatusHook(busy),
             )
             .map_err(|_| Error::Invalid("Could not start the calendar client".into()))?;
         Ok(Self {
@@ -519,7 +519,7 @@ fn item(event: RemoteEvent, recurrence: &[String]) -> Option<CalendarItem> {
             ItemKind::Exception,
         ),
         _ if !recurrence.is_empty() => {
-            let rules = hyperbox_ical::recurrence_from_lines(&event.when, recurrence)?;
+            let rules = mailbox_ical::recurrence_from_lines(&event.when, recurrence)?;
             (
                 ItemKey {
                     uid: event.uid.clone(),
@@ -666,7 +666,7 @@ fn response_error(answer: Answer) -> Error {
             if has_reason("accessNotConfigured") || has_reason("SERVICE_DISABLED") =>
         {
             Error::Rejected(
-                "Enable Google Calendar API in the Google Cloud project for Hyperbox, then retry"
+                "Enable Google Calendar API in the Google Cloud project for Mailbox, then retry"
                     .into(),
             )
         }

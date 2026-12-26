@@ -13,15 +13,15 @@ case "${1:-deploy}" in
     need_account
     # The Google client must be the desktop app's client: the refresh tokens the app uploads
     # belong to it. Values go from the file to wrangler's stdin, never to the terminal.
-    env_file="${HYPERBOX_HOME:-$HOME/.hyperbox}/google.env"
-    value() { sed -n "s/^HYPERBOX_$1=//p" "$env_file" | tr -d '\n'; }
+    env_file="${MAILBOX_HOME:-$HOME/.mailbox}/google.env"
+    value() { sed -n "s/^MAILBOX_$1=//p" "$env_file" | tr -d '\n'; }
     value GOOGLE_CLIENT_ID | wr secret put GOOGLE_CLIENT_ID
     value GOOGLE_CLIENT_SECRET | wr secret put GOOGLE_CLIENT_SECRET
     if ! wr secret list | grep -q '"MASTER_KEY"'; then
       # Made once. A new key makes every stored credential unreadable: a Worker without the
       # key while the database holds hosts (for example one deployed under another name) must
       # get the existing key, never a new one.
-      hosts="$(wr d1 execute hyperbox-booking --remote --json --command "SELECT COUNT(*) AS n FROM hosts" \
+      hosts="$(wr d1 execute mailbox-booking --remote --json --command "SELECT COUNT(*) AS n FROM hosts" \
         | sed -n 's/.*"n": *\([0-9]*\).*/\1/p' | head -n 1)"
       if [ "${hosts:-1}" != "0" ]; then
         echo "MASTER_KEY is missing, and the database has hosts: put the existing key (wr secret put MASTER_KEY)." >&2
@@ -37,7 +37,7 @@ case "${1:-deploy}" in
       exit 1
     fi
     need_account
-    wr d1 migrations apply hyperbox-booking --remote
+    wr d1 migrations apply mailbox-booking --remote
     wr deploy
     ;;
   deploy-dry-run)

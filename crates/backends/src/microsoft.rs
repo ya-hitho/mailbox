@@ -1,10 +1,10 @@
 //! Microsoft (Outlook.com and Microsoft 365): the sign-in client, and the only servers that a
 //! Microsoft bearer token goes to (docs/adr/0016 D7, D9).
 
-use hyperbox_auth::{MICROSOFT, OAuth, OAuthClient};
-use hyperbox_core::contract::model::{Account, CredentialRef, Issuer, ProfileId, Security};
-use hyperbox_imap::{ImapSettings, Server};
-use hyperbox_providers::{MICROSOFT_365, OUTLOOK, Profile, by_address};
+use mailbox_auth::{MICROSOFT, OAuth, OAuthClient};
+use mailbox_core::contract::model::{Account, CredentialRef, Issuer, ProfileId, Security};
+use mailbox_imap::{ImapSettings, Server};
+use mailbox_providers::{MICROSOFT_365, OUTLOOK, Profile, by_address};
 
 use crate::ClientUnavailable;
 
@@ -73,12 +73,12 @@ pub fn microsoft_settings(address: &str) -> ImapSettings {
 
 /// The IMAP and SMTP servers of `profile`, with the address as the login name.
 pub(crate) fn profile_settings(profile: &Profile, address: &str) -> ImapSettings {
-    let server = |s: hyperbox_providers::Server| Server {
+    let server = |s: mailbox_providers::Server| Server {
         host: s.host.into(),
         port: s.port,
         security: match s.security {
-            Security::Tls => hyperbox_imap::Security::Tls,
-            Security::StartTls => hyperbox_imap::Security::StartTls,
+            Security::Tls => mailbox_imap::Security::Tls,
+            Security::StartTls => mailbox_imap::Security::StartTls,
         },
     };
     let servers = profile.mail.zip(profile.submit);

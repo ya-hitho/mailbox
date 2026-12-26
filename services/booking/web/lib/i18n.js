@@ -1,6 +1,6 @@
 const EN = {
   poweredBy: "Powered by",
-  poweredByHyperbox: "Powered by Hyperbox",
+  poweredByMailbox: "Powered by Mailbox",
   min: "{n} min",
   selectDateTime: "Select a date and time",
   timeZone: "Time zone",
@@ -55,7 +55,7 @@ const EN = {
   networkErr: "Could not load times.",
   submitErr: "Something went wrong. Try again.",
   rateLimited: "Too many attempts. Wait a moment and try again.",
-  botCheck: "Hyperbox could not check this browser. Refresh the page and try again.",
+  botCheck: "Mailbox could not check this browser. Refresh the page and try again.",
   retry: "Try again",
   linkOffTitle: "This link no longer works",
   linkOffDesc: "Ask {name} for a new link.",

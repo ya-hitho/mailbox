@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The README screenshots: the whole demo app window (example.com accounts, no real mail).

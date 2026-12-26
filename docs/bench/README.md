@@ -49,18 +49,18 @@ Main adds around it (the rail, the calendar page, Settings) was in no number her
 Flectar Mail 0.1.0-beta.1 (Slint and Blitz; its release AppImage, in a home, bus and keyring of its
 own) on the soak's server and mail (1 account, 1,500 messages), window 1600 × 1000, PSS of the process
 tree: start a minute after launch, then the next thread every 3 s for 80 threads, then 2 minutes of
-rest. Hyperbox: the soak (`--accounts 1 --messages 1500 --minutes 12`), warm.
+rest. Mailbox: the soak (`--accounts 1 --messages 1500 --minutes 12`), warm.
 
 | PSS in MB (anonymous) | Start | Peak | Rest |
 | --- | ---: | ---: | ---: |
-| Hyperbox, the mail shell (GPU) | 348 to 357 (238) | 393 to 403 | 389 to 402 (271) |
+| Mailbox, the mail shell (GPU) | 348 to 357 (238) | 393 to 403 | 389 to 402 (271) |
 | Flectar Mail, its GPU renderer (`FLECTAR_RENDERER=gpu`, Vulkan) | 248 (98) | 346 | 335 (170) |
 | Flectar Mail, its default CPU renderer | 107 (21) | 179 | 139 (46) |
 
 Its default draws on the CPU and never loads the GPU driver: that is about 200 MB of the difference.
 It used about 0.2 s of one core for each thread it opened (17 s for 80, against 21 s with the GPU
-renderer). With both on the GPU, Hyperbox's mail shell holds about 100 MB more at start and 55 to 65 MB
-more at rest. Of Hyperbox's
+renderer). With both on the GPU, Mailbox's mail shell holds about 100 MB more at start and 55 to 65 MB
+more at rest. Of Mailbox's
 207 MB of live heap at the peak (heaptrack), QML bindings, contexts and types are 74 MB, Qt Quick
 items 34 MB, QML's compiled code 34 MB, and all Rust code less than 10 MB.
 
@@ -147,11 +147,11 @@ What it runs:
 - A Dovecot in Docker on 127.0.0.1 with TLS (a certificate made for the run, in a tmpfs). It has 2
   accounts with 1,500 made-up messages each (example.com addresses; a third of them HTML with 1 to 3
   inline images; some replies; Inbox, Archive and Sent), over the last 60 days.
-- The release `hyperbox-bench` in a headless Weston on the GPU, on a private D-Bus with a GNOME keyring
+- The release `mailbox-bench` in a headless Weston on the GPU, on a private D-Bus with a GNOME keyring
   of its own, with an empty data folder. It adds the accounts as the setup screen does
   (`AccountSetup.save`; the run's certificate is trusted by fingerprint, as for a server on this computer)
   and syncs them. The owner's profile, keyring and session bus are not used. The only app change: the
-  bench syncs when `HYPERBOX_BENCH_SYNC=1` (it stays offline otherwise).
+  bench syncs when `MAILBOX_BENCH_SYNC=1` (it stays offline otherwise).
 - The bench's `soak` scenario, a 6-minute cycle until the end: read (the next thread every 3 s, 2 min),
   search (a word, open two results, 30 s), switch (the Unified Inbox and each account's Inbox, Archive,
   Sent, Trash and Spam, 30 s), rest (no input and no forced frames, 3 min).
@@ -286,7 +286,7 @@ grows. The Gmail API path (the owner's largest account) was not run: the soak se
 Telegram Desktop (a Qt app) removed jemalloc in June 2025 and uses glibc with `mallopt(M_ARENA_MAX, 1)` at
 start and `malloc_trim(0)` on `QAbstractEventDispatcher::aboutToBlock` at most once per 10 s ("To prevent
 excessive memory usage looking like memory leak"). Here that would give back the 20 to 75 MB of holes
-after each burst of work, for at most 5 ms each 10 s on the GUI thread. It is worth doing (Hyperbox
+after each burst of work, for at most 5 ms each 10 s on the GUI thread. It is worth doing (Mailbox
 already keeps 2 arenas, `memory.rs`), but it is not enough: the live data has to stop growing first.
 
 ### Who holds the live data (heaptrack)
@@ -313,7 +313,7 @@ rounding and heaptrack's own tables):
 | SQLite page cache | 24 | 23 | 22 | 15 |
 | FreeType and HarfBuzz (fonts) | 19 | 20 | 9 | 6 |
 | zlib streams (IMAP COMPRESS, one per connection) | 7 | 7 | 7 | 0 |
-| Hyperbox Rust crates (sync, store, IMAP, MIME), all together | < 1 | < 1 | < 1 | < 1 |
+| Mailbox Rust crates (sync, store, IMAP, MIME), all together | < 1 | < 1 | < 1 | < 1 |
 | Everything else (Wayland, ICU, fontconfig, small unnamed) | 14 | 23 | 14 | 10 |
 | **Total live** | **353** | **444** | **244** | **273** |
 
@@ -344,7 +344,7 @@ spinner in the list footer (`SyncActivity`, a kit `Spinner` with a `RotationAnim
 account reports `syncing` or a folder page is pending, it turns, and an animator makes the threaded
 render loop draw the whole window at the display's refresh rate. With the spinner hidden, the same window
 drew 1.5 frames per second. On the owner's 240 Hz display that is four times the frames, which fits the
-11 to 15% seen right after a start, while the start sync runs. Offline (`HYPERBOX_OFFLINE=1`) the accounts
+11 to 15% seen right after a start, while the start sync runs. Offline (`MAILBOX_OFFLINE=1`) the accounts
 stay at "Preparing to sync" for good, so there the spinner never stops.
 
 ### Fixes for the next two PRs, ranked by MB
@@ -564,8 +564,8 @@ Qt WebEngine build of that day; they were not merged unless the note says so.
 | --- | --- | --- | ---: | ---: | ---: |
 | 2026-12-05 | Geary | nested KWin | 320 | 387 | 382 |
 | 2026-12-05 | Thunderbird | nested KWin | 474 | 643 | 585 |
-| 2026-12-05 | Hyperbox debug, Qt WebEngine pages | nested KWin | 789 | 1021 | |
-| 2026-12-05 | Hyperbox release, Qt WebEngine pages | nested KWin | 784 | 1000 | 958 |
+| 2026-12-05 | Mailbox debug, Qt WebEngine pages | nested KWin | 789 | 1021 | |
+| 2026-12-05 | Mailbox release, Qt WebEngine pages | nested KWin | 784 | 1000 | 958 |
 | 2026-12-05 | release, before the arena limit | headless Weston | 773 (368) | 988 | 984 (549) |
 | 2026-12-05 | release, before the arena limit, again | headless Weston | 759 (360) | 972 | 972 (539) |
 | 2026-12-05 | release, two malloc arenas (merged, PR #152) | headless Weston | 712 (327) | 888 | 840 (464) |
@@ -589,7 +589,7 @@ Qt WebEngine build of that day; they were not merged unless the note says so.
 | 2026-12-05 | macOS release, Qt WebEngine pages, page pool cuts | Mac mini | 524 | 1626 | 1625 |
 | 2026-12-05 | macOS release, base URL per page | Mac mini | 822 | 2473 | 2425 |
 | 2026-12-05 | macOS release, reused web views | Mac mini | 1160 | 3617 | 2779 |
-| 2026-12-06 | Hyperbox release, litehtml pages (PR #155) | headless Weston | 402 (289) | 515 (372) at 185 s | |
+| 2026-12-06 | Mailbox release, litehtml pages (PR #155) | headless Weston | 402 (289) | 515 (372) at 185 s | |
 | 2026-12-06 | installed 0.1.25, Linux, 39 min of daily use | Hyprland | | 1030 RSS | 757 |
 | 2026-12-06 | installed 0.1.25, macOS, 22 min of daily use | Mac mini | | 352 | 317 |
 | 2026-12-09 | installed release, Linux, 1 and 2 min after start | Hyprland | 531 | 654 at 2 min | |
@@ -613,7 +613,7 @@ heap of 268 MB at 2 min.
 ## How to measure again
 
 - Make a store copy outside the repo, consistent while the app runs:
-  `sqlite3 ~/.hyperbox/mail.sqlite ".backup <copy>/mail.sqlite"`. Never commit it.
+  `sqlite3 ~/.mailbox/mail.sqlite ".backup <copy>/mail.sqlite"`. Never commit it.
 - Check a change against the baseline (about 7 minutes; solo, with nothing else on the GPU or CPU):
   `python3 tools/bench.py --headless --data <copy> --label <name> --compare docs/bench/2026-12-09-linux-baseline.json`.
   It writes `target/bench/<name>.md` and `.json`, prints the table and then the `FAIL` and `note:` lines.

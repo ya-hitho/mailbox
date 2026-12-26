@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use hyperbox_auth::{BOOKING_ACCOUNT, SecretKind};
-use hyperbox_booking::local;
-use hyperbox_booking::model::*;
-use hyperbox_booking::wire::{HttpWire, Wire, base_url};
-use hyperbox_booking::{Client, Edit};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::AccountId;
+use mailbox_auth::{BOOKING_ACCOUNT, SecretKind};
+use mailbox_booking::local;
+use mailbox_booking::model::*;
+use mailbox_booking::wire::{HttpWire, Wire, base_url};
+use mailbox_booking::{Client, Edit};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::AccountId;
 
 use super::access::step_refusal;
 use super::defaults::{Listed, Source, defaults, first_event_types, host_name, slug_candidates};

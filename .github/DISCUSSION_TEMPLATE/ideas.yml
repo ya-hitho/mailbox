@@ -2,7 +2,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the idea. A feature or UI change starts here. Vote for the ideas you want with 👍: the ideas with the most votes are easy to see. When a maintainer accepts an idea and its design is ready, it moves to an issue with the `accepted` label, and a pull request is welcome ([CONTRIBUTING.md](https://github.com/daedlock/hyperbox/blob/main/CONTRIBUTING.md#before-you-open-a-pull-request)). Discussions are public: remove personal data from screenshots.
+        Thank you for the idea. A feature or UI change starts here. Vote for the ideas you want with 👍: the ideas with the most votes are easy to see. When a maintainer accepts an idea and its design is ready, it moves to an issue with the `accepted` label, and a pull request is welcome ([CONTRIBUTING.md](https://github.com/ya-hitho/mailbox/blob/main/CONTRIBUTING.md#before-you-open-a-pull-request)). Discussions are public: remove personal data from screenshots.
   - type: textarea
     id: problem
     attributes:
@@ -22,9 +22,9 @@ body:
     id: idea
     attributes:
       label: Your idea
-      description: How Hyperbox could help. A sketch or a screenshot of another app is welcome.
+      description: How Mailbox could help. A sketch or a screenshot of another app is welcome.
   - type: input
     id: version
     attributes:
-      label: Hyperbox version
+      label: Mailbox version
       description: Settings → About.

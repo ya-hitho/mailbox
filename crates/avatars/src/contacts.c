@@ -82,7 +82,7 @@ static gssize matched_photo(EContact *contact, const char *email,
     return 0;
 }
 
-gssize hyperbox_contact_photo(const char *email, guchar **out)
+gssize mailbox_contact_photo(const char *email, guchar **out)
 {
     g_autoptr(ESourceRegistry) registry = e_source_registry_new_sync(NULL, NULL);
     if (!registry)
@@ -124,12 +124,12 @@ gssize hyperbox_contact_photo(const char *email, guchar **out)
     return !length && unavailable ? -1 : length;
 }
 
-typedef void (*hyperbox_person_fn)(void *context, const char *name, const char *email);
+typedef void (*mailbox_person_fn)(void *context, const char *name, const char *email);
 
 /* Calls `found` with the name ("" when none) and each email address of every person (not
- * list) in the same local address books that hyperbox_contact_photo reads. Returns the
+ * list) in the same local address books that mailbox_contact_photo reads. Returns the
  * number of addresses, or -1 when no address book could be read. */
-gssize hyperbox_contact_people(hyperbox_person_fn found, void *context)
+gssize mailbox_contact_people(mailbox_person_fn found, void *context)
 {
     g_autoptr(ESourceRegistry) registry = e_source_registry_new_sync(NULL, NULL);
     if (!registry)

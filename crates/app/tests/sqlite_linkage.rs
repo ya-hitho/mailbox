@@ -10,7 +10,7 @@ fn the_app_keeps_bundled_sqlite_private() {
         .args([
             "--dynamic",
             "--defined-only",
-            env!("CARGO_BIN_EXE_hyperbox"),
+            env!("CARGO_BIN_EXE_mailbox"),
         ])
         .output()
         .expect("binutils nm is installed");
@@ -23,6 +23,6 @@ fn the_app_keeps_bundled_sqlite_private() {
         .collect();
     assert!(
         leaked.is_empty(),
-        "SQLite symbols exported by Hyperbox: {leaked:?}"
+        "SQLite symbols exported by Mailbox: {leaked:?}"
     );
 }

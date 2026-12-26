@@ -16,12 +16,12 @@ pub struct Preset {
 }
 
 /// The preset of a person who chose none.
-pub const DEFAULT_PRESET: &str = "hyperbox";
+pub const DEFAULT_PRESET: &str = "mailbox";
 
 pub const PRESETS: &[Preset] = &[
     Preset {
-        id: "hyperbox",
-        name: "Hyperbox",
+        id: "mailbox",
+        name: "Mailbox",
         keys: &[],
     },
     Preset {
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn the_superhuman_preset_has_superhumans_keys() {
-        // Superhuman's own sheet (v8, Mac), for the actions Hyperbox has. Cmd is `Ctrl` here.
+        // Superhuman's own sheet (v8, Mac), for the actions Mailbox has. Cmd is `Ctrl` here.
         let map = Keymap::load(SYSTEMS[0], "superhuman", "");
         for (action, expected) in [
             ("app.commandPalette", "Ctrl+K"),
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn the_gmail_preset_has_gmails_keys() {
-        // Gmail's own list (support.google.com/mail/answer/6594), for the actions Hyperbox has.
+        // Gmail's own list (support.google.com/mail/answer/6594), for the actions Mailbox has.
         // Its ⌘/Ctrl is `Ctrl` here.
         let map = Keymap::load(SYSTEMS[0], "gmail", "");
         for (action, expected) in [
@@ -311,7 +311,7 @@ mod tests {
         }
         assert_eq!(keys(&map, "mail.delete")[0], "#");
         // Keys that do something else in Gmail (back to the list, a reply in a new window) and
-        // that Hyperbox has no action for.
+        // that Mailbox has no action for.
         for free in ["U", "Shift+R"] {
             assert!(
                 map.check("mail.details", free).is_ok(),
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn the_thunderbird_preset_has_thunderbirds_keys() {
-        // Thunderbird's own key sets, for the actions Hyperbox has. Its accel is `Ctrl` here.
+        // Thunderbird's own key sets, for the actions Mailbox has. Its accel is `Ctrl` here.
         let map = Keymap::load(SYSTEMS[0], "thunderbird", "");
         for (action, expected) in [
             ("mail.open", &["Return", "Ctrl+O"][..]),

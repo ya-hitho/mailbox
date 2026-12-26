@@ -1,10 +1,10 @@
 //! Exports written as Google, Apple (iCloud), Fastmail, Nextcloud and Outlook write them, with
-//! example.com addresses: their times, zones, series and the round trip of what Hyperbox does
+//! example.com addresses: their times, zones, series and the round trip of what Mailbox does
 //! not read.
 
 use chrono::{DateTime, NaiveDate};
-use hyperbox_core::contract::calendar::{CalendarRange, When};
-use hyperbox_ical::{Event, Object, Occurrence, PartStat, Status, expand, parse};
+use mailbox_core::contract::calendar::{CalendarRange, When};
+use mailbox_ical::{Event, Object, Occurrence, PartStat, Status, expand, parse};
 
 fn fixture(name: &str) -> Vec<u8> {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -318,7 +318,7 @@ fn outlook_windows_zones_display_names_and_a_moved_occurrence() {
 }
 
 #[test]
-fn every_fixture_survives_a_round_trip_with_what_hyperbox_does_not_read() {
+fn every_fixture_survives_a_round_trip_with_what_mailbox_does_not_read() {
     let kept = [
         (
             "google.ics",

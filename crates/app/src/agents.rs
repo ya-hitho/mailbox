@@ -1,4 +1,4 @@
-//! Agents over MCP (docs/adr/0022): the app's side of `hyperbox-mcp`. The agent store lives
+//! Agents over MCP (docs/adr/0022): the app's side of `mailbox-mcp`. The agent store lives
 //! next to the mail store (`agents.sqlite`; the demo's is `agents-demo.sqlite`), the socket in the
 //! profile's home folder, and the server runs on the mail runtime once the store is open.
 
@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_mcp::{Agents, Hub, server};
+use mailbox_core::contract::model::AccountId;
+use mailbox_mcp::{Agents, Hub, server};
 
 pub use host::AppHost;
 
@@ -39,10 +39,10 @@ const WINDOW_WAIT: Duration = Duration::from_secs(10);
 /// folder, so the demo's Agents never meet the real Accounts' ids.
 fn store_file(s: &Service) -> PathBuf {
     if s.is_demo() {
-        return hyperbox_core::profile::home().join("agents-demo.sqlite");
+        return mailbox_core::profile::home().join("agents-demo.sqlite");
     }
     Mode::chosen_data()
-        .unwrap_or_else(hyperbox_core::profile::home)
+        .unwrap_or_else(mailbox_core::profile::home)
         .join("agents.sqlite")
 }
 
@@ -52,7 +52,7 @@ pub(crate) fn hub() -> &'static Arc<Hub<AppHost>> {
         let s = service();
         let file = store_file(s);
         let agents = std::fs::create_dir_all(file.parent().unwrap_or(&file))
-            .map_err(|e| hyperbox_core::contract::Error::Storage(e.to_string()))
+            .map_err(|e| mailbox_core::contract::Error::Storage(e.to_string()))
             .and_then(|()| Agents::open(&file))
             .unwrap_or_else(|e| {
                 log::error!(
@@ -89,9 +89,9 @@ pub fn start() {
     crate::service::when_started(|s| {
         let hub = Arc::clone(hub());
         s.spawn(async move {
-            match server::bind(&hyperbox_core::profile::home()) {
+            match server::bind(&mailbox_core::profile::home()) {
                 Ok(Some(listener)) => server::serve(hub, listener).await,
-                Ok(None) => log::info!("another Hyperbox serves agents for this profile"),
+                Ok(None) => log::info!("another Mailbox serves agents for this profile"),
                 Err(e) => log::warn!("agents cannot connect: the socket did not open: {e}"),
             }
         });
@@ -104,16 +104,16 @@ pub fn executable() -> String {
     crate::platform::current().executable()
 }
 
-/// `hyperbox mcp --key <key>`: relays an agent's MCP to the running Hyperbox, starting it in the
+/// `mailbox mcp --key <key>`: relays an agent's MCP to the running Mailbox, starting it in the
 /// background when none runs. Returns the exit code.
 pub fn relay(args: &[String]) -> i32 {
-    let Some(key) = hyperbox_mcp::relay::key_argument(args) else {
-        eprintln!("hyperbox mcp: give the key: hyperbox mcp --key <key> (Settings › AI makes it)");
+    let Some(key) = mailbox_mcp::relay::key_argument(args) else {
+        eprintln!("mailbox mcp: give the key: mailbox mcp --key <key> (Settings › AI makes it)");
         return 2;
     };
     let mut start = std::process::Command::new(executable());
-    start.arg(hyperbox_desktop::notifications::BACKGROUND_FLAG);
-    hyperbox_mcp::relay::run(&hyperbox_core::profile::home(), &key, start)
+    start.arg(mailbox_desktop::notifications::BACKGROUND_FLAG);
+    mailbox_mcp::relay::run(&mailbox_core::profile::home(), &key, start)
 }
 
 fn request_open(kind: &str, account: i64, target: String) {
@@ -138,8 +138,8 @@ pub(crate) fn set_window_caller(call: WindowCaller) {
 pub(crate) async fn window(
     op: &str,
     args: serde_json::Value,
-) -> hyperbox_core::contract::Result<serde_json::Value> {
-    use hyperbox_core::contract::Error;
+) -> mailbox_core::contract::Result<serde_json::Value> {
+    use mailbox_core::contract::Error;
     let n = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
     let (send, answer) = tokio::sync::oneshot::channel();
     ANSWERS
@@ -165,7 +165,7 @@ pub(crate) async fn window(
     if !asked {
         forget();
         return Err(Error::Storage(
-            "The Hyperbox window is not ready yet. Try again in a moment.".into(),
+            "The Mailbox window is not ready yet. Try again in a moment.".into(),
         ));
     }
     match tokio::time::timeout(WINDOW_WAIT, answer).await {
@@ -174,7 +174,7 @@ pub(crate) async fn window(
         _ => {
             forget();
             Err(Error::Storage(
-                "The Hyperbox window did not answer. Try again in a moment.".into(),
+                "The Mailbox window did not answer. Try again in a moment.".into(),
             ))
         }
     }

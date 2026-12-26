@@ -1,4 +1,4 @@
-//! `hyperbox-graph` against `FakeGraph`: one test binary, so the conformance crate links once.
+//! `mailbox-graph` against `FakeGraph`: one test binary, so the conformance crate links once.
 
 mod calendars;
 mod send;
@@ -8,9 +8,9 @@ mod write;
 
 use std::sync::Arc;
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph::{FakeGraph, TOKEN};
-use hyperbox_graph::{Calendar, Graph};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph::{FakeGraph, TOKEN};
+use mailbox_graph::{Calendar, Graph};
 
 pub const MAIN: &str = "cal-main";
 pub const SHARED: &str = "cal-shared";

@@ -1,8 +1,8 @@
 //! Hold a real account worker mid-upload while the editor changes its durable record.
-use hyperbox_conformance::engine::{imap_account, setup};
-use hyperbox_conformance::mail::{Fake, imap_folders};
-use hyperbox_core::contract::model::{Address, Draft};
-use hyperbox_sync::EditorDraft;
+use mailbox_conformance::engine::{imap_account, setup};
+use mailbox_conformance::mail::{Fake, imap_folders};
+use mailbox_core::contract::model::{Address, Draft};
+use mailbox_sync::EditorDraft;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -74,7 +74,7 @@ async fn an_offline_save_mirrors_the_latest_local_revision_after_the_quiet_perio
     use std::time::{SystemTime, UNIX_EPOCH};
     let source = Fake::new(imap_folders());
     let app = setup(imap_account(), source.clone()).await;
-    source.script().down = Some(hyperbox_core::contract::Error::Offline("fixture".into()));
+    source.script().down = Some(mailbox_core::contract::Error::Offline("fixture".into()));
     app.start();
     // The offline sync try has started: it begins with `connect` (contract v14b).
     until(|| !source.calls("connect").is_empty()).await;
@@ -182,7 +182,7 @@ async fn an_edit_that_the_server_refused_is_only_on_this_computer() {
 
 #[tokio::test]
 async fn sparse_draft_files_follow_the_committed_revision_and_survive_discard_undo() {
-    use hyperbox_core::contract::model::DraftAttachment;
+    use mailbox_core::contract::model::DraftAttachment;
     let source = Fake::new(imap_folders());
     let app = setup(imap_account(), source.clone()).await;
     let engine = &app.engine;
@@ -300,13 +300,13 @@ async fn sparse_draft_files_follow_the_committed_revision_and_survive_discard_un
     engine.send_now(id).await.unwrap();
     app.start();
     until(|| !source.script().sent.is_empty()).await;
-    let sent = hyperbox_mime::parse_draft(&source.script().sent[0].0).unwrap();
+    let sent = mailbox_mime::parse_draft(&source.script().sent[0].0).unwrap();
     assert_eq!(sent.attachments, vec![keep, last]);
 }
 
 #[tokio::test]
 async fn imported_file_positions_survive_edits_and_discard_undo() {
-    use hyperbox_core::contract::model::DraftAttachment;
+    use mailbox_core::contract::model::DraftAttachment;
     let app = setup(imap_account(), Fake::new(imap_folders())).await;
     let key = "import-with-files";
     let edit = |revision| EditorDraft {
@@ -433,7 +433,7 @@ async fn a_source_without_draft_copies_is_never_asked_for_one() {
     let failed = app
         .events()
         .into_iter()
-        .any(|e| matches!(e, hyperbox_sync::Event::ActionFailed { .. }));
+        .any(|e| matches!(e, mailbox_sync::Event::ActionFailed { .. }));
     assert!(!failed, "a draft save showed an error");
     assert_eq!(pending(), 0);
 }
@@ -441,7 +441,7 @@ async fn a_source_without_draft_copies_is_never_asked_for_one() {
 /// A large draft is not sent again in full a few seconds after its last server copy.
 #[tokio::test]
 async fn a_large_draft_waits_before_its_next_server_copy() {
-    use hyperbox_core::contract::model::DraftAttachment;
+    use mailbox_core::contract::model::DraftAttachment;
     let source = Fake::new(imap_folders());
     let app = setup(imap_account(), source.clone()).await;
     let edit = |revision| EditorDraft {

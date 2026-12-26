@@ -11,7 +11,7 @@ cd "$(dirname "$0")"
 
 case "${1:-deploy}" in
   login) wr login ;;
-  bucket) need_account; wr r2 bucket create hyperbox-images ;;
+  bucket) need_account; wr r2 bucket create mailbox-images ;;
   deploy) need_account; node --test test/ && wr deploy ;;
   *) wr "$@" ;;
 esac

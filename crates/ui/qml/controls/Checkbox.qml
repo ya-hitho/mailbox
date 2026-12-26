@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A 14 px check box for multi-select: Checkbox { text: qsTr("Select thread"); checked: row.selected }
 // `text` is the accessible name; the box draws no label. Space toggles it. On is mono primary, never accent.

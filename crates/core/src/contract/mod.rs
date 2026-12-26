@@ -2,10 +2,10 @@
 //! and the traits that storage and mail providers implement. Every mail core crate builds
 //! against these; a change here is a CTO decision and needs an ADR note.
 //!
-//! - [`model`]: Accounts, Folders, Messages and Threads as Hyperbox stores them.
+//! - [`model`]: Accounts, Folders, Messages and Threads as Mailbox stores them.
 //! - [`query`]: the search and View query language (`from:lina is:unread flight`).
-//! - [`store`]: the local database (`hyperbox-store`: rusqlite + FTS5).
-//! - [`source`]: a mail provider (`hyperbox-gmail`, `hyperbox-imap`): reading and sending.
+//! - [`store`]: the local database (`mailbox-store`: rusqlite + FTS5).
+//! - [`source`]: a mail provider (`mailbox-gmail`, `mailbox-imap`): reading and sending.
 //! - [`session`]: the services of one Account that the sync engine runs.
 //! - [`calendar`]: Calendars, Events and the event action queue (docs/adr/0011).
 //! - [`error`]: the one error type that crosses crate lines.

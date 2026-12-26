@@ -1,4 +1,4 @@
-//! `HYPERBOX_DEBUG_FETCH=1`: each body download writes its stages and their times to stderr
+//! `MAILBOX_DEBUG_FETCH=1`: each body download writes its stages and their times to stderr
 //!. A line names a body by a short hash of its id, salted per run, so a log never
 //! holds an id, a subject, an address, a token or a URL.
 
@@ -16,7 +16,7 @@ fn debug() -> Option<&'static Debug> {
     static DEBUG: OnceLock<Option<Debug>> = OnceLock::new();
     DEBUG
         .get_or_init(|| {
-            (std::env::var_os("HYPERBOX_DEBUG_FETCH").is_some_and(|v| v == "1")).then(|| Debug {
+            (std::env::var_os("MAILBOX_DEBUG_FETCH").is_some_and(|v| v == "1")).then(|| Debug {
                 salt: RandomState::new(),
                 start: Instant::now(),
             })

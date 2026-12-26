@@ -1,13 +1,13 @@
-// env: HYPERBOX_IMPORT_HOME=crates/app/tests/fixtures/import-home
-// env: HYPERBOX_IMPORT_PLATFORM=linux
+// env: MAILBOX_IMPORT_HOME=crates/app/tests/fixtures/import-home
+// env: MAILBOX_IMPORT_PLATFORM=linux
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. A whole Hyperbox file on the real window and the real bridge, in
+// Run by crates/app/tests/qml.rs. A whole Mailbox file on the real window and the real bridge, in
 // the demo: Settings › Import and export writes the settings to a file with a password; the person
 // changes them; the file opens with its password and its settings come back at once, live. The
 // accounts here stay as they are. Before that, "Add accounts…" opens the accounts of the other mail
@@ -17,7 +17,7 @@ Item {
     readonly property bool busy: driver.busy
     onBusyChanged: if (!busy) app.close()
     BookingHarness { id: app }
-    readonly property string target: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flow.hyperbox"
+    readonly property string target: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flow.mailbox"
     property string accounts
     function check(ok, what) { app.check(ok, what) }
     function pages() { return app.find(i => i.sectionPages !== undefined && i.openAgent !== undefined) }

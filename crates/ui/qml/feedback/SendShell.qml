@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One opaque surface that carries a part of the window to another place: a rounded rectangle
 // with the look of a Surface at each end (its fill, blur layers, ring and top highlight) that

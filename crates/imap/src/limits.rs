@@ -14,8 +14,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::Duration;
 
-use hyperbox_net::{Budget, Gate, Lane, Limiter, Pass};
-use hyperbox_providers::{ImapLimits, Rate};
+use mailbox_net::{Budget, Gate, Lane, Limiter, Pass};
+use mailbox_providers::{ImapLimits, Rate};
 use tokio::time::Instant;
 
 /// How long a `[THROTTLED]` answer holds the account. IMAP names no time; a minute is one
@@ -156,7 +156,7 @@ mod tests {
     use super::*;
 
     fn microsoft() -> Limits {
-        Limits::new(hyperbox_providers::OUTLOOK.imap_limits)
+        Limits::new(mailbox_providers::OUTLOOK.imap_limits)
     }
 
     #[tokio::test(start_paused = true)]
@@ -191,7 +191,7 @@ mod tests {
         let (a, b) = tokio::join!(limits.admit(Lane::Sync), limits.admit(Lane::Now));
         limits.throttled(a).await;
         limits.throttled(b).await;
-        // (`hyperbox-net` tests that the Background lane waits too.)
+        // (`mailbox-net` tests that the Background lane waits too.)
         for lane in [Lane::Sync, Lane::Now] {
             limits.admit(lane).await;
             let held = start.elapsed();

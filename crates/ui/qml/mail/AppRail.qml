@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The app rail (artboards on the Sidebar page): Mail
 // and Calendar, the account choice, then More, Settings and the sidebar button. Main.qml keeps

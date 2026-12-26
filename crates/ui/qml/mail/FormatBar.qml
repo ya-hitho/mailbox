@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The composer's formatting buttons for a RichTextArea, in groups: marks, lists and levels,
 // quote, link and code, remove formatting. A button is on while the caret or the whole selection

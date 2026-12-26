@@ -3,13 +3,13 @@
 #
 # wrangler uses the normal sign-in of this computer (`wrangler login`), and each wrangler.jsonc names
 # the account with `account_id`, so a deploy reaches the right account whatever else the sign-in can
-# see. To keep this sign-in apart from another one, set HYPERBOX_CF_HOME to a folder of its own:
+# see. To keep this sign-in apart from another one, set MAILBOX_CF_HOME to a folder of its own:
 # wrangler then keeps its sign-in there.
 
 wr() {
-  if [ -n "${HYPERBOX_CF_HOME:-}" ]; then
-    mkdir -p "$HYPERBOX_CF_HOME"
-    HOME="$HYPERBOX_CF_HOME" XDG_CONFIG_HOME="$HYPERBOX_CF_HOME/.config" wrangler "$@"
+  if [ -n "${MAILBOX_CF_HOME:-}" ]; then
+    mkdir -p "$MAILBOX_CF_HOME"
+    HOME="$MAILBOX_CF_HOME" XDG_CONFIG_HOME="$MAILBOX_CF_HOME/.config" wrangler "$@"
   else
     wrangler "$@"
   fi

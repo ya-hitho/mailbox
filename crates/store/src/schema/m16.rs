@@ -3,13 +3,13 @@
 //! `oauth_grants` names the keyring secrets the accounts have today. `provider` and `settings`
 //! stay as they are. The JSON it reads (the old settings) and writes ([`json`]) is frozen here,
 //! so a later contract change cannot change what this step does.
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use json::{Archive, Backend, Credential, Endpoint, Grant, Issuer, Profile, Semantics, Service};
 use rusqlite::{Connection, params};
 
 use crate::{Db, codec};
 
-/// The account values of contract v13 (`hyperbox_core::contract::model` at schema 16), with only
+/// The account values of contract v13 (`mailbox_core::contract::model` at schema 16), with only
 /// what this step writes.
 mod json {
     use serde::Serialize;
@@ -205,8 +205,8 @@ pub(super) fn upgrade(db: &Connection) -> Result<()> {
         ALTER TABLE accounts ADD COLUMN calendar TEXT;
         ALTER TABLE accounts ADD COLUMN semantics TEXT;
         -- One OAuth refresh token of an account. Its keyring name comes from `grant`
-        -- (hyperbox-auth `SecretKind::from(GrantId)`). `scopes`: a JSON list, NULL when the
-        -- grant was made before Hyperbox kept it.
+        -- (mailbox-auth `SecretKind::from(GrantId)`). `scopes`: a JSON list, NULL when the
+        -- grant was made before Mailbox kept it.
         CREATE TABLE oauth_grants (
             account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
             "grant" TEXT NOT NULL CHECK ("grant" IN ('mail', 'calendar_read', 'calendar_write')),

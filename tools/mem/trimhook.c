@@ -3,7 +3,7 @@
 // A measuring tool, never shipped. Load it into a process with LD_PRELOAD (glibc, Linux):
 //
 //     cc -O2 -shared -fPIC -o trimhook.so tools/mem/trimhook.c -lpthread
-//     LD_PRELOAD=$PWD/trimhook.so hyperbox-bench …
+//     LD_PRELOAD=$PWD/trimhook.so mailbox-bench …
 //     kill -USR2 <pid>
 //
 // On each SIGUSR2 a thread of its own reads glibc's heap counters (mallinfo2: every arena), calls

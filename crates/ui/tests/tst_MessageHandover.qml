@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A card's header parts that share a place never show together while it opens or closes: the

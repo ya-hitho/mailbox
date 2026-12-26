@@ -1,4 +1,4 @@
-//! The OAuth issuers Hyperbox signs in with, as data (Thunderbird's `OAuth2Providers`, ADR 0016
+//! The OAuth issuers Mailbox signs in with, as data (Thunderbird's `OAuth2Providers`, ADR 0016
 //! D7): their pages, the client they need, how a sign-in proves the address, and the resources
 //! that one refresh token gives access tokens for.
 
@@ -6,9 +6,9 @@ use url::Url;
 
 use crate::config::{CLIENT_ID_VAR, CLIENT_SECRET_VAR, Endpoints, GMAIL_SCOPE};
 
-/// The environment variable with the client id of the Hyperbox Microsoft Entra app. The app is a
+/// The environment variable with the client id of the Mailbox Microsoft Entra app. The app is a
 /// public client: there is no secret.
-pub const MICROSOFT_CLIENT_ID_VAR: &str = "HYPERBOX_MICROSOFT_CLIENT_ID";
+pub const MICROSOFT_CLIENT_ID_VAR: &str = "MAILBOX_MICROSOFT_CLIENT_ID";
 
 /// IMAP with XOAUTH2 on Outlook.com and Microsoft 365.
 pub const MICROSOFT_IMAP_SCOPE: &str = "https://outlook.office.com/IMAP.AccessAsUser.All";

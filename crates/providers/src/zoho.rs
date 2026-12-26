@@ -9,7 +9,7 @@
 //! - CalDAV: https://www.zoho.com/calendar/help/setup-caldav-sync.html
 //! - Address domains: https://autoconfig.thunderbird.net/v1.1/zoho.com
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

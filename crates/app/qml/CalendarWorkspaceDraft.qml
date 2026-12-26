@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Keep the native forms' raw inputs and request identity while another workspace is active.
 // Only a write acknowledgement can release a pending navigation.
@@ -152,7 +152,7 @@ Item {
         id: warning
         active: false
         sourceComponent: Dialog {
-            title: qsTr("Hyperbox could not keep your event draft")
+            title: qsTr("Mailbox could not keep your event draft")
             body: qsTr("Your edits are still here. Retry to save them before leaving Calendar.")
             cancelText: qsTr("Keep editing")
             confirmText: qsTr("Retry and switch")

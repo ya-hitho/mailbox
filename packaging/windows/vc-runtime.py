@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gets the Microsoft C++ runtime DLLs (vcruntime140.dll, msvcp140.dll, …) for the app folder.
 
-Qt and the app need them, and Windows does not ship them, so the DLLs go next to hyperbox.exe
+Qt and the app need them, and Windows does not ship them, so the DLLs go next to mailbox.exe
 (Microsoft's "app-local" deployment; they are on the redistributable list of Visual Studio's
 license) for Setup.exe and the portable zip. They come from the current
 CRT redist package of Visual Studio's own manifest, where cargo-xwin gets the CRT, and the

@@ -1,9 +1,9 @@
 //! Insert the pending flag with the new account, in the same database row. Recovery can
 //! then remove exactly the interrupted add, even when another account has the same address.
 
-use hyperbox_core::contract::model::Account;
+use mailbox_core::contract::model::Account;
 
-const PENDING: &str = "hyperbox_setup_pending";
+const PENDING: &str = "mailbox_setup_pending";
 
 pub fn pending(account: &Account) -> Account {
     let mut pending = account.clone();

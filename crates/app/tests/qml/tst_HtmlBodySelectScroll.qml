@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // A drag that selects past the reader's bottom edge scrolls the reader, and the selection follows

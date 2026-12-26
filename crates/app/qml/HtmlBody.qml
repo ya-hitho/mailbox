@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The HTML body of one open message (docs/adr/0007, 0022): the app's own page, as tall as its
 // content. The reader scrolls; the page never does. The page exists only while the card is near

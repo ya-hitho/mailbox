@@ -1,5 +1,5 @@
 //! The JSON shapes of the Gmail REST API v1 that this crate reads and writes. Only the fields
-//! Hyperbox uses; serde ignores the rest. Gmail sends 64-bit numbers (`historyId`,
+//! Mailbox uses; serde ignores the rest. Gmail sends 64-bit numbers (`historyId`,
 //! `internalDate`) as strings.
 
 use serde::{Deserialize, Serialize};

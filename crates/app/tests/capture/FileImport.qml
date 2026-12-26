@@ -1,12 +1,12 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../qml"
 
-// Captures of a Hyperbox file that comes in (artboard MoveIn, screens file-*), with a bridge that
+// Captures of a Mailbox file that comes in (artboard MoveIn, screens file-*), with a bridge that
 // has no service. The out file's name picks the screen: opening, locked, wrong, choose, again,
 // running, summary, problems (an account that did not come in), newer, damaged, room, ended.
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/FileImport.qml /tmp/file/choose.png 1280 800 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/FileImport.qml /tmp/file/choose.png 1280 800 dark
 Item {
     id: test
     property bool busy: true
@@ -17,7 +17,7 @@ Item {
         parts: { accounts: true, signIns: name !== "again", settings: true } })
     readonly property var result: ({ state: "done", added: 3, name: "Gmail", askSignIn: 0, failed: [], why: "", settings: {}, words: [] })
 
-    FakeHyperboxFile { id: fake }
+    FakeMailboxFile { id: fake }
     FileImport {
         id: page
         anchors.fill: parent

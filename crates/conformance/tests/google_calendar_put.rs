@@ -2,14 +2,14 @@
 //! stored copy and patches the master or one occurrence, `delete` goes by revision.
 //! The stored copy is what a refresh reads (`changes`, built as the engine builds it); the
 //! occurrence cases are the Google parity cases, now through `put`.
-use hyperbox_conformance::calendar_suite::CalendarFixture;
-use hyperbox_conformance::google_calendar::{FakeGoogle, HOME, basic, rfc3339};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::{
+use mailbox_conformance::calendar_suite::CalendarFixture;
+use mailbox_conformance::google_calendar::{FakeGoogle, HOME, basic, rfc3339};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, CalendarSource, ItemKey, ItemKind, Occurrence, When, WriteResult,
 };
-use hyperbox_sync::calendar::build;
-use hyperbox_sync::calendar_window;
+use mailbox_sync::calendar::build;
+use mailbox_sync::calendar_window;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -82,7 +82,7 @@ fn occurrence(master: &CalendarItem, start: i64, title: &str) -> CalendarItem {
     item
 }
 
-fn applied(result: WriteResult) -> hyperbox_core::contract::calendar::Written {
+fn applied(result: WriteResult) -> mailbox_core::contract::calendar::Written {
     match result {
         WriteResult::Applied(written) => written,
         WriteResult::Conflict(copy) => panic!("conflict: {copy:?}"),
@@ -128,7 +128,7 @@ async fn put_sends_a_cleared_field_as_null() {
         assert!(patch.body.get(unchanged).is_none(), "{unchanged}");
     }
     assert_eq!(
-        patch.body["extendedProperties"]["private"]["hyperboxEditId"],
+        patch.body["extendedProperties"]["private"]["mailboxEditId"],
         R1
     );
     let saved = &state.events[&(HOME.to_owned(), "lunch".to_owned())].json;
@@ -166,7 +166,7 @@ async fn create_replays_with_the_same_request_id_and_makes_one_event() {
         let event = &state.events[&(HOME.to_owned(), uid.to_owned())].json;
         assert_eq!(event["summary"], "Planning");
         assert_eq!(
-            event["extendedProperties"]["private"]["hyperboxCreateId"],
+            event["extendedProperties"]["private"]["mailboxCreateId"],
             R1
         );
         assert_eq!(first.revision.as_deref(), event["etag"].as_str());
@@ -415,7 +415,7 @@ async fn an_exdate_deletes_that_occurrence_only() {
     let ItemKind::Master { recurrence } = &mut object.master.as_mut().unwrap().kind else {
         panic!("a master");
     };
-    let hyperbox_core::contract::calendar::Recurrence::Rule { exdate, .. } = recurrence;
+    let mailbox_core::contract::calendar::Recurrence::Rule { exdate, .. } = recurrence;
     exdate.push(basic(starts[1]));
     applied(
         source

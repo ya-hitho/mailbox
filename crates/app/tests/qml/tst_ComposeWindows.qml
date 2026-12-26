@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Compose windows, with real keys where a person uses keys:
@@ -155,7 +155,7 @@ Item {
                 type(test.first.form.bodyEditor, "-quit")
                 type(windows[1].form.bodyEditor, "-quit")
                 type(windows[2].form.bodyEditor, "-quit")
-                check(compose.mayQuit(), "with nothing in the Outbox, Hyperbox may quit")
+                check(compose.mayQuit(), "with nothing in the Outbox, Mailbox may quit")
                 check(windows.every(w => !w.writer.dirty && !w.writer.running), "the quit saved every window at once")
             } },
             { what: "a quit saves every window", until: () => saved(test.firstId, "moved-quit") && saved(test.secondId, "moved-quit") && saved(test.replyId, "reply text-quit"), then: () => {

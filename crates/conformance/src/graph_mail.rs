@@ -1,4 +1,4 @@
-//! A fake Microsoft Graph mail service for `GraphMail` (`hyperbox-graph`): one local
+//! A fake Microsoft Graph mail service for `GraphMail` (`mailbox-graph`): one local
 //! wiremock server with a small state machine, beside the calendar fake (`graph.rs`).
 //!
 //! - `GET /me/mailFolders` and `/me/mailFolders/{id}/childFolders`, in pages of

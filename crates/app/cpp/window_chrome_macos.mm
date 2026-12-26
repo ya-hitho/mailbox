@@ -15,13 +15,13 @@
 // while the window has Qt::ExpandedClientAreaHint.
 static QPointer<QWindow> mainWindow;
 
-void hyperbox_app_window_chrome_follow(QQmlApplicationEngine &engine)
+void mailbox_app_window_chrome_follow(QQmlApplicationEngine &engine)
 {
     mainWindow = qobject_cast<QWindow *>(engine.rootObjects().value(0));
-    hyperbox_app_window_chrome_apply();
+    mailbox_app_window_chrome_apply();
 }
 
-void hyperbox_app_window_chrome_apply()
+void mailbox_app_window_chrome_apply()
 {
     if (!mainWindow)
         return;
@@ -33,7 +33,7 @@ void hyperbox_app_window_chrome_apply()
         : NSWindowTitleVisible;
 }
 
-int hyperbox_app_title_bar_double_click()
+int mailbox_app_title_bar_double_click()
 {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSString *action = [defaults stringForKey:@"AppleActionOnDoubleClick"];

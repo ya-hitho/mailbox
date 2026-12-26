@@ -1,10 +1,10 @@
 // args: --background
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. Hyperbox started at login (`--background`): the window loaded
-// but never showed, and Hyperbox runs in the background (a tray, the macOS menu bar item). An
+// Run by crates/app/tests/qml.rs. Mailbox started at login (`--background`): the window loaded
+// but never showed, and Mailbox runs in the background (a tray, the macOS menu bar item). An
 // explicit quit (the tray's or the menu bar item's Quit, the Dock menu, a quit from the system)
 // must end the app, though no window is on show to end it: Main's requestQuit runs the quit flow,
 // which ends the app through the platform. On macOS a quit that ended with Qt.quit() came back
@@ -20,16 +20,16 @@ Item {
     readonly property var main: mainWindow.item
     readonly property var compose: shell?.compose ?? null
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Connections {
         target: Qt.application
         function onAboutToQuit() { test.ended = true }
     }
-    // The app ends before this fires: it fires only when the quit never ended Hyperbox.
+    // The app ends before this fires: it fires only when the quit never ended Mailbox.
     Timer {
         id: stillRunning
         interval: 1000
-        onTriggered: console.error("FAIL: the explicit quit did not end Hyperbox while it ran hidden from the start")
+        onTriggered: console.error("FAIL: the explicit quit did not end Mailbox while it ran hidden from the start")
     }
 
     function shellOf(item) {

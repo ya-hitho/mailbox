@@ -3,7 +3,7 @@
 #include <QtCore/QDirIterator>
 #include <QtGui/QFontDatabase>
 
-void hyperbox_register_fonts()
+void mailbox_register_fonts()
 {
     QDirIterator it(QStringLiteral(":/"), { QStringLiteral("*.ttf") }, QDir::Files,
                     QDirIterator::Subdirectories);

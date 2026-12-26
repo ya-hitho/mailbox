@@ -20,13 +20,13 @@
 //! the order of lines and the properties a server adds (DTSTAMP, its own) do not count. The
 //! engine keeps no href for a delete: a `calendar-query` by UID finds it.
 //!
-//! [`CalendarSource::put`]: hyperbox_core::contract::calendar::CalendarSource::put
-//! [`CalendarSource::delete`]: hyperbox_core::contract::calendar::CalendarSource::delete
+//! [`CalendarSource::put`]: mailbox_core::contract::calendar::CalendarSource::put
+//! [`CalendarSource::delete`]: mailbox_core::contract::calendar::CalendarSource::delete
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, WriteResult, Written as Applied,
 };
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use reqwest::Url;
 
 use crate::calendars::SyncSupport;
@@ -43,7 +43,7 @@ impl CalDav {
         previous: Option<&CalendarObject>,
     ) -> Result<WriteResult> {
         let ics = object.raw.as_deref().ok_or_else(|| {
-            Error::Invalid("Hyperbox has no calendar text to write for this event.".into())
+            Error::Invalid("Mailbox has no calendar text to write for this event.".into())
         })?;
         let target = collection(calendar);
         let stored = previous.and_then(|p| {

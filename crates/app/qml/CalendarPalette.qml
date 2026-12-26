@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 QtObject {
     // The range's accounts and their calendars. A calendar with a server color or a pick, or of an

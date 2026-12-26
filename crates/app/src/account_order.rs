@@ -6,8 +6,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::{Error, Result};
 use serde_json::{Value, json};
 
 const SORT_ORDER: &str = "sort_order";
@@ -109,7 +109,7 @@ pub fn reorder(current: &[Account], order: &[AccountId]) -> Result<Option<Vec<Ac
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_demo::demo_accounts;
+    use mailbox_demo::demo_accounts;
 
     fn sample_accounts() -> Vec<Account> {
         demo_accounts()

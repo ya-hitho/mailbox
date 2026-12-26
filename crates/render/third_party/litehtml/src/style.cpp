@@ -243,7 +243,7 @@ void style::add_property(string_id name, const css_token_vector& value, const st
 			add_parsed_property(name, property_value(index, important));
 		break;
 
-	// Hyperbox: word-wrap is the old name of overflow-wrap (CSS Text 3, 5.5).
+	// Mailbox: word-wrap is the old name of overflow-wrap (CSS Text 3, 5.5).
 	case _word_wrap_:
 		if (int index = value_index(ident, m_valid_values[name]); index >= 0)
 			add_parsed_property(_overflow_wrap_, property_value(index, important));
@@ -259,7 +259,7 @@ void style::add_property(string_id name, const css_token_vector& value, const st
 	case _text_indent_:
 		return add_length_property(name, val, "", f_length_percentage, important);
 
-	// Hyperbox: normal | <length>  https://developer.mozilla.org/en-US/docs/Web/CSS/letter-spacing
+	// Mailbox: normal | <length>  https://developer.mozilla.org/en-US/docs/Web/CSS/letter-spacing
 	case _letter_spacing_:
 		return add_length_property(name, val, "normal", f_length_percentage, important);
 
@@ -268,7 +268,7 @@ void style::add_property(string_id name, const css_token_vector& value, const st
 	case _padding_right_:
 	case _padding_top_:
 	case _padding_bottom_:
-	// Hyperbox: the logical paddings (resolved by direction in css_properties).
+	// Mailbox: the logical paddings (resolved by direction in css_properties).
 	case _padding_inline_start_:
 	case _padding_inline_end_:
 		return add_length_property(name, val, "", f_length_percentage|f_positive, important);
@@ -288,7 +288,7 @@ void style::add_property(string_id name, const css_token_vector& value, const st
 	case _width_:
 	case _min_width_:
 		return add_length_property(name, val, "auto", f_length_percentage|f_positive, important);
-	// Hyperbox: a vertical intrinsic size is the content's height, which is what `auto` gives a
+	// Mailbox: a vertical intrinsic size is the content's height, which is what `auto` gives a
 	// block; dropped, the declaration let a mail's `height:100%` make the page the viewport's
 	// height (the reader frees the page with `html{height:max-content}`).
 	case _height_:
@@ -1606,7 +1606,7 @@ void subst_vars_(string_id name, css_token_vector& tokens, const html_tag* el);
 
 void style::combine(const style& src, const html_tag* el)
 {
-	// Hyperbox: a declaration with var() joins the cascade in its place. litehtml kept it as
+	// Mailbox: a declaration with var() joins the cascade in its place. litehtml kept it as
 	// tokens and expanded it at the end (`subst_vars`), after the inline style, so a shorthand
 	// such as `td{border-color:var(--x)}` then replaced the longhands of an inline
 	// `border-color` set after it. The custom properties and plain declarations go first, so a

@@ -1,12 +1,12 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Send later, Send and archive and the shortcut sheet in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/SendLater.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/SendLater.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: replymenu (the reply's send menu, with Send and archive) | sheetmenu (a new message's
 // send menu) | picker (Pick a date and time…) | toast (a reply just scheduled) | scheduled (the
 // Scheduled list and reader) | shortcuts (the ? sheet)
@@ -21,7 +21,7 @@ Item {
     Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         look.sync()

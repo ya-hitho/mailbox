@@ -1,7 +1,7 @@
 //! Microsoft Accounts (Outlook.com and Microsoft 365) on Microsoft Graph (docs/adr/0016 D7, D9,
 //! owner decision 2026-11-19):
 //!
-//! - Sign-in: the Microsoft profile of `hyperbox-auth` (the `/common` authority, PKCE, a public
+//! - Sign-in: the Microsoft profile of `mailbox-auth` (the `/common` authority, PKCE, a public
 //!   client whose id comes from the configuration), in the browser with a loopback redirect.
 //!   The address comes from the sign-in's `id_token`.
 //! - The person then sees "Add this account?" (artboard SetupMicrosoft `done`): the sign-in waits
@@ -10,15 +10,15 @@
 //! - The Account: the `microsoft` profile, `OAuth{Mail}` for mail and sending, both on Graph
 //!   (no IMAP switch to turn on, and an admin's IMAP block does not stop it), the
 //!   profile's semantics (a poll of 120 s), and its calendar on Graph with the same refresh token
-//!   (`SameAsMail`). Accounts added before Hyperbox used Graph for mail stay on IMAP and SMTP.
+//!   (`SameAsMail`). Accounts added before Mailbox used Graph for mail stay on IMAP and SMTP.
 //! - Sign in again: [`Service::reconnect`], as for Google.
 
 use std::future::Future;
 
-use hyperbox_auth::{Grant, OAuth};
-use hyperbox_backends::{GRAPH_HOST, SYNC_DAYS, SyncWindow, microsoft_profile, signed_in_profile};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{
+use mailbox_auth::{Grant, OAuth};
+use mailbox_backends::{GRAPH_HOST, SYNC_DAYS, SyncWindow, microsoft_profile, signed_in_profile};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{
     Account, AccountId, CalendarBackend, CredentialRef, GrantId, MailBackend, ProfileId,
     ServiceConfig, SubmitBackend,
 };

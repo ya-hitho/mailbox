@@ -8,13 +8,13 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hyperbox_auth::{
+use mailbox_auth::{
     Endpoints, GMAIL_SCOPE, GoogleClient, GoogleOAuth, GoogleTokens, MemorySecrets, SecretKind,
     Secrets, SignInFailure,
 };
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -23,7 +23,7 @@ use url::Url;
 use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
-const CLIENT_ID: &str = "hyperbox-test.apps.example.com";
+const CLIENT_ID: &str = "mailbox-test.apps.example.com";
 const CLIENT_SECRET: &str = "test-client-secret";
 
 fn oauth_at(token: &str) -> GoogleOAuth {
@@ -335,7 +335,7 @@ async fn dropping_a_sign_in_closes_the_listener() {
 fn no_client_id_is_invalid() {
     assert!(matches!(
         GoogleClient::new(" ", None),
-        Err(Error::Invalid(m)) if m.contains("HYPERBOX_GOOGLE_CLIENT_ID")
+        Err(Error::Invalid(m)) if m.contains("MAILBOX_GOOGLE_CLIENT_ID")
     ));
 }
 
@@ -587,7 +587,7 @@ async fn invalidating_the_current_token_refreshes_once_and_an_older_one_does_not
 
 #[tokio::test]
 async fn calendar_consent_requires_the_selected_account_and_calendar_permission() {
-    use hyperbox_auth::CALENDAR_READONLY_SCOPE;
+    use mailbox_auth::CALENDAR_READONLY_SCOPE;
     for (scope, address, verified, succeeds) in [
         (CALENDAR_READONLY_SCOPE, "P@example.com", true, true),
         (CALENDAR_READONLY_SCOPE, "other@example.com", true, false),
@@ -643,7 +643,7 @@ async fn calendar_consent_requires_the_selected_account_and_calendar_permission(
                 );
                 assert!(
                     page.contains(
-                        "You signed in as other@example.com. Go back to Hyperbox and choose \
+                        "You signed in as other@example.com. Go back to Mailbox and choose \
                          p@example.com on the Google page."
                     ),
                     "{page}"

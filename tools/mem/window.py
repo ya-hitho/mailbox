@@ -12,7 +12,7 @@ two minutes after the build.
 
 The app runs twice in one new home folder: the first run only fills the GPU driver's shader cache
 (a first run compiles every shader and holds about 50 MB more), the second is measured. It runs on
-a private D-Bus with HYPERBOX_OFFLINE=1: the owner's profile, keyring and session bus are never
+a private D-Bus with MAILBOX_OFFLINE=1: the owner's profile, keyring and session bus are never
 used, and nothing goes on the network.
 """
 import argparse
@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / 'tools/mem'))
 import bench  # noqa: E402
 import memtree  # noqa: E402
 
-APP = ROOT / 'target' / 'release' / 'hyperbox'
+APP = ROOT / 'target' / 'release' / 'mailbox'
 # The window at start, a minute in, with the calendar page it makes after the mail (2026-12-22:
 # 311 MB), with the bench's margin (5% or 25 MB).
 LIMIT_MB = 336
@@ -54,7 +54,7 @@ def huge_mb(pid):
 
 def run(home, socket, times):
     """Starts the app, yields (seconds, sample) at each of `times`, then ends it."""
-    env = dict(os.environ, HOME=str(home), TMPDIR=str(home), HYPERBOX_OFFLINE='1',
+    env = dict(os.environ, HOME=str(home), TMPDIR=str(home), MAILBOX_OFFLINE='1',
                WAYLAND_DISPLAY=socket, QT_QPA_PLATFORM='wayland',
                **{f'XDG_{name}_HOME': str(home / name.lower()) for name in ('DATA', 'CONFIG', 'STATE', 'CACHE')})
     proc = subprocess.Popen([*bench.PRIVATE_BUS, str(APP), '--demo'], env=env, start_new_session=True,
@@ -79,8 +79,8 @@ def main():
     if bench.MACOS:
         sys.exit('window: Linux only (macOS: `footprint` on the running app)')
     times = sorted(int(t) for t in args.wait.split(','))
-    subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'hyperbox', '--bin', 'hyperbox'], cwd=ROOT, check=True)
-    home = pathlib.Path(tempfile.mkdtemp(prefix='hyperbox-window-'))
+    subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'mailbox', '--bin', 'mailbox'], cwd=ROOT, check=True)
+    home = pathlib.Path(tempfile.mkdtemp(prefix='mailbox-window-'))
     last = None
     try:
         with bench.Headless() as headless:

@@ -1,10 +1,10 @@
 //! The setup's defaults: the host's name and link, the calendars it checks and books into,
 //! the first event types, new ids, and the calendar access an account can give.
 
-use hyperbox_auth::SecretKind;
-use hyperbox_booking::local;
-use hyperbox_booking::model::*;
-use hyperbox_core::contract::model::{
+use mailbox_auth::SecretKind;
+use mailbox_booking::local;
+use mailbox_booking::model::*;
+use mailbox_core::contract::model::{
     Account, CalendarBackend, CredentialRef, GrantId, MailBackend,
 };
 

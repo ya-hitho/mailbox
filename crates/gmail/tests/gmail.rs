@@ -5,14 +5,14 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
-use hyperbox_conformance::gmail::{FakeToken, TOKEN, fake_gmail};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{FlagChanges, Flags, FolderRole};
-use hyperbox_core::contract::source::{
+use mailbox_conformance::gmail::{FakeToken, TOKEN, fake_gmail};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{FlagChanges, Flags, FolderRole};
+use mailbox_core::contract::source::{
     Action, Applied, Change, MailSource, MailSubmission, RemoteFolder, RemoteSummary, SentCopy,
     SyncCursor,
 };
-use hyperbox_gmail::GmailSource;
+use mailbox_gmail::GmailSource;
 use serde_json::{Value, json};
 use wiremock::matchers::{
     body_json, header, method, path, path_regex, query_param, query_param_is_missing,
@@ -623,7 +623,7 @@ async fn the_open_folder_uses_independent_undated_foreground_pages() {
         .await;
     assert!(
         !gmail
-            .folder_page(hyperbox_gmail::ARCHIVE_VIEW, None, 10)
+            .folder_page(mailbox_gmail::ARCHIVE_VIEW, None, 10)
             .await
             .unwrap()
             .more
@@ -1506,7 +1506,7 @@ async fn rechecking_the_cached_folder_head_confirms_relabels_and_deletions() {
 
 #[tokio::test]
 async fn server_search_translates_the_query_and_only_fetches_matching_headers() {
-    use hyperbox_core::contract::query::{Query, Term, parse};
+    use mailbox_core::contract::query::{Query, Term, parse};
 
     let (server, source) = fake_gmail().await;
     // Unsupported clauses and literals must not send a wider query.
@@ -1606,7 +1606,7 @@ async fn server_search_translates_the_query_and_only_fetches_matching_headers() 
 
 #[tokio::test]
 async fn draft_mirroring_targets_the_verified_draft_resource_and_reuses_a_saved_revision() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
     let (server, gmail) = fake_gmail().await;
     let mut draft = DraftMirror::new("01234567-89ab-4cde-8fab-0123456789ab", 2, [3; 32]).unwrap();
     draft.confirmed = Some((1, "immutable-1".into()));
@@ -1667,7 +1667,7 @@ async fn draft_mirroring_targets_the_verified_draft_resource_and_reuses_a_saved_
 
 #[tokio::test]
 async fn draft_retry_finds_a_signed_unindexed_create_after_the_ack_was_lost() {
-    use hyperbox_core::contract::source::DraftMirror;
+    use mailbox_core::contract::source::DraftMirror;
     let (server, gmail) = fake_gmail().await;
     let mut draft = DraftMirror::new("01234567-89ab-4cde-8fab-0123456789ab", 1, [7; 32]).unwrap();
     draft.attempted = true;

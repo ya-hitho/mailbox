@@ -1,4 +1,4 @@
-// The analytics gate behind t.hyperbox.email (docs/adr/0026). The app sends a gzipped batch of
+// The analytics gate behind t.mailbox.email (docs/adr/0026). The app sends a gzipped batch of
 // events; this Worker keeps only what schema.json allows, adds the country that Cloudflare read
 // from the request, and passes the batch to PostHog (EU). The IP address goes nowhere. Once a day
 // it also sends the download count of each release file on GitHub. README.md has the API.
@@ -16,7 +16,7 @@ export interface Env {
 /** The largest batch, gzipped and unpacked: 100 small events are far smaller. */
 export const MAX_GZIP = 64 * 1024;
 export const MAX_JSON = 512 * 1024;
-const RELEASES = "https://api.github.com/repos/daedlock/hyperbox/releases?per_page=10";
+const RELEASES = "https://api.github.com/repos/ya-hitho/mailbox/releases?per_page=10";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -123,7 +123,7 @@ type Release = { tag_name?: string; draft?: boolean; assets?: { name?: string; d
 /** One `release_downloads` event per release file: its count so far. */
 export async function releaseDownloads(env: Env): Promise<void> {
   const answer = await fetch(RELEASES, {
-    headers: { accept: "application/vnd.github+json", "user-agent": "hyperbox-telemetry" },
+    headers: { accept: "application/vnd.github+json", "user-agent": "mailbox-telemetry" },
   });
   if (!answer.ok) {
     console.error("telemetry: GitHub answered", answer.status);
@@ -153,7 +153,7 @@ function status(code: number): Response {
 /**
  * A crash, a hang, a panic, a logged error or a QML error as PostHog Error Tracking takes it
  * (`$exception`), beside the app's own event. With a stack, PostHog symbolicates the frames and
- * groups by them; without one, the event's place in Hyperbox's source (a file and line, never a
+ * groups by them; without one, the event's place in Mailbox's source (a file and line, never a
  * message or a path on the person's computer) is its one frame and its fingerprint.
  */
 export function exception(event: string, props: Record<string, unknown>, arch?: unknown): Record<string, unknown> | undefined {
@@ -170,13 +170,13 @@ export function exception(event: string, props: Record<string, unknown>, arch?: 
     level = "fatal";
     if (stack?.kind === "signal") {
       type = stack.signal ?? "Signal";
-      value = `Hyperbox ended with ${type} (screen: ${screen})`;
+      value = `Mailbox ended with ${type} (screen: ${screen})`;
     } else if (stack?.kind === "hang") {
       type = "Hang";
-      value = `The GUI thread stopped answering and Hyperbox was ended (screen: ${screen})`;
+      value = `The GUI thread stopped answering and Mailbox was ended (screen: ${screen})`;
     } else {
       type = place || stack ? "Panic" : "Crash";
-      value = stack?.message ?? (place ? `Hyperbox panicked at ${place}` : `Hyperbox ended without a clean quit (screen: ${screen})`);
+      value = stack?.message ?? (place ? `Mailbox panicked at ${place}` : `Mailbox ended without a clean quit (screen: ${screen})`);
     }
     if (file) frames = [frame(file, Number(line), "rust")];
     fingerprint = `crash:${place ?? screen}`;
@@ -186,12 +186,12 @@ export function exception(event: string, props: Record<string, unknown>, arch?: 
     fingerprint = `hang:${screen}`;
   } else if (event === "app.panicked" && stack) {
     type = "Panic";
-    value = stack.message ?? "A Hyperbox thread panicked";
+    value = stack.message ?? "A Mailbox thread panicked";
     fingerprint = "panic";
   } else if (event === "app.error.logged" && typeof props.place === "string") {
     const [file, line] = props.place.split(":");
     type = "LoggedError";
-    value = `Hyperbox logged an error at ${props.place}`;
+    value = `Mailbox logged an error at ${props.place}`;
     frames = [frame(file, Number(line), "rust")];
     fingerprint = `log:${props.place}`;
   } else if (event === "app.ui.qml.failed" && typeof props.file === "string") {

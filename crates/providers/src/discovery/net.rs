@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use hickory_resolver::TokioResolver;
 use hickory_resolver::proto::rr::{RData, RecordType};
-use hyperbox_net::{Budget, ErrorStatusHook, Http, Limiter};
+use mailbox_net::{Budget, ErrorStatusHook, Http, Limiter};
 use std::time::Duration;
 
 use reqwest::header::{HeaderMap, LOCATION, WWW_AUTHENTICATE};
@@ -52,7 +52,7 @@ pub struct Srv {
     pub target: String,
 }
 
-/// The real network: the system resolver, `hyperbox-net`'s client (rustls, `https` only,
+/// The real network: the system resolver, `mailbox-net`'s client (rustls, `https` only,
 /// same-origin redirects, no URL in error text) and TCP.
 pub struct SystemNet {
     resolver: TokioResolver,

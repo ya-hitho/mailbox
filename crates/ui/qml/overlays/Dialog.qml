@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Confirms an irreversible action only; everything else acts at once and offers Undo in a Toast.
 //     Dialog {

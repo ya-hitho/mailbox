@@ -1,5 +1,5 @@
 //! Adding an IMAP Account: the settings of
-//! an address come from `hyperbox_providers::discovery`; [`proposal`] turns them into the IMAP
+//! an address come from `mailbox_providers::discovery`; [`proposal`] turns them into the IMAP
 //! and SMTP settings that [`check`] tests with the password before anything is saved.
 
 mod bridge;
@@ -10,9 +10,9 @@ pub use check::{
     CHECK_TIMEOUT, CertificateReason, Checked, Problem, ProblemKind, Side, check, check_with_roots,
 };
 
-use hyperbox_core::contract::model::{Endpoint, Security as Encryption};
-use hyperbox_providers::GOOGLE;
-use hyperbox_providers::discovery::Found;
+use mailbox_core::contract::model::{Endpoint, Security as Encryption};
+use mailbox_providers::GOOGLE;
+use mailbox_providers::discovery::Found;
 
 use crate::settings::{ImapSettings, Security, Server};
 
@@ -50,7 +50,7 @@ pub fn proposal(found: &Found) -> Option<Proposal> {
 
 /// A Google sign-in can return a Workspace address on a custom domain.
 pub fn gmail_settings(address: &str) -> ImapSettings {
-    let server = |s: hyperbox_providers::Server| Server {
+    let server = |s: mailbox_providers::Server| Server {
         host: s.host.into(),
         port: s.port,
         security: security(s.security),
@@ -82,8 +82,8 @@ fn security(security: Encryption) -> Security {
 
 #[cfg(test)]
 mod tests {
-    use hyperbox_providers::discovery::{Candidate, Step, by_profile};
-    use hyperbox_providers::{MICROSOFT_365, PROFILES};
+    use mailbox_providers::discovery::{Candidate, Step, by_profile};
+    use mailbox_providers::{MICROSOFT_365, PROFILES};
 
     use super::*;
 

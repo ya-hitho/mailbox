@@ -1,6 +1,6 @@
 use super::*;
 use crate::calendar::{CalendarRange, CalendarUpdate, Details, RemoteEvent, When};
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarCursor, CalendarInfo, CalendarItem, Coverage, Event, ItemKey, ItemKind, ObjectInfo,
     Occurrence,
 };
@@ -423,10 +423,10 @@ mod queue {
     use super::*;
     use crate::calendar::CalendarEvent;
     use crate::calendar_queue::{ActionEnd, LocalChange, NextAction as Next};
-    use hyperbox_core::contract::calendar::{
+    use mailbox_core::contract::calendar::{
         CalendarObject, Change, EventAction, EventEdit, ItemKey, NewEvent, Scope, Written,
     };
-    use hyperbox_core::contract::store::ObjectCopy;
+    use mailbox_core::contract::store::ObjectCopy;
 
     /// The provider's answer to a write of the single event `uid`: its new version `etag`.
     fn written(uid: &str, etag: &str) -> Written {
@@ -510,7 +510,7 @@ mod queue {
     /// next changes.
     #[test]
     fn only_an_itip_delete_drops_the_cursor() {
-        use hyperbox_core::contract::calendar::ItipMethod;
+        use mailbox_core::contract::calendar::ItipMethod;
         let mut store = SqliteStore::in_memory().unwrap();
         let (account, cal) = synced(&mut store);
         let itip = |request: &str, method| {
@@ -1182,7 +1182,7 @@ fn one_unreadable_event_row_does_not_hide_the_others() {
 
 #[test]
 fn manual_refresh_supersedes_staged_pages_before_it_finishes() {
-    use hyperbox_core::contract::calendar::CalendarCheckpoint;
+    use mailbox_core::contract::calendar::CalendarCheckpoint;
     let mut db = SqliteStore::in_memory().unwrap();
     let account = db.add_account(&gmail_account(1)).unwrap();
     let seed = db.begin_calendar_sync(account, week()).unwrap();

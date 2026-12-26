@@ -54,11 +54,11 @@ fn is_true(v: &bool) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(into = "String", try_from = "String")]
 pub enum Design {
-    /// One of Hyperbox's designs, made from the fields.
+    /// One of Mailbox's designs, made from the fields.
     Builtin(Builtin),
     /// HTML that AI wrote, with its fields marked (`data-hb`): field edits still work.
     Ai,
-    /// The person's own HTML: Hyperbox keeps it as it is.
+    /// The person's own HTML: Mailbox keeps it as it is.
     Custom,
 }
 
@@ -225,7 +225,7 @@ impl TryFrom<String> for Accent {
 /// Why a stored signature cannot be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoredError {
-    /// A newer Hyperbox wrote it. Keep it as it is.
+    /// A newer Mailbox wrote it. Keep it as it is.
     Newer,
     /// It is not a signature.
     Invalid,
@@ -340,7 +340,7 @@ mod tests {
                     },
                 ],
                 logo: Some(Logo {
-                    url: format!("https://r2.hyperbox.email/i/{}.png", "a".repeat(64)),
+                    url: format!("https://r2.mailbox.email/i/{}.png", "a".repeat(64)),
                     width: 256,
                     height: 256,
                     size: LogoSize::L,

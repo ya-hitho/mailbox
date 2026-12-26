@@ -3,7 +3,7 @@
 //! The system resolver need not authenticate DNS, so a target off the address's site (eTLD+1)
 //! is kept but unverified: RFC 6186 §6 asks for the person's yes before a password goes there.
 
-use hyperbox_core::contract::model::{CredentialRef, Security};
+use mailbox_core::contract::model::{CredentialRef, Security};
 
 use super::{Found, Net, Srv, Step, address_then_local, by_server, same_site};
 

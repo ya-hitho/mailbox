@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The left rail, the collapsed Sidebar (Hyperbox UI Sidebar, Rail): Expand, Compose,
+// The left rail, the collapsed Sidebar (Mailbox UI Sidebar, Rail): Expand, Compose,
 // the all-account mailboxes, one mark per account, and Settings and More at the bottom.
 // Rail { current: "inbox"; unified: 3; onOpened: name => … }
 T.Pane {

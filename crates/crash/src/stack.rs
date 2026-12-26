@@ -12,7 +12,7 @@ use crate::names;
 use crate::report::MAX_FRAMES;
 use crate::unwind;
 
-const HEADER: &str = "hyperbox stack 1";
+const HEADER: &str = "mailbox stack 1";
 /// The longest panic text kept.
 const LONGEST_MESSAGE: usize = 200;
 

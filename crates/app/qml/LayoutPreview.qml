@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A skeleton of the mail window for the Layout and Style cards of Settings › Appearance (artboard
 // LayoutSettings): the rail, the sidebar, the list and the open thread, in the style's own colors.

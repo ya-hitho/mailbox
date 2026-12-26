@@ -5,14 +5,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use hyperbox_auth::{GoogleOAuth, GoogleTokens, SecretKind, Secrets, grants};
-use hyperbox_core::contract::calendar::{
+use mailbox_auth::{GoogleOAuth, GoogleTokens, SecretKind, Secrets, grants};
+use mailbox_core::contract::calendar::{
     CalendarCapabilities, CalendarCursor, CalendarInfo, CalendarObject, CalendarPage,
     CalendarRange, CalendarSource, ItemKey, Rsvp, WriteResult,
 };
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_gmail::calendar::{
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_gmail::calendar::{
     BASE_URL, GoogleCalendar, GoogleCalendarSource, RequestLimiter, capabilities,
 };
 use tokio::sync::{Mutex, MutexGuard};
@@ -208,7 +208,7 @@ impl GoogleCalendars {
                 oauth.client_id(),
             )
             .await?
-            .ok_or_else(|| Error::Auth("Allow Hyperbox to save calendar events.".into()))?;
+            .ok_or_else(|| Error::Auth("Allow Mailbox to save calendar events.".into()))?;
             let tokens = GoogleTokens::new(oauth, token).saving_calendar_writes_to(secrets, id);
             entry.insert(CalendarSession::new(tokens, base, self.limiter(id))?);
         }

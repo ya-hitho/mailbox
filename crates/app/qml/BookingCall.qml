@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // One call to the booking service through `Booking.call` (booking.rs), with its answer:
 //     BookingCall { id: check; onDone: answer => …; onFailed: (text, field, code) => … }

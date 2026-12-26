@@ -55,14 +55,14 @@ const OK: c_int = 0;
 const OPEN_FAILED: c_int = 1;
 
 unsafe extern "C" {
-    fn hyperbox_render_pdf_images(
+    fn mailbox_render_pdf_images(
         html: *const c_char,
         len: usize,
         remote: bool,
         ctx: *mut c_void,
         found: unsafe extern "C" fn(*mut c_void, *const c_char, usize),
     );
-    fn hyperbox_render_pdf(
+    fn mailbox_render_pdf(
         parts: *const Part,
         count: usize,
         family: *const c_char,
@@ -85,7 +85,7 @@ pub fn pdf_images(html: &str, remote: bool) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
     // SAFETY: the pointers live for the call; `push_key` gets `keys` back as its context.
     unsafe {
-        hyperbox_render_pdf_images(
+        mailbox_render_pdf_images(
             html.as_ptr().cast(),
             html.len(),
             remote,
@@ -132,7 +132,7 @@ pub fn write_pdf(
     let out = path.to_string_lossy();
     // SAFETY: every pointer borrows `parts`, `images`, `family` or `out`, which outlive the call.
     let result = unsafe {
-        hyperbox_render_pdf(
+        mailbox_render_pdf(
             raw.as_ptr(),
             raw.len(),
             family.as_ptr().cast(),

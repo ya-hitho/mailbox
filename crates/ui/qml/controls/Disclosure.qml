@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Put this below its toggle in a zero-spacing layout. The height is set once per change, never
 // animated (docs/adr/0012): an opening disclosure takes its full height at the start and its

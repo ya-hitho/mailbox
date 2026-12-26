@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use hyperbox_caldav::{CalDav, Calendar, Coverage, Cursor, Href, Page};
-use hyperbox_conformance::caldav::{Collection, FakeCalDav, ServerQuirks, event};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_caldav::{CalDav, Calendar, Coverage, Cursor, Href, Page};
+use mailbox_conformance::caldav::{Collection, FakeCalDav, ServerQuirks, event};
+use mailbox_core::contract::{Error, Result};
 
 use crate::{client, discover};
 

@@ -3,18 +3,18 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_core::contract::calendar::CalendarSource;
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::calendar::CalendarSource;
+use mailbox_core::contract::model::{
     Account, AccountId, CredentialRef, Endpoint, FolderId, GrantId, MailBackend, MailSemantics,
     MessageId, MessageMeta, ProfileId, Security, ServiceConfig, Smtp, SubmitBackend, ThreadId,
     ThreadRow,
 };
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::SyncCursor;
-use hyperbox_core::contract::store::{Page, Store};
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::SyncCursor;
+use mailbox_core::contract::store::{Page, Store};
+use mailbox_store::SqliteStore;
+use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
 use tempfile::TempDir;
 use tokio::sync::broadcast;
 

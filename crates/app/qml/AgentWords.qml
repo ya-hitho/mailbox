@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The words of Settings › AI that several pages share: how long ago, and an agent's one-line
 // summary ("All 3 accounts · can send from Gmail · used just now").

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     CalendarBackend, CredentialRef, Endpoint, GrantId, MailBackend, Security, ServiceConfig,
 };
 
@@ -21,7 +21,7 @@ fn run(test: impl std::future::Future<Output = ()>) {
         .block_on(test);
 }
 
-/// 2026-11-10 10:00 UTC (`hyperbox_demo::DEMO_NOW`).
+/// 2026-11-10 10:00 UTC (`mailbox_demo::DEMO_NOW`).
 const NOW: i64 = 1_794_304_800_000;
 
 struct NoBrowser;
@@ -216,7 +216,7 @@ fn turn_on_with_the_defaults_makes_the_link_the_access_the_hours_and_one_event_t
         let host = bookings.turn_on(&NoBrowser).await.unwrap();
         assert_eq!(
             host.url,
-            format!("{}/sam", hyperbox_booking::demo::DEMO_BASE)
+            format!("{}/sam", mailbox_booking::demo::DEMO_BASE)
         );
         let shown = snapshot(&bookings);
         assert!(shown.on);
@@ -648,7 +648,7 @@ struct RefusingService {
 }
 
 impl Wire for RefusingService {
-    fn send(&self, request: Request) -> BoxFuture<'_, hyperbox_booking::Result<Reply>> {
+    fn send(&self, request: Request) -> BoxFuture<'_, mailbox_booking::Result<Reply>> {
         if request.method == reqwest::Method::PUT
             && request.path.starts_with("/api/v1/connections/")
         {

@@ -63,7 +63,7 @@ Each lesson cost an agent time once. The rule comes first, then the reason.
 - A `Popup` goes to its new place after its parent changes. Calculate a correction from the parent, not from where the popup is on the screen.
 
 ## Scrolling and input
-- Qt's Flickable turns each wheel notch into a kinetic flick. Use `WheelScroller` (Hyperbox.Ui foundation). Its WheelHandler needs `acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad` (Wayland touchpad events are synthesized-by-system).
+- Qt's Flickable turns each wheel notch into a kinetic flick. Use `WheelScroller` (Mailbox.Ui foundation). Its WheelHandler needs `acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad` (Wayland touchpad events are synthesized-by-system).
 - A MouseArea overlay with `acceptedButtons: Qt.NoButton` still takes presses from the controls below; use an Item with a WheelHandler.
 - Never sort wheel input by its scroll phase or by its deltas, and never let a gesture state wait for one end event. Qt's Wayland plugin stamps ScrollUpdate until an `axis_stop` it may never get, and macOS gives a mouse wheel a pixel delta too. A mouse notch is an event with `source == NotSynthesized` (`WheelSource`). The overscroll stretch springs back on a notch, a press, a pointer move or a pause, not only on ScrollEnd.
 - Synthetic QML events can pass while real input fails (real touchpads send phases and pixel deltas). Test scrolling and pointer work through the platform path (QWindowSystemInterface) or a nested Wayland compositor. Never move the owner's real pointer.
@@ -77,5 +77,5 @@ Each lesson cost an agent time once. The rule comes first, then the reason.
 - `Cannot find member data` on a QtObject: its JavaScript storage is gone while the QObject lives. Touch such state only while it is in use (`NavStack.stopSwipe`).
 
 ## Screens and pixels
-- `Screen.devicePixelRatio` is not the ratio a window paints at: with a fractional desktop scale, Qt rounds the screen's ratio. Use `Window.window.devicePixelRatio`. QML tests run at ratio 1; test a scale with `// env: HYPERBOX_CAPTURE_SCALE=1.6`.
+- `Screen.devicePixelRatio` is not the ratio a window paints at: with a fractional desktop scale, Qt rounds the screen's ratio. Use `Window.window.devicePixelRatio`. QML tests run at ratio 1; test a scale with `// env: MAILBOX_CAPTURE_SCALE=1.6`.
 - The app rail (AppRail) is in `Main.qml`, not in AppShell or CalendarWeekPage. A test that drives AppShell without Main uses `crates/app/tests/qml/RailedShell.qml`.

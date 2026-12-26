@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. The list's resize handle: arrow steps, limits, reset, and the
 // list following its chosen width; and the same handle under the list (`readerBelow`), for its height.

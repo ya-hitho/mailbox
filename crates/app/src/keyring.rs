@@ -1,11 +1,11 @@
 //! The system keyring (the Secret Service on Linux, the Keychain on macOS), connected on first
-//! use. Hyperbox starts without one (likely on a tiling desktop with no GNOME Keyring); a saved
+//! use. Mailbox starts without one (likely on a tiling desktop with no GNOME Keyring); a saved
 //! Account then cannot sign in, and adding one shows the "no keyring" state (journey spec F12).
 //! Each use tries to connect again until it works.
 
-use hyperbox_auth::{SecretKind, Secrets, SystemSecrets};
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{BoxFuture, Result};
+use mailbox_auth::{SecretKind, Secrets, SystemSecrets};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{BoxFuture, Result};
 use tokio::sync::OnceCell;
 
 #[derive(Default)]

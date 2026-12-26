@@ -4,7 +4,7 @@
 use super::accounts_16::grants;
 use super::accounts_18::schema_17;
 use super::*;
-use hyperbox_core::contract::model::CalendarBackend;
+use mailbox_core::contract::model::CalendarBackend;
 use rusqlite::Connection;
 use std::path::Path;
 

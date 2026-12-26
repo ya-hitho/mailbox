@@ -533,7 +533,7 @@ fn own_group(command: &mut Command) {
     command.process_group(0);
 }
 
-/// Starts the backend with no console window: Hyperbox has none, and Windows would open one
+/// Starts the backend with no console window: Mailbox has none, and Windows would open one
 /// for each command. [`Group`] puts it in a job.
 #[cfg(windows)]
 fn own_group(command: &mut Command) {

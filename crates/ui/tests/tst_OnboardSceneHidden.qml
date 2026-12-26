@@ -1,7 +1,7 @@
 // motion: a hidden part runs no animation (the idle CPU bug); it needs motion on to see one run
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. The onboarding scene costs nothing while its window is hidden

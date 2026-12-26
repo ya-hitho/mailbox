@@ -92,7 +92,7 @@ def output(layer):
     return layer.reduce(4).point(lambda v: 255 if v > 10 else 0)
 
 
-def wordmark(font, K, scale, word='hyperbox', stem_x=84, baseline=58):
+def wordmark(font, K, scale, word='mailbox', stem_x=84, baseline=58):
     """The word as one layer at 4x the output. The h stem's edge lands exactly on `stem_x`, and every
     glyph starts at the same sub-pixel phase, so the stems stay crisp at 1x; where two letters would close their gap at that size (p-e, b-o, o-x), the next
     one moves right by whole pixels until one clear column is left between them."""

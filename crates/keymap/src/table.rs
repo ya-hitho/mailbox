@@ -260,11 +260,11 @@ mod tests {
     fn names_the_presets_and_the_chosen_one() {
         let mut map = linux();
         let table: Value = serde_json::from_str(&table_json(&map)).unwrap();
-        assert_eq!(table["preset"], "hyperbox");
+        assert_eq!(table["preset"], "mailbox");
         assert_eq!(
             table["presets"],
             json!([
-                { "id": "hyperbox", "name": "Hyperbox" },
+                { "id": "mailbox", "name": "Mailbox" },
                 { "id": "superhuman", "name": "Superhuman" },
                 { "id": "gmail", "name": "Gmail" },
                 { "id": "thunderbird", "name": "Thunderbird" },

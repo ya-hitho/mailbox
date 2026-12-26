@@ -1,6 +1,6 @@
 //! The menu bar item on macOS: the brand's depth glyph (paper in the box while mail waits, an
 //! empty box when the inbox is clear), the macOS form of the tray (`crate::tray`). Its menu
-//! shows the inbox state, then Open Hyperbox, New Message and Quit Hyperbox; the Dock menu
+//! shows the inbox state, then Open Mailbox, New Message and Quit Mailbox; the Dock menu
 //! offers New Message too. The Dock icon carries the new-mail count (`dock`). The person can
 //! choose the Dock only in Settings, or drag it out of the menu bar with the Command key, which turns
 //! that setting off. A quit from the system (the Dock menu's Quit, AppleScript, a logout) comes
@@ -30,7 +30,7 @@ const CLEAR: (&[u8], &[u8]) = (
 /// The item's choices, by the tag of their menu item (menubar.mm).
 const OPEN: u8 = 0;
 const COMPOSE: u8 = 1;
-/// Quit Hyperbox in the menu, and every quit from the system.
+/// Quit Mailbox in the menu, and every quit from the system.
 const QUIT: u8 = 2;
 /// Not a menu item: the person dragged the item out of the menu bar (menubar.mm).
 const REMOVED: u8 = 3;
@@ -65,7 +65,7 @@ impl MenuBarItem {
             return;
         }
         let (image, image2x) = if self.mail_waits { WAITS } else { CLEAR };
-        super::ffi::hyperbox_app_menubar_show(image, image2x, &self.state, &self.description);
+        super::ffi::mailbox_app_menubar_show(image, image2x, &self.state, &self.description);
     }
 }
 
@@ -74,8 +74,8 @@ impl TrayBackend for MenuBarItem {
     fn start(&mut self, tray: CxxQtThread<Tray>, words: Words, icon: Icon) -> bool {
         if TRAY.set(tray).is_ok() {
             let name =
-                QString::from(format!("{}.menubar", hyperbox_core::profile::APP_ID).as_str());
-            super::ffi::hyperbox_app_menubar_start(
+                QString::from(format!("{}.menubar", mailbox_core::profile::APP_ID).as_str());
+            super::ffi::mailbox_app_menubar_start(
                 &name,
                 &QString::from(&words.title),
                 &QString::from(&words.open),
@@ -106,8 +106,8 @@ impl TrayBackend for MenuBarItem {
         self.show();
     }
 
-    /// Settings › General › Show Hyperbox in: off for the Dock only.
+    /// Settings › General › Show Mailbox in: off for the Dock only.
     fn set_shown(&mut self, shown: bool) {
-        super::ffi::hyperbox_app_menubar_set_visible(shown);
+        super::ffi::mailbox_app_menubar_set_visible(shown);
     }
 }

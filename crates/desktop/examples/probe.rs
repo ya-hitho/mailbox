@@ -1,14 +1,14 @@
-//! Prints what this desktop gives Hyperbox, and how long each step takes:
-//! `cargo run -p hyperbox-desktop --example probe`.
+//! Prints what this desktop gives Mailbox, and how long each step takes:
+//! `cargo run -p mailbox-desktop --example probe`.
 
 use std::time::Instant;
 
 fn main() {
     let start = Instant::now();
-    let appearance = hyperbox_desktop::read();
+    let appearance = mailbox_desktop::read();
     let read = start.elapsed();
-    let tokens = hyperbox_tokens::bundled();
-    let json = hyperbox_tokens::system::palettes_json(&tokens, &appearance.desktop_colors());
+    let tokens = mailbox_tokens::bundled();
+    let json = mailbox_tokens::system::palettes_json(&tokens, &appearance.desktop_colors());
     println!("{appearance:#?}");
     println!("{:?}", appearance.desktop_colors());
     println!(

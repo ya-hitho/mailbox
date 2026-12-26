@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The window buttons where the app draws them (Platform.appWindowButtons: Windows and Linux, with
 // the title bar hidden): minimize, maximize or restore, and close at the window's top-right corner.

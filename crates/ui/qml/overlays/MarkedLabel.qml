@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One line of text with the parts that match `query` marked (mark.hb-mark: the highlight fill,
 // radius 2px, padding 0 1px). Each word of `query` is marked on its own, ignoring case and

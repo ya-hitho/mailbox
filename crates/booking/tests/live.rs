@@ -2,15 +2,15 @@
 //! (`hb-e2e-<random>`, an example.com address). It never uploads calendar access. The host is
 //! deleted at the end, also when a step fails. It needs the network, so it runs only on request:
 //!
-//!     cargo test -p hyperbox-booking --test live -- --ignored --nocapture
+//!     cargo test -p mailbox-booking --test live -- --ignored --nocapture
 //!
-//! `HYPERBOX_BOOKING_URL` picks another service.
+//! `MAILBOX_BOOKING_URL` picks another service.
 
 use std::sync::Arc;
 
-use hyperbox_booking::model::*;
-use hyperbox_booking::wire::{HttpWire, base_url};
-use hyperbox_booking::{Client, Failure};
+use mailbox_booking::model::*;
+use mailbox_booking::wire::{HttpWire, base_url};
+use mailbox_booking::{Client, Failure};
 
 fn random() -> String {
     let nanos = std::time::SystemTime::now()
@@ -53,7 +53,7 @@ async fn a_throwaway_host_end_to_end() {
         anonymous
             .sign_up(&SignUp {
                 slug: slug.clone(),
-                name: "Hyperbox E2E".into(),
+                name: "Mailbox E2E".into(),
                 email: "e2e@example.com".into(),
                 timezone: "Europe/Berlin".into(),
                 locale: Some("en".into()),

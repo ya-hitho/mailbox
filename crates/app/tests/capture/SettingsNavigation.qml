@@ -1,9 +1,9 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Frame capture of the Settings navigation (NavStack). The out file's name picks the scene:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/SettingsNavigation.qml <dir>/<scene>-<theme>.png 1280 800 <theme>
+//   mailbox-capture file://$PWD/crates/app/tests/capture/SettingsNavigation.qml <dir>/<scene>-<theme>.png 1280 800 <theme>
 // Scenes: switch (menu: Appearance to Accounts), push (Accounts to an account's page), pop (back),
 // reduced (switch with reduced motion), swipe (an account's page held half way back by two fingers). The start state is set with motion off; the change runs at
 // motion scale 1 (reduced: 0). Frames: <dir>/<scene>-<theme>/f<NNN>-<ms>.png every 16 ms. The

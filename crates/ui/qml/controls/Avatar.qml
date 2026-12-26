@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A person's initials in a circle. Avatar { name: "Lina Haddad"; size: 32 }. Decoration: the name
 // is always shown next to it, so screen readers skip it.
@@ -51,7 +51,7 @@ Rectangle {
                     const h = Math.max(1, image.sourceSize.height)
                     return Qt.vector2d(Math.min(1, h / w), Math.min(1, w / h))
                 }
-                fragmentShader: "qrc:/qt/qml/Hyperbox/Ui/qml/foundation/shaders/avatar.frag.qsb"
+                fragmentShader: "qrc:/qt/qml/Mailbox/Ui/qml/foundation/shaders/avatar.frag.qsb"
             }
         }
     }

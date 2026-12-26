@@ -2,9 +2,9 @@
 //! call these, so an action takes one path (the store first, then the sync engine's queue; offline
 //! it waits in the queue). Each returns the steps that undo exactly what it changed.
 
-use hyperbox_core::contract::model::{FlagChanges, FolderId, FolderRole, MessageId, ThreadId};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_sync::Engine;
+use mailbox_core::contract::model::{FlagChanges, FolderId, FolderRole, MessageId, ThreadId};
+use mailbox_core::contract::{Error, Result};
+use mailbox_sync::Engine;
 use serde::{Deserialize, Serialize};
 
 /// One step that undoes an action. A list of them runs newest first.

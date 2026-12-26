@@ -24,14 +24,14 @@ const start = Date.parse("2026-11-25T14:00:00Z");
 const booking: StoredBooking = {
   id: "b1", token: "tok_123456789", hostId: "h1", eventTypeId: "et1", start, end: start + 1800_000, status: "confirmed", name: "Lina <b>",
   email: "lina@example.com", guests: [], answers: { q1: "Plans" }, timezone: "America/New_York", location: { kind: "meet" },
-  place: "https://meet.google.com/abc", noShow: false, hostNote: "", cancelReason: "", canceledBy: null, rescheduledFrom: null, createdAt: 0, eventRef: null, icsUid: "b1@hyperbox-booking",
+  place: "https://meet.google.com/abc", noShow: false, hostNote: "", cancelReason: "", canceledBy: null, rescheduledFrom: null, createdAt: 0, eventRef: null, icsUid: "b1@mailbox-booking",
 };
 
 test("confirmation: the host's text with its variables, both zones, escaped HTML, the .ics", () => {
   const m = render("confirmation", "invitee", { env, host, et, booking, extra: {} });
   assert.equal(m.to, "lina@example.com");
   assert.equal(m.replyTo, "host@example.com");
-  assert.equal(m.fromName, "Hossam Admin via Hyperbox");
+  assert.equal(m.fromName, "Hossam Admin via Mailbox");
   assert.match(m.subject, /^Confirmed: Intro call with Hossam <Admin>, Wed, Nov 25, 09:00$/);
   assert.match(m.text, /Hi Lina <b>, see you Wednesday, November 25, 2026, 09:00–09:30 \(America\/New_York\) at https:\/\/meet\.google\.com\/abc\./);
   assert.match(m.text, /15:00–15:30 \(Europe\/Berlin\)/);
@@ -39,7 +39,7 @@ test("confirmation: the host's text with its variables, both zones, escaped HTML
   assert.ok(m.html.includes("Lina &lt;b&gt;") && !m.html.includes("Lina <b>"));
   assert.equal(m.attachments[0].filename, "invite.ics");
   assert.match(m.attachments[0].content, /SUMMARY:Intro call with Hossam <Admin>/);
-  assert.match(m.attachments[0].content, /^UID:b1@hyperbox-booking$/m);
+  assert.match(m.attachments[0].content, /^UID:b1@mailbox-booking$/m);
 });
 
 test("host emails carry the answers and reply to the invitee", () => {
@@ -90,7 +90,7 @@ test("host text in invitee mail has no link; the service's own links and the abu
     for (const part of [m.subject, m.fromName, m.text, m.html, ...m.attachments.map((a) => a.content)]) {
       assert.ok(!/evil\.example|https:\/\/evil/.test(part), `${template}: ${part.slice(0, 200)}`);
     }
-    assert.match(m.text, /report it to abuse@hyperbox\.email/);
+    assert.match(m.text, /report it to abuse@mailbox\.email/);
   }
   const m = render("confirmation", "invitee", { env, host: badHost, et: bad, booking, extra: {} });
   assert.match(m.text, /Manage: https:\/\/book\.example\.com\/booking\/tok_123456789/);
@@ -104,7 +104,7 @@ test("invitee answers in host mail have no link", () => {
 });
 
 test("header-breaking characters never reach the sender name", () => {
-  assert.equal(fromName('Ev"il\r\nBcc: x'), "EvilBcc: x via Hyperbox");
+  assert.equal(fromName('Ev"il\r\nBcc: x'), "EvilBcc: x via Mailbox");
 });
 
 test("views: notice policy, cancel window, place hidden while pending", () => {

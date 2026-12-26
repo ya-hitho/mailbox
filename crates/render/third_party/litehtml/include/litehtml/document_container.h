@@ -36,7 +36,7 @@ namespace litehtml
 		virtual litehtml::uint_ptr	create_font(const font_description& descr, const document* doc, litehtml::font_metrics* fm) = 0;
 		virtual void				delete_font(litehtml::uint_ptr hFont) = 0;
 		virtual pixel_t				text_width(const char* text, litehtml::uint_ptr hFont) = 0;
-		// Hyperbox: `rtl` is the text's direction (the block's), for the host's shaping and order.
+		// Mailbox: `rtl` is the text's direction (the block's), for the host's shaping and order.
 		virtual void				draw_text(litehtml::uint_ptr hdc, const char* text, litehtml::uint_ptr hFont, litehtml::web_color color, const litehtml::position& pos, bool rtl) = 0;
 		virtual pixel_t				pt_to_px(float pt) const = 0;
 		virtual pixel_t				get_default_font_size() const = 0;
@@ -44,7 +44,7 @@ namespace litehtml
 		virtual void				draw_list_marker(litehtml::uint_ptr hdc, const litehtml::list_marker& marker) = 0;
 		virtual void				load_image(const char* src, const char* baseurl, bool redraw_on_ready) = 0;
 		virtual void				get_image_size(const char* src, const char* baseurl, litehtml::size& sz) = 0;
-		// Hyperbox: whether the page can never have this image (it is not a kind the host loads):
+		// Mailbox: whether the page can never have this image (it is not a kind the host loads):
 		// the element then shows its alt text in its place. A blocked or pending image is not missing.
 		virtual bool				image_missing(const char* /*src*/, const char* /*baseurl*/) { return false; }
 		virtual void				draw_image(litehtml::uint_ptr hdc, const background_layer& layer, const std::string& url, const std::string& base_url) = 0;

@@ -1,12 +1,12 @@
 //! Contract v13: `apply` says what became of the Message's `remote_id` after a move, by the
 //! same rule as the sync (checked against a sync after the move).
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::FlagChanges;
-use hyperbox_core::contract::source::{Action, Applied, MailSource};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::FlagChanges;
+use mailbox_core::contract::source::{Action, Applied, MailSource};
 
 use crate::imap::{PLAIN, QRESYNC, World, new_messages, sync_all};
-use hyperbox_conformance::servers::message;
+use mailbox_conformance::servers::message;
 
 const DAY1: &str = "01-Nov-2026 10:00:00 +0000";
 
@@ -153,7 +153,7 @@ async fn trash_of_a_message_already_in_the_trash_keeps_its_id() {
 
 /// Gmail over IMAP: Archive moves the Inbox copy to `[Gmail]/All Mail` (role `All`), where the
 /// Message is already. Without All Mail in `add`, the move is refused: a copy in a virtual
-/// mailbox does not count, so the engine always names it (`hyperbox-sync` `archive`).
+/// mailbox does not count, so the engine always names it (`mailbox-sync` `archive`).
 #[tokio::test]
 async fn archive_to_all_mail_moves_the_inbox_copy() {
     let world = World::new(QRESYNC).await;
@@ -174,7 +174,7 @@ async fn archive_to_all_mail_moves_the_inbox_copy() {
     };
     assert!(matches!(
         source.apply(&only_remove).await,
-        Err(hyperbox_core::contract::Error::Rejected(_))
+        Err(mailbox_core::contract::Error::Rejected(_))
     ));
     assert_eq!(world.imap.lock().uids("INBOX"), [uid]);
 

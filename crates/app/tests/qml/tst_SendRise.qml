@@ -1,10 +1,10 @@
-// env: HYPERBOX_DEMO_STATE=send-slow
+// env: MAILBOX_DEMO_STATE=send-slow
 // env: QSG_USE_SIMPLE_ANIMATION_DRIVER=1
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. A reply's pill rises into your card at the end of the thread

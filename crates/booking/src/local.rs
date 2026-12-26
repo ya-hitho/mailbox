@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use hyperbox_core::contract::Error;
+use mailbox_core::contract::Error;
 use serde::{Deserialize, Serialize};
 
 use crate::client::Client;

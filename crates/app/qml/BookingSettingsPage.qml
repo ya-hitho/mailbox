@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
-// Settings › Booking (owner, 2026-11-28; the Booking app page of the Hyperbox Screens canvas): off,
+// Settings › Booking (owner, 2026-11-28; the Booking app page of the Mailbox Screens canvas): off,
 // the setup, "Your link is ready", the booking settings when on, and their pages (an event type,
 // hours, calendars, your page). Every "Set up booking" in the app opens here.
 Rectangle {
@@ -245,7 +245,7 @@ Rectangle {
             // The setup's Calendars step (artboard BookAppSetupCalendars).
             BookingGrid {
                 Layout.fillWidth: true
-                label: qsTr("How Hyperbox finds your free times")
+                label: qsTr("How Mailbox finds your free times")
                 form: [BookingCalendarsStep {
                     Layout.fillWidth: true
                     choices: change.choices

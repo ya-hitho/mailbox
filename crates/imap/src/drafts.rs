@@ -1,13 +1,13 @@
 //! Reconcile only the copies we created. A retry discovers them again in the current
 //! mailbox generation, including after the server saved an APPEND but the reply was lost.
-use hyperbox_core::contract::model::{Flags, FolderRole};
-use hyperbox_core::contract::source::DraftMirror;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{Flags, FolderRole};
+use mailbox_core::contract::source::DraftMirror;
+use mailbox_core::contract::{Error, Result};
 
 use crate::limits::SearchForm;
 use crate::session::{Budget, Command, Session};
 use crate::uidset::UidSet;
-use hyperbox_mime::headers;
+use mailbox_mime::headers;
 
 pub(crate) async fn mirror(
     session: &mut Session,

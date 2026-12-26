@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for the account page's sending groups (your name, the aliases, Gmail's list,
 // the signatures) of a Google account with two aliases. The out file's name picks the state:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/AccountSending.qml /tmp/sending/<state>-dark.png 1280 1500 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/AccountSending.qml /tmp/sending/<state>-dark.png 1280 1500 dark
 // States: sending (the groups), alias (the "Add an address" dialog), empty (an IMAP account with
 // no name, alias or signature).
 Rectangle {
@@ -26,9 +26,9 @@ Rectangle {
              signIn: "google", server: "", mailHost: "imap.gmail.com", sendHost: "smtp.gmail.com", calendar: true,
              addresses: [
                  { address: "sam@example.com", name: "Sam Rivera", own: true,
-                   signature: { stored: { html: "<p><b>Sam Rivera</b></p><p>Product, Hyperbox · <a href=\"https://hyperbox.email\">hyperbox.email</a></p>" },
-                                design: "custom", text: "Sam Rivera\nProduct, Hyperbox · hyperbox.email", forNew: true, forReplies: true, aboveQuote: true } },
-                 { address: "help@example.com", name: "Hyperbox help", own: false, signature: null },
+                   signature: { stored: { html: "<p><b>Sam Rivera</b></p><p>Product, Mailbox · <a href=\"https://mailbox.email\">mailbox.email</a></p>" },
+                                design: "custom", text: "Sam Rivera\nProduct, Mailbox · mailbox.email", forNew: true, forReplies: true, aboveQuote: true } },
+                 { address: "help@example.com", name: "Mailbox help", own: false, signature: null },
                  { address: "press@example.com", name: "", own: false, signature: null }
              ] })
 

@@ -11,7 +11,7 @@
 //! object's own row with no copy before it, that row has the object's uid as its `instance`
 //! (a CalDAV row keeps none), and the object has iCalendar text (only CalDAV stores it). One
 //! transaction with the version step.
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use rusqlite::{Connection, params};
 
 use crate::Db;

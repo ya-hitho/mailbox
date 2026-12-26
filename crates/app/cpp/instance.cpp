@@ -7,7 +7,7 @@
 #if QT_CONFIG(xcb)
 #include <QtGui/private/qtx11extras_p.h>
 #endif
-#ifdef HYPERBOX_QT_WAYLAND
+#ifdef MAILBOX_QT_WAYLAND
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
 #endif
 #ifdef Q_OS_MACOS
@@ -22,7 +22,7 @@ static QPointer<QWindow> mailWindow;
 
 #ifdef Q_OS_MACOS
 // instance.rs: a link the system opened with this app.
-extern "C" void hyperbox_app_open_link(const char *link);
+extern "C" void mailbox_app_open_link(const char *link);
 
 // Launch Services talks to the running app: a `mailto:` link (the bundle's URL type) comes as a
 // file-open event, and a click on the Dock icon activates the app. The window comes back when
@@ -37,17 +37,17 @@ protected:
     {
         if (event->type() == QEvent::FileOpen) {
             const auto url = static_cast<QFileOpenEvent *>(event)->url();
-            hyperbox_app_open_link(url.toString(QUrl::FullyEncoded).toUtf8().constData());
+            mailbox_app_open_link(url.toString(QUrl::FullyEncoded).toUtf8().constData());
             return true;
         }
         if (event->type() == QEvent::ApplicationActivate && mailWindow && !mailWindow->isVisible())
-            hyperbox_app_activate_window({});
+            mailbox_app_activate_window({});
         return false;
     }
 };
 #endif
 
-void hyperbox_app_activate_window(const QString &token)
+void mailbox_app_activate_window(const QString &token)
 {
     // The token matters on Wayland and X11 only.
     Q_UNUSED(token);
@@ -58,7 +58,7 @@ void hyperbox_app_activate_window(const QString &token)
     QMetaObject::invokeMethod(window, "openWindow");
     window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
     window->setVisible(true);
-#ifdef HYPERBOX_QT_WAYLAND
+#ifdef MAILBOX_QT_WAYLAND
     if (auto *wayland = dynamic_cast<QtWaylandClient::QWaylandWindow *>(window->handle())) {
         if (!token.isEmpty())
             wayland->setXdgActivationToken(token);
@@ -75,7 +75,7 @@ void hyperbox_app_activate_window(const QString &token)
     window->requestActivate();
 }
 
-void hyperbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
+void mailbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
 {
     auto *window = qobject_cast<QWindow *>(engine.rootObjects().value(0));
     if (!window)
@@ -86,7 +86,7 @@ void hyperbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
 #endif
 #ifdef Q_OS_WIN
     // Windows has no launcher socket: instance.rs reads the launcher pipe on a thread and calls
-    // hyperbox_app_launch.
+    // mailbox_app_launch.
     Q_UNUSED(socket);
 #else
     auto *notifier = new QSocketNotifier(socket, QSocketNotifier::Read, window);
@@ -109,26 +109,26 @@ void hyperbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
             mailto = QString::fromUtf8(payload.mid(7, end - 7));
             payload.remove(0, end + 1);
         }
-        hyperbox_app_launch(QString::fromUtf8(payload), compose, mailto);
+        mailbox_app_launch(QString::fromUtf8(payload), compose, mailto);
     });
 #endif
 }
 
 // Raises the window for a Windows toast activation, from its COM thread.
-void hyperbox_app_notification_activated()
+void mailbox_app_notification_activated()
 {
     if (!qApp)
         return;
-    QMetaObject::invokeMethod(qApp, [] { hyperbox_app_activate_window({}); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(qApp, [] { mailbox_app_activate_window({}); }, Qt::QueuedConnection);
 }
 
 // From any thread (D-Bus activation, docs/adr/0009): shows the window on the GUI thread and,
 // for the Compose action, starts a new message; for a mailto: link (`mailto`: its fields as
 // JSON), a new message from it (Main.qml).
-void hyperbox_app_launch(const QString &token, bool compose, const QString &mailto)
+void mailbox_app_launch(const QString &token, bool compose, const QString &mailto)
 {
     QMetaObject::invokeMethod(qApp, [token, compose, mailto] {
-        hyperbox_app_activate_window(token);
+        mailbox_app_activate_window(token);
         if (!mailWindow)
             return;
         if (!mailto.isEmpty())

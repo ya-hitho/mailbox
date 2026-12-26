@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The AI bar under the preview (artboard Signatures): "Describe a change" with the AI backend's name, the
 // Ideas list while the field has focus and is empty (Up, Down, Enter; no row active when it opens),

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The in-app previewer (components/AttachmentPreview README, attachments.md): a large
 // centered modal, Quick Look style. 85% of the window, at most 1440 × 960, over the scrim; under

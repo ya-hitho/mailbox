@@ -1,10 +1,10 @@
-//! Runs each tst_*.qml in crates/ui/tests (the kit) and crates/app/tests/qml (the app) in hyperbox-capture. A test passes when it loads and
+//! Runs each tst_*.qml in crates/ui/tests (the kit) and crates/app/tests/qml (the app) in mailbox-capture. A test passes when it loads and
 //! prints nothing: a failed check, a QML error and a QML warning all print to stderr.
 //! A test whose first lines are `// env: KEY=VALUE` runs with those variables, such as
-//! `HYPERBOX_DEMO_STATE=busy` for the demo in one sync state; `// args: --background` runs the
+//! `MAILBOX_DEMO_STATE=busy` for the demo in one sync state; `// args: --background` runs the
 //! host with that flag of the app (AppInfo reads the arguments). `// serial` runs a test alone.
 //! `// nightly` marks a test of speed: it depends on the machine's load, so it runs only with
-//! `HYPERBOX_QML_NIGHTLY=1` (the nightly run, `hb.py qmltest --nightly`). `// quarantine: <why>`
+//! `MAILBOX_QML_NIGHTLY=1` (the nightly run, `hb.py qmltest --nightly`). `// quarantine: <why>`
 //! marks a test that fails on some machines for a known reason: its failure fails no run.
 
 use std::fs::File;
@@ -32,10 +32,10 @@ const ENVIRONMENT: [&str; 3] = [
 
 /// Tests at once: they mostly wait on timers and animations, not the CPU, and one at a time the
 /// suite took 25 minutes on 16 cores at a load of 3. Half the cores, at most 8;
-/// `HYPERBOX_QML_JOBS` sets it (1: one at a time). A test marked `// serial` runs alone, after
+/// `MAILBOX_QML_JOBS` sets it (1: one at a time). A test marked `// serial` runs alone, after
 /// the rest: it times motion on the wall clock, and other tests' load would make it late.
 fn jobs() -> usize {
-    std::env::var("HYPERBOX_QML_JOBS")
+    std::env::var("MAILBOX_QML_JOBS")
         .ok()
         .and_then(|j| j.parse().ok())
         .unwrap_or_else(|| {
@@ -88,7 +88,7 @@ fn run(test: &Path, bus: Option<&[String]>) -> Option<String> {
     let scratch = tempfile::tempdir().expect("isolated capture profile");
     // To a file, not a pipe: nothing reads it while the test runs, and a full pipe would block it.
     let log = scratch.path().join("stderr.log");
-    let capture = env!("CARGO_BIN_EXE_hyperbox-capture");
+    let capture = env!("CARGO_BIN_EXE_mailbox-capture");
     let mut command = match bus {
         Some([program, rest @ ..]) => {
             let mut c = Command::new(program);
@@ -120,10 +120,10 @@ fn run(test: &Path, bus: Option<&[String]>) -> Option<String> {
         .stdout(Stdio::null())
         .stderr(File::create(&log).expect("stderr log"))
         .spawn()
-        .expect("hyperbox-capture runs");
+        .expect("mailbox-capture runs");
     let start = Instant::now();
     let status = loop {
-        if let Some(status) = run.try_wait().expect("hyperbox-capture state") {
+        if let Some(status) = run.try_wait().expect("mailbox-capture state") {
             break Some(status);
         }
         if start.elapsed() > TEST_LIMIT {
@@ -183,7 +183,7 @@ fn qml_tests() {
         tests.extend(found);
     }
     tests.sort();
-    let nightly = std::env::var_os("HYPERBOX_QML_NIGHTLY").is_some();
+    let nightly = std::env::var_os("MAILBOX_QML_NIGHTLY").is_some();
     let marks = |t: &Path| {
         let source = std::fs::read_to_string(t).expect("readable test");
         let marks = directives(&source);

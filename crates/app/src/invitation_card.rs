@@ -37,12 +37,12 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::{Rsvp, When};
-use hyperbox_core::contract::model::{AccountId, MessageId};
-use hyperbox_ical::itip::Method;
-use hyperbox_ical::{Object, PartStat};
-use hyperbox_sync::{Event, Invitation, InvitationOutcome, OutboxItem, OutboxState};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::{Rsvp, When};
+use mailbox_core::contract::model::{AccountId, MessageId};
+use mailbox_ical::itip::Method;
+use mailbox_ical::{Object, PartStat};
+use mailbox_sync::{Event, Invitation, InvitationOutcome, OutboxItem, OutboxState};
 use serde::Serialize;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -69,7 +69,7 @@ struct Person {
 }
 
 impl Person {
-    fn of(p: &hyperbox_ical::Person) -> Self {
+    fn of(p: &mailbox_ical::Person) -> Self {
         Self {
             name: p.name.trim().to_owned(),
             email: p.email.trim().to_lowercase(),
@@ -128,7 +128,7 @@ struct Card {
     updated: bool,
     /// The account's answer on its copy: `yes`, `maybe`, `no`, or empty.
     answer: &'static str,
-    /// Hyperbox's last answer: `queued`, `sending`, `sent` or `failed`; empty when Hyperbox
+    /// Mailbox's last answer: `queued`, `sending`, `sent` or `failed`; empty when Mailbox
     /// never answered.
     delivery: &'static str,
     reason: String,
@@ -147,7 +147,7 @@ fn partstat(p: PartStat) -> &'static str {
 }
 
 /// The event an object shows: its master, else its first occurrence (an invitation to one).
-fn shown_event(object: &Object) -> Option<&hyperbox_ical::Event> {
+fn shown_event(object: &Object) -> Option<&mailbox_ical::Event> {
     object.master.as_ref().or(object.overrides.first())
 }
 
@@ -167,7 +167,7 @@ fn card(account: AccountId, own: &str, invitation: &Invitation, outbox: &[Outbox
     };
     let event = invitation.event.as_ref().and_then(shown_event);
     let organizer = event.and_then(|e| e.organizer.as_ref());
-    let guest = |a: &&hyperbox_ical::Attendee| {
+    let guest = |a: &&mailbox_ical::Attendee| {
         !same(&a.person.email, own) && organizer.is_none_or(|o| !same(&a.person.email, &o.email))
     };
     let attendees = event.map(|e| e.attendees.as_slice()).unwrap_or_default();
@@ -286,7 +286,7 @@ impl qobject::InvitationModel {
                     Some(_) => s.engine.outbox().await?,
                     None => Vec::new(),
                 };
-                Ok::<_, hyperbox_core::contract::Error>(Some((invitation, outbox)))
+                Ok::<_, mailbox_core::contract::Error>(Some((invitation, outbox)))
             };
             let shown = match read.await {
                 Ok(Some((invitation, outbox))) => s.account(account).map(|a| {
@@ -364,8 +364,8 @@ impl qobject::InvitationModel {
             return;
         };
         crate::analytics::used(
-            hyperbox_analytics::Feature::InviteReply,
-            hyperbox_analytics::Via::Invitation,
+            mailbox_analytics::Feature::InviteReply,
+            mailbox_analytics::Via::Invitation,
         );
         let qt = self.qt_thread();
         let request = format!("invitation:{}", uuid::Uuid::new_v4().simple());
@@ -390,12 +390,12 @@ impl qobject::InvitationModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_sync::OutboxId;
+    use mailbox_sync::OutboxId;
 
     const OWN: &str = "omar@example.org";
 
     fn object(text: &str) -> Object {
-        hyperbox_ical::parse(text.replace('\n', "\r\n").as_bytes(), "UTC")
+        mailbox_ical::parse(text.replace('\n', "\r\n").as_bytes(), "UTC")
             .unwrap()
             .objects
             .remove(0)

@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// Settings › AI › Connect <agent> (Hyperbox Screens, board SettingsAgents: AgentCommand,
+// Settings › AI › Connect <agent> (Mailbox Screens, board SettingsAgents: AgentCommand,
 // AgentCommandCopied, AgentCommandOther, AgentConnected, AgentMotionConnected): the command with
 // the agent's key, shown only now, and whether the agent has connected. Claude Code and Codex get
 // one command to run; another agent gets its MCP settings as JSON, or one command.
@@ -30,7 +30,7 @@ SettingsPage {
 
     back: qsTr("AI")
     title: qsTr("Connect %1").arg(name)
-    lede: qsTr("Hyperbox made a key for %1 with the access you chose.").arg(name)
+    lede: qsTr("Mailbox made a key for %1 with the access you chose.").arg(name)
 
     SettingGroup {
         SettingCard {
@@ -38,8 +38,8 @@ SettingsPage {
                 title: root.other ? qsTr("Add this to your agent’s MCP settings") : qsTr("Run this command once in a terminal")
                 description: root.other
                     ? qsTr("Paste it in the MCP settings of %1 (in most agents, a file named mcp.json).").arg(root.name) + "\n"
-                      + qsTr("The key is for %1 only, and Hyperbox shows it only now.").arg(root.name)
-                    : qsTr("It holds a key for %1 only. Hyperbox shows the key only now.").arg(root.name)
+                      + qsTr("The key is for %1 only, and Mailbox shows it only now.").arg(root.name)
+                    : qsTr("It holds a key for %1 only. Mailbox shows the key only now.").arg(root.name)
                 Button {
                     visible: root.other
                     objectName: "oneCommand"
@@ -134,7 +134,7 @@ SettingsPage {
                     shown: root.connected
                     rise: 2
                     title: qsTr("%1 is connected").arg(root.name)
-                    line: qsTr("It can use Hyperbox now, with the access you chose.")
+                    line: qsTr("It can use Mailbox now, with the access you chose.")
                     Icon {
                         anchors.centerIn: parent
                         name: "check"

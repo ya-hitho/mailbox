@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The bar under the last message: click or press R to reply; Reply all and Forward on the right.
 // With Reply all as the default reply (`replyAllFirst`), the bar replies to all and the button on

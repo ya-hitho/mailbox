@@ -1,13 +1,13 @@
 //! The object builder: an object from its item rows, and scope edits through
-//! `hyperbox_ical::scope` that give what `gmail/calendar/actions/series.rs` sends today. The
+//! `mailbox_ical::scope` that give what `gmail/calendar/actions/series.rs` sends today. The
 //! fixtures in `fixtures/objects` are for the drain tests too.
-use hyperbox_conformance::engine::gmail_account;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::*;
-use hyperbox_core::contract::store::{ObjectCopy, Store};
-use hyperbox_ical::scope::Action;
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::calendar::{CalendarObject, Write, build, edit, object};
+use mailbox_conformance::engine::gmail_account;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::*;
+use mailbox_core::contract::store::{ObjectCopy, Store};
+use mailbox_ical::scope::Action;
+use mailbox_store::SqliteStore;
+use mailbox_sync::calendar::{CalendarObject, Write, build, edit, object};
 use serde::Deserialize;
 
 #[derive(Deserialize)]

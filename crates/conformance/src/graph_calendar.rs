@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::calendar::CalendarSource;
-use hyperbox_core::contract::model::{Account, ProfileId};
-use hyperbox_graph::Graph;
+use mailbox_core::contract::calendar::CalendarSource;
+use mailbox_core::contract::model::{Account, ProfileId};
+use mailbox_graph::Graph;
 use tokio::sync::Notify;
 
 use crate::caldav_calendar::ReadOnly;

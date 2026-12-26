@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Confirms an action that just happened and offers its undo, bottom-center of its parent:
 //     Toast { id: toast; message: qsTr("Archived “%1”").arg(subject); action: qsTr("Undo"); kbd: "Z" }
@@ -16,7 +16,7 @@ import Hyperbox.Ui
 // for duration-toast-error-life and screen readers hear it at once.
 // F6 moves the focus to the action (or Dismiss) and pauses the time; Esc there closes the toast and
 // gives the focus back.
-// `tone: "inverse"` is a call to action (a new version of Hyperbox): the inverted card, the action
+// `tone: "inverse"` is a call to action (a new version of Mailbox): the inverted card, the action
 // as the card's one filled button, and Dismiss. It stays until the person acts or dismisses it.
 // The hooks below change none of this unless a host sets them: SendToast (a send's pill) and a
 // motion that carries the card (quietOpen, contentLayer, surfaceShown) use them.
@@ -24,7 +24,7 @@ T.Popup {
     id: control
 
     property string message
-    // The message as a sentence with keys (KeyText markup: "Hyperbox removed ⟦Y⟧ from Archive"),
+    // The message as a sentence with keys (KeyText markup: "Mailbox removed ⟦Y⟧ from Archive"),
     // drawn in place of `message`; `message` is then what screen readers hear.
     property string keyMessage
     // "" | "error" | "inverse"

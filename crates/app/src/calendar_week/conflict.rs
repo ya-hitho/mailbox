@@ -1,10 +1,10 @@
 //! The conflict state of the Event card (contract v16c): what differs between the
 //! person's copy and the provider's, in the card's words. The store keeps both copies; this
 //! picks the item the card shows, lists only the fields that differ, and names the case.
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, Conflict, Guest, GuestStatus, ItemKind, When,
 };
-use hyperbox_store::calendar_conflicts::StoredConflict;
+use mailbox_store::calendar_conflicts::StoredConflict;
 use jiff::{Timestamp, tz::TimeZone};
 use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
@@ -358,7 +358,7 @@ fn time(when: &When, tz: &TimeZone) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::calendar::{Details, Event, ItemKey};
+    use mailbox_core::contract::calendar::{Details, Event, ItemKey};
 
     fn single(title: &str, start: i64, place: &str, guests: &[&str]) -> CalendarObject {
         let item = CalendarItem {

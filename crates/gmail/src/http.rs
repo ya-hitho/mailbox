@@ -1,14 +1,14 @@
 //! The HTTP side: one authorized request to `users/me/…`, with errors mapped to
-//! [`contract::Error`](hyperbox_core::contract::Error).
+//! [`contract::Error`](mailbox_core::contract::Error).
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::debug_fetch::{self, Tag};
-use hyperbox_net::http::Builder;
-use hyperbox_net::{Answer, Gate, Http, Lane, Limiter, Received};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::Result;
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::debug_fetch::{self, Tag};
+use mailbox_net::http::Builder;
+use mailbox_net::{Answer, Gate, Http, Lane, Limiter, Received};
 use reqwest::header::CONTENT_LENGTH;
 use reqwest::{Method, RequestBuilder, Url};
 use serde::Serialize;
@@ -73,7 +73,7 @@ impl Api {
             .https_only(!loopback(&base))
             .build(
                 Arc::new(Limiter::new(quota::BUDGET)),
-                hyperbox_net::ErrorStatusHook(error::busy),
+                mailbox_net::ErrorStatusHook(error::busy),
             )
             .map_err(|e| error::from_transport(e, false))?;
         Ok(Self {
@@ -346,7 +346,7 @@ struct Cost {
     lane: Lane,
     /// The first try spent its units already ([`Api::try_get_in`]); a retry after a 401 pays.
     paid: bool,
-    /// A body download under `HYPERBOX_DEBUG_FETCH`: its stages go to the log.
+    /// A body download under `MAILBOX_DEBUG_FETCH`: its stages go to the log.
     trace: Option<Tag>,
 }
 
@@ -375,7 +375,7 @@ impl Cost {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::BoxFuture;
+    use mailbox_core::contract::BoxFuture;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
     use tokio::sync::Barrier;

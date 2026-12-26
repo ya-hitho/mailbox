@@ -1,11 +1,11 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The View original window in the demo, one state per run (artboards ViewOriginal*):
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/OriginalApp.qml <dir>/<state>-dark-1080x760.png 1080 760
+//   mailbox-capture file://$PWD/crates/app/tests/capture/OriginalApp.qml <dir>/<state>-dark-1080x760.png 1080 760
 // States: source, find, body, unfolded, nowrap, html, parts, file, auth, authfailed, authnone,
 // path, pathnone, loading, offline, gone. A stock theme's id goes after the state:
 // html_everforest-dark-1080x760.png.

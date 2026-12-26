@@ -1,4 +1,4 @@
-//! Hyperbox calendar data (ADR 0016 D1, D5): iCalendar parse and build with calcard, the
+//! Mailbox calendar data (ADR 0016 D1, D5): iCalendar parse and build with calcard, the
 //! [`Event`] model of a VEVENT, the expansion of a series into occurrences, and the mapping of
 //! every TZID to an IANA zone. Pure: no network, no store.
 //!

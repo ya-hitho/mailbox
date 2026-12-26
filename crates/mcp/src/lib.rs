@@ -1,4 +1,4 @@
-//! Agent access over MCP (docs/adr/0022): AI agents on this computer use Hyperbox through the
+//! Agent access over MCP (docs/adr/0022): AI agents on this computer use Mailbox through the
 //! running app, with the access the person allows for each Account and action. No Qt: the app
 //! gives the tools its mail and calendar through [`Host`], and Settings › AI uses [`Agents`].
 

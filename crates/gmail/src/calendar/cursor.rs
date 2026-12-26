@@ -1,7 +1,7 @@
 //! The Google calendar cursor (contract v15): the window of the request that made the sync
 //! token, the token, and, between pages, the page token. Opaque to everyone else.
-use hyperbox_core::contract::calendar::{CalendarCursor, CalendarRange};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::calendar::{CalendarCursor, CalendarRange};
+use mailbox_core::contract::{Error, Result};
 use jiff::{civil::Date, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 

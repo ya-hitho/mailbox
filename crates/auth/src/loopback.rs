@@ -7,7 +7,7 @@ use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_core::contract::{Blocked, Error, Result};
+use mailbox_core::contract::{Blocked, Error, Result};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -27,7 +27,7 @@ const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 /// a slow issuer must not keep the tab loading for the whole request timeout.
 const ANSWER_WAIT: Duration = Duration::from_secs(15);
 
-/// The browser pages (artboard `BrowserSignin`), drawn on the BrowserSignin artboard (Hyperbox Screens). Each is
+/// The browser pages (artboard `BrowserSignin`), drawn on the BrowserSignin artboard (Mailbox Screens). Each is
 /// one self-contained file: inline CSS, icon and fonts, no scripts.
 const SIGNED_IN: &str = include_str!("../templates/done.html");
 const REFUSED: &str = include_str!("../templates/refused.html");
@@ -39,7 +39,7 @@ const PROVIDER: &str = "{provider}";
 /// Where the wrong-account page names the address the person chose and the one to choose.
 const GOT: &str = "{got}";
 const EXPECTED: &str = "{expected}";
-/// Where the pages' "Open Hyperbox" link names the app's URI scheme.
+/// Where the pages' "Open Mailbox" link names the app's URI scheme.
 const SCHEME: &str = "{scheme}";
 /// Where the refused page says what to do next.
 const NEXT: &str = "{next}";
@@ -217,12 +217,12 @@ fn render(page: &Page) -> (&'static str, String) {
 fn fill(page: &str, provider: &str) -> String {
     // Only Google sign-ins offer an app password as the other way in.
     let next = if provider == "Google" {
-        "Go back to Hyperbox to sign in again, or to use an app password."
+        "Go back to Mailbox to sign in again, or to use an app password."
     } else {
-        "Go back to Hyperbox for the next step."
+        "Go back to Mailbox for the next step."
     };
     page.replace(NEXT, next)
-        .replace(SCHEME, hyperbox_core::profile::URL_SCHEME)
+        .replace(SCHEME, mailbox_core::profile::URL_SCHEME)
         .replace(PROVIDER, provider)
 }
 
@@ -300,7 +300,7 @@ fn parse(head: &[u8], state: &str) -> Request {
     })
 }
 
-/// Microsoft's "Need admin approval": the tenant lets only its admin allow Hyperbox. Microsoft
+/// Microsoft's "Need admin approval": the tenant lets only its admin allow Mailbox. Microsoft
 /// sends `consent_required` (OpenID Connect Core 3.1.2.6), or an AADSTS number for it in the
 /// description: 65001 (no consent), 90094 (admin consent required), 90095 (admin consent
 /// required, the person may ask for it). Source: https://learn.microsoft.com/entra/identity-platform/reference-error-codes
@@ -410,15 +410,15 @@ mod tests {
             panic!("not a refusal");
         };
         assert_eq!(refusal_code(&m), Some("access_denied"));
-        assert_eq!(refusal_code("Hyperbox needs access to Gmail"), None);
+        assert_eq!(refusal_code("Mailbox needs access to Gmail"), None);
     }
 
     #[test]
     fn the_pages_open_the_app_and_say_the_next_step() {
         for page in [SIGNED_IN, REFUSED, WRONG_ACCOUNT] {
             let page = fill(page, "Google");
-            let link = format!("href=\"{}://return\"", hyperbox_core::profile::URL_SCHEME);
-            assert!(page.contains(&link), "no Open Hyperbox link");
+            let link = format!("href=\"{}://return\"", mailbox_core::profile::URL_SCHEME);
+            assert!(page.contains(&link), "no Open Mailbox link");
             assert!(page.contains("You can close this tab."));
             for placeholder in [SCHEME, NEXT, PROVIDER] {
                 assert!(!page.contains(placeholder), "{placeholder} is left");
@@ -427,7 +427,7 @@ mod tests {
         let google = fill(REFUSED, "Google");
         assert!(google.contains("to sign in again, or to use an app password."));
         let microsoft = fill(REFUSED, "Microsoft");
-        assert!(microsoft.contains("Go back to Hyperbox for the next step."));
+        assert!(microsoft.contains("Go back to Mailbox for the next step."));
         assert!(!microsoft.contains("app password"));
     }
 
@@ -543,7 +543,7 @@ mod tests {
         assert!(page.contains("<h1 id=\"title\">Wrong account</h1>"));
         assert!(page.contains(
             "You signed in as &lt;b&gt;&#123;expected}&lt;/b&gt;@example.com. Go back to \
-             Hyperbox and choose p@example.com on the Google page."
+             Mailbox and choose p@example.com on the Google page."
         ));
         for placeholder in [GOT, EXPECTED, PROVIDER] {
             assert!(!page.contains(placeholder), "{placeholder} is left");

@@ -1,7 +1,7 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The first frame has the theme in use, from what the last run
@@ -18,7 +18,7 @@ Item {
     }
 
     Settings { id: saved; location: AppInfo.settingsFile }
-    Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Connections {
         target: test.main
         function onVisibleChanged() {

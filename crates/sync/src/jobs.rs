@@ -30,9 +30,9 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{AccountId, Flags};
-use hyperbox_core::contract::source::Action;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{AccountId, Flags};
+use mailbox_core::contract::source::Action;
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -71,7 +71,7 @@ pub struct Marker {
 /// Server errors that a job gets before it is `failed`. With [`wait_after`], 20 to 40 minutes of
 /// tries.
 pub const MAX_ATTEMPTS: u32 = 10;
-/// As the account's back-off (`hyperbox_net::Backoff`): a lost answer is sent again soon.
+/// As the account's back-off (`mailbox_net::Backoff`): a lost answer is sent again soon.
 const FIRST_WAIT: Duration = Duration::from_secs(5);
 const MAX_WAIT: Duration = Duration::from_secs(60 * 60);
 
@@ -722,7 +722,7 @@ fn with_remote_id(action: Action, new: &str) -> Action {
 
 #[cfg(test)]
 mod tests {
-    use hyperbox_core::contract::model::FlagChanges;
+    use mailbox_core::contract::model::FlagChanges;
 
     use super::*;
 
@@ -964,7 +964,7 @@ mod tests {
         );
     }
 
-    /// The worst interrupted case: Hyperbox stops while a job waits, and while it is sent.
+    /// The worst interrupted case: Mailbox stops while a job waits, and while it is sent.
     #[test]
     fn the_count_and_the_wait_survive_a_restart() {
         let dir = tempfile::tempdir().unwrap();

@@ -146,7 +146,7 @@ export function caldavClient(secret: CaldavSecret, opts: { zone: string; self: s
   async function put(href: string, draft: EventDraft): Promise<Written> {
     const body = icsCalendar(
       {
-        uid: `hyperbox-${draft.bookingId}`,
+        uid: `mailbox-${draft.bookingId}`,
         sequence: draft.sequence,
         start: draft.start,
         end: draft.end,
@@ -195,7 +195,7 @@ export function caldavClient(secret: CaldavSecret, opts: { zone: string; self: s
     },
 
     async create(calendarId, draft) {
-      return put(`${asCollection(resolve(calendarId))}hyperbox-${encodeURIComponent(draft.bookingId)}.ics`, draft);
+      return put(`${asCollection(resolve(calendarId))}mailbox-${encodeURIComponent(draft.bookingId)}.ics`, draft);
     },
 
     async update(_calendarId, eventId, draft) {

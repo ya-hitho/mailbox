@@ -1,11 +1,11 @@
 //! Prints what a scan finds under a home folder, one account a line: a way to compare the scan
 //! with what the other app shows (docs/adr/0027).
 //!
-//!     cargo run -p hyperbox-migrate --example scan -- <home> [linux|macos]
+//!     cargo run -p mailbox-migrate --example scan -- <home> [linux|macos]
 
 use std::path::Path;
 
-use hyperbox_migrate::{AccountKind, Platform, Roots, Server, scan};
+use mailbox_migrate::{AccountKind, Platform, Roots, Server, scan};
 
 fn main() {
     let mut args = std::env::args().skip(1);

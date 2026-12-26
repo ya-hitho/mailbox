@@ -1,7 +1,7 @@
 //! `Themes`: a QML singleton for the theme engine (docs/adr/0019): the stock and custom themes with
 //! both palettes made, drafts for the editor, Fix, save and delete, imports and exports. Every call
 //! runs on a worker thread (the engine and the theme files) and answers with `answered`.
-//! The Hyperbox theme is `Theme.qml`'s own; the Desktop theme comes from `DesktopTheme`.
+//! The Mailbox theme is `Theme.qml`'s own; the Desktop theme comes from `DesktopTheme`.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -41,11 +41,11 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_tokens::import::import;
-use hyperbox_tokens::stock;
-use hyperbox_tokens::system::Scheme;
-use hyperbox_tokens::theme::{self, Theme};
-use hyperbox_tokens::{Error, Tokens};
+use mailbox_tokens::import::import;
+use mailbox_tokens::stock;
+use mailbox_tokens::system::Scheme;
+use mailbox_tokens::theme::{self, Theme};
+use mailbox_tokens::{Error, Tokens};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -55,7 +55,7 @@ pub struct ThemesRust {
 
 /// Where the person's themes live: `themes/` in the profile's home folder.
 fn dir() -> PathBuf {
-    hyperbox_core::profile::home().join("themes")
+    mailbox_core::profile::home().join("themes")
 }
 
 fn names(tokens: &Tokens) -> Vec<String> {
@@ -95,7 +95,7 @@ fn list(tokens: &Tokens) -> Value {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|f| f.path().extension().is_some_and(|e| e == "hyperbox-theme"))
+        .filter(|f| f.path().extension().is_some_and(|e| e == "mailbox-theme"))
         .filter_map(|f| {
             let text = std::fs::read_to_string(f.path()).ok()?;
             let id = f.path().file_stem()?.to_string_lossy().into_owned();
@@ -152,17 +152,17 @@ fn custom_path(id: &str) -> Result<PathBuf, Error> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err(Error::new("not a theme id"));
     }
-    Ok(dir().join(format!("{id}.hyperbox-theme")))
+    Ok(dir().join(format!("{id}.mailbox-theme")))
 }
 
-/// The themes as agents see them, without palettes: Hyperbox's own, Desktop, the stock themes
+/// The themes as agents see them, without palettes: Mailbox's own, Desktop, the stock themes
 /// and the person's themes with their seeds.
 pub(crate) fn summaries() -> Vec<Value> {
-    let tokens = hyperbox_tokens::bundled();
+    let tokens = mailbox_tokens::bundled();
     let known = names(&tokens);
     let known: Vec<&str> = known.iter().map(String::as_str).collect();
     let mut out = vec![
-        json!({"id": "hyperbox", "kind": "builtin", "name": "Hyperbox"}),
+        json!({"id": "mailbox", "kind": "builtin", "name": "Mailbox"}),
         json!({"id": "desktop", "kind": "desktop", "name": "Desktop",
                "about": "Made from the desktop's accent color"}),
     ];
@@ -174,7 +174,7 @@ pub(crate) fn summaries() -> Vec<Value> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|f| f.path().extension().is_some_and(|e| e == "hyperbox-theme"))
+        .filter(|f| f.path().extension().is_some_and(|e| e == "mailbox-theme"))
         .filter_map(|f| {
             let text = std::fs::read_to_string(f.path()).ok()?;
             let id = f.path().file_stem()?.to_string_lossy().into_owned();
@@ -214,7 +214,7 @@ pub(crate) fn remove_custom(id: &str) -> Result<(), Error> {
 
 /// A theme file's text as a theme (unknown color names are left out).
 pub(crate) fn read_text(text: &str) -> Result<Theme, Error> {
-    let tokens = hyperbox_tokens::bundled();
+    let tokens = mailbox_tokens::bundled();
     let known = names(&tokens);
     let known: Vec<&str> = known.iter().map(String::as_str).collect();
     theme::read(text, &known).map(|(t, _)| t)
@@ -222,12 +222,12 @@ pub(crate) fn read_text(text: &str) -> Result<Theme, Error> {
 
 /// The color token names a theme may set.
 pub(crate) fn color_names() -> Vec<String> {
-    names(&hyperbox_tokens::bundled())
+    names(&mailbox_tokens::bundled())
 }
 
 /// The contrast rules each version of `t` breaks, as "dark: …" lines; empty when it passes.
 pub(crate) fn audit_fails(t: &Theme) -> Result<Vec<String>, Error> {
-    let tokens = hyperbox_tokens::bundled();
+    let tokens = mailbox_tokens::bundled();
     let mut out = Vec::new();
     for scheme in Scheme::ALL {
         let made = theme::make(&tokens, scheme, &t.seed(scheme))?;
@@ -273,7 +273,7 @@ pub(crate) fn percent_decode(s: &str) -> String {
 }
 
 fn run(op: &str, args: &Value) -> Result<Value, Error> {
-    let tokens = hyperbox_tokens::bundled();
+    let tokens = mailbox_tokens::bundled();
     match op {
         "draft" => theme::theme_json(&tokens, &parse_theme(&tokens, args)?),
         "fix" => {
@@ -378,7 +378,7 @@ impl qobject::Themes {
     fn reload(self: Pin<&mut Self>) {
         let qt = self.qt_thread();
         std::thread::spawn(move || {
-            let list = list(&hyperbox_tokens::bundled()).to_string();
+            let list = list(&mailbox_tokens::bundled()).to_string();
             let _ = qt.queue(move |mut themes| {
                 themes.as_mut().rust_mut().list_json = QString::from(list.as_str());
                 themes.list_json_changed();
@@ -394,7 +394,7 @@ impl qobject::Themes {
             let answer = run(&op, &args).unwrap_or_else(|e| json!({ "error": e.to_string() }));
             // A save or a delete changes the list.
             let changed = matches!(op.as_str(), "save" | "remove") && answer.get("error").is_none();
-            let list = changed.then(|| list(&hyperbox_tokens::bundled()).to_string());
+            let list = changed.then(|| list(&mailbox_tokens::bundled()).to_string());
             let answer = answer.to_string();
             let _ = qt.queue(move |mut themes| {
                 if let Some(list) = list {

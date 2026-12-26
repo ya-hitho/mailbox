@@ -1,6 +1,6 @@
 //! Windows toast activation: the unwrapped desktop app's COM class for toast clicks. The class
 //! ID matches the Start menu shortcut and the app identity (`windows::shortcut` and `install`).
-//! Windows calls `Activate` when the person clicks a toast, including while it starts Hyperbox.
+//! Windows calls `Activate` when the person clicks a toast, including while it starts Mailbox.
 
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -20,7 +20,7 @@ use windows::core::{BOOL, GUID, IUnknown, Interface, PCWSTR, Ref, Result};
 /// development profiles, and future versions of one profile, keep the same registration.
 pub fn activator_clsid() -> GUID {
     let mut hash: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-    for byte in hyperbox_core::profile::APP_ID.bytes() {
+    for byte in mailbox_core::profile::APP_ID.bytes() {
         hash ^= u128::from(byte);
         hash = hash.wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b);
     }

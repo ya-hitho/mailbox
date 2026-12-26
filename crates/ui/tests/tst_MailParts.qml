@@ -1,8 +1,8 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. The mail parts: the state colors, texts and accessible
-// properties that pixels cannot prove, against the rules in the Hyperbox UI bundle.css.
+// properties that pixels cannot prove, against the rules in the Mailbox UI bundle.css.
 Item {
     id: root
 
@@ -16,7 +16,7 @@ Item {
         return Qt.colorEqual(a, b)
     }
     function make(qml) {
-        return Qt.createQmlObject("import Hyperbox.Ui; " + qml, root)
+        return Qt.createQmlObject("import Mailbox.Ui; " + qml, root)
     }
     // The first item under `item` (depth first) for which `test` is true.
     function find(item, test) {

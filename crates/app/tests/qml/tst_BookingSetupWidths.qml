@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The setup's link step keeps its form in its own column at any
@@ -20,7 +20,7 @@ Item {
     function check(ok, what) { app.check(ok, what) }
     LayoutAudit { id: audit }
 
-    readonly property var links: ["hyperboxdemo-hyperboxdemo", "hyperboxdemo-meet", "hyperboxdemo-call"]
+    readonly property var links: ["mailboxdemo-mailboxdemo", "mailboxdemo-meet", "mailboxdemo-call"]
     function setup() { return app.named("bookingSetup") }
     function form() { return app.named("bookingSetupName")?.parent }
     function drawing() { return app.find(i => i.slug !== undefined && i.types !== undefined) }

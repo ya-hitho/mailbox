@@ -18,7 +18,7 @@
 
 // Qt's application delegate takes the Dock menu, and a delegate it forwards AppKit's messages
 // to, through these messages.
-@protocol HyperboxQtDelegate
+@protocol MailboxQtDelegate
 - (void)setDockMenu:(NSMenu *)menu;
 - (void)setReflectionDelegate:(NSObject<NSApplicationDelegate> *)delegate;
 @end
@@ -35,22 +35,22 @@ constexpr std::uint8_t openChoice = 0;
 constexpr std::uint8_t composeChoice = 1;
 constexpr std::uint8_t quitChoice = 2;
 constexpr std::uint8_t removedChoice = 3;
-// True while Hyperbox itself shows or hides the item, so only the person's removal reports.
+// True while Mailbox itself shows or hides the item, so only the person's removal reports.
 bool settingVisible = false;
 } // namespace
 
 // A quit from the system. `tell application … to quit`, the Dock menu's Quit and a logout send
 // the quit Apple event; AppKit's own handler would call terminate:, and Qt's delegate would then
-// send Qt's Quit event, which the main window refuses while Hyperbox runs in the background (the
-// menu bar item): the window hid and the app stayed. Hyperbox takes the event itself: it suspends
+// send Qt's Quit event, which the main window refuses while Mailbox runs in the background (the
+// menu bar item): the window hid and the app stayed. Mailbox takes the event itself: it suspends
 // the event, runs its own quit flow as the Quit choice (the question about unsent mail, the
 // drafts, then the end), and resumes the event with the answer: yes when the process ends
-// (hyperbox_app_answer_quit, after Qt's event loop and the app's last steps), no when the person
-// keeps working (hyperbox_app_cancel_quit). AppleScript and a logout then get a clean answer, not
+// (mailbox_app_answer_quit, after Qt's event loop and the app's last steps), no when the person
+// keeps working (mailbox_app_cancel_quit). AppleScript and a logout then get a clean answer, not
 // "User canceled (-128)". Not NSTerminateLater: AppKit then runs a modal loop inside terminate:
 // until replyToApplicationShouldTerminate:, which Qt's event loop cannot leave, and the app
 // never ended (2026-12-06).
-@interface HyperboxQuitEvents : NSObject
+@interface MailboxQuitEvents : NSObject
 - (void)handleQuit:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply;
 @end
 
@@ -73,11 +73,11 @@ void answerQuit(bool yes)
 }
 } // namespace
 
-@implementation HyperboxQuitEvents
+@implementation MailboxQuitEvents
 - (void)handleQuit:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)reply
 {
     if (!onAction) {
-        hyperbox_app_quit();
+        mailbox_app_quit();
         return;
     }
     // The choice runs the flow; a second request while the first waits (the Dock's Quit twice)
@@ -91,25 +91,25 @@ void answerQuit(bool yes)
 // AppKit's terminate: with no Apple event: a host's Qt.quit() (QCocoaIntegration::quit goes
 // through terminate:). Qt's delegate forwards it here; the request is the Quit choice, so the
 // flow ends the app while it runs in the background, and the answer is Qt's: cancel, and the
-// app ends by itself. The flow's end never comes back here (hyperbox_app_quit sends Qt's Quit
+// app ends by itself. The flow's end never comes back here (mailbox_app_quit sends Qt's Quit
 // event itself): before, the flow ended with Qt.quit(), which AppKit brought back as a new
 // request, and the app never ended when no window was on show to end it (a start at login).
-@interface HyperboxTerminateDelegate : NSObject <NSApplicationDelegate>
+@interface MailboxTerminateDelegate : NSObject <NSApplicationDelegate>
 @end
 
-@implementation HyperboxTerminateDelegate
+@implementation MailboxTerminateDelegate
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
     if (onAction)
         (*onAction)(quitChoice);
     else
-        hyperbox_app_quit();
+        mailbox_app_quit();
     return NSTerminateCancel;
 }
 @end
 
 // Queued, as Qt.quit() is (quit.cpp): the quit runs after the handler that asked for it returns.
-void hyperbox_app_quit()
+void mailbox_app_quit()
 {
     QMetaObject::invokeMethod(QCoreApplication::instance(), [] {
         QEvent quit(QEvent::Quit);
@@ -117,12 +117,12 @@ void hyperbox_app_quit()
     }, Qt::QueuedConnection);
 }
 
-void hyperbox_app_cancel_quit()
+void mailbox_app_cancel_quit()
 {
     answerQuit(false);
 }
 
-void hyperbox_app_answer_quit()
+void mailbox_app_answer_quit()
 {
     answerQuit(true);
 }
@@ -130,11 +130,11 @@ void hyperbox_app_answer_quit()
 // The menu's target: each item reports its tag (the choice's number in menubar.rs) to Rust. It
 // also watches the item's `visible`, which macOS sets to NO when the person drags the item out
 // of the menu bar with the Command key.
-@interface HyperboxMenuBarTarget : NSObject
+@interface MailboxMenuBarTarget : NSObject
 - (void)choose:(NSMenuItem *)item;
 @end
 
-@implementation HyperboxMenuBarTarget
+@implementation MailboxMenuBarTarget
 - (void)choose:(NSMenuItem *)item
 {
     if (onAction)
@@ -146,16 +146,16 @@ void hyperbox_app_answer_quit()
 {
     if (!settingVisible && ![change[NSKeyValueChangeNewKey] boolValue] && onAction)
         (*onAction)(removedChoice);
-    hyperbox_app_dock_update();
+    mailbox_app_dock_update();
 }
 @end
 
 namespace {
 NSStatusItem *statusItem = nil;
 NSMenuItem *stateItem = nil;
-HyperboxMenuBarTarget *target = nil;
-HyperboxTerminateDelegate *terminateDelegate = nil;
-HyperboxQuitEvents *quitEvents = nil;
+MailboxMenuBarTarget *target = nil;
+MailboxTerminateDelegate *terminateDelegate = nil;
+MailboxQuitEvents *quitEvents = nil;
 
 NSMenuItem *menuItem(const QString &title, NSInteger tag, NSString *key)
 {
@@ -171,14 +171,14 @@ NSData *data(rust::Slice<const std::uint8_t> bytes)
 }
 } // namespace
 
-void hyperbox_app_menubar_start(const QString &name, const QString &title, const QString &openTitle,
+void mailbox_app_menubar_start(const QString &name, const QString &title, const QString &openTitle,
                                 const QString &composeTitle, const QString &quitTitle,
                                 rust::Fn<void(std::uint8_t)> action)
 {
     if (statusItem)
         return;
     onAction = action;
-    target = [HyperboxMenuBarTarget new];
+    target = [MailboxMenuBarTarget new];
     statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSSquareStatusItemLength];
     // macOS keeps the item's place and visibility under this name; without one, every Qt app's
     // first item is `Item-0`, and a dev build and the release app share it.
@@ -208,40 +208,40 @@ void hyperbox_app_menubar_start(const QString &name, const QString &title, const
     [dock addItem:menuItem(composeTitle, composeChoice, @"")];
     id delegate = NSApp.delegate;
     if ([delegate respondsToSelector:@selector(setDockMenu:)])
-        [(id<HyperboxQtDelegate>)delegate setDockMenu:dock];
+        [(id<MailboxQtDelegate>)delegate setDockMenu:dock];
     else
         qWarning("no Dock menu: Qt's application delegate has no setDockMenu:");
     // Every quit from the system (the Dock menu's Quit, AppleScript, a logout) and a host's
-    // Qt.quit() end the app through Hyperbox's quit flow.
-    quitEvents = [HyperboxQuitEvents new];
+    // Qt.quit() end the app through Mailbox's quit flow.
+    quitEvents = [MailboxQuitEvents new];
     [[NSAppleEventManager sharedAppleEventManager] setEventHandler:quitEvents
                                                       andSelector:@selector(handleQuit:withReplyEvent:)
                                                     forEventClass:kCoreEventClass
                                                        andEventID:kAEQuitApplication];
-    terminateDelegate = [HyperboxTerminateDelegate new];
+    terminateDelegate = [MailboxTerminateDelegate new];
     if ([delegate respondsToSelector:@selector(setReflectionDelegate:)])
-        [(id<HyperboxQtDelegate>)delegate setReflectionDelegate:terminateDelegate];
+        [(id<MailboxQtDelegate>)delegate setReflectionDelegate:terminateDelegate];
     else
         qWarning("a Qt.quit() only hides the window: Qt's application delegate has no setReflectionDelegate:");
-    hyperbox_app_dock_update();
+    mailbox_app_dock_update();
 }
 
-void hyperbox_app_menubar_set_visible(bool visible)
+void mailbox_app_menubar_set_visible(bool visible)
 {
     if (!statusItem)
         return;
     settingVisible = true;
     statusItem.visible = visible;
     settingVisible = false;
-    hyperbox_app_dock_update();
+    mailbox_app_dock_update();
 }
 
-bool hyperbox_app_menubar_shown()
+bool mailbox_app_menubar_shown()
 {
     return statusItem && statusItem.visible;
 }
 
-void hyperbox_app_menubar_show(rust::Slice<const std::uint8_t> image, rust::Slice<const std::uint8_t> image2x,
+void mailbox_app_menubar_show(rust::Slice<const std::uint8_t> image, rust::Slice<const std::uint8_t> image2x,
                                const QString &state, const QString &description)
 {
     if (!statusItem)

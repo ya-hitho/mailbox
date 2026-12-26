@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A draft in a thread (artboard ThreadDraft). The card of a draft shows the Draft badge and Edit

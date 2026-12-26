@@ -1,7 +1,7 @@
 //! `threads()`: every query Term, negation, Thread matching, paging, and the two plans.
 
-use hyperbox_core::contract::query::{self, Clause, FolderRef, State, Term};
-use hyperbox_core::contract::store::Count;
+use mailbox_core::contract::query::{self, Clause, FolderRef, State, Term};
+use mailbox_core::contract::store::Count;
 
 use super::*;
 use crate::search::Plan;
@@ -503,7 +503,7 @@ fn random_queries_parse_or_are_invalid_and_always_run() {
                     .unwrap_or_else(|e| panic!("{input:?}: {e}"));
                 ran += 1;
             }
-            Err(hyperbox_core::contract::Error::Invalid(_)) => invalid += 1,
+            Err(mailbox_core::contract::Error::Invalid(_)) => invalid += 1,
             Err(e) => panic!("{input:?}: {e:?}"),
         }
     }
@@ -578,7 +578,7 @@ fn interactive_search_prefix_and_server_identity_pages() {
 
 #[test]
 fn cached_search_survives_reopen_expires_with_its_account_and_validates_ids() {
-    use hyperbox_core::contract::store::CachedSearch;
+    use mailbox_core::contract::store::CachedSearch;
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("mail.db");
@@ -632,7 +632,7 @@ fn cached_search_survives_reopen_expires_with_its_account_and_validates_ids() {
 
 #[test]
 fn cached_search_keeps_the_32_newest_results_per_account() {
-    use hyperbox_core::contract::store::CachedSearch;
+    use mailbox_core::contract::store::CachedSearch;
 
     let mut f = fixture();
     let other = f.store.add_account(&gmail_account(2)).unwrap();

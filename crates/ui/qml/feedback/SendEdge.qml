@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The light of a message on its way, over its host: your card at the end of a thread, or the send
 // pill. A 1 px ring inside the host's edge, a band of light that sweeps along the edge and,

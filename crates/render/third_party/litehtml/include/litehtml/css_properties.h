@@ -163,7 +163,7 @@ namespace litehtml
 		void set_position(element_position mElPosition);
 
 		text_align get_text_align() const;
-		// Hyperbox: text-align with start and end resolved by the element's direction (CSS Text 3, 7.1).
+		// Mailbox: text-align with start and end resolved by the element's direction (CSS Text 3, 7.1).
 		text_align resolved_text_align() const;
 		direction get_direction() const { return m_direction; }
 		void set_direction(direction d) { m_direction = d; }
@@ -174,7 +174,7 @@ namespace litehtml
 
 		white_space get_white_space() const;
 		void set_white_space(white_space mWhiteSpace);
-		// Hyperbox: where a word wider than its line may break (overflow-wrap, word-break).
+		// Mailbox: where a word wider than its line may break (overflow-wrap, word-break).
 		overflow_wrap get_overflow_wrap() const { return m_overflow_wrap; }
 		void set_overflow_wrap(overflow_wrap w) { m_overflow_wrap = w; }
 		word_break get_word_break() const { return m_word_break; }

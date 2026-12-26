@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // What account setup must tell or ask (design system HelpCard; artboards SetupAppPassword,
 // SetupAddress): a provider found from the address, the numbered how-to for an app password,

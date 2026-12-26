@@ -1,12 +1,12 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The composer's formatted text in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/Composer.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/Composer.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: sheet (the new message with its formatting bar) | link (Ctrl K on a selection) |
 // reply (the inline reply with its bar shown) | plain (the reply in plain text mode)
 Item {
@@ -31,7 +31,7 @@ Item {
     Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         look.sync()

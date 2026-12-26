@@ -6,11 +6,11 @@ use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::ini::Ini;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server};
 use crate::roots::Platform::{Linux, MacOs};
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 
 /// `protocol` values of Claws Mail 3.14 and later (`RecvProtocol` in prefs_account.h). APOP is
 /// not a protocol of its own: it is `use_apop_auth` on a POP3 account. News, local and SMTP-only
-/// accounts are not mail accounts that Hyperbox can add.
+/// accounts are not mail accounts that Mailbox can add.
 const PROTOCOL_POP3: i64 = 0;
 const PROTOCOL_IMAP: i64 = 1;
 /// Before 3.14, Claws numbered the protocols as Sylpheed does (0 POP3, 1 APOP, 2 RPOP, 3 IMAP)
@@ -27,7 +27,7 @@ const SSL_STARTTLS: i64 = 2;
 /// OAuth2 in `imap_auth_method` and `smtp_auth_method`.
 const IMAP_OAUTH2: i64 = 256;
 const SMTP_OAUTH2: i64 = 32;
-/// `oauth2_auth_provider` values (`Oauth2Service` in oauth2.h) that Hyperbox signs in to itself.
+/// `oauth2_auth_provider` values (`Oauth2Service` in oauth2.h) that Mailbox signs in to itself.
 /// 0 is "Select" (no provider); the Microsoft government cloud and Yahoo are not here.
 const OAUTH_GOOGLE: i64 = 1;
 const OAUTH_OUTLOOK: i64 = 2;

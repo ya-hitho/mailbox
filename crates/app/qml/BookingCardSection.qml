@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The booking section of the event popover (artboards BookAppCard, BookAppCardMove,
 // BookAppCardAsk, BookAppCardCancel, BookAppCardPast): how it was booked, the place with Join,

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Setup step 2 and "Change calendars" (artboard BookAppSetupCalendars): each account with its
 // calendars to check (own writable ones on, read-only ones off), and the calendar new bookings
@@ -48,7 +48,7 @@ ColumnLayout {
         style: Theme.text.row
         lineHeight: Theme.px(20)
         color: Theme.fgMuted
-        text: qsTr("Hyperbox never offers a time when one of these calendars is busy.")
+        text: qsTr("Mailbox never offers a time when one of these calendars is busy.")
     }
     // .bk-cals: accounts and their calendars, 24 px under the lede.
     ColumnLayout {

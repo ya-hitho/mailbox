@@ -1,13 +1,13 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for images a reply quotes by `cid:`: the demo's "Venue photos" thread (in Gmail's
 // Travel folder). Lina's reply quotes Karim's photo without sending it again, so the reader finds
 // it in Karim's mail, and names a floor plan no mail has, which draws a quiet box. Saves
 // <out>-folded.png and <out>-open.png (the quote opened by a click on its summary):
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/QuotedImages.qml /tmp/qi/dark.png 1280 900 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/QuotedImages.qml /tmp/qi/dark.png 1280 900 dark
 Item {
     id: test
     property bool busy: true

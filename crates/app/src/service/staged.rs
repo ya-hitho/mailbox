@@ -1,4 +1,4 @@
-//! `HYPERBOX_DEMO_STATE`: the demo in one sync state, for the tests and captures of the main
+//! `MAILBOX_DEMO_STATE`: the demo in one sync state, for the tests and captures of the main
 //! window's loading, offline and empty states. The demo Accounts then sync from a
 //! [`Staged`] source in place of the plain demo source:
 //!
@@ -23,7 +23,7 @@
 //! | `send-reject`, `send-signin`, `send-blocked` | as the demo; every send is refused for good (a recipient the server does not know), needs a new sign-in, or meets a submission that waits for an admin's approval (the mail still syncs) |
 //! | `send-offline` | as the demo; every send fails with no network, until a person refreshes (`MailService.retry()`) after the first such failure |
 //! | `send-busy` | as the demo; the first send fails at the server, the next try goes |
-//! | `send-copy` | as the demo; the next sync (a test starts it with `MailService.retry()`) brings the server's copy of each Message sent, as Gmail's sync gives it: headers and Gmail's preview. A copy's body comes when a reader asks for it, after [`SLOW`]. The sync also brings the server copies of the drafts Hyperbox keeps there, and takes away the ones it removed |
+//! | `send-copy` | as the demo; the next sync (a test starts it with `MailService.retry()`) brings the server's copy of each Message sent, as Gmail's sync gives it: headers and Gmail's preview. A copy's body comes when a reader asks for it, after [`SLOW`]. The sync also brings the server copies of the drafts Mailbox keeps there, and takes away the ones it removed |
 //! | `send-copy-graph` | as `send-copy`, but every Account sends through Graph: Exchange writes its own MIME of a sent Message, so its copy lists no files before its body comes |
 //! | `send-copy-late` | as `send-copy`, but a sent Message's copy comes only with a sync that a person asked for (`MailService.retry()`), never with a timed poll |
 
@@ -32,16 +32,16 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, AccountId, CredentialRef, Flags, GrantId, ProfileId,
 };
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, MailCapabilities, MailSource, MailSubmission, Priority,
     Progress, RemoteFolder, RemoteMessage, RemoteSummary, SearchPage, SentCopy, SyncCursor,
 };
-use hyperbox_core::contract::{Blocked, BoxFuture, Error, Result};
-use hyperbox_demo::DemoSource;
-use hyperbox_imap::{ImapSettings, Security, Server};
+use mailbox_core::contract::{Blocked, BoxFuture, Error, Result};
+use mailbox_demo::DemoSource;
+use mailbox_imap::{ImapSettings, Security, Server};
 
 /// How long a `slow` (or `paged`) first sync takes: longer than `delay-skeleton` (300 ms), so the
 /// skeleton shows and then hands over to the rows.
@@ -231,7 +231,7 @@ impl Fix {
                     None,
                 );
                 let trusted = super::bridge::Trusted {
-                    fingerprint: hyperbox_imap::Fingerprint::parse(BRIDGE_WAS.0)
+                    fingerprint: mailbox_imap::Fingerprint::parse(BRIDGE_WAS.0)
                         .expect("a fingerprint"),
                     valid_from: Some(BRIDGE_WAS.1.into()),
                 };
@@ -260,7 +260,7 @@ impl Fix {
 /// A Microsoft Account on IMAP and SMTP (Outlook.com from before the move to Graph, or Microsoft 365).
 fn imap_microsoft(address: &str, name: &str, tone: u8) -> Account {
     let (mail, submit) =
-        hyperbox_backends::microsoft_settings(address).services(CredentialRef::OAuth {
+        mailbox_backends::microsoft_settings(address).services(CredentialRef::OAuth {
             grant: GrantId::Mail,
         });
     Account {
@@ -307,9 +307,9 @@ impl OlderEnd {
 }
 
 impl Stage {
-    /// The stage `HYPERBOX_DEMO_STATE` names; `None` for no value or an unknown one.
+    /// The stage `MAILBOX_DEMO_STATE` names; `None` for no value or an unknown one.
     pub fn from_env() -> Option<Self> {
-        Self::parse(&std::env::var("HYPERBOX_DEMO_STATE").ok()?)
+        Self::parse(&std::env::var("MAILBOX_DEMO_STATE").ok()?)
     }
 
     fn parse(value: &str) -> Option<Self> {
@@ -652,17 +652,17 @@ impl MailSource for Staged {
 
     fn search<'a>(
         &'a self,
-        query: &'a hyperbox_core::contract::query::Query,
+        query: &'a mailbox_core::contract::query::Query,
         limit: usize,
         cursor: Option<&'a SyncCursor>,
-        stored: &'a dyn hyperbox_core::contract::source::StoredMessages,
+        stored: &'a dyn mailbox_core::contract::source::StoredMessages,
     ) -> BoxFuture<'a, Result<SearchPage>> {
         if self.stage != Stage::Search {
             return self.demo.search(query, limit, cursor, stored);
         }
         Box::pin(async move {
             tokio::time::sleep(SLOW).await;
-            let receipt = query.clauses.iter().any(|c| matches!(&c.term, hyperbox_core::contract::query::Term::Text(word) if word == "receipt" || word == "paid"));
+            let receipt = query.clauses.iter().any(|c| matches!(&c.term, mailbox_core::contract::query::Term::Text(word) if word == "receipt" || word == "paid"));
             let mut found = Vec::new();
             if receipt {
                 for change in self.demo.sync(None, 200).await?.changes {
@@ -809,7 +809,7 @@ impl MailSource for Staged {
 
     fn mirror_draft<'a>(
         &'a self,
-        draft: &'a hyperbox_core::contract::source::DraftMirror,
+        draft: &'a mailbox_core::contract::source::DraftMirror,
         raw: Option<&'a [u8]>,
     ) -> BoxFuture<'a, Result<Option<String>>> {
         self.demo.mirror_draft(draft, raw)
@@ -845,7 +845,7 @@ fn headers_only(change: Change) -> Change {
     let Change::New(m) = change else {
         return change;
     };
-    let snippet = hyperbox_mime::parse(&m.raw, AccountId(0), &m.remote_id, None)
+    let snippet = mailbox_mime::parse(&m.raw, AccountId(0), &m.remote_id, None)
         .map(|(meta, _)| meta.snippet)
         .unwrap_or_default();
     Change::Summary(summary(m, snippet))
@@ -877,15 +877,15 @@ fn summary(m: RemoteMessage, snippet: String) -> RemoteSummary {
     }
 }
 
-/// The preview Gmail gives a Message, as Hyperbox's Gmail adapter passes it on: its plain text
-/// as one line, the quote and its header too, at most 200 characters. Hyperbox's own preview
+/// The preview Gmail gives a Message, as Mailbox's Gmail adapter passes it on: its plain text
+/// as one line, the quote and its header too, at most 200 characters. Mailbox's own preview
 /// stops before a quote, so the two differ for every reply.
 fn gmail_snippet(raw: &[u8]) -> String {
-    let body = hyperbox_mime::parse(raw, AccountId(0), "", None)
+    let body = mailbox_mime::parse(raw, AccountId(0), "", None)
         .map(|(_, body)| body)
         .unwrap_or_default();
     let text = (body.text)
-        .or_else(|| body.html.as_deref().map(hyperbox_mime::html_text))
+        .or_else(|| body.html.as_deref().map(mailbox_mime::html_text))
         .unwrap_or_default();
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     line.chars().take(200).collect()
@@ -893,11 +893,11 @@ fn gmail_snippet(raw: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use hyperbox_core::contract::model::{
+    use mailbox_core::contract::model::{
         Address, Draft, DraftAttachment, MailBackend, SubmitBackend,
     };
-    use hyperbox_core::contract::source::DraftMirror;
-    use hyperbox_demo::demo_accounts;
+    use mailbox_core::contract::source::DraftMirror;
+    use mailbox_demo::demo_accounts;
     use tokio::time::Instant;
 
     use super::*;
@@ -926,7 +926,7 @@ mod tests {
         }
     }
 
-    /// The bytes of a reply with its quote and a file, as Hyperbox builds them.
+    /// The bytes of a reply with its quote and a file, as Mailbox builds them.
     fn reply(message_id: &str) -> Vec<u8> {
         let lina = Address {
             name: Some("Lina Haddad".into()),
@@ -951,7 +951,7 @@ mod tests {
             }],
             ..Draft::default()
         };
-        hyperbox_mime::build(&draft, hyperbox_demo::DEMO_NOW, message_id).unwrap()
+        mailbox_mime::build(&draft, mailbox_demo::DEMO_NOW, message_id).unwrap()
     }
 
     /// Each `send-` stage answers a send as it says; a send the server refuses leaves nothing on
@@ -1030,7 +1030,7 @@ mod tests {
     }
 
     /// The next sync brings the server's copy of each Message sent, once, as Gmail's sync gives
-    /// it: headers and a preview that is not Hyperbox's. Its body comes only to a reader, after
+    /// it: headers and a preview that is not Mailbox's. Its body comes only to a reader, after
     /// a while; its files open from it.
     #[tokio::test(start_paused = true)]
     async fn the_next_sync_brings_the_sent_copies() {
@@ -1044,8 +1044,8 @@ mod tests {
         let Change::Summary(copy) = one(&staged, &cursor).await else {
             panic!("a copy without its body");
         };
-        let (ours, _) = hyperbox_mime::parse(&raw, AccountId(0), "", None).unwrap();
-        let (headers, _) = hyperbox_mime::parse(&copy.headers, AccountId(0), "", None).unwrap();
+        let (ours, _) = mailbox_mime::parse(&raw, AccountId(0), "", None).unwrap();
+        let (headers, _) = mailbox_mime::parse(&copy.headers, AccountId(0), "", None).unwrap();
         assert_eq!(copy.remote_id, "demo-sent-1");
         assert_eq!(copy.provider_thread.as_deref(), Some("t-flight"));
         assert_eq!(copy.folders, ["SENT"]);
@@ -1103,7 +1103,7 @@ mod tests {
         assert!(brought(&staged, &cursor).await.is_empty(), "it came once");
     }
 
-    /// Each sync brings the server copies of the drafts that Hyperbox keeps there: a new or
+    /// Each sync brings the server copies of the drafts that Mailbox keeps there: a new or
     /// changed one, and the removal of one it took back.
     #[tokio::test]
     async fn the_copy_stages_echo_the_kept_drafts() {

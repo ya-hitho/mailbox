@@ -33,7 +33,7 @@ struct Slice {
 }
 
 unsafe extern "C" {
-    fn hyperbox_render_pdf_plan(
+    fn mailbox_render_pdf_plan(
         parts: *const RawPart,
         count: usize,
         page_height: f64,
@@ -78,10 +78,10 @@ fn plan(parts: &[Part]) -> Vec<Slice> {
         .collect();
     // SAFETY: `raw` borrows `parts`, and `out` holds `capacity` slices, both for the call.
     let count =
-        unsafe { hyperbox_render_pdf_plan(raw.as_ptr(), raw.len(), PAGE, std::ptr::null_mut(), 0) };
+        unsafe { mailbox_render_pdf_plan(raw.as_ptr(), raw.len(), PAGE, std::ptr::null_mut(), 0) };
     let mut out = vec![Slice::default(); count];
     let written = unsafe {
-        hyperbox_render_pdf_plan(raw.as_ptr(), raw.len(), PAGE, out.as_mut_ptr(), out.len())
+        mailbox_render_pdf_plan(raw.as_ptr(), raw.len(), PAGE, out.as_mut_ptr(), out.len())
     };
     assert_eq!(written, count);
     out

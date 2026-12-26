@@ -3,10 +3,10 @@
 
 use std::time::Duration;
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::FlagChanges;
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::FlagChanges;
 
 fn star() -> FlagChanges {
     FlagChanges {
@@ -108,8 +108,8 @@ async fn a_rejected_click_during_a_move_rolls_back_at_the_new_uid() {
 
 #[tokio::test(start_paused = true)]
 async fn a_copyuid_already_seen_in_the_destination_keeps_pending_clicks_and_server_changes() {
-    use hyperbox_core::contract::model::Flags;
-    use hyperbox_core::contract::source::{Change, Changes, SyncCursor};
+    use mailbox_core::contract::model::Flags;
+    use mailbox_core::contract::source::{Change, Changes, SyncCursor};
     let t = imap(Ids::Copyuid).await;
     {
         let mut script = t.fake.script();
@@ -250,7 +250,7 @@ async fn a_moved_copy_that_never_comes_back_ends_the_hold_with_a_report() {
     t.events();
     // The next sync sees the old copy go, but the new one never comes (deleted elsewhere).
     t.fake.page(
-        vec![hyperbox_core::contract::source::Change::Deleted {
+        vec![mailbox_core::contract::source::Change::Deleted {
             remote_id: "m1".into(),
         }],
         "c2",
@@ -269,8 +269,8 @@ async fn a_message_without_a_message_id_reports_its_lost_actions() {
                 Date: Mon, 09 Nov 2026 09:00:00 +0000\r\n\r\nHello.\r\n"
         .to_vec();
     fake.page(
-        vec![hyperbox_core::contract::source::Change::New(
-            hyperbox_core::contract::source::RemoteMessage {
+        vec![mailbox_core::contract::source::Change::New(
+            mailbox_core::contract::source::RemoteMessage {
                 remote_id: "m1".into(),
                 provider_thread: None,
                 folders: vec!["INBOX".into()],
@@ -318,7 +318,7 @@ async fn a_hold_decided_by_a_full_sync_is_decided_before_the_sweep() {
         .push_back(Err(Error::CursorExpired("too old".into())));
     t.fake.full_page("f1");
     t.events();
-    run_for(hyperbox_sync::DEFAULT_POLL.as_secs()).await;
+    run_for(mailbox_sync::DEFAULT_POLL.as_secs()).await;
 
     let mut ids = t.engine.read(|s| s.remote_ids(t_account())).await.unwrap();
     ids.sort();
@@ -329,16 +329,16 @@ async fn a_hold_decided_by_a_full_sync_is_decided_before_the_sweep() {
     assert!(!action_failed(&t.events()));
 }
 
-fn t_account() -> hyperbox_core::contract::model::AccountId {
-    hyperbox_core::contract::model::AccountId(1)
+fn t_account() -> mailbox_core::contract::model::AccountId {
+    mailbox_core::contract::model::AccountId(1)
 }
 
 /// Message 1 in the Inbox, plus another copy with its Message-ID already in `folder`.
 async fn with_a_copy_in(folder: &str) -> Setup {
     let fake = Fake::new(imap_folders());
     fake.script().ids = Ids::Unknown;
-    let copy = hyperbox_core::contract::source::Change::New(
-        hyperbox_core::contract::source::RemoteMessage {
+    let copy = mailbox_core::contract::source::Change::New(
+        mailbox_core::contract::source::RemoteMessage {
             remote_id: "old-copy".into(),
             provider_thread: None,
             folders: vec![folder.into()],
@@ -371,7 +371,7 @@ async fn a_copy_known_before_the_move_is_not_the_moved_message() {
         .push_back(Err(Error::CursorExpired("too old".into())));
     t.fake.full_page("f1");
     t.events();
-    run_for(hyperbox_sync::DEFAULT_POLL.as_secs()).await;
+    run_for(mailbox_sync::DEFAULT_POLL.as_secs()).await;
     assert!(t.fake.remote("u1").unwrap().flags.starred);
     assert!(!t.fake.remote("old-copy").unwrap().flags.starred);
     assert!(!action_failed(&t.events()));

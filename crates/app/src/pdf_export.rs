@@ -1,12 +1,12 @@
 //! Save as PDF: a thread, or one message, as the reader shows it, on white. Each message is its
 //! reader page (`html::message_document`, long quotes open) under a header, its images fetched
-//! under the reader's rules, and the file written off the GUI thread (`hyperbox_render::write_pdf`).
+//! under the reader's rules, and the file written off the GUI thread (`mailbox_render::write_pdf`).
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
 
-use hyperbox_core::contract::model::{MessageMeta, ThreadId};
-use hyperbox_render::Keep;
+use mailbox_core::contract::model::{MessageMeta, ThreadId};
+use mailbox_render::Keep;
 use serde::Deserialize;
 
 const FILENAME_FALLBACK: &str = "message";
@@ -141,7 +141,7 @@ where
 fn write(pages: &[Page], font: &str, size: i32, path: &Path) -> Result<(), Failure> {
     let parts: Vec<_> = pages
         .iter()
-        .map(|page| hyperbox_render::PdfPart {
+        .map(|page| mailbox_render::PdfPart {
             html: &page.html,
             remote: page.remote,
             images: &page.images,
@@ -149,7 +149,7 @@ fn write(pages: &[Page], font: &str, size: i32, path: &Path) -> Result<(), Failu
         })
         .collect();
     let partial = partial_path(path).ok_or(Failure::Failed)?;
-    let written = hyperbox_render::write_pdf(&parts, font, size, &partial)
+    let written = mailbox_render::write_pdf(&parts, font, size, &partial)
         .map_err(|e| log::warn!("the PDF was not written: {e:?}"))
         .and_then(|()| {
             std::fs::rename(&partial, path)

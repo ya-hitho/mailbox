@@ -219,7 +219,7 @@ pub(crate) async fn probe(
     let bad_utf8 = Arc::clone(&transport.bad_utf8);
     let cwd_owned = cwd.to_path_buf();
 
-    let client = Client.v1().name("hyperbox");
+    let client = Client.v1().name("mailbox");
     let session_fut = client.connect_with(transport.lines, async move |cx| {
         let init = cx
             .send_request(InitializeRequest::new(ProtocolVersion::V1))
@@ -331,7 +331,7 @@ where
             let allow_tools = task.workspace.is_some();
             let client = Client
                 .v1()
-                .name("hyperbox")
+                .name("mailbox")
                 .on_receive_notification(
                     {
                         let events = events.clone();
@@ -792,7 +792,7 @@ pub(crate) fn models_from_config_options(options: &[SessionConfigOption]) -> Vec
     out
 }
 
-/// Builds the ACP `session/prompt` content blocks with Hyperbox's instructions and answer JSON
+/// Builds the ACP `session/prompt` content blocks with Mailbox's instructions and answer JSON
 /// Schema in the first block, separate from the person's task text in the second block.
 pub(crate) fn build_prompt_blocks(task: &Task, schema_json: &str) -> Vec<ContentBlock> {
     let mut instructions = String::new();

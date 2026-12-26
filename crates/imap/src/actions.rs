@@ -9,16 +9,16 @@ use crate::gmail;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use hyperbox_core::contract::model::{FlagChanges, FolderRole};
-use hyperbox_core::contract::source::{Action, Applied, Change};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{FlagChanges, FolderRole};
+use mailbox_core::contract::source::{Action, Applied, Change};
+use mailbox_core::contract::{Error, Result};
 use imap_proto::{BodyStructure, ContentEncoding};
 
 use crate::cursor::{parse_remote_id, remote_id_of};
 use crate::session::{Budget, Session, says_nonexistent};
 use crate::sync::{Copies, copies_in};
 use crate::uidset::UidSet;
-use hyperbox_mime::headers;
+use mailbox_mime::headers;
 
 /// Does the action and says what became of the Message's `remote_id` (see [`move_message`]).
 /// A flag change and a Gmail label change keep the id.

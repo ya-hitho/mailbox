@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. An icon makes its shape only once it shows, and keeps it when
 // its page hides and shows again: a compact page change hid and showed every icon of the thread

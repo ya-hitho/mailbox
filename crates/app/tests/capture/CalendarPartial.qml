@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for the calendar with one account's calendar on and two off (artboard
 // CalendarTurnOn, lever "partial"), on a fake calendar model: no account, browser or network.
@@ -11,7 +11,7 @@ import Hyperbox.Ui
 // fastmailDone (it connected: the done sequence, then its week), pulse (the first calendar
 // connects from the full onboarding: after its done, the rows still off pulse). The grab waits
 // `at` ms after the last step ("at1500").
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/CalendarPartial.qml /tmp/p/work-dark.png 1280 800 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/CalendarPartial.qml /tmp/p/work-dark.png 1280 800 dark
 Item {
     id: test
     property bool busy: true

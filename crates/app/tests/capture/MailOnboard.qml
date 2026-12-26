@@ -1,16 +1,16 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../qml"
 
 // Capture driver for first-run setup and the mail empty states (artboard MailOnboard). The out
 // file's name picks the screen: welcome, waiting (Google), waiting-ms (Microsoft), syncing, done
 // (first-run setup, on the demo service: no browser or network), or inbox, account (one account's
 // Inbox), starred, sent, drafts, archive, trash, spam, folder (Work's Clients), search (no
-// results): the window with the app rail, run with HYPERBOX_DEMO_STATE=empty. The scene moves
+// results): the window with the app rail, run with MAILBOX_DEMO_STATE=empty. The scene moves
 // (motion scale 1) and the grab waits `at` ms ("at1500"), so a still shows the motion as the
 // artboard's renders do.
-//   HYPERBOX_DEMO_STATE=empty hyperbox-capture file://$PWD/crates/app/tests/capture/MailOnboard.qml /tmp/mail/inbox-at1500.png 1280 800 dark
+//   MAILBOX_DEMO_STATE=empty mailbox-capture file://$PWD/crates/app/tests/capture/MailOnboard.qml /tmp/mail/inbox-at1500.png 1280 800 dark
 Item {
     id: test
     property bool busy: true

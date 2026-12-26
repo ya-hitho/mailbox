@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // ProviderList rows (design system ProviderList): a row with a `description` has it as a second
@@ -48,7 +48,7 @@ Item {
             width: 320
             stacked: true
             icon: "info"
-            text: "If Google shows “Access blocked”, Google does not let Hyperbox sign in to this account."
+            text: "If Google shows “Access blocked”, Google does not let Mailbox sign in to this account."
             action: "Use an app password"
         }
     }

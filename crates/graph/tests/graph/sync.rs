@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use hyperbox_conformance::graph::{Expiry, FakeGraph, series, single};
-use hyperbox_graph::{Coverage, Cursor, Error, Event, EventType, Graph, Known, Page, Result, Span};
+use mailbox_conformance::graph::{Expiry, FakeGraph, series, single};
+use mailbox_graph::{Coverage, Cursor, Error, Event, EventType, Graph, Known, Page, Result, Span};
 
 use crate::{MAIN, client};
 

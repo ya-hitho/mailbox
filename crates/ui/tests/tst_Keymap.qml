@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. The keymap (KeymapEngine, Keymap, KeyAction): a built-in key, a
@@ -161,7 +161,7 @@ Item {
               } },
             { what: "a change of preset moves the keys and every hint at once", then: () => {
                   const ctrlShift = Qt.ControlModifier | Qt.ShiftModifier
-                  check(ran(() => key(Qt.Key_Return, ctrlShift)) === "popOut", "Hyperbox: Ctrl Shift Enter pops out, got " + test.log)
+                  check(ran(() => key(Qt.Key_Return, ctrlShift)) === "popOut", "Mailbox: Ctrl Shift Enter pops out, got " + test.log)
                   check(answer(KeymapEngine.add("app.commandPalette", "Ctrl+Shift+P", false)).ok, "Ctrl Shift P is free")
                   check(answer(KeymapEngine.add("mail.goArchive", "G,E", false)).ok, "so is G E")
                   const clashes = Keymap.presetClashes("superhuman")
@@ -181,7 +181,7 @@ Item {
               } },
             { what: "Undo puts back the preset and the key it set aside", then: () => {
                   check(Keymap.undo(), "it can be undone")
-                  check(Keymap.preset === "hyperbox" && test.savedPreset === "", "none chosen again, got " + test.savedPreset)
+                  check(Keymap.preset === "mailbox" && test.savedPreset === "", "none chosen again, got " + test.savedPreset)
                   check(Keymap.problems.length === 0, "no key is aside")
                   check(ran(() => key(Qt.Key_P, Qt.ControlModifier | Qt.ShiftModifier)) === "palette", "one's own key works again, got " + test.log)
                   check(tip.kbd === "Ctrl Shift Enter" && test.sheetKey("Pop out") === "Ctrl Shift Enter", "the hints are back")

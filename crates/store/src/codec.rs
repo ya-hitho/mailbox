@@ -1,7 +1,7 @@
 //! How model values are written in database columns.
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::FolderRole;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::FolderRole;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use serde::Serialize;
 use serde::de::DeserializeOwned;

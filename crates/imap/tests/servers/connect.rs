@@ -7,10 +7,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use hyperbox_conformance::servers::message;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::{
+use mailbox_conformance::servers::message;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::{
     Change, DeltaKind, MailCapabilities, MailSource, PushKind, SyncCursor,
 };
 
@@ -31,7 +31,7 @@ impl FakeClock {
     }
 }
 
-impl hyperbox_imap::Clock for FakeClock {
+impl mailbox_imap::Clock for FakeClock {
     fn now(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
     }
@@ -98,7 +98,7 @@ async fn capabilities_come_from_capability_after_sign_in() {
 #[tokio::test]
 async fn connect_failures_are_errors_of_their_kind() {
     let world = World::new(PLAIN).await;
-    let refused = world.source_with(hyperbox_conformance::servers::password("wrong"));
+    let refused = world.source_with(mailbox_conformance::servers::password("wrong"));
     assert!(matches!(refused.connect().await, Err(Error::Auth(_))));
     world.imap.lock().greeting = "* BYE too many connections".into();
     let result = world.source().connect().await;
@@ -109,14 +109,14 @@ async fn connect_failures_are_errors_of_their_kind() {
 }
 
 /// INBOX with two messages and Archive with one, synced to the end at `FakeClock::START`.
-async fn synced() -> (World, hyperbox_imap::ImapSource, SyncCursor, Arc<FakeClock>) {
+async fn synced() -> (World, mailbox_imap::ImapSource, SyncCursor, Arc<FakeClock>) {
     synced_in(None).await
 }
 
 /// `synced`, with a sync window of `window` days.
 async fn synced_in(
     window: Option<u32>,
-) -> (World, hyperbox_imap::ImapSource, SyncCursor, Arc<FakeClock>) {
+) -> (World, mailbox_imap::ImapSource, SyncCursor, Arc<FakeClock>) {
     let world = World::new(PLAIN).await;
     {
         let mut s = world.imap.lock();

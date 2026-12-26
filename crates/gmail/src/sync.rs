@@ -5,10 +5,10 @@ use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use futures_util::stream::{self, StreamExt, TryStreamExt};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::{Change, Changes, SearchPage, SyncCursor};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::{Change, Changes, SearchPage, SyncCursor};
+use mailbox_core::contract::{Error, Result};
+use mailbox_net::Lane;
 
 use crate::cursor::{Cursor, FolderQueue, LabelPage};
 use crate::http::Api;
@@ -405,9 +405,9 @@ pub async fn search(
     api: &Api,
     query: &Query,
     limit: usize,
-    stored: &dyn hyperbox_core::contract::source::StoredMessages,
+    stored: &dyn mailbox_core::contract::source::StoredMessages,
 ) -> Result<SearchPage> {
-    let q = hyperbox_core::gmail_search::gmail_query(query)?;
+    let q = mailbox_core::gmail_search::gmail_query(query)?;
     if limit == 0 || q.is_empty() {
         return Ok(SearchPage::default());
     }

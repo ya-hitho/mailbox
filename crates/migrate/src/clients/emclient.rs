@@ -12,7 +12,7 @@ use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::{mailbox, sqlite};
 use crate::found::{AccountKind, App, FoundAccount, Install, Server, SignIn};
 use crate::roots::Platform::Windows;
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 use serde_json::Value;
 
 pub(super) struct EmClient;

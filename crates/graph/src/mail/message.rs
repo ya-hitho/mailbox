@@ -5,7 +5,7 @@
 //! The delta page asks for named fields only. The section holds From, Sender, Reply-To, To,
 //! Cc, Bcc, Subject, Date and Message-ID from them; `conversationId` is the provider thread.
 //! The engine runs the automated-mail rule on these headers only (a body download does not
-//! run it again), so the fields the rule reads (`hyperbox_mime::automated_header`: List-Id,
+//! run it again), so the fields the rule reads (`mailbox_mime::automated_header`: List-Id,
 //! Auto-Submitted, …) and In-Reply-To and References come from `internetMessageHeaders`, as
 //! Gmail's metadata headers give them. Graph gives that list only on `$select` and not on
 //! sent items. ASSUMPTION (for the real-account probe): `messages/delta` accepts and gives
@@ -19,8 +19,8 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::RemoteSummary;
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::RemoteSummary;
 use jiff::Timestamp;
 use serde::Deserialize;
 
@@ -31,7 +31,7 @@ isRead,isDraft,flag,bodyPreview";
 /// The header list, asked for with [`SELECT`] unless Graph refused it.
 pub(crate) const HEADERS: &str = "internetMessageHeaders";
 
-/// The most characters of a snippet, as `hyperbox-mime` makes them.
+/// The most characters of a snippet, as `mailbox-mime` makes them.
 const SNIPPET_CHARS: usize = 200;
 /// The most fields copied from `internetMessageHeaders`, and the most bytes of each value
 /// (RFC 5322's line limit).
@@ -224,7 +224,7 @@ fn copied_name(name: &str) -> bool {
         && name.len() <= 64
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
     token
-        && (hyperbox_mime::automated_header(name)
+        && (mailbox_mime::automated_header(name)
             || name.eq_ignore_ascii_case("In-Reply-To")
             || name.eq_ignore_ascii_case("References"))
 }
@@ -491,9 +491,9 @@ mod tests {
 
     fn automated(m: Message) -> bool {
         let headers = m.summary(false).headers;
-        let (meta, _) = hyperbox_mime::parse(
+        let (meta, _) = mailbox_mime::parse(
             &headers,
-            hyperbox_core::contract::model::AccountId(1),
+            mailbox_core::contract::model::AccountId(1),
             "x",
             None,
         )

@@ -4,7 +4,7 @@
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQuick/QQuickWindow>
 
-void hyperbox_app_exit_on_failed_graphics(QQmlApplicationEngine &engine, int exit_code)
+void mailbox_app_exit_on_failed_graphics(QQmlApplicationEngine &engine, int exit_code)
 {
     const auto roots = engine.rootObjects();
     for (QObject *root : roots) {

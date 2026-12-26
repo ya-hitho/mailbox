@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use hyperbox_conformance::graph::{FakeGraph, invitation};
-use hyperbox_graph::{
+use mailbox_conformance::graph::{FakeGraph, invitation};
+use mailbox_graph::{
     Attendee, DateTimeTimeZone, Draft, EmailAddress, Error, Event, Graph, Location,
     MeetingProvider, Rsvp, Span, Write,
 };

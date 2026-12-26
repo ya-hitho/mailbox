@@ -16,7 +16,7 @@ namespace
 			same(a.max_height, b.max_height) && a.context_idx == b.context_idx && a.size_mode == b.size_mode;
 	}
 
-	// Hyperbox: a cell's width at a containing block, measured once per document render pass. A
+	// Mailbox: a cell's width at a containing block, measured once per document render pass. A
 	// cell is its own block formatting context, so its width depends on the containing block only;
 	// the final render of the cell (second pass, below) always lays it out again.
 	litehtml::pixel_t measure_cell(litehtml::table_cell* cell, const litehtml::containing_block_context& cb,
@@ -81,7 +81,7 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y, con
     //
     // Also, calculate the "maximum" cell width of each cell: formatting the content without breaking lines other than where explicit line breaks occur.
 
-    // Hyperbox: a table keeps its max-width. Mail centers its content as `width:100%;
+    // Mailbox: a table keeps its max-width. Mail centers its content as `width:100%;
     // max-width:600px` tables, which litehtml laid out at the full width: its cells measured
     // at that width too, so a one-column table with a wrapped heading could never shrink.
     pixel_t available_width = self_size.render_width;
@@ -119,7 +119,7 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y, con
                 {
                     if (!m_grid->column(col).css_width.is_predefined() && m_grid->column(col).css_width.units() != css_units_percentage)
                     {
-                        // Hyperbox: a fixed width is the cell's preferred width, not its least:
+                        // Mailbox: a fixed width is the cell's preferred width, not its least:
                         // the content's least width is, as in browsers, so a `<td width>` wider
                         // than its table gives way (litehtml grew the table and the page).
                         cell->min_width = measure_cell(cell, self_size.new_width(cell->el->content_offset_width()), fmt_ctx, pass);
@@ -217,7 +217,7 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y, con
         table_width = m_grid->calc_table_width(available_width - table_width_spacing, self_size.width.type == containing_block_context::cbc_value_type_auto, min_table_width, max_table_width);
     }
 
-    // Hyperbox: an auto-width table narrower than its min-width lays its columns out to it.
+    // Mailbox: an auto-width table narrower than its min-width lays its columns out to it.
     if (self_size.width.type == containing_block_context::cbc_value_type_auto &&
         self_size.min_width.type != containing_block_context::cbc_value_type_none &&
         table_width + table_width_spacing < self_size.min_width.value)
@@ -230,7 +230,7 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y, con
     table_width += table_width_spacing;
     m_grid->calc_horizontal_positions(m_borders, src_el()->css().get_border_collapse(), m_border_spacing_x);
 
-    // Hyperbox: a right-to-left table (dir="rtl", or direction inherited from its block) orders its
+    // Mailbox: a right-to-left table (dir="rtl", or direction inherited from its block) orders its
     // columns right to left (mail puts a picture beside its text this way, and flips the pair with
     // dir="ltr" cells inside).
     if (src_el()->css().get_direction() == direction_rtl && m_grid->cols_count() > 1)
@@ -279,7 +279,7 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y, con
                 if (cell->rowspan <= 1)
                 {
                     pixel_t cell_height = cell->el->height();
-                    // Hyperbox: a cell's own height (`<td height="24">`, a spacer with no text
+                    // Mailbox: a cell's own height (`<td height="24">`, a spacer with no text
                     // height) is the least height of its row, as browsers take it; litehtml
                     // took the content's height only, and spacer rows fell to nothing.
                     const css_length& own = cell->el->src_el()->css().get_height();
@@ -466,7 +466,7 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y, con
 
 	if(self_size.width.type != containing_block_context::cbc_value_type_absolute)
 	{
-		// Hyperbox: an auto-width table shrinks to its columns but not below its min-width.
+		// Mailbox: an auto-width table shrinks to its columns but not below its min-width.
 		pixel_t shrunk = std::min(table_width, max_table_width);
 		if(self_size.min_width.type != containing_block_context::cbc_value_type_none)
 		{
@@ -595,7 +595,7 @@ void litehtml::render_item_table_row::get_inline_boxes( position::vector& boxes 
 	}
 }
 
-// Hyperbox: a table's baseline is the baseline of its first row (CSS 2.1 17.5.1), and a browser
+// Mailbox: a table's baseline is the baseline of its first row (CSS 2.1 17.5.1), and a browser
 // takes it for the table's last line too: an inline-block column that holds a table lines up on
 // the table's top row, so the line's strut sits above the column, not below it.
 litehtml::pixel_t litehtml::render_item_table::get_first_baseline()

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // The thread header's subject can be selected with the mouse and copied with Ctrl+C, stays read

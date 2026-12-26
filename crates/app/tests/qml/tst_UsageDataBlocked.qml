@@ -1,12 +1,12 @@
-// env: HYPERBOX_NO_ANALYTICS=1
+// env: MAILBOX_NO_ANALYTICS=1
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
-// Run by crates/app/tests/qml.rs, with HYPERBOX_NO_ANALYTICS=1. Settings › General › Usage data
+// Run by crates/app/tests/qml.rs, with MAILBOX_NO_ANALYTICS=1. Settings › General › Usage data
 // shows the switch off and disabled, with the text that names the variables; a click on it changes
 // nothing.
 Item {
@@ -56,7 +56,7 @@ Item {
                   check(test.row && test.usageSwitch, "the usage data row and its switch")
                   check(Analytics.blocked && !Analytics.enabled, "the environment blocks analytics")
                   check(!test.usageSwitch.checked && !test.usageSwitch.enabled, "the switch is off and disabled")
-                  check(test.row.description === "HYPERBOX_NO_ANALYTICS or DO_NOT_TRACK is set, so Hyperbox sends no usage data.",
+                  check(test.row.description === "MAILBOX_NO_ANALYTICS or DO_NOT_TRACK is set, so Mailbox sends no usage data.",
                         "the blocked text, got " + test.row.description)
                   Scroll.reveal(test.usageSwitch)
                   events.mouseClick(test.usageSwitch, test.usageSwitch.width / 2, test.usageSwitch.height / 2, Qt.LeftButton, Qt.NoModifier, -1)

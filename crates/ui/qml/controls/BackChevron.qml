@@ -1,7 +1,7 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The round arrow at a window edge while two fingers swipe through the history (Hyperbox UI,
+// The round arrow at a window edge while two fingers swipe through the history (Mailbox UI,
 // BackChevron). The owner moves it with the fingers and says when a release would commit
 // (`armed`): it then takes the accent and grows to gesture-threshold-scale. Decorative: the side
 // buttons and Alt+Left/Right do the same navigation.

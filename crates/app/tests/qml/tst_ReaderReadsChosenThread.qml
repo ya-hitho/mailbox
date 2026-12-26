@@ -1,12 +1,12 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. An unread thread is marked read only after the person chose it
 // in the list or used it in the reader, with real clicks, keys and the wheel. A thread that
-// Hyperbox opens by itself (the first load, a mailbox change, after an archive, for an agent)
+// Mailbox opens by itself (the first load, a mailbox change, after an archive, for an agent)
 // stays unread while it only shows, and one the person marked unread stays unread.
 Item {
     id: test

@@ -1,13 +1,13 @@
 import QtQuick
-import Hyperbox.Ui
-import Hyperbox.Render
+import Mailbox.Ui
+import Mailbox.Render
 
 // The signature window's preview, which is also the editor (artboard Signatures): a mail on the
 // paper of a mail program, white or dark, with a short message above the signature. Each part
 // that holds a field (`data-hb`, the marks MailDocument measures in its layout thread) takes a
 // hover outline, a click or Enter or Space (it opens that part in the inspector), and keyboard
 // focus (Tab). The paper is the app's own reading surface in the theme's light or dark palette (the
-// one on show, or its pair), so the preview looks like mail in Hyperbox; the selection colours
+// one on show, or its pair), so the preview looks like mail in Mailbox; the selection colours
 // follow the paper.
 // A new signature crossfades in: the old one leaves first (duration-exit, from the busy dim when
 // AI changed it), the new one starts 40 ms later; a change of shape rises 3 px once the paper's

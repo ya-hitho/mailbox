@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The background of a choice card: one rule for every card that picks one of a few (the theme
 // picker's rows, Settings › Appearance › Account in the list; AccountMark README, "choice-card

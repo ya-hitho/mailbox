@@ -1,4 +1,4 @@
-//! Wheel input: the `HYPERBOX_DEBUG_WHEEL=1` log, and `WheelInput`, a QML singleton that tests use
+//! Wheel input: the `MAILBOX_DEBUG_WHEEL=1` log, and `WheelInput`, a QML singleton that tests use
 //! to send wheel events through Qt's platform input path, as the Wayland plugin does.
 
 // A wheel event has this many parts (position, two deltas on two axes, phase, source, modifiers,
@@ -9,13 +9,13 @@
 pub mod ffi {
     unsafe extern "C++" {
         include!("wheel.h");
-        /// Installs the wheel log when HYPERBOX_DEBUG_WHEEL is set. Call after the QGuiApplication
+        /// Installs the wheel log when MAILBOX_DEBUG_WHEEL is set. Call after the QGuiApplication
         /// exists.
-        fn hyperbox_app_install_wheel_debug();
-        fn hyperbox_app_click_pointer(x: f64, y: f64, button: i32) -> bool;
-        fn hyperbox_app_mouse_pointer(x: f64, y: f64, button: i32, kind: i32) -> bool;
-        fn hyperbox_app_move_pointer(x: f64, y: f64) -> bool;
-        fn hyperbox_app_send_wheel(
+        fn mailbox_app_install_wheel_debug();
+        fn mailbox_app_click_pointer(x: f64, y: f64, button: i32) -> bool;
+        fn mailbox_app_mouse_pointer(x: f64, y: f64, button: i32, kind: i32) -> bool;
+        fn mailbox_app_move_pointer(x: f64, y: f64) -> bool;
+        fn mailbox_app_send_wheel(
             x: f64,
             y: f64,
             pixel_dx: i32,
@@ -27,7 +27,7 @@ pub mod ffi {
             modifiers: i32,
             timestamp: i64,
         ) -> bool;
-        fn hyperbox_app_send_pinch(x: f64, y: f64, scale: f64) -> bool;
+        fn mailbox_app_send_pinch(x: f64, y: f64, scale: f64) -> bool;
     }
 
     extern "RustQt" {
@@ -112,15 +112,15 @@ pub struct WheelInputRust;
 
 impl ffi::WheelInput {
     fn click(&self, x: f64, y: f64, button: i32) -> bool {
-        ffi::hyperbox_app_click_pointer(x, y, button)
+        ffi::mailbox_app_click_pointer(x, y, button)
     }
 
     fn mouse(&self, x: f64, y: f64, button: i32, kind: i32) -> bool {
-        ffi::hyperbox_app_mouse_pointer(x, y, button, kind)
+        ffi::mailbox_app_mouse_pointer(x, y, button, kind)
     }
 
     fn move_pointer(&self, x: f64, y: f64) -> bool {
-        ffi::hyperbox_app_move_pointer(x, y)
+        ffi::mailbox_app_move_pointer(x, y)
     }
 
     fn send(
@@ -132,7 +132,7 @@ impl ffi::WheelInput {
         phase: i32,
         touchpad: bool,
     ) -> bool {
-        ffi::hyperbox_app_send_wheel(x, y, 0, pixel_dy, 0, angle_dy, phase, touchpad, 0, -1)
+        ffi::mailbox_app_send_wheel(x, y, 0, pixel_dy, 0, angle_dy, phase, touchpad, 0, -1)
     }
 
     fn send_ctrl(
@@ -144,7 +144,7 @@ impl ffi::WheelInput {
         phase: i32,
         touchpad: bool,
     ) -> bool {
-        ffi::hyperbox_app_send_wheel(x, y, 0, pixel_dy, 0, angle_dy, phase, touchpad, CONTROL, -1)
+        ffi::mailbox_app_send_wheel(x, y, 0, pixel_dy, 0, angle_dy, phase, touchpad, CONTROL, -1)
     }
 
     fn send_at(
@@ -160,7 +160,7 @@ impl ffi::WheelInput {
         modifiers: i32,
         timestamp: f64,
     ) -> bool {
-        ffi::hyperbox_app_send_wheel(
+        ffi::mailbox_app_send_wheel(
             x,
             y,
             pixel_dx,
@@ -175,6 +175,6 @@ impl ffi::WheelInput {
     }
 
     fn pinch(&self, x: f64, y: f64, scale: f64) -> bool {
-        ffi::hyperbox_app_send_pinch(x, y, scale)
+        ffi::mailbox_app_send_pinch(x, y, scale)
     }
 }

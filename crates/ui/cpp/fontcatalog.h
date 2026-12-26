@@ -8,7 +8,7 @@
 // The font families a person can pick for the interface (Settings › Appearance › Text): every
 // family on the computer that writes Latin text, A to Z. Symbol, emoji and icon fonts and the
 // system's private families are left out. The list is read on a worker thread: refresh() starts a
-// read, and `families` changes when it ends, so fonts installed while Hyperbox runs show up.
+// read, and `families` changes when it ends, so fonts installed while Mailbox runs show up.
 //     FontCatalog.refresh()
 //     ListView { model: FontCatalog.families }
 class FontCatalog : public QObject {

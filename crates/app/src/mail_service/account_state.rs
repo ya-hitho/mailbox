@@ -3,13 +3,13 @@
 
 use std::collections::HashMap;
 
-use hyperbox_backends::GRAPH_HOST;
-use hyperbox_core::contract::model::{
+use mailbox_backends::GRAPH_HOST;
+use mailbox_core::contract::model::{
     Account, AccountId, ArchiveMode, CredentialRef, MailBackend, ProfileId,
 };
-use hyperbox_core::contract::{Blocked, Error};
-use hyperbox_imap::ImapSettings;
-use hyperbox_sync::{AccountState, Service as EngineService, SyncPhase};
+use mailbox_core::contract::{Blocked, Error};
+use mailbox_imap::ImapSettings;
+use mailbox_sync::{AccountState, Service as EngineService, SyncPhase};
 use serde_json::{Value, json};
 
 use crate::compose::sender;
@@ -76,8 +76,8 @@ fn account_info_in(a: &Account, avatar_dir: Option<&std::path::Path>) -> Value {
         String::new()
     };
     let help = match a.profile {
-        ProfileId::Microsoft => hyperbox_backends::microsoft_profile(&a.address).help,
-        _ => hyperbox_providers::of_account(a).help,
+        ProfileId::Microsoft => mailbox_backends::microsoft_profile(&a.address).help,
+        _ => mailbox_providers::of_account(a).help,
     };
     let (icon, icon_path, letter) = crate::account_icons::mark(a);
     let (avatar, saved_avatar) = crate::account_avatar::urls(a, avatar_dir);
@@ -93,7 +93,7 @@ fn account_info_in(a: &Account, avatar_dir: Option<&std::path::Path>) -> Value {
         "address": a.address,
         "provider": a.profile,
         "providerName": match a.profile {
-            ProfileId::Microsoft => hyperbox_backends::microsoft_profile(&a.address).name,
+            ProfileId::Microsoft => mailbox_backends::microsoft_profile(&a.address).name,
             _ => "",
         },
         "signIn": sign_in,
@@ -269,7 +269,7 @@ fn account_state(
         {
             (
                 "blocked",
-                format!("{name} mail is paused. Hyperbox needs your approval or your admin’s."),
+                format!("{name} mail is paused. Mailbox needs your approval or your admin’s."),
                 None,
             )
         }
@@ -280,7 +280,7 @@ fn account_state(
             ..
         })) => (
             "busy",
-            format!("{name} asked Hyperbox to wait."),
+            format!("{name} asked Mailbox to wait."),
             Some(*secs),
         ),
         Some(AccountState::Offline(Error::Server { .. })) => {
@@ -351,7 +351,7 @@ fn account_state(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{MailBackend, ProfileId};
+    use mailbox_core::contract::model::{MailBackend, ProfileId};
 
     #[test]
     fn a_body_failure_says_what_the_card_shows() {
@@ -447,7 +447,7 @@ mod tests {
         generic.semantics.archive = ArchiveMode::MoveToArchive;
         assert_eq!(account_info(&generic)["archivePicker"], true);
         let jmap = Account {
-            mail: hyperbox_core::contract::model::ServiceConfig::new(
+            mail: mailbox_core::contract::model::ServiceConfig::new(
                 MailBackend::Jmap {
                     session: "https://jmap.example.com/session".into(),
                 },
@@ -457,7 +457,7 @@ mod tests {
         };
         assert_eq!(account_info(&jmap)["archivePicker"], true);
         let graph = Account {
-            mail: hyperbox_core::contract::model::ServiceConfig::new(
+            mail: mailbox_core::contract::model::ServiceConfig::new(
                 MailBackend::Graph,
                 CredentialRef::Password,
             ),
@@ -474,7 +474,7 @@ mod tests {
         });
         let entry = account_state(&gmail(), Some(&quota), &HashMap::new(), 1_000);
         assert_eq!(entry["state"], "busy");
-        assert_eq!(entry["reason"], "Gmail asked Hyperbox to wait.");
+        assert_eq!(entry["reason"], "Gmail asked Mailbox to wait.");
         assert_eq!(entry["retryAt"], 61_000);
         assert_eq!(entry["retryEvery"], 60);
         // The server's own words (with its status line) never reach the banner.
@@ -512,8 +512,8 @@ mod tests {
     fn outlook_on_imap() -> Account {
         let address = "you@outlook.com";
         let (mail, submit) =
-            hyperbox_backends::microsoft_settings(address).services(CredentialRef::OAuth {
-                grant: hyperbox_core::contract::model::GrantId::Mail,
+            mailbox_backends::microsoft_settings(address).services(CredentialRef::OAuth {
+                grant: mailbox_core::contract::model::GrantId::Mail,
             });
         Account {
             id: AccountId(3),
@@ -632,7 +632,7 @@ mod tests {
         );
         assert_eq!(
             entry["reason"],
-            "Work mail is paused. Hyperbox needs your approval or your admin’s."
+            "Work mail is paused. Mailbox needs your approval or your admin’s."
         );
         assert_eq!(
             entry["blocked"],
@@ -695,10 +695,10 @@ mod tests {
             let mut account = gmail();
             account.address = address.into();
             account.profile = ProfileId::Generic;
-            account.mail.backend = MailBackend::Imap(hyperbox_core::contract::model::Endpoint {
+            account.mail.backend = MailBackend::Imap(mailbox_core::contract::model::Endpoint {
                 host: host.into(),
                 port: 993,
-                security: hyperbox_core::contract::model::Security::Tls,
+                security: mailbox_core::contract::model::Security::Tls,
                 user: address.into(),
             });
             account_info(&account)["help"].clone()
@@ -709,7 +709,7 @@ mod tests {
         );
         assert_eq!(
             imap("lina@aol.com", "imap.aol.com")["settings"],
-            json!(hyperbox_providers::AOL.help.settings)
+            json!(mailbox_providers::AOL.help.settings)
         );
     }
 

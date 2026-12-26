@@ -68,12 +68,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let list = PersonalWords::new(dir.path().join("spelling").join("words.txt"));
         assert!(list.load().is_empty());
-        list.add("Hyperbox").unwrap();
-        list.add(" Hyperbox ").unwrap();
+        list.add("Mailbox").unwrap();
+        list.add(" Mailbox ").unwrap();
         list.add("Lina’s").unwrap();
         list.add("two words").unwrap();
         list.add("").unwrap();
-        assert_eq!(list.load(), ["Hyperbox", "Lina’s"]);
+        assert_eq!(list.load(), ["Mailbox", "Lina’s"]);
     }
 
     #[test]

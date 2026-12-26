@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for the calendar page with no calendar (artboard CalendarOnboard), on a fake
 // calendar model: no account, browser or network. The out file's name picks the phase (start,
@@ -9,7 +9,7 @@ import Hyperbox.Ui
 // Google page chose another account; with "scoped", the Gmail calendar is on and Work's page says it. The scene moves
 // (motion scale 1) and the grab waits `at` ms ("at1500"), so a still shows the motion as the
 // artboard's renders do.
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/CalendarOnboard.qml /tmp/onboard/waiting-many-at1200.png 1280 800 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/CalendarOnboard.qml /tmp/onboard/waiting-many-at1200.png 1280 800 dark
 Item {
     id: test
     property bool busy: true

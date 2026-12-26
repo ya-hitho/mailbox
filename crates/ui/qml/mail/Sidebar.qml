@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The mail panel beside the app rail (artboards on the
 // Sidebar page): a header that names the account choice, Compose, then the mailboxes and folders

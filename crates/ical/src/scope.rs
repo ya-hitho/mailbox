@@ -12,8 +12,8 @@ use crate::itip::{Method, Target};
 use crate::time::{Key, date_from_string, date_to_string, resolve, until_key, wall, zone};
 use calcard::icalendar::{ICalendarFrequency, ICalendarValue, ICalendarWeekday};
 use chrono::{Duration, NaiveDateTime, TimeDelta};
-use hyperbox_core::contract::calendar::{Change, EventEdit, Rsvp, Scope, When};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::calendar::{Change, EventEdit, Rsvp, Scope, When};
+use mailbox_core::contract::{Error, Result};
 use jiff::tz::TimeZone;
 use std::collections::HashMap;
 
@@ -283,7 +283,7 @@ fn validate(edit: &EventEdit) -> Result<()> {
     }
     if edit.add_meet {
         return Err(rejected(
-            "Hyperbox cannot add a video meeting to an event in this calendar.",
+            "Mailbox cannot add a video meeting to an event in this calendar.",
         ));
     }
     let valid = match &edit.when {
@@ -309,7 +309,7 @@ fn validate(edit: &EventEdit) -> Result<()> {
 fn only_overrides(object: &Object, id: &str, action: &Action) -> Result<Outcome> {
     if action.scope == Scope::Following {
         return Err(rejected(
-            "Hyperbox has only some occurrences of this series. Change them one at a time.",
+            "Mailbox has only some occurrences of this series. Change them one at a time.",
         ));
     }
     let mut object = object.clone();
@@ -1019,7 +1019,7 @@ impl Shift {
         let kind = |when: &When| matches!(when, When::Timed { .. });
         if kind(shown) != kind(new) || kind(new) != kind(series) {
             return Err(rejected(
-                "Hyperbox cannot change a repeating event between whole-day and timed. Change one occurrence, or make a new event.",
+                "Mailbox cannot change a repeating event between whole-day and timed. Change one occurrence, or make a new event.",
             ));
         }
         let bad = || invalid("Choose a valid start and end for this event.");

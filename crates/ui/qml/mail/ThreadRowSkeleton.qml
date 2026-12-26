@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Placeholder rows while a folder loads for the first time: ThreadRowSkeleton { rows: 6 }.
 // Bars share the real row layout in both densities. They appear only after delay-skeleton, so a fast load never

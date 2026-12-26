@@ -1,4 +1,4 @@
-//! Hyperbox calendar backend over CalDAV (docs/adr/0016 D5, D8, D9): Fastmail, iCloud, Yahoo
+//! Mailbox calendar backend over CalDAV (docs/adr/0016 D5, D8, D9): Fastmail, iCloud, Yahoo
 //! and self-hosted servers. Shaped after Evolution's `ECalBackendCalDAV` and Thunderbird's
 //! `CalDavCalendar`, as a small API:
 //!
@@ -12,10 +12,10 @@
 //! - `CalendarSource for CalDav`: the engine's calendar source. It lists the calendars and
 //!   reads each one in pages (`read.rs`: a window snapshot, then `sync-collection` deltas, or
 //!   the ctag and a listing of every object where the server has no `sync-collection`; items
-//!   from `hyperbox-ical`), writes whole objects (`change.rs`), and sets the account's
+//!   from `mailbox-ical`), writes whole objects (`change.rs`), and sets the account's
 //!   own answer to an invitation (`respond.rs`).
 //!
-//! The transport is `hyperbox_net::Http` with this crate's limiter: rustls and HTTPS only, a
+//! The transport is `mailbox_net::Http` with this crate's limiter: rustls and HTTPS only, a
 //! body-size limit per kind of answer, no URL, href, user name or password in an error's text.
 //! Discovery follows a redirect only inside the address's site and sends the password only
 //! after a 401; a sync follows only a collection's trailing-slash redirect on the same origin.
@@ -44,14 +44,14 @@ mod xml;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use reqwest::Url;
 
 pub use calendars::{Calendar, SyncSupport};
 pub use dav::{Credentials, PasswordSource};
 pub use discovery::{Candidate, Confirmed, Discovery, Found, Quirks, Service, Step};
 pub use href::Href;
-pub use hyperbox_core::contract::calendar::Scheduling;
+pub use mailbox_core::contract::calendar::Scheduling;
 pub use net::{Net, Srv, SystemNet};
 pub use sync::{Coverage, Cursor, Fetched, Object, Page, Run};
 pub use write::{Deleted, Put, Written};

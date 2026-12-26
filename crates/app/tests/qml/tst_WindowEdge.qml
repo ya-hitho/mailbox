@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The window's frame where the app draws it (Linux, title bar

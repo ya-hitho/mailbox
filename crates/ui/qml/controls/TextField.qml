@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A labelled text input for forms (sign-in, IMAP setup):
 //     TextField { label: qsTr("Email address"); icon: "mail"; hint: qsTr("…"); error: form.emailError }

@@ -2,7 +2,7 @@ import QtQuick
 import QtQml.Models
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The reading pane: the toolbar, then a page that scrolls. Its children stack in a column on the
 // page, with the reader padding (--reader-pad) on both sides, so they line up with the toolbar.

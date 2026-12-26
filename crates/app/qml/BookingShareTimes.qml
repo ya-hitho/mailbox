@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // "Share times" in a draft (booking.md H-4, J3; artboards BookAppComposeShare, …Inserted): it
 // rises above the reply so the draft stays in view; an event type and five days of its free

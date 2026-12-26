@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{Address, MessageMeta, Timestamp};
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{Address, MessageMeta, Timestamp};
 use rusqlite::params;
 
 use crate::{Db, SqliteStore, codec};

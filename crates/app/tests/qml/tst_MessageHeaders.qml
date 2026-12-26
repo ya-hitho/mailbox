@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Real header input in the reader, including a collapsed message with a different sender.

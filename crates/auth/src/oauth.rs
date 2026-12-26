@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use reqwest::Client;
 use reqwest::redirect::Policy;
 use serde::Deserialize;
@@ -33,7 +33,7 @@ const MAX_LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// What a sign-in asks for. Only Google has the legacy and calendar permissions: they exist
 /// for Google accounts made before one consent (ADR 0016 D7). A calendar grant belongs to an
-/// existing account selected in Hyperbox (its address is the [`SignIn::expecting`] one); a mail
+/// existing account selected in Mailbox (its address is the [`SignIn::expecting`] one); a mail
 /// sign-in can also add a new account.
 enum Permission {
     Mail,
@@ -64,7 +64,7 @@ pub(crate) fn http_client() -> Result<Client> {
         .timeout(REQUEST_TIMEOUT)
         // The endpoints never redirect; a redirect must not carry the form elsewhere.
         .redirect(Policy::none())
-        .user_agent(format!("hyperbox/{}", hyperbox_core::version()))
+        .user_agent(format!("mailbox/{}", mailbox_core::version()))
         .build()
         .map_err(|e| Error::Invalid(format!("cannot start the HTTP client: {e}")))
 }
@@ -130,7 +130,7 @@ impl OAuth {
         &self.client.id
     }
 
-    /// The page where a work account's admin allows Hyperbox for the organization, when the
+    /// The page where a work account's admin allows Mailbox for the organization, when the
     /// issuer has one.
     pub fn admin_consent_url(&self) -> Option<Url> {
         let mut url = Url::parse(self.profile().admin_consent?).ok()?;
@@ -383,7 +383,7 @@ impl OAuth {
 pub struct SignIn {
     oauth: OAuth,
     permission: Permission,
-    /// The address the grant must be for, when the sign-in is for an account in Hyperbox.
+    /// The address the grant must be for, when the sign-in is for an account in Mailbox.
     expected: Option<String>,
     loopback: Loopback,
     redirect_uri: String,
@@ -410,7 +410,7 @@ impl SignIn {
         self
     }
 
-    /// The grant must be for `address` (an account in Hyperbox signs in again, or allows its
+    /// The grant must be for `address` (an account in Mailbox signs in again, or allows its
     /// calendar): [`SignIn::finish`] checks the verified address, and the browser page says
     /// when the person chose another account.
     pub fn expecting(mut self, address: &str) -> Self {
@@ -480,15 +480,15 @@ async fn exchange(
             let message = match permission {
                 Permission::Calendar {
                     scope: CALENDAR_EVENTS_SCOPE,
-                } => "Allow Hyperbox to save events in Google Calendar.".into(),
+                } => "Allow Mailbox to save events in Google Calendar.".into(),
                 Permission::Calendar { .. } => {
-                    "Allow calendar access to see your events in Hyperbox.".into()
+                    "Allow calendar access to see your events in Mailbox.".into()
                 }
                 _ if profile.issuer == IssuerId::Google => {
-                    "Hyperbox needs access to Gmail: sign in again and allow it".into()
+                    "Mailbox needs access to Gmail: sign in again and allow it".into()
                 }
                 _ => format!(
-                    "Hyperbox needs access to your {} mail: sign in again and allow it",
+                    "Mailbox needs access to your {} mail: sign in again and allow it",
                     profile.name
                 ),
             };
@@ -503,7 +503,7 @@ async fn exchange(
             })
         {
             return Err(SignInFailure::NotGranted(format!(
-                "Hyperbox needs your verified {} email address.",
+                "Mailbox needs your verified {} email address.",
                 profile.name
             )));
         }
@@ -517,7 +517,7 @@ async fn exchange(
                 .and_then(|t| id_token::email(t, &oauth.client.id))
                 .ok_or_else(|| {
                     SignInFailure::Refused(format!(
-                        "Hyperbox needs the email address of your {} account.",
+                        "Mailbox needs the email address of your {} account.",
                         profile.name
                     ))
                 })?,

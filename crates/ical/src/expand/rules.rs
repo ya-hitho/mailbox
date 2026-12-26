@@ -23,7 +23,7 @@ pub(crate) trait Rules {
 
 pub(crate) struct RruleCrate;
 
-/// The shortest effective period (FREQ × INTERVAL) that Hyperbox expands.
+/// The shortest effective period (FREQ × INTERVAL) that Mailbox expands.
 const MIN_PERIOD: i64 = 3_600;
 /// The candidates the `rrule` iterator may test for one series (all its rules) on the walks
 /// from DTSTART to the window: about 45 ms in a debug build at the limit. A yearly rule from

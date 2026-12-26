@@ -6,12 +6,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use hyperbox_conformance::engine::gmail_account;
-use hyperbox_conformance::gmail::{FakeToken, TOKEN};
-use hyperbox_core::contract::calendar::{CalendarRange, CalendarUpdate, When};
-use hyperbox_core::contract::store::Store;
-use hyperbox_gmail::calendar::GoogleCalendar;
-use hyperbox_store::SqliteStore;
+use mailbox_conformance::engine::gmail_account;
+use mailbox_conformance::gmail::{FakeToken, TOKEN};
+use mailbox_core::contract::calendar::{CalendarRange, CalendarUpdate, When};
+use mailbox_core::contract::store::Store;
+use mailbox_gmail::calendar::GoogleCalendar;
+use mailbox_store::SqliteStore;
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path, query_param};
@@ -82,7 +82,7 @@ async fn parity(file: &Path) {
     assert!(!page.more);
     assert_eq!(page.skipped, 0, "{name}: events the adapter could not read");
     let mut update = CalendarUpdate::new(
-        hyperbox_core::contract::calendar::CalendarInfo {
+        mailbox_core::contract::calendar::CalendarInfo {
             remote_id: calendar.id.clone(),
             name: calendar.name.clone(),
             primary: true,

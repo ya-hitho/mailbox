@@ -3,18 +3,18 @@
 
 use std::time::Duration;
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{
     Account, ArchiveMode, CredentialRef, FlagChanges, Flags, FolderId, GrantId, MailBackend,
     MessageId, ProfileId,
 };
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{Action, Change, RemoteFolder};
-use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{Action, Change, RemoteFolder};
+use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
 
 const OFFLINE: Error = Error::Offline(String::new());
 
@@ -74,7 +74,7 @@ async fn google_imap_archive_only_removes_inbox_even_with_a_custom_archive_folde
     let fake = Fake::new(imap_folders());
     fake.page(vec![inbox(1)], "c1", false);
     let google = google_imap_account();
-    let store = hyperbox_store::SqliteStore::in_memory().unwrap();
+    let store = mailbox_store::SqliteStore::in_memory().unwrap();
     let t = setup_on(google, fake, Box::new(store)).await;
     t.start();
     run_for(1).await;
@@ -102,7 +102,7 @@ async fn labels_false_under_google_credential_moves_to_archive() {
     assert_eq!(google.profile, ProfileId::Google);
     google.semantics.labels = false;
     google.semantics.archive = ArchiveMode::MoveToArchive;
-    let store = hyperbox_store::SqliteStore::in_memory().unwrap();
+    let store = mailbox_store::SqliteStore::in_memory().unwrap();
     let t = setup_on(google, fake, Box::new(store)).await;
     t.start();
     run_for(1).await;
@@ -135,7 +135,7 @@ async fn folder_rule_follows_labels_not_the_credential() {
         };
         assert_eq!(account.profile == ProfileId::Google, google);
         account.semantics.labels = labels;
-        let store = hyperbox_store::SqliteStore::in_memory().unwrap();
+        let store = mailbox_store::SqliteStore::in_memory().unwrap();
         let t = setup_on(account, fake, Box::new(store)).await;
         t.start();
         run_for(1).await;
@@ -246,7 +246,7 @@ async fn imap_archive_finds_a_folder_named_archive() {
         folder(
             "INBOX",
             "Inbox",
-            Some(hyperbox_core::contract::model::FolderRole::Inbox),
+            Some(mailbox_core::contract::model::FolderRole::Inbox),
         ),
         folder("Old/Archive", "Archive", None),
     ]);
@@ -267,7 +267,7 @@ async fn imap_archive_finds_a_folder_named_archive() {
 /// also when the Message is in All Mail already (the source does not count a virtual copy).
 #[tokio::test(start_paused = true)]
 async fn imap_archive_without_an_archive_folder_uses_the_all_folder() {
-    use hyperbox_core::contract::model::FolderRole;
+    use mailbox_core::contract::model::FolderRole;
     let fake = Fake::new(vec![
         folder("INBOX", "Inbox", Some(FolderRole::Inbox)),
         folder("[Gmail]/All Mail", "All Mail", Some(FolderRole::All)),
@@ -306,7 +306,7 @@ async fn imap_archive_without_an_archive_folder_uses_the_all_folder() {
 /// time, the Message is never in no Folder, and no failure reaches the person.
 #[tokio::test(start_paused = true)]
 async fn imap_archive_to_all_mail_survives_offline_and_a_lost_answer() {
-    use hyperbox_core::contract::model::FolderRole;
+    use mailbox_core::contract::model::FolderRole;
     let fake = Fake::new(vec![
         folder("INBOX", "Inbox", Some(FolderRole::Inbox)),
         folder("[Gmail]/All Mail", "All Mail", Some(FolderRole::All)),
@@ -371,7 +371,7 @@ async fn imap_archive_without_an_archive_folder_is_rejected_before_any_change() 
         folder(
             "INBOX",
             "Inbox",
-            Some(hyperbox_core::contract::model::FolderRole::Inbox),
+            Some(mailbox_core::contract::model::FolderRole::Inbox),
         ),
         folder("Travel", "Travel", None),
     ]);
@@ -400,7 +400,7 @@ async fn imap_archive_without_an_archive_folder_is_rejected_before_any_change() 
 /// moves nothing, offline or not, and never falls back to the marked Archive.
 #[tokio::test(start_paused = true)]
 async fn imap_archive_uses_the_chosen_folder_and_stops_when_it_is_gone() {
-    use hyperbox_core::archive::{Choice, with_choice};
+    use mailbox_core::archive::{Choice, with_choice};
     let fake = Fake::new(imap_folders());
     fake.page(vec![inbox(1), inbox(2)], "c1", false);
     let mut account = imap_account();
@@ -494,7 +494,7 @@ async fn move_to_and_trash() {
     assert_eq!(t.find(1).await.1.folders, vec![travel]);
     assert_eq!(t.find(2).await.1.folders, vec![t.folder_id("TRASH").await]);
     // A Folder of no Account here is refused.
-    let bad = hyperbox_core::contract::model::FolderId(9999);
+    let bad = mailbox_core::contract::model::FolderId(9999);
     assert!(matches!(
         t.engine.move_to(one, vec![bad], vec![]).await,
         Err(Error::Invalid(_))
@@ -613,7 +613,7 @@ async fn an_offline_trash_and_its_undo_survive_a_restart() {
             .unwrap();
         run_for(1).await;
         fake.script().down = Some(OFFLINE);
-        let page = hyperbox_core::contract::store::Page {
+        let page = mailbox_core::contract::store::Page {
             before: None,
             limit: 10,
         };
@@ -667,7 +667,7 @@ async fn queued_actions_survive_a_restart_and_go_first_in_order() {
             .read(|s| {
                 s.threads(
                     &Query::default(),
-                    hyperbox_core::contract::store::Page {
+                    mailbox_core::contract::store::Page {
                         before: None,
                         limit: 10,
                     },
@@ -992,7 +992,7 @@ async fn a_failure_in_the_middle_of_a_thread_keeps_the_messages_before_it() {
 #[tokio::test(start_paused = true)]
 async fn imap_archive_leaves_the_sent_reply_alone() {
     let fake = Fake::new(imap_folders());
-    let sent = Change::New(hyperbox_core::contract::source::RemoteMessage {
+    let sent = Change::New(mailbox_core::contract::source::RemoteMessage {
         remote_id: "s2".into(),
         provider_thread: None,
         folders: vec!["Sent".into()],
@@ -1121,8 +1121,8 @@ async fn a_process_exit_between_queue_and_mail_writes_recovers_offline() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    use hyperbox_core::contract::model::MessageMeta;
-    use hyperbox_core::contract::store::Page;
+    use mailbox_core::contract::model::MessageMeta;
+    use mailbox_core::contract::store::Page;
 
     async fn fixture_message(engine: &Engine) -> MessageMeta {
         engine
@@ -1141,8 +1141,8 @@ async fn a_process_exit_between_queue_and_mail_writes_recovers_offline() {
             .unwrap()
     }
 
-    const CUT: &str = "HYPERBOX_TEST_ACTION_WRITE_CUT";
-    const DIR: &str = "HYPERBOX_TEST_ACTION_WRITE_DIR";
+    const CUT: &str = "MAILBOX_TEST_ACTION_WRITE_CUT";
+    const DIR: &str = "MAILBOX_TEST_ACTION_WRITE_DIR";
     const EXIT_AT_WRITE: i32 = 73;
 
     if let Some(dir) = std::env::var_os(DIR) {

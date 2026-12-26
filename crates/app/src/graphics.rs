@@ -1,5 +1,5 @@
 //! A start on a system where Qt cannot start its graphics (a driver that gives no context, no
-//! graphics memory). Qt aborts the process then, before Hyperbox shows anything. Hyperbox starts
+//! graphics memory). Qt aborts the process then, before Mailbox shows anything. Mailbox starts
 //! again once and draws with the processor. The choice is for that run only: the next start tries
 //! the GPU again. Qt does the same on Windows by itself (WARP).
 #![cfg(unix)]
@@ -15,7 +15,7 @@ pub const FAILED: i32 = 70;
 /// Makes the event loop end with [`FAILED`] when the main window's graphics do not start. Call
 /// after the engine loaded.
 pub fn watch(engine: Pin<&mut QQmlApplicationEngine>) {
-    crate::platform_qml::qobject::hyperbox_app_exit_on_failed_graphics(engine, FAILED);
+    crate::platform_qml::qobject::mailbox_app_exit_on_failed_graphics(engine, FAILED);
 }
 
 /// Replaces this process with a new start of the same command that draws with the processor.
@@ -26,7 +26,7 @@ pub fn restart_in_software() {
     if crate::software_rendering() {
         return;
     }
-    log::warn!("the graphics did not start: Hyperbox starts again and draws with the processor");
+    log::warn!("the graphics did not start: Mailbox starts again and draws with the processor");
     let error = std::env::current_exe().map(|program| {
         std::process::Command::new(program)
             .args(std::env::args_os().skip(1))
@@ -36,5 +36,5 @@ pub fn restart_in_software() {
             .exec()
     });
     let (Ok(error) | Err(error)) = error;
-    log::error!("cannot start Hyperbox again: {error}");
+    log::error!("cannot start Mailbox again: {error}");
 }

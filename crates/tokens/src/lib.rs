@@ -1,6 +1,6 @@
-//! The Hyperbox UI design tokens (`data/tokens.json`) as typed Rust data, and the
+//! The Mailbox UI design tokens (`data/tokens.json`) as typed Rust data, and the
 //! generators that turn them, and the bundle's icon set, into `Theme.qml` and `Icons.qml` for the
-//! `Hyperbox.Ui` QML module.
+//! `Mailbox.Ui` QML module.
 //! No Qt dependency: the app also uses [`color`] at run time for the System theme.
 
 pub mod audit;
@@ -21,12 +21,12 @@ use std::path::{Path, PathBuf};
 
 pub use model::Tokens;
 
-/// `data/tokens.json`: the tokens of the Hyperbox UI design system, copied from its artifact.
+/// `data/tokens.json`: the tokens of the Mailbox UI design system, copied from its artifact.
 pub fn default_tokens_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("data/tokens.json")
 }
 
-/// `data/icons.js`: the icon tables of the Hyperbox UI bundle, copied from its artifact.
+/// `data/icons.js`: the icon tables of the Mailbox UI bundle, copied from its artifact.
 pub fn default_icons_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons.js")
 }

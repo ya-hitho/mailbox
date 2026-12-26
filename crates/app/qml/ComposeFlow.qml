@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs as Desktop
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Compose, reply and forward (artboards Compose, Comfortable,
 // Offline, SendFailed, ReplyUnder). C opens the ComposeSheet; R, Shift R and F open the InlineReply
@@ -629,7 +629,7 @@ Item {
     // change of From swaps the block; "Remove from this message" takes it away for this
     // composition only (`signatureOff`), and Undo puts it back.
     // Drafts from before the block have it in the editor's text: { address, html, below, suffix },
-    // where `suffix` is the editor text from the end of the person's text, as Hyperbox put it
+    // where `suffix` is the editor text from the end of the person's text, as Mailbox put it
     // there. While the text still ends with it, a change of From takes it out for the new
     // sender's block; once the person changed it, it is their text and From changes leave it.
     function signatureFor(state) {
@@ -638,7 +638,7 @@ Item {
         if (!sig || !(state.kind === "new" ? sig.forNew : sig.forReplies)) return null
         return { address: sender.address, stored: sig.stored, below: state.kind !== "new" && !sig.aboveQuote, block: true }
     }
-    // The text without a signature Hyperbox put there and the person left as it is.
+    // The text without a signature Mailbox put there and the person left as it is.
     function typedText(state) {
         const suffix = state.signature?.suffix ?? ""
         return suffix && state.text.endsWith(suffix) ? state.text.slice(0, state.text.length - suffix.length) : state.text
@@ -985,7 +985,7 @@ Item {
         editor.forceActiveFocus()
         let at = position ?? editor.cursorPosition
         for (const url of urls) {
-            const id = Composer.newDraftId() + "@hyperbox.email"
+            const id = Composer.newDraftId() + "@mailbox.email"
             pastedImages[id] = { sourceUrl: String(url), name: fileName(url) }
             editor.insertImage(id, url, at)
             at = editor.cursorPosition
@@ -1070,7 +1070,7 @@ Item {
         setState(host, placeQuote(editor, fieldsOf(host, false), quote, kind ?? quoteKind(stateOf(host))))
     }
     // `state` with `quote` put at the end of `editor`'s text; `quotePlaced` remembers it as
-    // Hyperbox put it there.
+    // Mailbox put it there.
     function placeQuote(editor, state, quote, kind) {
         const caret = editor.cursorPosition
         showInline(editor, state)
@@ -1253,7 +1253,7 @@ Item {
         loadOriginal(next)
     }
     // An unfolded quote follows the mode: a reply's quote and a forward's message take each
-    // other's place while the text ends with it as Hyperbox put it there (`quotePlaced`). Once
+    // other's place while the text ends with it as Mailbox put it there (`quotePlaced`). Once
     // the person changed it, it is their text and stays.
     function withModeQuote(host, next) {
         if (!next.quoteInText || !next.quotePlaced || next.quotePlaced.kind === quoteKind(next)
@@ -1509,7 +1509,7 @@ Item {
         readonly property alias shareTimes: shareTimesLoader
         readonly property alias plainAsk: plainAskLoader
         // "Send anyway" or "Go back". Enter is Go back: the person pressed Ctrl Enter to send, and a
-        // second habitual Enter must not send what Hyperbox asked about. Ctrl Enter, as for any send,
+        // second habitual Enter must not send what Mailbox asked about. Ctrl Enter, as for any send,
         // is Send anyway.
         Dialog {
             id: sendCheck
@@ -1621,7 +1621,7 @@ Item {
                     style: Theme.text.row
                     color: Theme.fgMuted
                     wrapMode: Text.WordWrap
-                    text: qsTr("%1 edits plain text. This message loses its %2. Hyperbox keeps the files you attached.")
+                    text: qsTr("%1 edits plain text. This message loses its %2. Mailbox keeps the files you attached.")
                         .arg(textEditor.subject).arg(textEditor.asking?.words ?? "")
                 }
             }
@@ -2201,7 +2201,7 @@ Item {
                 Qt.callLater(() => textEditor.openNew(waiting.draftId))
             }
             else if (flow.quotes[key]) flow.insertQuote(host, flow.quotes[key])
-            else flow.notify(qsTr("Hyperbox could not show the quoted text. Try again"), flow.slotOf(host))
+            else flow.notify(qsTr("Mailbox could not show the quoted text. Try again"), flow.slotOf(host))
         }
         function onDraftFileProgress(id, fileId, name, progress) {
             const host = flow.hostWhere(s => s.draftId === id)
@@ -2390,7 +2390,7 @@ Item {
             }
             // Undo works until it leaves, also offline.
             if (r.mode === "later") {
-                flow.showToast({ message: qsTr("Hyperbox sends it %1 when it is open").arg(Format.sendTime(r.options.at.getTime() / 1000, false)),
+                flow.showToast({ message: qsTr("Mailbox sends it %1 when it is open").arg(Format.sendTime(r.options.at.getTime() / 1000, false)),
                                  icon: "clock", action: qsTr("Undo"), kbd: Keymap.hint("app.undo"), undo: true, outbox: outbox },
                                via => flow.undo(outbox, slot, via ?? "toast"), slot)
             } else if (r.undoMs === 0) {
@@ -2481,10 +2481,10 @@ Item {
             if (flow.sendingNow) {
                 flow.stopQuit()
                 flow.quitDialog.close()
-                flow.notify(qsTr("Hyperbox could not send all queued messages. Check the Outbox and try again"))
+                flow.notify(qsTr("Mailbox could not send all queued messages. Check the Outbox and try again"))
             }
         }
-        // It left Hyperbox: a send of this run ends through its record, and the toasts about any
+        // It left Mailbox: a send of this run ends through its record, and the toasts about any
         // other one close here.
         function onDelivered(outbox) {
             if (!flow.sends.delivered(outbox)) flow.closeToastsAbout(outbox)
@@ -2717,11 +2717,11 @@ Item {
             if (!flow.empty(state) && flow.account(state.account) && Composer.flushDrafts() === "")
                 flow.showToast({message: qsTr("Draft saved"), action: qsTr("Open")}, () => flow.resumeDraft(state.draftId))
             else if (!flow.empty(state)) {
-                flow.notify(flow.account(state.account) ? qsTr("Hyperbox could not save your draft") : qsTr("Choose a From account to save this draft"))
+                flow.notify(flow.account(state.account) ? qsTr("Mailbox could not save your draft") : qsTr("Choose a From account to save this draft"))
                 Qt.callLater(() => {
                     flow.show(state, true)
                     sheetWriter.failed = true
-                    sheetWriter.statusText = qsTr("Hyperbox could not save the draft")
+                    sheetWriter.statusText = qsTr("Mailbox could not save the draft")
                 })
             }
         }
@@ -2843,7 +2843,7 @@ Item {
             return
         }
         const problem = !account(state.account) ? qsTr("Choose a From account to save this draft")
-            : Composer.flushDrafts() !== "" ? qsTr("Hyperbox could not save the draft") : ""
+            : Composer.flushDrafts() !== "" ? qsTr("Mailbox could not save the draft") : ""
         if (problem) {
             win.writer.failed = true
             win.writer.statusText = problem
@@ -2982,13 +2982,13 @@ Item {
         body: [
             flow.waiting === 0 ? ""
                 : flow.offline
-                ? (flow.waiting === 1 ? qsTr("You are offline. It is sent the next time you open Hyperbox while online.")
-                                      : qsTr("You are offline. They are sent the next time you open Hyperbox while online."))
+                ? (flow.waiting === 1 ? qsTr("You are offline. It is sent the next time you open Mailbox while online.")
+                                      : qsTr("You are offline. They are sent the next time you open Mailbox while online."))
                 : flow.restarting
-                ? (flow.waiting === 1 ? qsTr("If you restart now, it is sent when Hyperbox opens again.")
-                                      : qsTr("If you restart now, they are sent when Hyperbox opens again."))
-                : (flow.waiting === 1 ? qsTr("If you quit now, it is sent the next time you open Hyperbox.")
-                                      : qsTr("If you quit now, they are sent the next time you open Hyperbox.")),
+                ? (flow.waiting === 1 ? qsTr("If you restart now, it is sent when Mailbox opens again.")
+                                      : qsTr("If you restart now, they are sent when Mailbox opens again."))
+                : (flow.waiting === 1 ? qsTr("If you quit now, it is sent the next time you open Mailbox.")
+                                      : qsTr("If you quit now, they are sent the next time you open Mailbox.")),
             flow.failedCount === 0 ? ""
                 : flow.failedCount === 1 ? qsTr("1 message needs attention in the Outbox.")
                 : qsTr("%1 messages need attention in the Outbox.").arg(flow.failedCount),

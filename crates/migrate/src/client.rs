@@ -8,7 +8,7 @@ use crate::found::{App, FoundAccount, Install, ScanProblem};
 use crate::roots::{Platform, Registry, Roots};
 use std::path::{Path, PathBuf};
 
-/// A mail app that Hyperbox can find accounts in.
+/// A mail app that Mailbox can find accounts in.
 pub trait MailClient: Sync {
     /// The app, as the person knows it.
     fn app(&self) -> App;

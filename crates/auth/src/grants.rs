@@ -1,14 +1,14 @@
 //! The Google calendar grants and the OAuth client that issued each one.
 //!
 //! A refresh token works only with the client that issued it: Google answers
-//! `unauthorized_client` for a grant of another client. Hyperbox changed its Google client
+//! `unauthorized_client` for a grant of another client. Mailbox changed its Google client
 //! once (2026-11-28), and grants of the old client stayed in the keyring. So each calendar
 //! grant is kept with the id of its client ([`SecretKind::client_record`]); a grant of
 //! another client counts as missing and is removed. A grant saved before the client was
 //! recorded is unknown: it is used, and its first refusal removes it.
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::AccountId;
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::AccountId;
 
 use crate::secrets::{SecretKind, Secrets};
 

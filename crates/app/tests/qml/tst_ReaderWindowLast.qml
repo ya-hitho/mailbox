@@ -1,8 +1,8 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. A thread's own window keeps Hyperbox open when the main window
+// Run by crates/app/tests/qml.rs. A thread's own window keeps Mailbox open when the main window
 // closes, as a compose window does, and stays whole; "All mail from …" there shows the main window
 // again. Closing the last window quits.
 Item {
@@ -14,7 +14,7 @@ Item {
     readonly property var main: mainWindow.item
     readonly property var win: shell?.readerWindows[0] ?? null
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
 
     function shellOf(item) {
         if (item.compose && item.listPane) return item
@@ -37,7 +37,7 @@ Item {
             } },
             { what: "its window opens", until: () => win?.pane.thread && win.actions.current, then: () => main.close() },
             { what: "the main window hides and the thread's window stays", until: () => !main.visible, then: () => {
-                check(win.visible && win.pane.reader.shown === test.thread && !shell.compose.quitting, "Hyperbox stays open")
+                check(win.visible && win.pane.reader.shown === test.thread && !shell.compose.quitting, "Mailbox stays open")
                 win.actions.runCurrent("fromSender")
             } },
             { what: "the main window shows the sender's mail", until: () => main.visible && shell.threads.searching && shell.query.startsWith("from:"),

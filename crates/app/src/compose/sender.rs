@@ -3,11 +3,11 @@
 //! their names in `identities`; the name of its own address (`sender_name`) and the signatures
 //! (`signatures`, by lowercase address) in `settings`, because they are preferences.
 
-use hyperbox_core::contract::model::{Account, Address, Identity, MessageMeta};
+use mailbox_core::contract::model::{Account, Address, Identity, MessageMeta};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use hyperbox_signature::{Policy, Signature, sanitize};
+use mailbox_signature::{Policy, Signature, sanitize};
 
 use super::rich::Rich;
 use super::valid_address;
@@ -127,7 +127,7 @@ pub fn stored_signature<'a>(account: &'a Account, email: &str) -> Option<&'a Val
 }
 
 /// The signature of the Account's address `email` as the model reads it (docs/adr/0025): a
-/// signature of the first form is `Custom`. None when it has none, or when a newer Hyperbox
+/// signature of the first form is `Custom`. None when it has none, or when a newer Mailbox
 /// wrote it.
 pub fn signature(account: &Account, email: &str) -> Option<Signature> {
     Signature::from_stored(stored_signature(account, email)?).ok()
@@ -164,9 +164,9 @@ pub fn sending(stored: &Value) -> Option<Sending> {
                     Some(mail) => mail.to_owned(),
                     None => crate::signature_editor::mail_html(&sig)?,
                 };
-                (html, hyperbox_signature::text_part(&sig))
+                (html, mailbox_signature::text_part(&sig))
             }
-            // A newer Hyperbox wrote it: its mail HTML still goes out as it is.
+            // A newer Mailbox wrote it: its mail HTML still goes out as it is.
             Err(_) => {
                 let html = mail?.to_owned();
                 let text = Rich::parse(&html).text();
@@ -209,7 +209,7 @@ pub fn set_stored_signature(
     let key = own_address(account, email)?;
     if matches!(
         Signature::from_stored(&stored),
-        Err(hyperbox_signature::StoredError::Invalid)
+        Err(mailbox_signature::StoredError::Invalid)
     ) {
         return Err("Could not read the signature.".into());
     }
@@ -379,11 +379,11 @@ pub fn view(account: &Account) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{AccountId, Flags, MessageId};
+    use mailbox_core::contract::model::{AccountId, Flags, MessageId};
     use serde_json::json;
 
     fn account() -> Account {
-        let mut account = hyperbox_demo::demo_accounts().remove(0);
+        let mut account = mailbox_demo::demo_accounts().remove(0);
         account.address = "me@example.com".into();
         account.settings = json!({ "sync_days": 30 });
         account.identities = vec![Identity {
@@ -570,7 +570,7 @@ mod tests {
 
     #[test]
     fn a_first_form_signature_sends_what_it_sent_before() {
-        let html = "<p><b>Hossam Ahmed</b></p><p>Hyperbox</p>";
+        let html = "<p><b>Hossam Ahmed</b></p><p>Mailbox</p>";
         let sends = sending(&json!({ "html": html, "forNew": true })).unwrap();
         let rich = Rich::parse(html);
         assert_eq!(sends.html, rich.mail_html());
@@ -597,7 +597,7 @@ mod tests {
         // With no mail HTML, it is made again from the model, its icons on the image host.
         let sends = sending(&designed()).unwrap();
         assert!(sends.html.contains("Lina Haddad"), "{}", sends.html);
-        assert!(sends.html.contains(hyperbox_signature::IMAGE_HOST));
+        assert!(sends.html.contains(mailbox_signature::IMAGE_HOST));
         // A newer form still sends its mail HTML.
         let newer =
             json!({ "v": 9, "design": "hologram", "mail": "<p>Lina</p><script>x</script>" });

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // The composer's images with real clicks and keys: an image goes in at the caret at Best fit, a
@@ -12,7 +12,7 @@ Item {
     width: 560
     height: 600
     readonly property bool busy: driver.busy
-    readonly property string id: "one@hyperbox.email"
+    readonly property string id: "one@mailbox.email"
     readonly property url wide: Qt.resolvedUrl("fixtures/wide-image.png")
     function check(value, message) { if (!value) console.warn("images: " + message) }
     TestEvent { id: input }

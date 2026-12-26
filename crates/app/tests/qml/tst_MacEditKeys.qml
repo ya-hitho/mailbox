@@ -1,8 +1,8 @@
 // serial
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The native menu follows the active window. Another test opening a window can take its focus.
@@ -66,7 +66,7 @@ Item {
             { what: "the preset's key checks all threads", until: () => shell.threads.checkedCount === view.count,
               then: () => {
                   shell.threads.clearChecked()
-                  Keymap.setPreset("hyperbox")
+                  Keymap.setPreset("mailbox")
                   for (let i = 0; i < view.count; i++)
                       if (shell.threads.data(shell.threads.index(i, 0), 258) === "Contract draft v3")
                           shell.listPane.currentIndex = i

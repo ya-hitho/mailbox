@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Every macOS icon file, from the brand box (../brand/hyperbox.svg, used verbatim) and the brand's
+"""Every macOS icon file, from the brand box (../brand/mailbox.svg, used verbatim) and the brand's
 colours. Run on a Mac with Xcode 26 or later (Icon Composer's `actool`), rsvg-convert, numpy and
 Pillow, after a brand change:
 
     python3 crates/desktop/data/icons/macos/build.py
 
 It writes, next to itself:
-- Hyperbox.icon/ and Hyperbox-dev.icon/: the app icon as Icon Composer documents (macOS 26 and later
+- Mailbox.icon/ and Mailbox-dev.icon/: the app icon as Icon Composer documents (macOS 26 and later
   draw them with Liquid Glass and make the dark, clear and tinted looks). Two layers: the brand box
   over the lilac ground (which carries the box's floor shadow). The dev icon adds the brand's DEV pill.
-- Assets.car, Assets-dev.car (the icon for macOS 26 and later, CFBundleIconName "Hyperbox") and
-  hyperbox.icns, hyperbox-dev.icns (the same icon for older macOS and for vpk), compiled by actool.
-- hyperbox-volume.icns: the mounted DMG on the desktop: a 3D drive in Apple's drive form, its face in
+- Assets.car, Assets-dev.car (the icon for macOS 26 and later, CFBundleIconName "Mailbox") and
+  mailbox.icns, mailbox-dev.icns (the same icon for older macOS and for vpk), compiled by actool.
+- mailbox-volume.icns: the mounted DMG on the desktop: a 3D drive in Apple's drive form, its face in
   the icon's ground (volume/drive.png, rendered by volume/render.py in Blender), with the box on it.
 - menubar-{waits,clear}.png and @2x: the menu bar item's template images (the brand's depth glyph,
   16 pt tall on an 18 pt canvas; paper in the box while mail waits).
@@ -106,13 +106,13 @@ def volume_albedo(w, h, bay):
     return np.stack([face, shade]) / 255
 
 
-# The box: hyperbox.svg's silhouette spans x 14..114 and y 14..125.74 of its 128 grid.
+# The box: mailbox.svg's silhouette spans x 14..114 and y 14..125.74 of its 128 grid.
 FLOOR_SHADOW = '<ellipse cx="64" cy="122.7" rx="40" ry="6" fill="url(#aindigosh)"/>'
 
 
 def box_svg(scale, cy, size=1024, extra='', floor_shadow=True):
     """The brand box, verbatim; without its floor shadow when the ground carries it."""
-    inner = (BRAND / 'hyperbox.svg').read_text().split('>', 1)[1].rsplit('</svg>', 1)[0]
+    inner = (BRAND / 'mailbox.svg').read_text().split('>', 1)[1].rsplit('</svg>', 1)[0]
     if not floor_shadow:
         assert FLOOR_SHADOW in inner
         inner = inner.replace(FLOOR_SHADOW, '')
@@ -153,7 +153,7 @@ def icon_document(out, dev):
     if dev:
         svg = box_svg(BOX_SCALE, BOX_CY, extra=DEV_PILL, floor_shadow=False)
         # Only the pill: the box's own drawing is left out of this layer.
-        inner = (BRAND / 'hyperbox.svg').read_text().split('>', 1)[1].rsplit('</svg>', 1)[0].replace(FLOOR_SHADOW, '')
+        inner = (BRAND / 'mailbox.svg').read_text().split('>', 1)[1].rsplit('</svg>', 1)[0].replace(FLOOR_SHADOW, '')
         (assets / 'dev.svg').write_text(svg.replace(inner, ''))
         groups.insert(0, {'name': 'dev', 'layers': [layer('dev')], 'shadow': {'kind': 'neutral', 'opacity': 0.4},
                           'translucency': {'enabled': False, 'value': 0}})
@@ -164,18 +164,18 @@ def icon_document(out, dev):
 
 
 def compile_icon(document, car, icns):
-    """actool: the Assets.car that macOS 26 and later read (CFBundleIconName "Hyperbox") and the .icns
+    """actool: the Assets.car that macOS 26 and later read (CFBundleIconName "Mailbox") and the .icns
     for older macOS."""
     with tempfile.TemporaryDirectory() as scratch:
-        # actool names the icon after the document: both variants compile as "Hyperbox".
-        source = pathlib.Path(scratch) / 'src' / 'Hyperbox.icon'
+        # actool names the icon after the document: both variants compile as "Mailbox".
+        source = pathlib.Path(scratch) / 'src' / 'Mailbox.icon'
         shutil.copytree(document, source)
         subprocess.run(['xcrun', 'actool', str(source), '--compile', scratch, '--platform', 'macosx',
-                        '--minimum-deployment-target', '13.0', '--app-icon', 'Hyperbox',
+                        '--minimum-deployment-target', '13.0', '--app-icon', 'Mailbox',
                         '--output-partial-info-plist', f'{scratch}/partial.plist'],
                        check=True, stdout=subprocess.DEVNULL)
         shutil.copyfile(f'{scratch}/Assets.car', car)
-        shutil.copyfile(f'{scratch}/Hyperbox.icns', icns)
+        shutil.copyfile(f'{scratch}/Mailbox.icns', icns)
 
 
 def svg_png(svg_text, px):
@@ -194,7 +194,7 @@ BAY_EDGE = oklch(0.62, 0.006, 285)
 
 def volume(drive=HERE / 'volume' / 'drive.png', out=HERE):
     """The rendered drive with the brand box 460 px wide on its face (centred, 6 px above the middle
-    for its floor shadow), as hyperbox-volume.icns and hyperbox-volume-512.png."""
+    for its floor shadow), as mailbox-volume.icns and mailbox-volume-512.png."""
     image = Image.open(drive).convert('RGBA')
     size = image.width * 4
     box = svg_png(box_svg(4.6 * 4, ((VOLUME_TOP + VOLUME_JOINT) / 2 - 6) * 4, size=size), size)
@@ -222,11 +222,11 @@ def volume(drive=HERE / 'volume' / 'drive.png', out=HERE):
         for px in (16, 32, 128, 256, 512):
             at(px).save(iconset / f'icon_{px}x{px}.png')
             at(px * 2).save(iconset / f'icon_{px}x{px}@2x.png')
-        subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(out / 'hyperbox-volume.icns')], check=True)
-    final.resize((512, 512), Image.BOX).save(out / 'hyperbox-volume-512.png')
+        subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(out / 'mailbox-volume.icns')], check=True)
+    final.resize((512, 512), Image.BOX).save(out / 'mailbox-volume-512.png')
 
 
-# The menu bar glyph: the brand's depth glyph (../brand/hyperbox-symbolic.svg), black for a template
+# The menu bar glyph: the brand's depth glyph (../brand/mailbox-symbolic.svg), black for a template
 # image, right face at 60 %; the paper enlarged so it stays a shape at 1x.
 SIL = ('M6.61 1.60 Q8.00 0.80 9.39 1.60 L13.21 3.80 Q14.60 4.60 14.60 6.20 L14.60 9.80 Q14.60 11.40 13.21 12.20 '
        'L9.39 14.40 Q8.00 15.20 6.61 14.40 L2.79 12.20 Q1.40 11.40 1.40 9.80 L1.40 6.20 Q1.40 4.60 2.79 3.80 Z')
@@ -272,9 +272,9 @@ def glyphs():
 
 def main():
     for dev, suffix in ((False, ''), (True, '-dev')):
-        document = HERE / f'Hyperbox{suffix}.icon'
+        document = HERE / f'Mailbox{suffix}.icon'
         icon_document(document, dev)
-        compile_icon(document, HERE / f'Assets{suffix}.car', HERE / f'hyperbox{suffix}.icns')
+        compile_icon(document, HERE / f'Assets{suffix}.car', HERE / f'mailbox{suffix}.icns')
     volume()
     glyphs()
     print('ok')

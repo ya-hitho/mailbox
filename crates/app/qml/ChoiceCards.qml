@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A choice of a few cards (ChoiceSurface, the theme picker's rule), each with a small picture of
 // what it does over its name and one line. One tab stop on the chosen card; all four arrows, Home

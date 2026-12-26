@@ -4,19 +4,19 @@
 //! event moved out of the window, a tenant without consent, and the primary calendar alone.
 use std::collections::BTreeMap;
 
-use hyperbox_conformance::calendar_suite::{CalendarFixture, Read, Run};
-use hyperbox_conformance::graph::{Expiry, series};
-use hyperbox_conformance::graph_calendar::{GraphFixture, MAIN};
+use mailbox_conformance::calendar_suite::{CalendarFixture, Read, Run};
+use mailbox_conformance::graph::{Expiry, series};
+use mailbox_conformance::graph_calendar::{GraphFixture, MAIN};
 use std::time::Duration;
 
-use hyperbox_core::contract::calendar::{CalendarSource, Occurrence};
-use hyperbox_core::contract::{Blocked, Error};
-use hyperbox_sync::{AccountState, calendar_window};
+use mailbox_core::contract::calendar::{CalendarSource, Occurrence};
+use mailbox_core::contract::{Blocked, Error};
+use mailbox_sync::{AccountState, calendar_window};
 use serde_json::Value;
 
 mod suite {
-    hyperbox_conformance::calendar_suite!(
-        hyperbox_conformance::graph_calendar::GraphFixture::start
+    mailbox_conformance::calendar_suite!(
+        mailbox_conformance::graph_calendar::GraphFixture::start
     );
 }
 
@@ -248,7 +248,7 @@ async fn an_event_moved_out_of_the_window_leaves() {
     run.stop().await;
 }
 
-/// A work tenant that did not approve Hyperbox answers 403 `ErrorAccessDenied`: the calendar is
+/// A work tenant that did not approve Mailbox answers 403 `ErrorAccessDenied`: the calendar is
 /// `Blocked` (contract v14d), keeps its rows, and a refresh asks Graph nothing until the
 /// person retries the service.
 #[tokio::test]

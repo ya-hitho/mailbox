@@ -4,7 +4,7 @@
 //! facts about the server. A token endpoint that refuses the client (`invalid_client`) makes
 //! the caller [`forget`] it; the next sign-in registers again.
 
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
@@ -16,7 +16,7 @@ use crate::issuers::{ClientKind, OAuthProfile};
 /// The key in the mail service's `discovered`: `{"registration": <url>, "client_id": <id>}`.
 const KEY: &str = "oauth_client";
 
-/// The same for every Hyperbox on every device, so the issuer can tell its registrations apart
+/// The same for every Mailbox on every device, so the issuer can tell its registrations apart
 /// from other software (the profile's `software_id`).
 const SOFTWARE_ID: &str = "8f3c1b2e-6d4a-4f5e-9b7c-2a1d0e9f8c34";
 
@@ -95,14 +95,14 @@ async fn register(profile: &'static OAuthProfile, endpoint: &Url) -> Result<Stri
     }
     let name = profile.name;
     let request = json!({
-        "client_name": "Hyperbox",
+        "client_name": "Mailbox",
         "redirect_uris": [REDIRECT_URI],
         "token_endpoint_auth_method": "none",
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
         "scope": profile.sign_in_scope(),
         "software_id": SOFTWARE_ID,
-        "software_version": hyperbox_core::version(),
+        "software_version": mailbox_core::version(),
     });
     let response = crate::oauth::http_client()?
         .post(endpoint.clone())

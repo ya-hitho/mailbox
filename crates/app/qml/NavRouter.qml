@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One back and forward path: the mouse's side buttons and Alt+Left/Right go to the surface on
 // screen, the mail or Settings. That surface also takes the two-finger swipe (AppShell, NavStack),

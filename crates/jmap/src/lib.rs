@@ -1,4 +1,4 @@
-//! Hyperbox mail backend over JMAP (RFC 8620 core, RFC 8621 mail; docs/adr/0016, contract v17).
+//! Mailbox mail backend over JMAP (RFC 8620 core, RFC 8621 mail; docs/adr/0016, contract v17).
 //! It has:
 //!
 //! - [`Jmap::connect`]: reads the session resource and checks it (`session.rs`): the primary
@@ -13,7 +13,7 @@
 //!   (`submit.rs`).
 //! - [`MailSource::watch`]: the EventSource push, one stream for the account (`push.rs`).
 //!
-//! The transport is `hyperbox_net::Http`: rustls and HTTPS only, redirects only on the same
+//! The transport is `mailbox_net::Http`: rustls and HTTPS only, redirects only on the same
 //! origin, a body-size limit, no URL, id or token in an error's text. The method calls of one
 //! request follow the session's limits, and a rate limiter holds the account (`api.rs`).
 //! Errors are the contract kinds (`error.rs` has the table). This crate does not store, sleep
@@ -32,13 +32,13 @@ mod sync;
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, DeltaKind, MailCapabilities, MailSource, MailSubmission,
     PasswordSource, Priority, Progress, PushKind, RemoteFolder, SentCopy, SyncCursor, TokenSource,
 };
-use hyperbox_core::contract::{BoxFuture, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::{BoxFuture, Result};
+use mailbox_net::Lane;
 
 pub use session::{Limits, Session};
 
@@ -82,7 +82,7 @@ impl Jmap {
     #[cfg(feature = "fake")]
     pub fn routed(sign_in: SignIn, session: &str, hosts: &[&str], origin: &str) -> Result<Self> {
         let origin = reqwest::Url::parse(origin)
-            .map_err(|_| hyperbox_core::contract::Error::Invalid("bad fake JMAP address".into()))?;
+            .map_err(|_| mailbox_core::contract::Error::Invalid("bad fake JMAP address".into()))?;
         Ok(Self::with_api(api::Api::new(
             sign_in,
             session,
@@ -110,7 +110,7 @@ impl Jmap {
     }
 
     /// The push stream also says when the account's calendar changes, with
-    /// [`CALENDAR_PUSH`](hyperbox_core::contract::source::CALENDAR_PUSH): for an Account whose
+    /// [`CALENDAR_PUSH`](mailbox_core::contract::source::CALENDAR_PUSH): for an Account whose
     /// CalDAV calendar is on this server, which then needs no timed refresh.
     pub fn with_calendar_push(self) -> Self {
         Self {

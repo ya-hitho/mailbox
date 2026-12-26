@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The answer at the top of Authentication and Delivery path: a disc, one line that says it, and why.
 //     OriginalVerdict { tone: "danger"; title: qsTr("…"); body: qsTr("…") }

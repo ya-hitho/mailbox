@@ -1,8 +1,8 @@
 //! A write patches the object as the server wrote it (CTO): an edit of one field
 //! changes only that field's line, in every provider export.
 
-use hyperbox_core::contract::calendar::When;
-use hyperbox_ical::{Event, Object, PartStat, Status, parse};
+use mailbox_core::contract::calendar::When;
+use mailbox_ical::{Event, Object, PartStat, Status, parse};
 
 const FIXTURES: [&str; 5] = [
     "google.ics",

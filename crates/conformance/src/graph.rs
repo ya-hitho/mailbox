@@ -1,4 +1,4 @@
-//! A fake Microsoft Graph calendar and `sendMail` service for `hyperbox-graph`
+//! A fake Microsoft Graph calendar and `sendMail` service for `mailbox-graph`
 //! (docs/providers/microsoft.md): one local wiremock server with a
 //! small state machine.
 //!
@@ -1324,7 +1324,7 @@ fn patch(state: &mut GraphState, id: &str, if_match: Option<&str>, body: Value) 
     Reply::new(200).set_body_json(saved)
 }
 
-/// ASSUMPTION (Graph documents `null` only for `recurrence`; Hyperbox clears `location` with
+/// ASSUMPTION (Graph documents `null` only for `recurrence`; Mailbox clears `location` with
 /// `null`): any other `null`, also an attendee's `"type": null`, is a bad request.
 fn patchable(body: &Value) -> bool {
     let Some(fields) = body.as_object() else {

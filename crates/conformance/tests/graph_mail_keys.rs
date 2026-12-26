@@ -3,10 +3,10 @@
 //! deleted during the list; a link this crate did not make; Message-IDs that are not one token.
 use std::collections::BTreeSet;
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph_mail::{CLIENTS, FakeGraphMail, INBOX, PROJECTS, SENT, TOKEN};
-use hyperbox_core::contract::Error;
-use hyperbox_graph::{GraphMail, KeyPage, MailboxLimit, MessageKey};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph_mail::{CLIENTS, FakeGraphMail, INBOX, PROJECTS, SENT, TOKEN};
+use mailbox_core::contract::Error;
+use mailbox_graph::{GraphMail, KeyPage, MailboxLimit, MessageKey};
 use serde_json::json;
 
 fn source(fake: &FakeGraphMail) -> GraphMail {

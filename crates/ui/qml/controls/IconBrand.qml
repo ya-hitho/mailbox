@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The brand mark that Icon draws once it shows. `parent.parent` is the Icon.
 Item {

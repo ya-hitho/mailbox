@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A new message (C), as a 640 px sheet over the app: the ComposeForm in a modal popup.
 //     ComposeSheet {

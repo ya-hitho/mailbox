@@ -16,8 +16,8 @@ pub mod qobject {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
         include!("clipboard_file.h");
-        fn hyperbox_app_clipboard_attachments() -> QString;
-        fn hyperbox_app_file_mime(path: &QString) -> QString;
+        fn mailbox_app_clipboard_attachments() -> QString;
+        fn mailbox_app_file_mime(path: &QString) -> QString;
     }
 
     extern "RustQt" {
@@ -168,7 +168,7 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "repliedFirst"]
         fn replied_first(self: Pin<&mut Composer>, outbox: f64, subject: QString, name: QString);
-        /// `outbox` left Hyperbox.
+        /// `outbox` left Mailbox.
         #[qsignal]
         fn delivered(self: Pin<&mut Composer>, outbox: f64);
         /// The answer to readOutbox: `json` is `{ from, to, text, files: [{ name, size }] }`, or
@@ -319,9 +319,9 @@ use std::time::Duration;
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::{QDateTime, QString, QTimeZone};
-use hyperbox_core::contract::model::{AccountId, MessageId, SubmitBackend, Timestamp};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_sync::{AccountState, Engine, Event, OutboxId, OutboxState, RepliedFirst, Watch};
+use mailbox_core::contract::model::{AccountId, MessageId, SubmitBackend, Timestamp};
+use mailbox_core::contract::{Error, Result};
+use mailbox_sync::{AccountState, Engine, Event, OutboxId, OutboxState, RepliedFirst, Watch};
 use serde::Serialize;
 use serde_json::json;
 use tokio::sync::{Notify, broadcast::error::RecvError, mpsc};
@@ -678,9 +678,9 @@ impl qobject::Composer {
                     SubmitBackend::Smtp(smtp) => Some(smtp.endpoint.host.as_str()),
                     _ => None,
                 };
-                hyperbox_providers::send_limit_mb(a.profile, host)
+                mailbox_providers::send_limit_mb(a.profile, host)
             }
-            None => hyperbox_providers::DEFAULT_SEND_LIMIT_MB,
+            None => mailbox_providers::DEFAULT_SEND_LIMIT_MB,
         };
         limit.try_into().unwrap_or(i32::MAX)
     }
@@ -865,7 +865,7 @@ impl qobject::Composer {
                 Ok(Some(value)) => (value.to_string(), String::new()),
                 Ok(None) => (
                     String::new(),
-                    "Hyperbox can attach it once it is in Sent".to_string(),
+                    "Mailbox can attach it once it is in Sent".to_string(),
                 ),
                 Err(e) => {
                     log::warn!("forward as attachment: {e}");
@@ -874,7 +874,7 @@ impl qobject::Composer {
                             "Connect to the internet to forward this message as an attachment."
                         }
                         Error::NotFound(_) => "This message is no longer on the server.",
-                        _ => "Hyperbox could not download the message. Try again.",
+                        _ => "Mailbox could not download the message. Try again.",
                     };
                     (String::new(), text.to_string())
                 }

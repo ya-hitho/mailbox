@@ -1,6 +1,6 @@
 //! iMIP (RFC 6047). A source whose server stores events only
 //! (`Scheduling::Imip`) leaves the invitations and answers to the engine: after the provider
-//! took a change, each iTIP message of it (`hyperbox_ical::scope` gives them) goes as one mail
+//! took a change, each iTIP message of it (`mailbox_ical::scope` gives them) goes as one mail
 //! through the account's Outbox. A REQUEST or a CANCEL goes from the organizer to the guests,
 //! a REPLY from the account to the organizer. The iCalendar text is a `text/calendar` part
 //! with its METHOD.
@@ -8,10 +8,10 @@
 //! The mails of one change enter the Outbox once: in one transaction of the queue file with a
 //! mark of the change's request. A replay of the change after a cut (the provider took it,
 //! the app stopped before it saved the end) finds the mark and queues nothing again.
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{AccountId, Address, Draft, DraftAttachment};
-use hyperbox_ical::itip::{Method, Target, message};
-use hyperbox_ical::{Event, PartStat};
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{AccountId, Address, Draft, DraftAttachment};
+use mailbox_ical::itip::{Method, Target, message};
+use mailbox_ical::{Event, PartStat};
 
 use crate::account::Worker;
 use crate::queue::NewOutbox;
@@ -46,7 +46,7 @@ fn mail(target: &Target, account: &str, now_ms: i64) -> Option<Mail> {
     // took the change, and the other guests still hear it.
     let mut add = |email: &str, name: &str| {
         let email = email.trim();
-        if !hyperbox_mime::is_address(email) {
+        if !mailbox_mime::is_address(email) {
             log::warn!("An invitation mail leaves out a guest address that cannot be written.");
             return;
         }
@@ -160,7 +160,7 @@ pub(crate) fn outbox(
         let message_id = crate::new_message_id(address);
         // Built once now, so a mail that cannot be written is left out here, not failed in
         // the Outbox.
-        if hyperbox_mime::build(&draft, now / 1000, &message_id).is_err() {
+        if mailbox_mime::build(&draft, now / 1000, &message_id).is_err() {
             log::warn!("An invitation mail cannot be written and is not sent.");
             continue;
         }
@@ -187,7 +187,7 @@ mod tests {
         let text = format!(
             "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\n{events}END:VCALENDAR\r\n"
         );
-        let mut parsed = hyperbox_ical::parse(text.as_bytes(), "UTC").unwrap();
+        let mut parsed = mailbox_ical::parse(text.as_bytes(), "UTC").unwrap();
         Target {
             method,
             object: parsed.objects.remove(0),
@@ -256,6 +256,6 @@ DTEND:20261202T100000Z\r\nSUMMARY:Focus\r\nORGANIZER:mailto:lina@example.com\r\n
             to: mail.to,
             ..Draft::default()
         };
-        assert!(hyperbox_mime::build(&draft, 0, "a@example.com").is_ok());
+        assert!(mailbox_mime::build(&draft, 0, "a@example.com").is_ok());
     }
 }

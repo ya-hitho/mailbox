@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The seconds of a countdown, "7s": tabular figures in a box at least 2.2ch wide, so the words
 // beside it keep their place. Each new second rolls in from 5 px below over 180 ms (curve 0, 0,

@@ -2,14 +2,14 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Captures of the signature window (Hyperbox Screens, page Signatures) on the real app in the
+// Captures of the signature window (Mailbox Screens, page Signatures) on the real app in the
 // demo, with fake AI tools only (`tests/qml/fake-ai/signature*`) and no network (`uploadMode`,
 // `sentFixture`). Run it with a new scratch TMPDIR each time (the capture keeps its home there):
-//   TMPDIR=<scratch> hyperbox-capture file://$PWD/crates/app/tests/capture/SignatureApp.qml <dir>/editor-dark-1040x700.png
+//   TMPDIR=<scratch> mailbox-capture file://$PWD/crates/app/tests/capture/SignatureApp.qml <dir>/editor-dark-1040x700.png
 // The view names are the artboard's (`out/r7`): editor, dirty, hover, focus, part, back-focus,
 // links, links-new, links-words, logo, logo-up, logo-failed, save-upload, save-failed,
 // colour-custom, colour-light, preview-flip, phone, html, custom, relayout, discard, first-auto,
@@ -44,7 +44,7 @@ Item {
     Settings { id: sig; location: AppInfo.settingsFile; category: "signature" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", "islands")
         look.setValue("motion", test.reduced ? "reduced" : "full")
         look.sync()
@@ -95,7 +95,7 @@ Item {
         e.setField("title", "Head of Design")
         e.setField("company", "Acme")
         e.setField("phone", "+1 555 0142")
-        const urls = ["acme.example.com", "hyperbox.email/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"]
+        const urls = ["acme.example.com", "mailbox.email/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"]
         urls.forEach((u, i) => { e.addLink(); e.setLink(i, u) })
         e.chooseLogo(test.logoFile)
     }

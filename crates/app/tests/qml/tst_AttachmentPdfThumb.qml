@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. A PDF downloaded on the demo thread "Contract draft v3" shows

@@ -4,10 +4,10 @@
 //! which `series.rs` served for Google before the conflict choices (contract v16c).
 
 use chrono::DateTime;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::{CalendarRange, Change, EventEdit, Rsvp, Scope, When};
-use hyperbox_ical::scope::{Action, ObjectEdit, Outcome, apply};
-use hyperbox_ical::{Object, Occurrence, PartStat, expand, parse};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::{CalendarRange, Change, EventEdit, Rsvp, Scope, When};
+use mailbox_ical::scope::{Action, ObjectEdit, Outcome, apply};
+use mailbox_ical::{Object, Occurrence, PartStat, expand, parse};
 
 fn object(events: &str) -> Object {
     let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{events}END:VCALENDAR\r\n");
@@ -496,7 +496,7 @@ fn answers_set_the_accounts_partstat_for_one_or_all_occurrences() {
     .unwrap();
     assert!(matches!(
         following.targets[0].method,
-        hyperbox_ical::itip::Method::Reply
+        mailbox_ical::itip::Method::Reply
     ));
     let following = put(following);
     assert_eq!(following.uid, sync.uid);
@@ -801,7 +801,7 @@ fn every_written_event_has_a_dtstamp_and_an_edit_stamps_it_now() {
     .unwrap());
     assert!(stamped(&daily).iter().all(|s| s.starts_with(&today)));
     // A new event is stamped too.
-    let new = hyperbox_ical::Event::new(
+    let new = mailbox_ical::Event::new(
         "new@example.com",
         When::Timed {
             start: ms("2026-12-01T10:00:00Z"),
@@ -1006,7 +1006,7 @@ fn guests_who_apply_every_message_see_what_the_organizer_sees() {
 }
 
 fn guests_see_what_the_organizer_sees(series: &Object) {
-    use hyperbox_ical::itip::{self, Holder, Method, Receipt, Received};
+    use mailbox_ical::itip::{self, Holder, Method, Receipt, Received};
     use std::collections::BTreeMap;
     const NOW: i64 = 1_795_132_800_000;
     const GUEST: Receipt = Receipt {
@@ -1153,7 +1153,7 @@ fn an_all_move_takes_along_a_renamed_override_inside_a_range_shift() {
 
 #[test]
 fn a_this_edit_of_the_range_override_sends_it_and_its_carrier_in_one_request() {
-    use hyperbox_ical::itip::Method;
+    use mailbox_ical::itip::Method;
     let series = object(RANGED);
     let outcome = apply(
         &series,

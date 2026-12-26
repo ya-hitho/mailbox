@@ -8,7 +8,7 @@
 //! - MX of Workspace domains (smtp.google.com, older aspmx.l.google.com):
 //!   https://knowledge.workspace.google.com/admin/domains/set-up-mx-records-for-google-workspace
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     ArchiveMode, CredentialRef, GrantId, MailSemantics, ProfileId, Security,
 };
 

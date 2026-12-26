@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The motion director of the sends (docs/adr/0028). For each send it plays one step at a time,
 // from what the window shows of it (`shown`) to what its engine phase asks for

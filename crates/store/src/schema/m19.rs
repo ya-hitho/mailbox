@@ -3,7 +3,7 @@
 //! typed submit service, as `saves_sent` with the opposite value. The sync engine read the
 //! setting as "the server keeps the copy" only when it was the JSON `false`; every other value,
 //! a missing key and unreadable settings meant "append a copy". This step keeps that meaning.
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::Connection;
 
 use crate::Db;

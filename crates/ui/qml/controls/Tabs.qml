@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Tabs over the sections of one page (.ed__tabs, the Booking app's event type editor): the labels
 // on a line, the current one in fg with a 2 px underline; a tab with an error shows a 6 px danger

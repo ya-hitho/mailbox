@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The window content, for the theme cross-fade (system README, "Theme change in Qt"):
 //     ThemeStage { id: stage; anchors.fill: parent; AppShell { anchors.fill: parent } }

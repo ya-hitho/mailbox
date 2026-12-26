@@ -59,15 +59,15 @@ mod evolution {
         unsafe extern "C" fn(context: *mut c_void, name: *const c_char, email: *const c_char);
 
     unsafe extern "C" {
-        fn hyperbox_contact_photo(email: *const c_char, out: *mut *mut u8) -> isize;
-        fn hyperbox_contact_people(found: PersonFn, context: *mut c_void) -> isize;
+        fn mailbox_contact_photo(email: *const c_char, out: *mut *mut u8) -> isize;
+        fn mailbox_contact_people(found: PersonFn, context: *mut c_void) -> isize;
         fn g_free(ptr: *mut c_void);
     }
 
     pub(super) fn addresses() -> io::Result<Vec<BookAddress>> {
         let mut found: Vec<BookAddress> = Vec::new();
         // The C helper calls `push` only during this call, with `found` as its context.
-        let read = unsafe { hyperbox_contact_people(push, (&raw mut found).cast()) };
+        let read = unsafe { mailbox_contact_people(push, (&raw mut found).cast()) };
         if read < 0 {
             return Err(io::Error::other("desktop address book unavailable"));
         }
@@ -89,7 +89,7 @@ mod evolution {
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "invalid contact address"))?;
         let mut photo = ptr::null_mut();
         // The C helper transfers a GLib allocation only on a positive byte count.
-        let len = unsafe { hyperbox_contact_photo(email.as_ptr(), &mut photo) };
+        let len = unsafe { mailbox_contact_photo(email.as_ptr(), &mut photo) };
         match len {
             ..0 => Err(io::Error::other("desktop address book unavailable")),
             0 => Ok(None),

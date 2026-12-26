@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Ctrl K in the composer: the link's text and address. An address with no scheme becomes a web
 // link ("example.com" → https://example.com), or a mail link when it is an email address. Only

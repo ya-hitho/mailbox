@@ -14,7 +14,7 @@ mod thunderbird;
 
 use crate::client::MailClient;
 use crate::found::{AccountKind, Server, SignIn};
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 
 /// Every client the scan looks for, in the order the scan gives them.
 pub static CLIENTS: &[&dyn MailClient] = &[

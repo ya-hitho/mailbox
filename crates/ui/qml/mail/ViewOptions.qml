@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The list's view options (Hyperbox UI ViewOptions README): how the mail list
+// The list's view options (Mailbox UI ViewOptions README): how the mail list
 // looks (Density and Previews, for all mailboxes, the Settings values) and what it shows (Group
 // by and Show only, for this mailbox). Each change applies at once; there is no Apply.
 //     ViewOptions {

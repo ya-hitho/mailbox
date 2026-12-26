@@ -1,8 +1,8 @@
 //! The typed Account record (contract v13): its services in JSON columns, and the OAuth grants
 //! they use in `oauth_grants`.
 
-use hyperbox_core::contract::model::{Account, AccountId, CredentialRef, GrantId};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{Account, AccountId, CredentialRef, GrantId};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, params};
 
 use crate::Db;

@@ -1,13 +1,13 @@
 //! The pinned certificates of an Account whose servers are on this computer (Proton Bridge;
-//! contract v14d note, `hyperbox_imap::CertPin`). Each service keeps its fingerprint in its
+//! contract v14d note, `mailbox_imap::CertPin`). Each service keeps its fingerprint in its
 //! own `discovered` facts as `certificate_sha256`. The pins live here while the process runs,
 //! so the app's "Trust the new certificate" reaches the running loop without a new build.
 
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use hyperbox_core::contract::model::Account;
-use hyperbox_imap::{CertPin, Fingerprint, ImapSettings, is_loopback};
+use mailbox_core::contract::model::Account;
+use mailbox_imap::{CertPin, Fingerprint, ImapSettings, is_loopback};
 use serde_json::Value;
 
 /// The key in a service's `discovered`: 64 lowercase hex digits.

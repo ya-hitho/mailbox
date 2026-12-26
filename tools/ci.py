@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Their tst_*.qml run in the qml step: the kit, the app and the demo data the app tests show.
-QML = {"hyperbox", "hyperbox-ui", "hyperbox-demo"}
+QML = {"mailbox", "mailbox-ui", "mailbox-demo"}
 EVERYTHING = ("Cargo.toml", "Cargo.lock", ".cargo/", ".config/nextest.toml", "rust-toolchain.toml",
               ".github/workflows/ci.yml", "tools/ci.py", "tools/hb.py", "packaging/ci/")
 STEPS = ("fmt", "clippy", "test", "qml")
@@ -134,7 +134,7 @@ def main():
     # `…_under_N_ms`: it is too slow for them) and the native crash tests: on its Ubuntu the
     # unwinder in the signal handlers wrote no report or crashed (they pass on Arch, where the gate
     # runs them; docs/ci.md, Known gap).
-    quick = r" and not test(/_(within|under)_\d+_ms$/) and not binary_id(hyperbox-crash::native)"
+    quick = r" and not test(/_(within|under)_\d+_ms$/) and not binary_id(mailbox-crash::native)"
     tests = "not test(qml_tests)" + (quick if args.no_qt else "")
     test = (["cargo", "nextest", "run", "--profile", "ci", *packages(p["crates"]), "-E", tests]
             if nextest else ["cargo", "test", *packages(p["crates"]), "--", "--skip", "qml_tests"])
@@ -157,7 +157,7 @@ def main():
     for step in steps:
         if not todo[step]:
             print(f"ci: {step}: nothing to check", flush=True)
-        elif not run(step, todo[step], {"HYPERBOX_CI_BASE": args.base or ""}):
+        elif not run(step, todo[step], {"MAILBOX_CI_BASE": args.base or ""}):
             sys.exit(f"ci: {step} failed")
     print("ci: all checks passed")
 

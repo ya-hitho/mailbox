@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use hyperbox_core::contract::Error;
+use mailbox_core::contract::Error;
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 
 /// What stopped the store from opening.
@@ -12,7 +12,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 pub enum Problem {
     /// SQLite cannot read the file, or its check finds damage.
     Corrupt,
-    /// A newer Hyperbox wrote the file (a downgrade).
+    /// A newer Mailbox wrote the file (a downgrade).
     TooNew,
     /// The file needs a newer schema, and the update stopped.
     MigrationFailed,
@@ -49,10 +49,10 @@ pub struct OpenFailure {
 /// knows, in the order the store opens them.
 fn databases(folder: &Path) -> [(PathBuf, u32); 2] {
     [
-        (folder.join("mail.sqlite"), hyperbox_store::SCHEMA_VERSION),
+        (folder.join("mail.sqlite"), mailbox_store::SCHEMA_VERSION),
         (
             folder.join("queue.sqlite"),
-            hyperbox_sync::QUEUE_SCHEMA_VERSION,
+            mailbox_sync::QUEUE_SCHEMA_VERSION,
         ),
     ]
 }

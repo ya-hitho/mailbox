@@ -4,30 +4,30 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_core::contract::model::{
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_core::contract::model::{
     AccountId, CredentialRef, FolderRole, GrantId, MailBackend, ProfileId, SubmitBackend,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{Change, RemoteFolder, RemoteSummary};
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{Change, RemoteFolder, RemoteSummary};
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_store::SqliteStore;
+use mailbox_sync::{
     DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, KeyListing, KeyPage, MessageKey, Switched,
 };
 
 /// An Outlook.com Account as a build before the move to Graph saved it: mail and sending on IMAP.
-fn outlook() -> hyperbox_core::contract::model::Account {
+fn outlook() -> mailbox_core::contract::model::Account {
     let oauth = CredentialRef::OAuth {
         grant: GrantId::Mail,
     };
     let imap = imap_account();
-    hyperbox_core::contract::model::Account {
+    mailbox_core::contract::model::Account {
         address: "omar@outlook.com".into(),
         profile: ProfileId::Microsoft,
-        mail: hyperbox_core::contract::model::ServiceConfig::new(imap.mail.backend, oauth.clone()),
-        submit: hyperbox_core::contract::model::ServiceConfig::new(imap.submit.backend, oauth),
+        mail: mailbox_core::contract::model::ServiceConfig::new(imap.mail.backend, oauth.clone()),
+        submit: mailbox_core::contract::model::ServiceConfig::new(imap.submit.backend, oauth),
         ..imap
     }
 }
@@ -144,7 +144,7 @@ async fn stored(engine: &Engine, account: AccountId) -> Vec<(String, i64, Option
     out
 }
 
-async fn record(engine: &Engine, account: AccountId) -> hyperbox_core::contract::model::Account {
+async fn record(engine: &Engine, account: AccountId) -> mailbox_core::contract::model::Account {
     engine
         .read(move |s| s.accounts())
         .await

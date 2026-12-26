@@ -1,13 +1,13 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Calendar colors capture on the app's week page and the demo store (no real account): calendars in their
 // server colors (artboard CalendarWeek, lever `color`). The out file name picks the state:
 // "menu" (the Family calendar menu), "chooser" (its color menu), "picked" (Pink picked from the
 // menu), "account" (every calendar set to its account color: the fallback); else the server colors.
-//   hyperbox-capture file://…/CalendarColors.qml picked-dark.png 1280 800 dark
+//   mailbox-capture file://…/CalendarColors.qml picked-dark.png 1280 800 dark
 Item {
     id: test
     readonly property string out: String(Qt.application.arguments[2])

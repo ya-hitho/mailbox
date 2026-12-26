@@ -8,7 +8,7 @@ namespace {
 class EraseShader : public QSGMaterialShader {
 public:
     EraseShader() {
-        const QString folder = QStringLiteral(":/qt/qml/Hyperbox/Ui/qml/foundation/shaders/");
+        const QString folder = QStringLiteral(":/qt/qml/Mailbox/Ui/qml/foundation/shaders/");
         setShaderFileName(VertexStage, folder + QStringLiteral("windowcorners.vert.qsb"));
         setShaderFileName(FragmentStage, folder + QStringLiteral("windowcorners.frag.qsb"));
         setFlag(UpdatesGraphicsPipelineState);

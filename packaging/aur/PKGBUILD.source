@@ -1,13 +1,13 @@
 # Maintainer: dlock
-# The source of this file is packaging/aur/PKGBUILD.source in https://github.com/daedlock/hyperbox.
-# A draft of the AUR package `hyperbox`: it builds Hyperbox on the person's machine against Arch's
-# Qt 6 (hyperbox-bin brings its own Qt). Not published yet (docs/release.md).
-pkgname=hyperbox
+# The source of this file is packaging/aur/PKGBUILD.source in https://github.com/ya-hitho/mailbox.
+# A draft of the AUR package `mailbox`: it builds Mailbox on the person's machine against Arch's
+# Qt 6 (mailbox-bin brings its own Qt). Not published yet (docs/release.md).
+pkgname=mailbox
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Hyper fast email client for the modern human, written in Rust'
 arch=('x86_64' 'aarch64')
-url='https://hyperbox.email'
+url='https://mailbox.email'
 license=('GPL-3.0-or-later')
 depends=(
   'gcc-libs' 'glibc' 'hicolor-icon-theme' 'icu'
@@ -18,10 +18,10 @@ optdepends=(
   'gnome-keyring: keeps account secrets (or another Secret Service, such as KeePassXC or kwallet)'
   'xdg-desktop-portal: start at login and background permission'
 )
-provides=('hyperbox')
-conflicts=('hyperbox-bin')
+provides=('mailbox')
+conflicts=('mailbox-bin')
 options=('!lto')
-source=("${pkgname}-${pkgver}.tar.gz::https://github.com/daedlock/hyperbox/archive/refs/tags/v${pkgver}.tar.gz")
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/ya-hitho/mailbox/archive/refs/tags/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
 
 prepare() {
@@ -32,17 +32,17 @@ prepare() {
 build() {
   cd "${pkgname}-${pkgver}"
   # The version comes from the tag, not from Cargo.toml (its version is a placeholder).
-  export CARGO_TARGET_DIR=target CARGO_BUILD_RUSTC_WRAPPER= HYPERBOX_VERSION="$pkgver"
+  export CARGO_TARGET_DIR=target CARGO_BUILD_RUSTC_WRAPPER= MAILBOX_VERSION="$pkgver"
   # No updater: pacman updates this package (docs/adr/0017).
-  cargo build --frozen --release -p hyperbox --bin hyperbox --no-default-features
+  cargo build --frozen --release -p mailbox --bin mailbox --no-default-features
 }
 
 package() {
   cd "${pkgname}-${pkgver}"
   local data=crates/desktop/data
-  install -Dm755 target/release/hyperbox "${pkgdir}/usr/bin/hyperbox"
-  install -Dm644 "${data}/email.hyperbox.Hyperbox.desktop" "${pkgdir}/usr/share/applications/email.hyperbox.Hyperbox.desktop"
-  install -Dm644 "${data}/email.hyperbox.Hyperbox.service" "${pkgdir}/usr/share/dbus-1/services/email.hyperbox.Hyperbox.service"
+  install -Dm755 target/release/mailbox "${pkgdir}/usr/bin/mailbox"
+  install -Dm644 "${data}/email.mailbox.Mailbox.desktop" "${pkgdir}/usr/share/applications/email.mailbox.Mailbox.desktop"
+  install -Dm644 "${data}/email.mailbox.Mailbox.service" "${pkgdir}/usr/share/dbus-1/services/email.mailbox.Mailbox.service"
   install -d "${pkgdir}/usr/share/icons"
   cp -r "${data}/icons/hicolor" "${pkgdir}/usr/share/icons/"
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"

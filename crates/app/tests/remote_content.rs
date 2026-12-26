@@ -1,6 +1,6 @@
 //! HTML mail makes no network request until the user allows remote images (reading.md: "0 remote
 //! requests before the user allows them"). A fake server on 127.0.0.1 counts connections while
-//! hyperbox-capture shows a mail that asks for it in every way mail can. With images allowed, the
+//! mailbox-capture shows a mail that asks for it in every way mail can. With images allowed, the
 //! page asks for them, and the reader still never reaches a server on this computer: it loads
 //! images over https from public hosts only.
 
@@ -54,10 +54,10 @@ fn connections_while_showing(images: bool) -> (usize, usize) {
     });
 
     let palette = "--hb-scheme:dark;--hb-surface:#222;--hb-fg:#eee;--hb-link:#acf";
-    let document = hyperbox::html::document(&mail(&base), images, palette, true);
+    let document = mailbox::html::document(&mail(&base), images, palette, true);
     let driver = format!(
         r#"import QtQuick
-import Hyperbox
+import Mailbox
 Item {{
     id: test
     property bool busy: true
@@ -125,12 +125,12 @@ fn capture(driver: &str) -> String {
     let dir = tempfile::tempdir().unwrap();
     let qml = dir.path().join("mail.qml");
     std::fs::write(&qml, driver).unwrap();
-    let run = Command::new(env!("CARGO_BIN_EXE_hyperbox-capture"))
+    let run = Command::new(env!("CARGO_BIN_EXE_mailbox-capture"))
         .arg(format!("file://{}", qml.display()))
         .arg(dir.path().join("mail.png"))
         .args(["800", "600"])
         .output()
-        .expect("hyperbox-capture runs");
+        .expect("mailbox-capture runs");
     let stderr = String::from_utf8_lossy(&run.stderr).into_owned();
     assert!(run.status.success() && !stderr.contains("FAIL"), "{stderr}");
     stderr
@@ -140,10 +140,10 @@ fn capture(driver: &str) -> String {
 fn html_text_is_visible_while_an_allowed_image_is_still_loading() {
     let html =
         "<div style='height:120px'>Available text</div><img src='https://example.com/slow.png'>";
-    let document = serde_json::to_string(&hyperbox::html::document(html, true, "", false)).unwrap();
+    let document = serde_json::to_string(&mailbox::html::document(html, true, "", false)).unwrap();
     let driver = format!(
         r#"import QtQuick
-import Hyperbox
+import Mailbox
 Item {{
     // No reader answers, so the image the page asked for never comes.
     property bool asked: false
@@ -180,11 +180,11 @@ fn senders_native_media_queries_follow_the_reader_scheme() {
         <div class="box">Mail</div>"#;
     let page = |scheme| {
         let look = format!("--hb-scheme:{scheme};--hb-surface:#222;--hb-fg:#eee;--hb-link:#acf");
-        serde_json::to_string(&hyperbox::html::document(mail, false, &look, true)).unwrap()
+        serde_json::to_string(&mailbox::html::document(mail, false, &look, true)).unwrap()
     };
     capture(&format!(
         r#"import QtQuick
-import Hyperbox
+import Mailbox
 Item {{
     id: test
     property bool busy: true

@@ -1,6 +1,6 @@
-// env: HYPERBOX_DEMO_STATE=search
+// env: MAILBOX_DEMO_STATE=search
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // The fixture server finds the word in a receipt body. Its saved header cannot match local FTS.

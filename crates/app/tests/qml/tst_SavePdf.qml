@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
@@ -14,7 +14,7 @@ Item {
     readonly property bool busy: driver.busy
     property int receipt: -1
     property var saved: null
-    readonly property string target: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/hyperbox-tst-save.pdf"
+    readonly property string target: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/mailbox-tst-save.pdf"
     // writableLocation gives a file: URL.
     Main { id: main }
     TestEvent { id: pointer }
@@ -88,7 +88,7 @@ Item {
             { what: "the PDF is written", until: () => test.saved !== null,
               then: () => {
                   check(test.saved.ok, "saved: " + test.saved.detail)
-                  check(test.saved.detail.endsWith("/hyperbox-tst-save.pdf"), "the file's URL: " + test.saved.detail)
+                  check(test.saved.detail.endsWith("/mailbox-tst-save.pdf"), "the file's URL: " + test.saved.detail)
                   console.info("Save as PDF verified")
               } },
         ]

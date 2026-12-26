@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. What the bridge tells QML about a send, with the demo engine:
@@ -209,7 +209,7 @@ Item {
                   test.check(JSON.stringify(to) === JSON.stringify(["lina@example.com"]), "a reply goes to the people it went to, got " + JSON.stringify(to))
                   test.check(test.started.subject === "Re: Car for Friday", "the subject, got " + test.started.subject)
                   test.check(test.quote.includes("Booked the car for 10."), "the quote is the sent text, got " + test.quote)
-                  test.check(test.attached.json === "" && test.attached.error === "Hyperbox can attach it once it is in Sent",
+                  test.check(test.attached.json === "" && test.attached.error === "Mailbox can attach it once it is in Sent",
                              "no file on the server yet, got " + JSON.stringify(test.attached))
                   Composer.loadSelectionQuote(test.pendingId, "the car")
               } },
@@ -340,7 +340,7 @@ Item {
               then: () => Composer.loadOriginal(-(test.fileOutbox + 1)) },
             { what: "a forward of it says when its files can come, and a reply needs none of them", until: () => test.originalFiles !== null,
               then: () => test.check(test.originalFiles.json === "" && test.originalFiles.replyError === ""
-                                     && test.originalFiles.error === "Hyperbox can add its files once the message is in Sent.",
+                                     && test.originalFiles.error === "Mailbox can add its files once the message is in Sent.",
                                      "the words for a forward alone, got " + JSON.stringify(test.originalFiles)) },
         ]
     }

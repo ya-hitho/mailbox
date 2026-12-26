@@ -170,7 +170,7 @@ pub(crate) fn client(domain: &str, https_only: bool) -> Option<Client> {
     Client::builder()
         .use_rustls_tls()
         .https_only(https_only)
-        .user_agent(format!("hyperbox/{}", hyperbox_core::version()))
+        .user_agent(format!("mailbox/{}", mailbox_core::version()))
         .redirect(redirect)
         .connect_timeout(Duration::from_secs(4))
         .timeout(LIMIT)

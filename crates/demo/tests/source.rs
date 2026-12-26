@@ -6,17 +6,17 @@ mod common;
 use std::collections::{BTreeMap, HashSet};
 
 use common::{DAY, TODAY, block_on, clock, row_day, sync_all};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{
     AccountId, ArchiveMode, CredentialRef, FlagChanges, Flags, FolderRole, GrantId, MailBackend,
     MessageMeta, ProfileId, SubmitBackend,
 };
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::source::{
     Action, Applied, MailSource, MailSubmission, RemoteMessage, SentCopy, SyncCursor,
 };
-use hyperbox_core::demo::demo;
-use hyperbox_core::mail::ThreadSummary;
-use hyperbox_demo::{
+use mailbox_core::demo::demo;
+use mailbox_core::mail::ThreadSummary;
+use mailbox_demo::{
     DEMO_NOW, DemoSource, LONG_THREAD, LONG_THREAD_LIST, QUOTED_IMAGES, demo_accounts,
 };
 
@@ -110,7 +110,7 @@ fn served() -> Vec<Served> {
         let source = DemoSource::new(account.tone);
         for message in sync_all(&source, 100).concat() {
             let (meta, body) =
-                hyperbox_mime::parse(&message.raw, AccountId(1), &message.remote_id, None)
+                mailbox_mime::parse(&message.raw, AccountId(1), &message.remote_id, None)
                     .expect("demo mail parses");
             let thread = message.provider_thread.clone().expect("Gmail-like thread");
             owners.insert(thread.clone(), account.address.clone());
@@ -322,7 +322,7 @@ fn the_long_thread_came_through_a_list() {
     let source = DemoSource::new(1);
     let mut posts = 0;
     for message in sync_all(&source, 1000).concat() {
-        let (meta, _) = hyperbox_mime::parse(&message.raw, AccountId(1), &message.remote_id, None)
+        let (meta, _) = mailbox_mime::parse(&message.raw, AccountId(1), &message.remote_id, None)
             .expect("demo mail parses");
         if !meta.subject.ends_with(LONG_THREAD) {
             assert_eq!(meta.list_post, None, "{}", meta.subject);
@@ -376,7 +376,7 @@ fn attachments_are_the_parts_bytes() {
         let source = DemoSource::new(account.tone);
         for message in sync_all(&source, 100).concat() {
             let (meta, _) =
-                hyperbox_mime::parse(&message.raw, AccountId(1), &message.remote_id, None).unwrap();
+                mailbox_mime::parse(&message.raw, AccountId(1), &message.remote_id, None).unwrap();
             for file in &meta.attachments {
                 let data = block_on(source.attachment(&message.remote_id, &file.part)).unwrap();
                 assert_eq!(data.len() as u64, file.size, "{}", file.name);
@@ -446,7 +446,7 @@ fn an_unknown_tone_has_no_source() {
 
 #[test]
 fn opening_a_folder_observes_applied_moves_and_flags() {
-    use hyperbox_core::contract::source::Change;
+    use mailbox_core::contract::source::Change;
     let source = DemoSource::new(1);
     let first = block_on(source.folder_page("INBOX", None, 1)).unwrap();
     assert!(first.more);

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An attached message in the previewer (attachments.md P6): read-only, as a card (subject, From,
 // To, date, its text, its own files as tiles), at most 760px wide, at the top of the stage. Its

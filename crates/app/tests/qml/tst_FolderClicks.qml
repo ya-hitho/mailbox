@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Every click on a folder opens it: the second, the third and a
@@ -78,7 +78,7 @@ Item {
             { what: "the Inbox again", until: () => shell.mailbox === "inbox" && shell.folder === "" && shell.threads.threadCount > 0,
               then: () => test.click("Receipts") },
             { what: "a folder after the Inbox", until: () => test.settled("Receipts"),
-              then: () => check(shell.windowTitle === "Receipts · Gmail · Hyperbox", "the window title, got " + shell.windowTitle) },
+              then: () => check(shell.windowTitle === "Receipts · Gmail · Mailbox", "the window title, got " + shell.windowTitle) },
         ]
     }
 }

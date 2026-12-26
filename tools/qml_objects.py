@@ -62,7 +62,7 @@ def main():
     meta = hb.metadata()
     capture = hb.binary("capture", meta)
     driver = ROOT / "crates/app/tests/capture/ObjectCount.qml"
-    with tempfile.TemporaryDirectory(prefix="hyperbox-objects-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="mailbox-objects-") as tmp:
         trace = Path(tmp) / "trace.qtd"
         cmd = ["qmlprofiler", "--include", "creating,debugmessages", "-o", str(trace),
                str(capture), f"file://{driver}", str(Path(tmp) / "out.png"), "1440", "900", "dark"]

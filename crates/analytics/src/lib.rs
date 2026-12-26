@@ -1,10 +1,10 @@
-//! Hyperbox usage analytics (docs/adr/0026). On by default; the switch in Settings › General turns
+//! Mailbox usage analytics (docs/adr/0026). On by default; the switch in Settings › General turns
 //! it off, and the app then sends one last `app.settings.usage_data.disabled` and nothing more
 //! until it is on again.
 //!
 //! The app records typed [`Event`]s and [`Count`]s from any thread; a thread of its own keeps them
 //! in a file in the profile's folder, adds each minute's counts up, and sends a gzipped batch to
-//! `t.hyperbox.email` every minute or at 50 events. A quit sends what waits for at most
+//! `t.mailbox.email` every minute or at 50 events. A quit sends what waits for at most
 //! `QUIT_SEND`; what does not go in time goes at the next start. Each event carries the ID of the
 //! run that made it, so a journey reads as one run. After a failure it waits longer each time, up
 //! to 6 hours. Nothing here blocks the caller.
@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, mpsc};
 use std::time::Duration;
 
-use hyperbox_core::contract::BoxFuture;
+use mailbox_core::contract::BoxFuture;
 use serde_json::json;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::{Instant, sleep_until, timeout};
@@ -189,7 +189,7 @@ pub fn global() -> Option<&'static Analytics> {
 /// Sends `event`, and keeps its name as the newest event before a crash (also when nothing is
 /// sent: a crash report on disk names them too).
 pub fn record(event: Event) {
-    hyperbox_crash::crumb(event.name());
+    mailbox_crash::crumb(event.name());
     if let Some(a) = GLOBAL.get() {
         a.record(event);
     }

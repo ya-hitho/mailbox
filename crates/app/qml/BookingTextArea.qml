@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A labelled text box of several lines: the look of TextField (.hb-field) with a body that
 // grows from `minLines` to `maxLines`, then scrolls. For a description, an email text, a message.

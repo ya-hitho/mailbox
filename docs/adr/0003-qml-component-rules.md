@@ -3,7 +3,7 @@
 Date: 2026-11-11. Status: accepted (owner: "only best practice; no hand-calculated x, y, w, h").
 
 ## Decision
-Every component in `Hyperbox.Ui` follows these rules, so it stays correct at any window size, font and scale.
+Every component in `Mailbox.Ui` follows these rules, so it stays correct at any window size, font and scale.
 
 1. **Flexbox-style layouts; no absolute geometry.** Never `x`, `y`, or a `width`/`height` computed from
    other items (`x: a.x + a.width + 8`, `width: parent.width - 36`). The only exceptions: a modal or

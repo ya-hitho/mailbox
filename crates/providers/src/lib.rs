@@ -1,4 +1,4 @@
-//! What Hyperbox knows about each mail provider (docs/adr/0016 D9): the address domains it
+//! What Mailbox knows about each mail provider (docs/adr/0016 D9): the address domains it
 //! hosts, the MX hosts of its custom domains, its servers, how a person signs in, how it keeps
 //! mail, where its calendar is, and its help pages. One file per provider; each file names the
 //! official pages its values come from. Check them again before a release.
@@ -23,7 +23,7 @@ mod zoho;
 
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, ArchiveMode, CredentialRef, MailBackend, MailSemantics, ProfileId, Security,
 };
 
@@ -76,7 +76,7 @@ pub struct Profile {
     /// SMTP submission. `None` only for [`GENERIC`].
     pub submit: Option<Server>,
     pub login: Login,
-    /// The SMTP server saves its own copy in Sent, so Hyperbox must not save a second one.
+    /// The SMTP server saves its own copy in Sent, so Mailbox must not save a second one.
     pub smtp_saves_sent: bool,
     /// The largest message the provider sends, in MB (10^6 bytes) as sent: files in base64.
     /// `None` when it does not document one: [`DEFAULT_SEND_LIMIT_MB`].
@@ -480,7 +480,7 @@ mod tests {
             assert_eq!(
                 p.credentials,
                 &[CredentialRef::OAuth {
-                    grant: hyperbox_core::contract::model::GrantId::Mail
+                    grant: mailbox_core::contract::model::GrantId::Mail
                 }]
             );
             assert_eq!(p.semantics.max_connections, 3);

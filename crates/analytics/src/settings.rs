@@ -1,4 +1,4 @@
-//! Every setting Hyperbox has, as a closed list (docs/adr/0026): its name and the values it may
+//! Every setting Mailbox has, as a closed list (docs/adr/0026): its name and the values it may
 //! take. The app gives the current values ([`Settings::parse`]); the service sends them once a day
 //! as `app.settings.snapshot` and sends `app.settings.changed` when one changes. A value outside
 //! its rule (a free text, an address, a domain) is never sent: only a choice, a switch or a count.
@@ -62,7 +62,7 @@ settings! {
     InstallUpdates = "install_updates": Bool,
     // Appearance
     Mode = "mode": Choice(&["system", "dark", "light"]),
-    Theme = "theme": Choice(&["hyperbox", "desktop", "stock", "custom"]),
+    Theme = "theme": Choice(&["mailbox", "desktop", "stock", "custom"]),
     ThemeLight = "theme_light": Bool,
     Layout = "layout": Choice(&["classic", "islands", "inverted"]),
     ReadingPane = "reading_pane": Choice(&["right", "bottom"]),
@@ -107,7 +107,7 @@ settings! {
     // AI
     Ai = "ai": Bool,
     AiBackend = "ai_backend": Choice(&["auto", "claude", "codex", "opencode", "agy"]),
-    // The models of `hyperbox_ai::AiBackend::models` (a test in the app checks them); a model
+    // The models of `mailbox_ai::AiBackend::models` (a test in the app checks them); a model
     // this list does not name, never its id, goes as `other`.
     AiModel = "ai_model": Choice(&[
         "default", "sonnet", "opus", "haiku", "gpt-5.6-terra", "gpt-5.5", "gpt-5.4",

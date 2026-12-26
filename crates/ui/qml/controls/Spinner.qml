@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A sync or busy indicator. At motion scale 0 it does not turn: a decorative spinner (one next to
 // its own status text) disappears, and a spinner that stands alone shows its label instead. A

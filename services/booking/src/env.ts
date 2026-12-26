@@ -19,7 +19,7 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
   /**
-   * The product's site (`https://<domain>`): where "/" goes and what "Powered by Hyperbox" links
+   * The product's site (`https://<domain>`): where "/" goes and what "Powered by Mailbox" links
    * to. Empty while there is no domain: "/" is the not-found page and the brand is plain text.
    */
   SITE_URL: string;

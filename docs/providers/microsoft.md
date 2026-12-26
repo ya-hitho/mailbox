@@ -1,4 +1,4 @@
-# Microsoft (Outlook.com and Microsoft 365) for Hyperbox: current facts as of Nov 2026
+# Microsoft (Outlook.com and Microsoft 365) for Mailbox: current facts as of Nov 2026
 
 I made no changes to the repo. Everything below comes from the web; nothing comes from the code.
 
@@ -13,7 +13,7 @@ I made no changes to the repo. Everything below comes from the web; nothing come
 
   `SMTP.Send` is not on the list. The only exception is the built-in policy `microsoft-user-default-allow-consent-apps`, which covers Apple Mail, Spark, eM Client, Samsung and Android Mail, and Thunderbird (`9e5f94bc-…`). Microsoft documents no process for getting an app onto that list.
 
-  The effect: a new Hyperbox client ID will hit "Need admin approval" in most work tenants for **both** IMAP and Graph. Personal Outlook.com accounts are not affected. Plan the UX for it: an admin-consent URL `https://login.microsoftonline.com/{tenant}/adminconsent?client_id=…`, a clear error state, and a "send this link to your IT admin" flow. Publisher verification (an MPN ID) is a prerequisite for credibility. Sources: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies, https://blog.admindroid.com/microsoft-requires-admin-consent-for-apps-accessing-exchange-teams-apis/, https://mc.merill.net/message/MC1304287
+  The effect: a new Mailbox client ID will hit "Need admin approval" in most work tenants for **both** IMAP and Graph. Personal Outlook.com accounts are not affected. Plan the UX for it: an admin-consent URL `https://login.microsoftonline.com/{tenant}/adminconsent?client_id=…`, a clear error state, and a "send this link to your IT admin" flow. Publisher verification (an MPN ID) is a prerequisite for credibility. Sources: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies, https://blog.admindroid.com/microsoft-requires-admin-consent-for-apps-accessing-exchange-teams-apis/, https://mc.merill.net/message/MC1304287
 
 ## 2. IMAP/SMTP with OAuth
 

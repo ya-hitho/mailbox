@@ -1,5 +1,5 @@
-//! The settings an Agent may read and change: each key, the box of the Hyperbox group it needs,
-//! where Hyperbox stores it (the settings file's category and name) and the values it takes.
+//! The settings an Agent may read and change: each key, the box of the Mailbox group it needs,
+//! where Mailbox stores it (the settings file's category and name) and the values it takes.
 //! Settings › AI, the Accounts, sync, General and Advanced are not here, so no call can reach
 //! them. Untrusted input: every parse returns an error text, never panics.
 
@@ -31,7 +31,7 @@ pub enum Kind {
 #[derive(Debug, Clone, Copy)]
 pub struct Key {
     pub name: &'static str,
-    /// The box of the Hyperbox group that reading and changing it needs.
+    /// The box of the Mailbox group that reading and changing it needs.
     pub needs: Action,
     pub category: &'static str,
     pub stored: &'static str,
@@ -206,7 +206,7 @@ pub const KEYS: &[Key] = &[
         stored: "markExternal",
         kind: Kind::Bool,
         default: "false",
-        about: "Recipients outside my_domains show in the warning color, and Hyperbox asks before \
+        about: "Recipients outside my_domains show in the warning color, and Mailbox asks before \
                 it sends to them.",
     },
     Key {
@@ -225,7 +225,7 @@ pub const KEYS: &[Key] = &[
         stored: "blockRemoteImages",
         kind: Kind::NotBool,
         default: "false",
-        about: "Senders can see when Hyperbox loads their images.",
+        about: "Senders can see when Mailbox loads their images.",
     },
     Key {
         name: "gravatar",
@@ -234,7 +234,7 @@ pub const KEYS: &[Key] = &[
         stored: "gravatar",
         kind: Kind::Bool,
         default: "false",
-        about: "Sender photos: Hyperbox sends a hash of each sender address to Gravatar.",
+        about: "Sender photos: Mailbox sends a hash of each sender address to Gravatar.",
     },
     Key {
         name: "company_logos",
@@ -243,7 +243,7 @@ pub const KEYS: &[Key] = &[
         stored: "companyLogos",
         kind: Kind::Bool,
         default: "false",
-        about: "Sender photos: Hyperbox sends sender domains to Logo.dev.",
+        about: "Sender photos: Mailbox sends sender domains to Logo.dev.",
     },
     Key {
         name: "sender_faces",
@@ -462,7 +462,7 @@ impl Key {
         for (id, choice) in changes {
             let stored_key = account(id).ok_or_else(|| {
                 format!(
-                    "{} is not an account id from hyperbox_status.",
+                    "{} is not an account id from mailbox_status.",
                     id.chars().take(40).collect::<String>()
                 )
             })?;

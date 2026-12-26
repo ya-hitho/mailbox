@@ -5,11 +5,11 @@
 //! - App passwords: https://help.yahoo.com/kb/SLN15241.html
 //! - CalDAV: https://help.yahoo.com/kb/SLN4707.html
 //!
-//! The SMTP server's own Sent copy is not documented: Hyperbox saves one (a second copy is
+//! The SMTP server's own Sent copy is not documented: Mailbox saves one (a second copy is
 //! better than none). Yahoo's MX hosts (yahoodns.net) also serve AOL, AT&T and Cox, so no MX
 //! suffix is safe.
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

@@ -1,12 +1,12 @@
-//! The whole way: out of one Hyperbox and into others. The rule: what is there is never doubled,
+//! The whole way: out of one Mailbox and into others. The rule: what is there is never doubled,
 //! changed or removed.
 
 use std::path::Path;
 use std::sync::Arc;
 
-use hyperbox_auth::MemorySecrets;
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_migrate::file::{Holder, Part, SignIn};
+use mailbox_auth::MemorySecrets;
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_migrate::file::{Holder, Part, SignIn};
 use serde_json::{Map, Value, json};
 
 use super::export::{Wanted, export};
@@ -21,7 +21,7 @@ const ALL: Take = Take {
     settings: true,
 };
 
-fn hyperbox(dir: &Path, accounts: &[&str]) -> Service {
+fn mailbox(dir: &Path, accounts: &[&str]) -> Service {
     let service = real_service(dir, Arc::new(MemorySecrets::new()));
     for (at, address) in accounts.iter().enumerate() {
         let account = Account {
@@ -42,7 +42,7 @@ fn hyperbox(dir: &Path, accounts: &[&str]) -> Service {
 }
 
 fn file_of(service: &Service, dir: &Path, parts: &[Part]) -> Opened {
-    let target = dir.join("my.hyperbox");
+    let target = dir.join("my.mailbox");
     let wanted = Wanted {
         parts: parts.to_vec(),
         password: Some("p".into()),
@@ -70,17 +70,17 @@ fn sign_ins(service: &Service) -> Vec<String> {
 }
 
 #[test]
-fn a_file_joins_a_hyperbox_with_accounts_and_the_second_time_changes_nothing() {
+fn a_file_joins_a_mailbox_with_accounts_and_the_second_time_changes_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let [old, new] = ["old", "new"].map(|n| dir.path().join(n));
-    let from = hyperbox(&old, &["ana@example.com", "zoe@example.com"]);
+    let from = mailbox(&old, &["ana@example.com", "zoe@example.com"]);
     let opened = file_of(
         &from,
         dir.path(),
         &[Part::Accounts, Part::SignIns, Part::Settings],
     );
 
-    let to = hyperbox(&new, &["zoe@example.com"]);
+    let to = mailbox(&new, &["zoe@example.com"]);
     let (mine, my_sign_ins) = (to.accounts(), sign_ins(&to));
     let plan = opened.plan(&mine).unwrap();
     assert_eq!((&plan["accounts"], &plan["known"]), (&json!(2), &json!(1)));
@@ -112,8 +112,8 @@ fn a_file_joins_a_hyperbox_with_accounts_and_the_second_time_changes_nothing() {
 fn only_the_chosen_parts_go_out_and_come_in() {
     let dir = tempfile::tempdir().unwrap();
     let [old, new] = ["old", "new"].map(|n| dir.path().join(n));
-    let from = hyperbox(&old, &["ana@example.com"]);
-    let to = hyperbox(&new, &[]);
+    let from = mailbox(&old, &["ana@example.com"]);
+    let to = mailbox(&new, &[]);
 
     let settings = file_of(&from, dir.path(), &[Part::Settings]);
     let plan = settings.plan(&[]).unwrap();

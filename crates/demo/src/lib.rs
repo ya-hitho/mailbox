@@ -1,5 +1,5 @@
 //! The demo mail source: the approved demo Accounts and threads
-//! (`hyperbox_core::demo`, `fixtures/demo.json`) as a [`MailSource`] that serves RFC 5322 mail.
+//! (`mailbox_core::demo`, `fixtures/demo.json`) as a [`MailSource`] that serves RFC 5322 mail.
 //! The app, its tests and the design captures run the whole pipeline (sync → MIME → store → UI)
 //! with it and no real account. No network: everything is in memory.
 //!
@@ -10,16 +10,16 @@ mod mail;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, AccountId, CredentialRef, Flags, FolderRole, GrantId, MailBackend, MailSemantics,
     ProfileId, ServiceConfig, SubmitBackend, Timestamp,
 };
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, DeltaKind, MailCapabilities, MailSource, MailSubmission,
     PushKind, RemoteFolder, RemoteMessage, SentCopy, SyncCursor,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_core::demo::demo;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::demo::demo;
 
 use mail::DemoMessage;
 pub use mail::{LONG_THREAD, LONG_THREAD_LIST, QUOTED_IMAGES};
@@ -34,7 +34,7 @@ pub fn demo_accounts() -> Vec<Account> {
     demo().accounts.into_iter().map(account).collect()
 }
 
-fn account(a: hyperbox_core::mail::Account) -> Account {
+fn account(a: mailbox_core::mail::Account) -> Account {
     let mail = CredentialRef::OAuth {
         grant: GrantId::Mail,
     };
@@ -192,7 +192,7 @@ impl DemoSource {
             .collect()
     }
 
-    /// The server's copies of the drafts that Hyperbox keeps there now (`mirror_draft`), by
+    /// The server's copies of the drafts that Mailbox keeps there now (`mirror_draft`), by
     /// Message-ID, as a sync gives them: read drafts in Drafts. With no provider thread, a draft
     /// joins the thread of the Message it answers by its References.
     pub fn draft_copies(&self) -> Vec<RemoteMessage> {
@@ -362,7 +362,7 @@ impl MailSource for DemoSource {
             .and_then(|m| m.files.iter().find(|(p, _)| p == part))
             .map(|(_, data)| data.clone());
         let data = mail
-            .or_else(|| hyperbox_mime::part(&self.sent_copy(remote_id)?, part))
+            .or_else(|| mailbox_mime::part(&self.sent_copy(remote_id)?, part))
             .ok_or_else(|| Error::NotFound("no such demo attachment".into()));
         Box::pin(std::future::ready(data))
     }
@@ -412,7 +412,7 @@ impl MailSource for DemoSource {
 
     fn mirror_draft<'a>(
         &'a self,
-        draft: &'a hyperbox_core::contract::source::DraftMirror,
+        draft: &'a mailbox_core::contract::source::DraftMirror,
         raw: Option<&'a [u8]>,
     ) -> BoxFuture<'a, Result<Option<String>>> {
         let mut recorded = self.record();

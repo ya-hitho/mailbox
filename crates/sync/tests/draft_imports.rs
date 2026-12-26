@@ -1,19 +1,19 @@
-//! A server draft of another client, opened in Hyperbox (an import), goes to the Trash once its
+//! A server draft of another client, opened in Mailbox (an import), goes to the Trash once its
 //! editor is sent or discarded: it must not come back in Drafts. The worst cases: offline, and a
 //! stop between the discard and the Trash job.
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, Address, Draft, Flags, FolderRole};
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::Action;
-use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, EditorDraft, Engine};
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, Address, Draft, Flags, FolderRole};
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::Action;
+use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, EditorDraft, Engine};
 
 const KEY: &str = "44444444-1234-4123-8123-444444444444";
 
-fn folders() -> Vec<hyperbox_core::contract::source::RemoteFolder> {
+fn folders() -> Vec<mailbox_core::contract::source::RemoteFolder> {
     let mut all = imap_folders();
     all.push(folder("Drafts", "Drafts", Some(FolderRole::Drafts)));
     all
@@ -105,7 +105,7 @@ async fn a_discarded_import_trashes_the_other_clients_draft_once() {
     assert_eq!(fake.script().applied.len(), 1);
 }
 
-/// Undo brings a discarded import back in Hyperbox only: its server draft is on its way to the
+/// Undo brings a discarded import back in Mailbox only: its server draft is on its way to the
 /// Trash by then, so removing the account would lose it.
 #[tokio::test(start_paused = true)]
 async fn an_import_that_undo_brought_back_is_only_on_this_computer() {
@@ -156,7 +156,7 @@ async fn a_sent_import_trashes_the_other_clients_draft_after_the_send() {
     assert_eq!(trashes(&fake), ["m1"]);
 }
 
-/// Offline at the discard, then Hyperbox stops: the next start sends the Trash once. A stop
+/// Offline at the discard, then Mailbox stops: the next start sends the Trash once. A stop
 /// right after the discard was saved, before the Trash job was queued, also trashes it once.
 #[tokio::test(start_paused = true)]
 async fn an_interrupted_discard_trashes_the_draft_once_after_a_restart() {

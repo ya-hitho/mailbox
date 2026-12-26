@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An account in the calendar panel whose calendar is off (CalendarList `off`, artboard
 // CalendarTurnOn "partial"): a hollow mark in the account's color, a muted name, no chevron, and
@@ -9,7 +9,7 @@ import Hyperbox.Ui
 // heads around it. A click selects it: the page then shows that account's onboarding.
 //     CalendarAccountOff { text: account.name; tone: account.tone; selected: scope === account.key }
 // `busy`: its calendar connects now (a small spinner in place of Connect). `missing`: the account
-// has no calendar Hyperbox can find (the end says so and offers nothing). `pulse()`: two soft
+// has no calendar Mailbox can find (the end says so and offers nothing). `pulse()`: two soft
 // accent pulses (1200 ms each, ease-pulse) that point at the accounts still off, after the first
 // calendar connects; none with reduced motion.
 T.AbstractButton {

@@ -1,12 +1,12 @@
 //! `build`, checked by parsing what it writes.
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, Address, Draft, DraftAttachment};
-use hyperbox_mime::{build, parse};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, Address, Draft, DraftAttachment};
+use mailbox_mime::{build, parse};
 
 const DATE: i64 = 1_794_333_912;
 const HTML: &str =
-    "<p>Hi all,</p><p>See you at 9.</p><img src=\"cid:map@hyperbox.example.com\"><p>Zoë</p>";
+    "<p>Hi all,</p><p>See you at 9.</p><img src=\"cid:map@mailbox.example.com\"><p>Zoë</p>";
 
 fn addr(name: Option<&str>, email: &str) -> Address {
     Address {
@@ -59,7 +59,7 @@ fn draft() -> Draft {
                 name: "map.png".into(),
                 mime_type: "image/png".into(),
                 data: vec![0x89, b'P', b'N', b'G', 0, 1, 2, 3],
-                content_id: Some("<map@hyperbox.example.com>".into()),
+                content_id: Some("<map@mailbox.example.com>".into()),
             },
         ],
     }
@@ -71,7 +71,7 @@ fn lf(text: &str) -> String {
 
 #[test]
 fn round_trip_through_parse() {
-    let raw = build(&draft(), DATE, "sent-1@hyperbox.example.com").unwrap();
+    let raw = build(&draft(), DATE, "sent-1@mailbox.example.com").unwrap();
     let (meta, body) = parse(&raw, AccountId(1), "x", None).unwrap();
 
     assert_eq!(meta.from, addr(Some("Zoë Ålund"), "zoe@example.com"));
@@ -82,7 +82,7 @@ fn round_trip_through_parse() {
     assert_eq!(meta.date, DATE);
     assert_eq!(
         meta.message_id.as_deref(),
-        Some("sent-1@hyperbox.example.com")
+        Some("sent-1@mailbox.example.com")
     );
     assert_eq!(
         meta.in_reply_to.as_deref(),
@@ -132,7 +132,7 @@ fn round_trip_through_parse() {
 
 #[test]
 fn writes_valid_rfc5322() {
-    let raw = build(&draft(), DATE, "sent-1@hyperbox.example.com").unwrap();
+    let raw = build(&draft(), DATE, "sent-1@mailbox.example.com").unwrap();
     assert!(raw.is_ascii(), "all non-ASCII text is encoded");
     let text = String::from_utf8(raw).unwrap();
     let (head, _) = text.split_once("\r\n\r\n").unwrap();
@@ -163,7 +163,7 @@ fn writes_valid_rfc5322() {
     assert!(head.contains("Content-Type: multipart/mixed"));
     assert!(text.contains("Content-Type: multipart/alternative"));
     assert!(text.contains("Content-Type: multipart/related"));
-    assert!(text.contains("Content-ID: <map@hyperbox.example.com>"));
+    assert!(text.contains("Content-ID: <map@mailbox.example.com>"));
     for line in head.split("\r\n") {
         assert!(line.len() <= 78, "header line over 78: {line}");
     }
@@ -321,7 +321,7 @@ fn inline_images_without_html_are_attachments() {
             name: "map.png".into(),
             mime_type: "image/png".into(),
             data: vec![1, 2, 3],
-            content_id: Some("map@hyperbox.example.com".into()),
+            content_id: Some("map@mailbox.example.com".into()),
         }],
         ..Draft::default()
     };

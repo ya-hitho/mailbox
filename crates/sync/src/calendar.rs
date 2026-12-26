@@ -9,7 +9,7 @@
 //!
 //! Writes (contract v16b, docs/adr/0016 D6). The engine writes whole objects: it reads the
 //! object as the provider has it after the changes sent so far (`ObjectCopy::Sent`), applies
-//! the action through `hyperbox_ical::scope` (or builds the new object of a create), and sends
+//! the action through `mailbox_ical::scope` (or builds the new object of a create), and sends
 //! each object with `put` or `delete`, the stored copy as `previous`. A newer provider copy is
 //! a conflict: the person's copy stays and both are kept for the person to pick
 //! ([`Event::CalendarConflict`]). A guest's answer and remove go by the event the person saw
@@ -32,12 +32,12 @@
 pub(crate) mod imip;
 mod object;
 mod received;
-pub use hyperbox_core::contract::calendar::CalendarObject;
+pub use mailbox_core::contract::calendar::CalendarObject;
 pub use object::{Write, build, edit, object};
 
 use crate::{AccountState, CalendarOutcome, Event, Service, account::Worker};
-use hyperbox_core::contract::{Error, Result, calendar::*, store::ObjectCopy};
-use hyperbox_ical::scope::Action;
+use mailbox_core::contract::{Error, Result, calendar::*, store::ObjectCopy};
+use mailbox_ical::scope::Action;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -255,7 +255,7 @@ async fn drain(
                     worker,
                     CalendarOutcome::Waiting {
                         request,
-                        message: "Hyperbox cannot send changes to this calendar yet. Your change is kept on this computer.".into(),
+                        message: "Mailbox cannot send changes to this calendar yet. Your change is kept on this computer.".into(),
                     },
                 );
             }
@@ -362,7 +362,7 @@ async fn write(
     };
     if meet && !capabilities.conferences.contains(&ConferenceKind::Meet) {
         return Err(Error::Rejected(
-            "Hyperbox cannot add a video meeting to an event in this calendar.".into(),
+            "Mailbox cannot add a video meeting to an event in this calendar.".into(),
         ));
     }
     let (writes, messages) = object::planned(
@@ -451,7 +451,7 @@ async fn sent(worker: &Worker, queued: &QueuedAction) -> Result<(CalendarObject,
     Ok((build(info, items)?, address))
 }
 
-/// A guest's answer (contract v16c): `hyperbox_ical::scope` finds the items whose own answer
+/// A guest's answer (contract v16c): `mailbox_ical::scope` finds the items whose own answer
 /// changes (one occurrence, the series, or each later occurrence), and the provider sets the
 /// account's own entry on each. Only the first tells the organizer. An event that is gone
 /// takes no answer: it rolls back.

@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The Inbox screen on the mail engine: the newest thread opens,
@@ -78,13 +78,13 @@ Item {
               } },
             { what: "S stars the open thread", until: () => shell.messages.some(m => m.starred),
               then: () => {
-                  test.archived = row("[hyperbox] Review requested on #12")
+                  test.archived = row("[mailbox] Review requested on #12")
                   check(test.archived >= 0, "the Codeyard thread is in the list")
                   shell.threads.archive(shell.threads.threadId(test.archived))
-                  check(shell.threads.threadCount === 15 && row("[hyperbox] Review requested on #12") < 0,
+                  check(shell.threads.threadCount === 15 && row("[mailbox] Review requested on #12") < 0,
                         "archive takes the row out at once (local-first)")
               } },
-            { what: "archive takes the thread out of the Unified Inbox", until: () => shell.threads.threadCount === 15 && row("[hyperbox] Review requested on #12") < 0,
+            { what: "archive takes the thread out of the Unified Inbox", until: () => shell.threads.threadCount === 15 && row("[mailbox] Review requested on #12") < 0,
               then: () => {
                   check(shell.thread.subject === "Re: March invoice", "the open thread stays open")
                   // Archive the open thread with the real toolbar button.

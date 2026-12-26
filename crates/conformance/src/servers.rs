@@ -5,9 +5,9 @@
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_imap::{
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_imap::{
     Credentials, ImapSettings, ImapSource, PasswordSource, Sasl, Security, Server, SmtpSubmission,
 };
 

@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The HTML mode's code (artboard Signatures, "html"): one block per line with a 2ch hanging indent,
-// wrapped everywhere. A note says which parts Hyperbox edits; an edit makes the signature the
+// wrapped everywhere. A note says which parts Mailbox edits; an edit makes the signature the
 // person's own HTML (after a short pause, so the preview follows the typing, not each key).
 Rectangle {
     id: root
@@ -58,7 +58,7 @@ Rectangle {
                 color: Theme.fgMuted
                 wrapMode: Text.WordWrap
                 textFormat: Text.StyledText
-                text: qsTr("Hyperbox edits the parts marked %1. If you change the HTML, it becomes your own and the design tools stop.")
+                text: qsTr("Mailbox edits the parts marked %1. If you change the HTML, it becomes your own and the design tools stop.")
                     .arg("<font face=\"" + Theme.fontMono + "\">data-hb</font>")
             }
         }
@@ -113,7 +113,7 @@ Rectangle {
                 style: Theme.text.caption
                 color: Theme.fgMuted
                 wrapMode: Text.WordWrap
-                text: qsTr("When you send, Hyperbox removes scripts, forms and remote fonts.")
+                text: qsTr("When you send, Mailbox removes scripts, forms and remote fonts.")
             }
         }
     }

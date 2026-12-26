@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Saved keys that did not load, or that the preset set aside (Settings › Keyboard, artboards
 // Settings2KeyboardStates): a card with a line for each, its × removes that one, "Remove N"
@@ -55,7 +55,7 @@ Rectangle {
                 style: Theme.text.heading
                 font.weight: 500
                 wrapMode: Text.WordWrap
-                text: root.whole ? qsTr("Hyperbox could not read your saved keys")
+                text: root.whole ? qsTr("Mailbox could not read your saved keys")
                     : root.kind === "mixed" ? qsTr("%1 of your keys do not work").arg(root.problems.length)
                     : root.kind === "aside" ? (root.problems.length === 1 ? qsTr("1 of your keys is set aside")
                         : qsTr("%1 of your keys are set aside").arg(root.problems.length))
@@ -82,10 +82,10 @@ Rectangle {
             lineHeight: Theme.px(20)
             color: Theme.fgSubtle
             wrapMode: Text.WordWrap
-            text: !root.whole ? qsTr("Hyperbox keeps them until you remove them.")
+            text: !root.whole ? qsTr("Mailbox keeps them until you remove them.")
                 : root.problems[0].reason === "saved_too_long"
-                ? qsTr("Your saved keys are too long for this version to read. Hyperbox keeps them until you select Reset all. Built-in keys work, and you can add keys of your own.")
-                : qsTr("Your saved keys are not in a form this version reads. Hyperbox keeps them until you select Reset all. Built-in keys work, and you can add keys of your own.")
+                ? qsTr("Your saved keys are too long for this version to read. Mailbox keeps them until you select Reset all. Built-in keys work, and you can add keys of your own.")
+                : qsTr("Your saved keys are not in a form this version reads. Mailbox keeps them until you select Reset all. Built-in keys work, and you can add keys of your own.")
         }
         // The lines: one key column for the whole card (as wide as its widest key, 64 px at
         // least), the text, the ×.

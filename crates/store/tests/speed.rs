@@ -1,17 +1,17 @@
 //! The store speed check: 100,000 Messages in a file database. Run it with
-//! `cargo test --release -p hyperbox-store --test speed -- --ignored --nocapture`.
+//! `cargo test --release -p mailbox-store --test speed -- --ignored --nocapture`.
 
 use std::time::{Duration, Instant};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, AccountId, Address, AttachmentInfo, CredentialRef, Endpoint, Flags, FolderId,
     FolderRole, GrantId, MailBackend, MailSemantics, MessageBody, MessageId, MessageMeta,
     ProfileId, Security, ServiceConfig, Smtp, SubmitBackend,
 };
-use hyperbox_core::contract::query::{self, Query};
-use hyperbox_core::contract::source::RemoteFolder;
-use hyperbox_core::contract::store::{Page, Store};
-use hyperbox_store::SqliteStore;
+use mailbox_core::contract::query::{self, Query};
+use mailbox_core::contract::source::RemoteFolder;
+use mailbox_core::contract::store::{Page, Store};
+use mailbox_store::SqliteStore;
 
 const MESSAGES: usize = 100_000;
 const VOCABULARY: usize = 5_000;
@@ -267,8 +267,8 @@ fn page_after(store: &SqliteStore, query: &Query, pages: usize) -> Page {
 #[ignore = "slow: builds a database of 100,000 Messages"]
 fn first_page_and_search_with_100k_messages() {
     let dir = tempfile::tempdir().unwrap();
-    // HYPERBOX_SPEED_DB keeps the database between runs: it is filled only when it is not there.
-    let path = std::env::var_os("HYPERBOX_SPEED_DB")
+    // MAILBOX_SPEED_DB keeps the database between runs: it is filled only when it is not there.
+    let path = std::env::var_os("MAILBOX_SPEED_DB")
         .map_or_else(|| dir.path().join("mail.db"), Into::into);
     if !path.exists() {
         let t = Instant::now();

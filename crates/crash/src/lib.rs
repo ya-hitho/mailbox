@@ -1,4 +1,4 @@
-//! Where Hyperbox was when it crashed or hung (docs/adr/0018, 0026): the stack of a thread as
+//! Where Mailbox was when it crashed or hung (docs/adr/0018, 0026): the stack of a thread as
 //! instruction addresses, and the modules that hold them with their build IDs, so a server that
 //! has the release's symbols can name each frame. A frame in a library also gets its exported
 //! name here, from the running process.

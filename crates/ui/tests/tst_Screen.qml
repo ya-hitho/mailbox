@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. The screen kit: panes keep their width rules when the window
 // resizes, and the reader pane takes the rest.

@@ -2,7 +2,7 @@
 //! from schema 15), the per-calendar cursors, and the upgrade of a v11 store.
 use super::*;
 use crate::calendar_queue::{ActionEnd, NextAction};
-use hyperbox_core::contract::calendar::{CalendarObject, Change, Occurrence};
+use mailbox_core::contract::calendar::{CalendarObject, Change, Occurrence};
 use rusqlite::types::Value;
 use rusqlite::{Connection, params};
 
@@ -567,7 +567,7 @@ mod local_writes {
     use super::*;
     use crate::calendar::CalendarEvent;
     use crate::calendar_queue::LocalChange;
-    use hyperbox_core::contract::calendar::{EventAction, EventEdit, Scope};
+    use mailbox_core::contract::calendar::{EventAction, EventEdit, Scope};
 
     fn action(request: &str, uid: &str, change: Change) -> EventAction {
         EventAction {

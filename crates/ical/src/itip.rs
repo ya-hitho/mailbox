@@ -11,8 +11,8 @@ use crate::expand::{next_after, occurs};
 use crate::scope::{Action, ObjectEdit, answered, apply, highest, made_override, own_occurrence};
 use crate::time::Key;
 use calcard::icalendar::{ICalendarMethod, ICalendarProperty, ICalendarValue};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::{Change, Scope};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::{Change, Scope};
 use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +52,7 @@ pub struct Answer {
 pub enum ItipError {
     /// The text holds no VCALENDAR.
     NotCalendar,
-    /// No METHOD, or one that Hyperbox does not handle (PUBLISH, COUNTER…).
+    /// No METHOD, or one that Mailbox does not handle (PUBLISH, COUNTER…).
     Method(Option<String>),
 }
 
@@ -60,7 +60,7 @@ impl std::fmt::Display for ItipError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotCalendar => f.write_str("The invitation is not an iCalendar object."),
-            Self::Method(_) => f.write_str("Hyperbox cannot read this kind of invitation."),
+            Self::Method(_) => f.write_str("Mailbox cannot read this kind of invitation."),
         }
     }
 }
@@ -158,10 +158,10 @@ pub fn message(target: &Target, stamp: i64) -> Option<String> {
     sent(object.with_events(master, overrides), method)
 }
 
-/// Whether a property or parameter is Hyperbox's own state on a stored copy.
-fn hyperbox(name: &str) -> bool {
+/// Whether a property or parameter is Mailbox's own state on a stored copy.
+fn mailbox(name: &str) -> bool {
     name.get(..11)
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("X-HYPERBOX-"))
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("X-MAILBOX-"))
 }
 
 /// Whether a parameter is the DTSTAMP of an attendee's last answer that the organizer took.
@@ -169,9 +169,9 @@ fn answer_time(name: &str) -> bool {
     name.eq_ignore_ascii_case("X-CALENDARSERVER-DTSTAMP")
 }
 
-/// The text of an outgoing message: without Hyperbox's own state and the answer times.
+/// The text of an outgoing message: without Mailbox's own state and the answer times.
 fn sent(mut object: Object, method: ICalendarMethod) -> Option<String> {
-    object.strip(&|name| hyperbox(name) || answer_time(name));
+    object.strip(&|name| mailbox(name) || answer_time(name));
     object.write(Some(method))
 }
 
@@ -296,7 +296,7 @@ fn newest<'a>(events: impl Iterator<Item = &'a Event>) -> (u32, Option<i64>) {
 /// transport vouches for). Untrusted input: only a valid CANCEL removes the copy.
 ///
 /// - A SEQUENCE outside RFC 5545's INTEGER range makes the message unreadable.
-/// - Every `X-HYPERBOX-` property and parameter of the message is removed first: it is the
+/// - Every `X-MAILBOX-` property and parameter of the message is removed first: it is the
 ///   receiver's own state, and no sender sets or clears it. A DTSTAMP more than
 ///   [`CLOCK_SKEW_MS`] after `receipt.now_ms` counts as `now_ms` (a wrong clock).
 /// - A REQUEST or CANCEL must come from the stored ORGANIZER or its stored SENT-BY (a
@@ -318,7 +318,7 @@ fn newest<'a>(events: impl Iterator<Item = &'a Event>) -> (u32, Option<i64>) {
 ///   REQUEST must not undo) compares a message of the organizer with the organizer's pieces
 ///   only, so a delegate that the organizer has not confirmed never blocks it; a delegate's
 ///   message is compared with every piece. The organizer's first own message drops the
-///   delegate's CANCEL records and answer times, one time (the sign `X-HYPERBOX-HEARD`). Its
+///   delegate's CANCEL records and answer times, one time (the sign `X-MAILBOX-HEARD`). Its
 ///   full message confirms the copy: it replaces the events and drops the delegate's
 ///   records, and from then on a delegate's pieces count as the organizer's (it acts for the
 ///   organizer). Known gap: an unconfirmed delegate can still replace or remove the
@@ -333,7 +333,7 @@ fn newest<'a>(events: impl Iterator<Item = &'a Event>) -> (u32, Option<i64>) {
 ///   occurrence (only one the copy has); with RANGE=THISANDFUTURE, the later occurrences too
 ///   (the earliest such CANCEL only; `TooLong` when the series is too long to end there). A
 ///   message without a master never changes the master's SEQUENCE or DTSTAMP: the master
-///   keeps each CANCEL (`X-HYPERBOX-CANCELLED`, `X-HYPERBOX-ENDED`) with its SEQUENCE and
+///   keeps each CANCEL (`X-MAILBOX-CANCELLED`, `X-MAILBOX-ENDED`) with its SEQUENCE and
 ///   DTSTAMP, the newest 50, until a master from the organizer is as new.
 /// - A REPLY must come from the one guest it names or that guest's stored SENT-BY, for a
 ///   SEQUENCE not below the one of the event the guest saw (a guest answers at the SEQUENCE
@@ -364,10 +364,10 @@ pub fn receive(
     if count > MAX_EVENTS {
         return Received::Unchanged(Ignored::TooLarge);
     }
-    // Hyperbox's own state is the receiver's: a sender never sets or clears it. The answer
+    // Mailbox's own state is the receiver's: a sender never sets or clears it. The answer
     // times come only from each attendee's own REPLY.
     let mut incoming = incoming.clone();
-    incoming.strip(&|name| hyperbox(name) || answer_time(name));
+    incoming.strip(&|name| mailbox(name) || answer_time(name));
     // One DTSTAMP per event; one far in the future (a wrong clock) counts as sent now.
     let limit = receipt.now_ms.saturating_add(CLOCK_SKEW_MS);
     for event in incoming.master.iter_mut().chain(&mut incoming.overrides) {

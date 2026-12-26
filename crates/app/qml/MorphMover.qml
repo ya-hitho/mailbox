@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An item that goes from one place to another on the render thread (ListMorph,
 // ReaderMorph).

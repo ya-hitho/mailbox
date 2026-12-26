@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A thin progress line (.hb-tile__bar, .hb-qv__progress): an accent fill on a `line` track.
 // `value` 0 … 1 is real progress, never eased. A negative `value` (the size is not known yet)

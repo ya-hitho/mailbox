@@ -3,8 +3,8 @@
 //! a whole-day series by date. Provider limits (Google's 730 occurrences) stay with the
 //! provider.
 
-use hyperbox_core::contract::calendar::When;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::calendar::When;
+use mailbox_core::contract::{Error, Result};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -149,7 +149,7 @@ pub fn rule(draft: &str, when: &When) -> Result<String> {
 mod tests {
     use super::rule;
     use crate::{Event, Recurrence, expand};
-    use hyperbox_core::contract::calendar::{CalendarRange, When};
+    use mailbox_core::contract::calendar::{CalendarRange, When};
     use jiff::Timestamp;
     use serde_json::json;
 

@@ -289,7 +289,7 @@ mod tests {
             "token expired",
             "cannot refresh the token: invalid_grant",
             "src/service/calendar.rs:306:21",
-            "hyperbox_core_profile_settings_file_of_the_profile",
+            "mailbox_core_profile_settings_file_of_the_profile",
             "@ alone, a@b, x@localhost",
             "日本語のエラー: 接続できません",
         ] {
@@ -310,8 +310,8 @@ mod tests {
         };
         if home.len() > 1 {
             assert_eq!(
-                redact(&format!("cannot write {home}/.hyperbox/logs")),
-                "cannot write ~/.hyperbox/logs"
+                redact(&format!("cannot write {home}/.mailbox/logs")),
+                "cannot write ~/.mailbox/logs"
             );
         }
     }

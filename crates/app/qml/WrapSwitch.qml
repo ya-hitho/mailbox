@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // "Wrap lines" with its switch at the end of a bar of the View original window. The label is part
 // of the control: a press on it turns the switch too.

@@ -1,4 +1,4 @@
-//! Builds the QML module `Hyperbox.Render`: litehtml (vendored, with its gumbo parser) as a
+//! Builds the QML module `Mailbox.Render`: litehtml (vendored, with its gumbo parser) as a
 //! static library, and the container and document item as C++ of the module. Cargo only: no
 //! CMake, no system package.
 
@@ -13,7 +13,7 @@ fn main() {
     build_litehtml();
     // SAFETY: only adds include paths for this crate's own headers and Qt's.
     unsafe {
-        CxxQtBuilder::new_qml_module(QmlModule::new("Hyperbox.Render"))
+        CxxQtBuilder::new_qml_module(QmlModule::new("Mailbox.Render"))
             .qt_module("Quick")
             .cpp_files(["cpp/htmlcontainer.h", "cpp/htmlcontainer.cpp"])
             .cpp_files(["cpp/maildocument.h", "cpp/maildocument.cpp"])

@@ -1,8 +1,8 @@
-// env: HYPERBOX_DEMO_STATE=body-slow
+// env: MAILBOX_DEMO_STATE=body-slow
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. A forward of a message whose body is still downloading (6 s in

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Suggestions in a list under a text field (.hb-autocomplete): the people in the composer's To.
 //     Autocomplete {

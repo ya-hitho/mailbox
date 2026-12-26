@@ -1,5 +1,5 @@
 //! Series in the read model (docs/adr/0016 D5, D10). A `master` item keeps the series'
-//! rules; `hyperbox-ical` expands them into `calendar_occurrences` for the window that a sync
+//! rules; `mailbox-ical` expands them into `calendar_occurrences` for the window that a sync
 //! read, as a cache made again from the master. The week shows an occurrence unless an item
 //! holds its key: an exception (a changed occurrence, or a deleted one kept as a removed
 //! exception), or a row with a local change. Server instances of a uid with a master are left
@@ -8,11 +8,11 @@
 //! An occurrence has no row of its own. It is shown and acted on as a [`CalendarEvent`] whose
 //! `uid` is `<master instance>_<RECURRENCE-ID>`: the queue's key for it until v16, and
 //! the id Google gives the instance. A local change makes it an exception row.
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::Result;
+use mailbox_core::contract::calendar::{
     CalendarEvent, CalendarRange, Details, Occurrence, Recurrence, When,
 };
-use hyperbox_ical as ical;
+use mailbox_ical as ical;
 use jiff::{Timestamp, tz::TimeZone};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
@@ -92,7 +92,7 @@ impl Master {
     }
 }
 
-/// The series' rules as `hyperbox-ical` reads them.
+/// The series' rules as `mailbox-ical` reads them.
 fn ical_master(uid: &str, when: &When, recurrence: &Recurrence) -> ical::Event {
     let Recurrence::Rule {
         rrule,

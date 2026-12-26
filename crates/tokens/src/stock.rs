@@ -1,6 +1,6 @@
-//! The stock themes: popular color schemes as Hyperbox themes (`data/themes/`). Each file holds the
+//! The stock themes: popular color schemes as Mailbox themes (`data/themes/`). Each file holds the
 //! scheme's own ground and signature accent for its dark and light flavor; the engine makes the
-//! rest, so every stock theme keeps Hyperbox's steps and passes the audit.
+//! rest, so every stock theme keeps Mailbox's steps and passes the audit.
 
 use crate::Error;
 use crate::theme::{self, Theme};
@@ -17,7 +17,7 @@ macro_rules! stock {
         Stock {
             id: $id,
             flavors: $flavors,
-            file: include_str!(concat!("../data/themes/", $id, ".hyperbox-theme")),
+            file: include_str!(concat!("../data/themes/", $id, ".mailbox-theme")),
         }
     };
 }

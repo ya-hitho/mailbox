@@ -1,4 +1,4 @@
-//! Usage analytics in the app (docs/adr/0026): the start of `hyperbox-analytics` with this
+//! Usage analytics in the app (docs/adr/0026): the start of `mailbox-analytics` with this
 //! install's facts, the crash mark, and `Analytics`, the QML singleton that the screens count
 //! features through and that the switch in Settings › General drives.
 //!
@@ -18,7 +18,7 @@ pub mod qobject {
         #[qml_singleton]
         /// The switch: on unless the person turned it off.
         #[qproperty(bool, enabled, READ, NOTIFY)]
-        /// `HYPERBOX_NO_ANALYTICS=1` or `DO_NOT_TRACK=1` is set: nothing is sent, and the switch
+        /// `MAILBOX_NO_ANALYTICS=1` or `DO_NOT_TRACK=1` is set: nothing is sent, and the switch
         /// stays off.
         #[qproperty(bool, blocked, READ, CONSTANT)]
         type Analytics = super::AnalyticsRust;
@@ -44,7 +44,7 @@ pub mod qobject {
         fn calendar_view(self: &Analytics, view: &QString, via: &QString);
 
         /// Every setting's value, as a JSON object (UsageSettings.qml): only the names and values
-        /// that `hyperbox_analytics::Setting` lists go on.
+        /// that `mailbox_analytics::Setting` lists go on.
         #[qinvokable]
         fn settings(self: &Analytics, json: &QString);
 
@@ -102,14 +102,14 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use hyperbox_analytics::{
+use mailbox_analytics::{
     Active, Analytics as Service, Arch, Common, Config, Count, Desktop, Detail, ErrorKind, Event,
     Feature, Gpu, HttpTransport, Install, Mailbox, Page, Provider, Screen, Session, Settings,
     Setup, SetupPage, SetupReason, SetupSide, SourcePlace, StackReport, Started, Step, SyncKind,
     Transport, UpdateStage, UpdateStep, Version, Via, View, Where,
 };
-use hyperbox_core::profile;
-use hyperbox_crash::Stack;
+use mailbox_core::profile;
+use mailbox_crash::Stack;
 
 /// The file that says this run has not ended cleanly yet.
 const RUNNING: &str = "analytics-running";
@@ -130,12 +130,12 @@ static STARTED_MS: OnceLock<u64> = OnceLock::new();
 pub fn start() {
     START.get_or_init(Instant::now);
     // A debug build (`cargo run`, `hb.py run`) is a developer's: it never sends, also with
-    // `HYPERBOX_PROFILE=release`.
+    // `MAILBOX_PROFILE=release`.
     let sends = profile::RELEASE && !cfg!(debug_assertions);
     if !sends || blocked() {
         return;
     }
-    // Hyperbox writes its settings file on the first run's first change: none yet is a first run.
+    // Mailbox writes its settings file on the first run's first change: none yet is a first run.
     FIRST_RUN.store(!profile::settings_file().exists(), Ordering::Relaxed);
     let service = Service::start(Config {
         dir: profile::home(),
@@ -143,7 +143,7 @@ pub fn start() {
         active: Box::new(|| Box::pin(active())),
         tick: Box::new(mark_running),
     });
-    hyperbox_analytics::install(service);
+    mailbox_analytics::install(service);
     crate::service::when_started(|service| {
         if !service.is_demo() {
             service.spawn(watch_mail(service));
@@ -157,7 +157,7 @@ fn setup() -> Setup {
     let home = profile::home();
     let mut events: Vec<Event> = crashed_before(&home).into_iter().collect();
     // A new version since the last run: an update was installed.
-    let version = hyperbox_core::version();
+    let version = mailbox_core::version();
     let last = fs::read_to_string(home.join(LAST_VERSION)).ok();
     if last.as_deref().is_some_and(|v| v.trim() != version) {
         events.push(Event::Update {
@@ -199,24 +199,24 @@ fn update_not_installed(home: &Path, version: &str) -> Option<Event> {
 /// The app is about to quit and install `version` (`updater::apply_on_quit`, after
 /// [`quit`]): the next start tells whether it did.
 pub fn update_applying(version: &str) {
-    if hyperbox_analytics::global().is_some_and(Service::enabled) {
+    if mailbox_analytics::global().is_some_and(Service::enabled) {
         let _ = fs::write(profile::home().join(UPDATE_APPLYING), version);
     }
 }
 
 /// Counts one use of `feature`, reached by `via`. Only a channel send: safe on any thread.
 pub fn used(feature: Feature, via: Via) {
-    hyperbox_analytics::record(Event::FeatureUsed {
+    mailbox_analytics::record(Event::FeatureUsed {
         feature,
         via,
         detail: None,
     });
 }
 
-/// The person's environment says no: `HYPERBOX_NO_ANALYTICS=1`, or the common
+/// The person's environment says no: `MAILBOX_NO_ANALYTICS=1`, or the common
 /// `DO_NOT_TRACK=1`. The app then sends nothing at all, not even `app.settings.usage_data.disabled`.
 fn blocked() -> bool {
-    ["HYPERBOX_NO_ANALYTICS", "DO_NOT_TRACK"]
+    ["MAILBOX_NO_ANALYTICS", "DO_NOT_TRACK"]
         .iter()
         .any(|name| std::env::var_os(name).is_some_and(|v| v == "1"))
 }
@@ -224,7 +224,7 @@ fn blocked() -> bool {
 /// The clean end of a run: `app.quit`, then what waits goes out (for at most 2 s; the rest waits
 /// for the next start), then the mark goes; the analytics thread writes no mark after its quit.
 pub fn quit() {
-    if let Some(analytics) = hyperbox_analytics::global() {
+    if let Some(analytics) = mailbox_analytics::global() {
         analytics.record(Event::AppQuit {
             ran_s: START.get().map_or(0, |s| s.elapsed().as_secs()),
             screen: current_screen(),
@@ -341,21 +341,21 @@ fn common() -> Common {
         crate::install::Kind::Package(_) => Install::Package,
         crate::install::Kind::Source => Install::Source,
     };
-    let version = hyperbox_core::version();
+    let version = mailbox_core::version();
     Common {
         version: Version::parse(version),
         os: platform.analytics_os(),
-        os_version: hyperbox_desktop::info::os_version(),
+        os_version: mailbox_desktop::info::os_version(),
         arch: Arch::parse(std::env::consts::ARCH).unwrap_or(Arch::Other),
         install,
         internal: internal(
             version,
-            std::env::var_os("HYPERBOX_ANALYTICS_INTERNAL").is_some_and(|v| v == "1"),
+            std::env::var_os("MAILBOX_ANALYTICS_INTERNAL").is_some_and(|v| v == "1"),
         ),
     }
 }
 
-/// The team's own install: `HYPERBOX_ANALYTICS_INTERNAL=1`, or a test build. A release version is
+/// The team's own install: `MAILBOX_ANALYTICS_INTERNAL=1`, or a test build. A release version is
 /// plain `x.y.z`; a build with a pre-release part (`0.0.4-windows.1`, `0.0.1-dev`) is one the team
 /// made by hand to test, which no person installs.
 fn internal(version: &str, marked: bool) -> bool {
@@ -364,7 +364,7 @@ fn internal(version: &str, marked: bool) -> bool {
 
 /// Reads the desktop and the GPU (files): it runs on the analytics thread.
 fn started_event(scale: f64, start_ms: u64) -> Event {
-    let (desktop, session) = hyperbox_desktop::info::desktop_session();
+    let (desktop, session) = mailbox_desktop::info::desktop_session();
     let desktop = desktop.to_lowercase();
     let desktop = [
         ("kde", Desktop::Kde),
@@ -385,7 +385,7 @@ fn started_event(scale: f64, start_ms: u64) -> Event {
         "windows" => Session::Windows,
         _ => Session::Wayland,
     };
-    let gpu = hyperbox_desktop::info::gpu_vendor()
+    let gpu = mailbox_desktop::info::gpu_vendor()
         .and_then(Gpu::parse)
         .unwrap_or(Gpu::Other);
     Event::AppStarted(Started {
@@ -404,8 +404,8 @@ fn started_event(scale: f64, start_ms: u64) -> Event {
 async fn watch_mail(service: &'static crate::service::Service) {
     use std::collections::HashSet;
 
-    use hyperbox_analytics::ActiveTrigger;
-    use hyperbox_sync::{AccountState, Event as Sync};
+    use mailbox_analytics::ActiveTrigger;
+    use mailbox_sync::{AccountState, Event as Sync};
     use tokio::sync::broadcast::error::RecvError;
 
     let mut events = service.engine.events();
@@ -437,9 +437,9 @@ async fn watch_mail(service: &'static crate::service::Service) {
                     if !known.contains_key(id) {
                         changed = true;
                         new_accounts.insert(*id);
-                        hyperbox_analytics::record(Event::AccountAdded(*provider));
+                        mailbox_analytics::record(Event::AccountAdded(*provider));
                         if FIRST_RUN.load(Ordering::Relaxed) && known.is_empty() {
-                            hyperbox_analytics::record(Event::OnboardingStep {
+                            mailbox_analytics::record(Event::OnboardingStep {
                                 step: Step::SignedIn,
                                 provider: Some(*provider),
                                 brand: Some(*provider),
@@ -451,11 +451,11 @@ async fn watch_mail(service: &'static crate::service::Service) {
                     if !now.contains_key(id) {
                         changed = true;
                         new_accounts.remove(id);
-                        hyperbox_analytics::record(Event::AccountRemoved(*provider));
+                        mailbox_analytics::record(Event::AccountRemoved(*provider));
                     }
                 }
                 if changed {
-                    hyperbox_analytics::refresh_active(ActiveTrigger::Accounts);
+                    mailbox_analytics::refresh_active(ActiveTrigger::Accounts);
                 }
                 known = now;
             }
@@ -475,17 +475,17 @@ async fn watch_mail(service: &'static crate::service::Service) {
                             }
                             AccountState::Idle => {
                                 if let Some((began, true)) = rounds.remove(&account) {
-                                    hyperbox_analytics::record(Event::SyncDone {
+                                    mailbox_analytics::record(Event::SyncDone {
                                         provider,
                                         kind: SyncKind::Full,
                                         ms: began.elapsed().as_millis() as u64,
                                     });
                                     if new_accounts.remove(&account) {
-                                        hyperbox_analytics::refresh_active(ActiveTrigger::FirstSync);
+                                        mailbox_analytics::refresh_active(ActiveTrigger::FirstSync);
                                     }
                                     if FIRST_RUN.load(Ordering::Relaxed) && !first_sync_told {
                                         first_sync_told = true;
-                                        hyperbox_analytics::record(Event::OnboardingStep {
+                                        mailbox_analytics::record(Event::OnboardingStep {
                                             step: Step::FirstSyncDone,
                                             provider: Some(provider),
                                             brand: Some(provider),
@@ -500,7 +500,7 @@ async fn watch_mail(service: &'static crate::service::Service) {
                         };
                         if let Some(kind) = kind {
                             rounds.remove(&account);
-                            hyperbox_analytics::count(Count::SyncError { provider, kind });
+                            mailbox_analytics::count(Count::SyncError { provider, kind });
                         }
                     }
                     Sync::SyncProgress { account, .. } => {
@@ -511,7 +511,7 @@ async fn watch_mail(service: &'static crate::service::Service) {
                             continue;
                         }
                         if let Some(provider) = provider_of(account) {
-                            hyperbox_analytics::record(Event::SendFailed {
+                            mailbox_analytics::record(Event::SendFailed {
                                 provider,
                                 kind: Some(ErrorKind::of(&error)),
                                 retry: retrying,
@@ -560,7 +560,7 @@ impl Default for AnalyticsRust {
     fn default() -> Self {
         let blocked = blocked();
         Self {
-            enabled: !blocked && hyperbox_analytics::global().is_none_or(Service::enabled),
+            enabled: !blocked && mailbox_analytics::global().is_none_or(Service::enabled),
             blocked,
         }
     }
@@ -591,7 +591,7 @@ impl qobject::Analytics {
             return;
         }
         let place = Where::parse(&place.to_string()).unwrap_or(Where::Settings);
-        if let Some(analytics) = hyperbox_analytics::global() {
+        if let Some(analytics) = mailbox_analytics::global() {
             analytics.set_enabled(on, place);
         }
         if self.enabled != on {
@@ -607,7 +607,7 @@ impl qobject::Analytics {
         ) else {
             return;
         };
-        hyperbox_analytics::record(Event::FeatureUsed {
+        mailbox_analytics::record(Event::FeatureUsed {
             feature,
             via,
             detail: None,
@@ -617,7 +617,7 @@ impl qobject::Analytics {
             && FIRST_RUN.load(Ordering::Relaxed)
             && !FIRST_MAIL.swap(true, Ordering::Relaxed)
         {
-            hyperbox_analytics::record(Event::OnboardingStep {
+            mailbox_analytics::record(Event::OnboardingStep {
                 step: Step::FirstMailOpened,
                 provider: None,
                 brand: None,
@@ -627,7 +627,7 @@ impl qobject::Analytics {
 
     fn settings_page(&self, page: &QString) {
         if let Some(page) = Page::parse(&page.to_string().to_lowercase()) {
-            hyperbox_analytics::record(Event::FeatureUsed {
+            mailbox_analytics::record(Event::FeatureUsed {
                 feature: Feature::SettingsPage,
                 via: Via::Settings,
                 detail: Some(Detail::Page(page)),
@@ -639,7 +639,7 @@ impl qobject::Analytics {
         if let (Some(view), Some(via)) =
             (View::parse(&view.to_string()), Via::parse(&via.to_string()))
         {
-            hyperbox_analytics::record(Event::FeatureUsed {
+            mailbox_analytics::record(Event::FeatureUsed {
                 feature: Feature::CalendarView,
                 via,
                 detail: Some(Detail::View(view)),
@@ -648,7 +648,7 @@ impl qobject::Analytics {
     }
 
     fn settings(&self, json: &QString) {
-        if let Some(analytics) = hyperbox_analytics::global() {
+        if let Some(analytics) = mailbox_analytics::global() {
             analytics.settings(Settings::parse(&json.to_string()));
         }
     }
@@ -656,7 +656,7 @@ impl qobject::Analytics {
     fn step(&self, step: &QString, provider: &QString) {
         if let Some(step) = Step::parse(&step.to_string()) {
             let (provider, brand) = step_providers(step, Provider::parse(&provider.to_string()));
-            hyperbox_analytics::record(Event::OnboardingStep {
+            mailbox_analytics::record(Event::OnboardingStep {
                 step,
                 provider,
                 brand,
@@ -666,7 +666,7 @@ impl qobject::Analytics {
 
     fn setup_page(&self, step: &QString, provider: &QString, first_run: bool) {
         if let Some(page) = SetupPage::of_step(&step.to_string()) {
-            hyperbox_analytics::record(Event::SetupPageShown {
+            mailbox_analytics::record(Event::SetupPageShown {
                 page,
                 provider: Provider::parse(&provider.to_string()),
                 place: setup_place(first_run),
@@ -683,7 +683,7 @@ impl qobject::Analytics {
         first_run: bool,
     ) {
         if let Some(page) = SetupPage::of_step(&step.to_string()) {
-            hyperbox_analytics::record(Event::SetupFailed {
+            mailbox_analytics::record(Event::SetupFailed {
                 page,
                 reason: SetupReason::of_kind(&kind.to_string()),
                 side: SetupSide::parse(&side.to_string()),
@@ -704,19 +704,19 @@ impl qobject::Analytics {
         // In the log with or without analytics, so the two starts can be compared.
         let start_ms = start.elapsed().as_millis() as u64;
         log::info!("first frame {start_ms} ms after the analytics start");
-        if let Some(analytics) = hyperbox_analytics::global() {
+        if let Some(analytics) = mailbox_analytics::global() {
             analytics.record_with(move || started_event(scale, start_ms));
         }
     }
 
     fn render_fallback(&self) {
-        hyperbox_analytics::count(Count::RenderFallback);
+        mailbox_analytics::count(Count::RenderFallback);
     }
 
     fn screen(&self, screen: &QString) {
         let screen = Screen::parse(&screen.to_string());
         if let Some(screen) = screen {
-            hyperbox_crash::crumb(screen.crumb());
+            mailbox_crash::crumb(screen.crumb());
         }
         let index = screen
             .and_then(|s| Screen::ALL.iter().position(|x| *x == s))
@@ -724,12 +724,12 @@ impl qobject::Analytics {
         if SCREEN.swap(index, Ordering::Relaxed) != index
             && let Some(screen) = screen
         {
-            hyperbox_analytics::record(Event::ScreenViewed(screen));
+            mailbox_analytics::record(Event::ScreenViewed(screen));
         }
     }
 
     fn window_shown(&self, shown: bool) {
-        hyperbox_analytics::record(Event::WindowShown(shown));
+        mailbox_analytics::record(Event::WindowShown(shown));
     }
 }
 
@@ -809,7 +809,7 @@ mod tests {
     #[test]
     fn a_panic_place_is_read_only_from_our_source() {
         let report =
-            "Hyperbox crash report\ntime: x\npanic: boom\nat: crates/app/src/service.rs:120:9\n";
+            "Mailbox crash report\ntime: x\npanic: boom\nat: crates/app/src/service.rs:120:9\n";
         assert_eq!(
             panic_place(report),
             SourcePlace::of("crates/app/src/service.rs", 120)

@@ -3,7 +3,7 @@
 //! revision. Every write names the version it is based on (`If-Match`) and carries the
 //! request id, so a replay after a lost answer finds its own result and sends nothing again.
 //!
-//! An occurrence is Google's instance `<series>_<RECURRENCE-ID>`. Hyperbox shows an occurrence
+//! An occurrence is Google's instance `<series>_<RECURRENCE-ID>`. Mailbox shows an occurrence
 //! without an exception with its master's etag. When the instance has another etag, the
 //! write goes only while the master is still at that etag and the instance still has the
 //! master's start, length, title, place, notes and guests (`series_at`); else the
@@ -12,11 +12,11 @@
 use super::actions::{absent, etag, good_id, strong_tag};
 use super::wire::{Event, Read, SavedEvent};
 use super::{GoogleCalendar, RemoteCalendar, invalid_response, item, json, manages_event};
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, ConferenceKind, GuestStatus, ItemKey, ItemKind, Recurrence, When,
     WriteResult, Written,
 };
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use jiff::{Timestamp, ToSpan, civil::Date, civil::DateTime, tz::TimeZone};
 use reqwest::{Method, StatusCode, header};
 use serde::Deserialize;
@@ -110,7 +110,7 @@ fn merged_guests(current: &Value, guests: &[String], removed: &[String]) -> Resu
     // A partial list would replace the full one and drop the guests Google left out.
     if current["attendeesOmitted"] == true {
         return Err(Error::Rejected(
-                "Google sent only part of the guest list, so Hyperbox cannot change the guests of this event. Change them in Google Calendar."
+                "Google sent only part of the guest list, so Mailbox cannot change the guests of this event. Change them in Google Calendar."
                     .into(),
             ));
     }
@@ -150,7 +150,7 @@ fn guests(item: &CalendarItem) -> BTreeSet<String> {
         .collect()
 }
 
-/// The master's values at the occurrence `rid`, as Hyperbox showed it before it had a row.
+/// The master's values at the occurrence `rid`, as Mailbox showed it before it had a row.
 fn occurrence<'a>(master: &'a CalendarItem, rid: &str) -> Result<Values<'a>> {
     let mut shown = values(master);
     shown.when = occurrence_when(&master.event.when, rid)?;
@@ -240,9 +240,9 @@ fn text_or_null(text: &str) -> Value {
 
 /// The private property that names the request of an edit, so a retry finds its own earlier
 /// send.
-const EDIT_ID: &str = "hyperboxEditId";
+const EDIT_ID: &str = "mailboxEditId";
 /// The same for a create.
-const CREATE_ID: &str = "hyperboxCreateId";
+const CREATE_ID: &str = "mailboxCreateId";
 
 /// Whether the private property `name` of `event` is `request`.
 fn sent_by(event: &Value, name: &str, request: &str) -> bool {
@@ -367,7 +367,7 @@ impl Writer<'_> {
         }
         body.insert(
             "extendedProperties".into(),
-            json!({"private":{"hyperboxEditId":self.request}}),
+            json!({"private":{"mailboxEditId":self.request}}),
         );
         let notify = changed_guests
             || current["attendees"]
@@ -421,7 +421,7 @@ impl Writer<'_> {
         Ok(Sent::Done(Some(etag(&saved)?.to_owned())))
     }
 
-    /// One occurrence `id` of the series `series` (when Hyperbox has its master), shown at
+    /// One occurrence `id` of the series `series` (when Mailbox has its master), shown at
     /// `expected`.
     async fn occurrence(
         &self,
@@ -530,7 +530,7 @@ impl Writer<'_> {
         }
         let (start, end) = bounds(&master.event.when)?;
         let mut body = json!({"id":id,"summary":title,"start":start,"end":end,
-            "extendedProperties":{"private":{"hyperboxCreateId":self.request}}});
+            "extendedProperties":{"private":{"mailboxCreateId":self.request}}});
         let shown = values(master);
         for (field, text) in [("location", shown.location), ("description", shown.notes)] {
             if !text.trim().is_empty() {
@@ -735,7 +735,7 @@ impl Writer<'_> {
         let (before, after) = (others(previous), others(object));
         let mut changes: BTreeMap<String, (String, String, Option<&CalendarItem>)> =
             BTreeMap::new();
-        // The occurrence `rid`: its instance id and the etag Hyperbox showed it with.
+        // The occurrence `rid`: its instance id and the etag Mailbox showed it with.
         let target = |rid: &str, row: Option<&CalendarItem>| -> Result<(String, String)> {
             let own = row.and_then(|r| r.instance.clone());
             let id = match (own, master_before) {

@@ -2,9 +2,9 @@
 //! reads and changes a signature as the signature window does, so a designed signature stays
 //! designed when an agent changes its fields, its colour or its switches.
 
-use hyperbox_core::contract::model::Account;
-use hyperbox_mcp::host::SignatureInput;
-use hyperbox_signature::{
+use mailbox_core::contract::model::Account;
+use mailbox_mcp::host::SignatureInput;
+use mailbox_signature::{
     Accent, Builtin, Design, Link, Policy, Signature, StoredError, href, sanitize, text_part,
 };
 use serde_json::{Value, json};
@@ -72,7 +72,7 @@ pub(crate) fn apply(
     let mut sig = match before.map(Signature::from_stored) {
         Some(Ok(sig)) => sig,
         Some(Err(StoredError::Newer)) => {
-            return Err("A newer Hyperbox saved this signature. Change it in that version.".into());
+            return Err("A newer Mailbox saved this signature. Change it in that version.".into());
         }
         Some(Err(StoredError::Invalid)) | None => edit::start(name, address),
     };
@@ -168,7 +168,7 @@ fn set_fields(sig: &mut Signature, fields: &Value) -> Result<(), String> {
             .ok_or("Each link needs a url.")?;
         if url.chars().count() > MAX_FIELD || href(url).is_none() {
             return Err(format!(
-                "“{url}” is not a link Hyperbox can send: use http, https, mailto or tel."
+                "“{url}” is not a link Mailbox can send: use http, https, mailto or tel."
             ));
         }
         let label = match link.get("label") {
@@ -280,7 +280,7 @@ mod tests {
         let sig = apply(
             Some(&first),
             &SignatureInput {
-                text: Some("Hossam Ahmed\nHyperbox".into()),
+                text: Some("Hossam Ahmed\nMailbox".into()),
                 for_new: Some(false),
                 for_replies: Some(true),
                 above_quote: Some(false),
@@ -292,7 +292,7 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(sig.design, Design::Custom);
-        assert_eq!(text_part(&sig), "Hossam Ahmed\nHyperbox");
+        assert_eq!(text_part(&sig), "Hossam Ahmed\nMailbox");
         assert!(!sig.for_new && sig.for_replies && !sig.above_quote);
         // Only a switch on the first form: its HTML stays as it was.
         let sig = apply(

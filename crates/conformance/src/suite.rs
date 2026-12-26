@@ -1,13 +1,13 @@
 //! Mail conformance cases shared by backend integration tests. A fixture gives the parts of
 //! its backend (a [`MailSource`] and a [`MailSubmission`]); the suite builds the [`Session`].
 use crate::store::file_store;
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     Error,
     model::{Account, Address, Draft},
     session::Session,
     source::{MailSource, MailSubmission},
 };
-use hyperbox_sync::{DEFAULT_POLL, Engine, OutboxState};
+use mailbox_sync::{DEFAULT_POLL, Engine, OutboxState};
 use std::{sync::Arc, time::Duration};
 
 pub use crate::mail_suite as mail;
@@ -175,12 +175,12 @@ pub async fn interrupted_send(fixture: &impl MailFixture) {
     engine.shutdown().await;
 }
 
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     BoxFuture, Result,
     model::{AccountId, FlagChanges, Flags},
     source::{Action, Applied, Changes, MailCapabilities, RemoteFolder, SyncCursor},
 };
-use hyperbox_sync::AccountState;
+use mailbox_sync::AccountState;
 use std::sync::Mutex;
 use tokio::sync::Notify;
 

@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQml.Models
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The invitation card of one message: the engine's data (InvitationModel) and the
 // person's day (the calendar's day layout) as the card's state. Yes, Maybe and No call
@@ -185,13 +185,13 @@ ColumnLayout {
         switch (c.kind) {
         case "notVouched":
             return { slim: true, icon: "shield-off", tone: "warning",
-                     text: qsTr("Hyperbox cannot confirm that this invitation is from its organizer."),
+                     text: qsTr("Mailbox cannot confirm that this invitation is from its organizer."),
                      sub: qsTr("Your calendar is not changed. The invitation file is under the message.") }
         case "notInvited":
             return { slim: true, icon: "info", text: qsTr("This invitation is for other people. You are not a guest."),
                      sub: qsTr("Your calendar is not changed.") }
         case "unusable":
-            return { slim: true, icon: "info", text: qsTr("Hyperbox cannot read this invitation."),
+            return { slim: true, icon: "info", text: qsTr("Mailbox cannot read this invitation."),
                      sub: qsTr("The invitation file is under the message.") }
         }
         const start = c.allDay ? new Date(c.startDate + "T00:00:00") : new Date(c.startMs)

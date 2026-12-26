@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Lives over the writing area only. Draft text and its selection stay mounted underneath.
 // With an `editor`, image files it takes (RichTextArea.takesImage) go in the text where they are

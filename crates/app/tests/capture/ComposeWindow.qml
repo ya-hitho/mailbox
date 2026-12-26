@@ -1,11 +1,11 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Compose windows in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/ComposeWindow.qml <dir>/<state>-dark-1280x800.png 1280 800
+//   mailbox-capture file://$PWD/crates/app/tests/capture/ComposeWindow.qml <dir>/<state>-dark-1280x800.png 1280 800
 // state: sheet (the sheet with its pop-out button) | window (a new message popped out, at its
 // 720 × 640) | empty (a new, empty message in a window) | reply (a reply popped out of the reader)
 Item {
@@ -23,7 +23,7 @@ Item {
     Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         look.sync()
@@ -44,7 +44,7 @@ Item {
         flow.sheet.subject = "Friday plan"
         editor.load(test.sample, "")
     }
-    // An open compose window keeps Hyperbox open: it goes first.
+    // An open compose window keeps Mailbox open: it goes first.
     function save(window) {
         window.contentItem.grabToImage(r => {
             r.saveToFile(test.args[2])

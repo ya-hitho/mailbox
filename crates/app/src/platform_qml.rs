@@ -12,12 +12,12 @@ pub mod qobject {
         type QQmlApplicationEngine = cxx_qt_lib::QQmlApplicationEngine;
         include!("quit.h");
         /// Qt's own quit: what `Qt.quit()` does.
-        pub fn hyperbox_app_qt_quit();
+        pub fn mailbox_app_qt_quit();
         /// Ends the event loop when a component of `engine` fails to load (`quit.cpp`).
-        pub fn hyperbox_app_exit_on_failed_load(engine: Pin<&mut QQmlApplicationEngine>);
+        pub fn mailbox_app_exit_on_failed_load(engine: Pin<&mut QQmlApplicationEngine>);
         include!("graphics.h");
         /// Ends the event loop when Qt cannot start the main window's graphics (`graphics.cpp`).
-        pub fn hyperbox_app_exit_on_failed_graphics(
+        pub fn mailbox_app_exit_on_failed_graphics(
             engine: Pin<&mut QQmlApplicationEngine>,
             exit_code: i32,
         );
@@ -62,13 +62,13 @@ pub mod qobject {
         /// The app can leave the Dock and live in its menu bar item (macOS): Settings › General
         /// asks where it shows.
         #[qproperty(bool, dock_optional, READ, CONSTANT, cxx_name = "dockOptional")]
-        /// The person chooses whether closing the main window quits Hyperbox (Settings ›
+        /// The person chooses whether closing the main window quits Mailbox (Settings ›
         /// General); where not, a closed window leaves the app running (macOS).
         #[qproperty(bool, close_can_quit, READ, CONSTANT, cxx_name = "closeCanQuit")]
         type Platform = super::PlatformRust;
 
         /// Ends the app at the end of the quit flow (Main's `quitApp`). In place of `Qt.quit()`:
-        /// on macOS that goes through the system, which asks Hyperbox to quit again while it
+        /// on macOS that goes through the system, which asks Mailbox to quit again while it
         /// waits for the flow's answer, and the app never ended from a hidden start.
         #[qinvokable]
         fn quit(self: &Platform);
@@ -77,7 +77,7 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "cancelQuit"]
         fn cancel_quit(self: &Platform);
-        /// Shows Hyperbox where the person chose: "dockAndMenuBar", "dock" or "menuBar" (the
+        /// Shows Mailbox where the person chose: "dockAndMenuBar", "dock" or "menuBar" (the
         /// Dock only while a window is open). An unknown name changes nothing.
         #[qinvokable]
         #[cxx_name = "setPresence"]
@@ -167,7 +167,7 @@ impl Default for PlatformRust {
             app_window_buttons: matches!(title_bar, TitleBar::AppButtons | TitleBar::AppFrame),
             app_window_frame: title_bar == TitleBar::AppFrame,
             compose_word: QString::from(platform.compose_word()),
-            system_name: QString::from(hyperbox_desktop::info::os_name().as_str()),
+            system_name: QString::from(mailbox_desktop::info::os_name().as_str()),
             install_label: QString::from(platform.install_label()),
             tray_optional: platform.tray_optional(),
             dock_optional: platform.dock_optional(),

@@ -111,7 +111,7 @@ litehtml::pixel_t litehtml::render_item::calc_auto_margins(pixel_t parent_width,
         }
         else if (legacy_center)
         {
-            // Hyperbox: in a -webkit-center block (align=center at any level above, through the cells
+            // Mailbox: in a -webkit-center block (align=center at any level above, through the cells
             // of a row), browsers center the margin box of a block with set margins; the margins
             // keep their values and the free width goes equally to both sides.
             pixel_t free_width = parent_width - (m_pos.width + m_borders.left + m_borders.right + m_padding.left + m_padding.right + m_margins.left + m_margins.right);
@@ -125,7 +125,7 @@ litehtml::pixel_t litehtml::render_item::calc_auto_margins(pixel_t parent_width,
         }
         else if (rtl)
         {
-            // Hyperbox: with both margins set in a right-to-left containing block the box is
+            // Mailbox: with both margins set in a right-to-left containing block the box is
             // over-constrained and margin-left gives (CSS 2.1 10.3.3): a narrower block, or a
             // table of its content's width, sits at the right.
             pixel_t free_width = parent_width - width();
@@ -203,7 +203,7 @@ std::tuple<
             }
             break;
         }
-        // Hyperbox: a block child that stays inline-level here (a float) keeps its own content;
+        // Mailbox: a block child that stays inline-level here (a float) keeps its own content;
         // litehtml split it open too, and a float's block child (a picture beside its text in a
         // Quora digest) came out of the float onto a line of its own.
         if(!child->children().empty() && !child->src_el()->is_block_box())
@@ -1401,7 +1401,7 @@ litehtml::containing_block_context litehtml::render_item::calculate_containing_b
 					}
 				}
 			}
-			// Hyperbox: a percentage height of a block whose containing block has no set height
+			// Mailbox: a percentage height of a block whose containing block has no set height
 			// is auto (CSS 2.1, 10.5). litehtml measured it against the height handed down from
 			// the viewport, so a mail's `height:100%` tables filled the window.
 			if(height && !(!height->is_predefined() && height->units() == css_units_percentage && cb_context.height.type == containing_block_context::cbc_value_type_auto))
@@ -1409,7 +1409,7 @@ litehtml::containing_block_context litehtml::render_item::calculate_containing_b
 				calc_cb_length(*height, cb_context.height, ret.height);
 			}
 		}
-		// Hyperbox: a set width and height go through box-sizing alone, for the root and a table too
+		// Mailbox: a set width and height go through box-sizing alone, for the root and a table too
 		// (the table's UA style is border-box). litehtml took the root's and a table's padding and
 		// border off here as well: a mail whose <html> has padding lost it twice.
 	}

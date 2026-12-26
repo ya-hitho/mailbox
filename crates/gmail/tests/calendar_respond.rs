@@ -1,8 +1,8 @@
 //! A guest's answer through `respond` (contract v16c): the account's own attendee entry only,
 //! on the copy Google has now, by the item's key.
-use hyperbox_core::contract::calendar::{CalendarSource, ItemKey, Rsvp, WriteResult};
-use hyperbox_core::contract::{BoxFuture, Error, Result, source::TokenSource};
-use hyperbox_gmail::calendar::{GoogleCalendar, GoogleCalendarSource};
+use mailbox_core::contract::calendar::{CalendarSource, ItemKey, Rsvp, WriteResult};
+use mailbox_core::contract::{BoxFuture, Error, Result, source::TokenSource};
+use mailbox_gmail::calendar::{GoogleCalendar, GoogleCalendarSource};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use wiremock::{

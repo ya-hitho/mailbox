@@ -112,7 +112,7 @@ function newBooking(c: Ctx, et: StoredEventType, fields: NewBooking): StoredBook
     rescheduledFrom: null,
     createdAt: c.now,
     eventRef: null,
-    icsUid: `${id}@hyperbox-booking`,
+    icsUid: `${id}@mailbox-booking`,
   };
 }
 

@@ -27,7 +27,7 @@ pub use contacts::{Contacts, Person};
 
 use std::collections::HashSet;
 
-use hyperbox_core::contract::model::{Address, Draft, MessageBody, MessageMeta, Timestamp};
+use mailbox_core::contract::model::{Address, Draft, MessageBody, MessageMeta, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use rich::{QUOTE_STYLE, Rich, escape};
@@ -643,7 +643,7 @@ pub struct Body {
 fn original_text(body: &MessageBody) -> Option<String> {
     match (&body.text, &body.html) {
         (Some(text), _) if !text.trim().is_empty() => Some(text.clone()),
-        (_, Some(html)) => Some(hyperbox_mime::html_text(html)),
+        (_, Some(html)) => Some(mailbox_mime::html_text(html)),
         (text, None) => text.clone(),
     }
 }
@@ -744,7 +744,7 @@ pub(crate) fn references(meta: &MessageMeta) -> Vec<String> {
     out
 }
 
-/// A message id that the MIME builder takes (as `hyperbox_mime::build` checks it): a malformed
+/// A message id that the MIME builder takes (as `mailbox_mime::build` checks it): a malformed
 /// one in someone else's mail is left out of a reply, not a reason to refuse it.
 pub(crate) fn usable_id(id: &str) -> bool {
     let id = id.trim().trim_start_matches('<').trim_end_matches('>');
@@ -842,7 +842,7 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{AccountId, DraftAttachment, Flags, MessageId};
+    use mailbox_core::contract::model::{AccountId, DraftAttachment, Flags, MessageId};
 
     const ME: &str = "me@example.com";
 
@@ -1157,7 +1157,7 @@ mod tests {
         assert_eq!(draft.in_reply_to, None);
         assert_eq!(draft.references, ["m1@example.com"]);
         draft.from = Some(person(None, ME));
-        hyperbox_mime::build(&draft, 0, "new@example.com").expect("the reply builds");
+        mailbox_mime::build(&draft, 0, "new@example.com").expect("the reply builds");
     }
 
     #[test]
@@ -1224,9 +1224,9 @@ mod tests {
     /// keeps the Content-IDs).
     fn sent(mut draft: Draft) -> (String, MessageBody, Draft) {
         draft.from = Some(person(None, ME));
-        let raw = hyperbox_mime::build(&draft, 1_794_303_660, "s@example.com").unwrap();
-        let (_, body) = hyperbox_mime::parse(&raw, AccountId(1), "s", None).unwrap();
-        let parsed = hyperbox_mime::parse_draft(&raw).unwrap();
+        let raw = mailbox_mime::build(&draft, 1_794_303_660, "s@example.com").unwrap();
+        let (_, body) = mailbox_mime::parse(&raw, AccountId(1), "s", None).unwrap();
+        let parsed = mailbox_mime::parse_draft(&raw).unwrap();
         (String::from_utf8_lossy(&raw).into_owned(), body, parsed)
     }
 
@@ -1639,19 +1639,19 @@ mod tests {
         let mut new = request(Kind::New, "");
         new.message = -1;
         new.html = Some(
-            "<p>See <img src=\"cid:shot@hyperbox.email\" style=\"max-width:240px\">\
-             <img src=\"cid:gone@hyperbox.email\"><img src=\"https://tracker.example.com/p.gif\"></p>"
+            "<p>See <img src=\"cid:shot@mailbox.email\" style=\"max-width:240px\">\
+             <img src=\"cid:gone@mailbox.email\"><img src=\"https://tracker.example.com/p.gif\"></p>"
                 .into(),
         );
         new.inline_files = vec![InlineFile {
-            content_id: "shot@hyperbox.email".into(),
+            content_id: "shot@mailbox.email".into(),
         }];
         let mut draft = new.draft(None, 0).unwrap();
         draft.attachments = vec![DraftAttachment {
             name: "image.png".into(),
             mime_type: "image/png".into(),
             data: vec![0x89, b'P', b'N', b'G'],
-            content_id: Some("shot@hyperbox.email".into()),
+            content_id: Some("shot@mailbox.email".into()),
         }];
         let (raw, mail, parsed) = sent(draft);
         assert!(
@@ -1661,13 +1661,13 @@ mod tests {
         let html = mail.html.unwrap();
         assert!(
             html.contains(
-                "<img src=\"cid:shot@hyperbox.email\" alt=\"\" style=\"max-width:240px;height:auto\">"
+                "<img src=\"cid:shot@mailbox.email\" alt=\"\" style=\"max-width:240px;height:auto\">"
             ) && !html.contains("gone@") && !html.contains("tracker"),
             "{html}"
         );
         assert_eq!(
             parsed.attachments[0].content_id.as_deref(),
-            Some("shot@hyperbox.email")
+            Some("shot@mailbox.email")
         );
         // In plain text mode the image is an attached file.
         new.plain = true;
@@ -1680,7 +1680,7 @@ mod tests {
         );
     }
 
-    const SIGNATURE: &str = "<p><b>Hossam Ahmed</b></p><p>Hyperbox</p>";
+    const SIGNATURE: &str = "<p><b>Hossam Ahmed</b></p><p>Mailbox</p>";
 
     fn signed(kind: Kind, html: &str, below: bool) -> Request {
         Request {
@@ -1700,7 +1700,7 @@ mod tests {
     fn a_signature_in_the_text_gets_the_dash_line_in_the_text_part_only() {
         let typed = format!("<p>See you at 8.</p><p><br></p>{SIGNATURE}");
         let body = signed(Kind::New, &typed, false).body(None, 0);
-        assert_eq!(body.text, "See you at 8.\n\n-- \nHossam Ahmed\nHyperbox\n");
+        assert_eq!(body.text, "See you at 8.\n\n-- \nHossam Ahmed\nMailbox\n");
         let html = body.html.unwrap();
         assert!(html.contains("<b>Hossam Ahmed</b>"), "{html}");
         assert!(!html.contains("-- "), "{html}");
@@ -1711,14 +1711,14 @@ mod tests {
             false,
         )
         .body(None, 0);
-        assert_eq!(body.text, "-- \nHossam Ahmed\nHyperbox\n");
+        assert_eq!(body.text, "-- \nHossam Ahmed\nMailbox\n");
     }
 
     #[test]
     fn a_changed_signature_is_the_persons_text() {
-        let typed = "<p>See you.</p><p><br></p><p><b>Hossam</b></p><p>Hyperbox team</p>";
+        let typed = "<p>See you.</p><p><br></p><p><b>Hossam</b></p><p>Mailbox team</p>";
         let body = signed(Kind::New, typed, false).body(None, 0);
-        assert_eq!(body.text, "See you.\n\nHossam\nHyperbox team\n");
+        assert_eq!(body.text, "See you.\n\nHossam\nMailbox team\n");
     }
 
     #[test]
@@ -1728,7 +1728,7 @@ mod tests {
         let body = signed(Kind::Reply, "<p>Yes.</p>", true).body(Some((&m, &original)), 0);
         assert!(
             body.text
-                .ends_with("wrote:\n> Is 8 fine?\n\n-- \nHossam Ahmed\nHyperbox\n"),
+                .ends_with("wrote:\n> Is 8 fine?\n\n-- \nHossam Ahmed\nMailbox\n"),
             "{}",
             body.text
         );
@@ -1745,11 +1745,11 @@ mod tests {
             quote_in_text: false,
             inline_files: vec![],
             plain: true,
-            text: "Yes.\n\nHossam Ahmed\nHyperbox".into(),
+            text: "Yes.\n\nHossam Ahmed\nMailbox".into(),
             ..signed(Kind::New, "", false)
         };
         let body = request.body(None, 0);
-        assert_eq!(body.text, "Yes.\n\n-- \nHossam Ahmed\nHyperbox\n");
+        assert_eq!(body.text, "Yes.\n\n-- \nHossam Ahmed\nMailbox\n");
         assert_eq!(body.html, None);
     }
 
@@ -1870,7 +1870,7 @@ mod tests {
     fn a_first_form_block_sends_what_the_editor_signature_sent() {
         let first = serde_json::json!({ "html": SIGNATURE, "forNew": true });
         let body = block(Kind::New, "<p>See you at 8.</p>", first, false).body(None, 0);
-        assert_eq!(body.text, "See you at 8.\n\n-- \nHossam Ahmed\nHyperbox\n");
+        assert_eq!(body.text, "See you at 8.\n\n-- \nHossam Ahmed\nMailbox\n");
         let html = body.html.unwrap();
         assert!(
             html.contains(&format!(
@@ -1888,7 +1888,7 @@ mod tests {
         let saved = serde_json::json!({
             "kind": "new", "account": 1, "recipients": [{
                 "name": "sara@example.com", "email": "sara@example.com", "field": "to" }],
-            "subject": "Plans", "text": "See you at 8.\n\nHossam Ahmed\nHyperbox",
+            "subject": "Plans", "text": "See you at 8.\n\nHossam Ahmed\nMailbox",
             "html": format!("<p>See you at 8.</p><p><br></p>{SIGNATURE}"),
             "signature": { "html": SIGNATURE, "below": false },
         });
@@ -1897,7 +1897,7 @@ mod tests {
         let (_, out, _) = sent(request.draft(None, 0).unwrap());
         assert_eq!(
             out.text.unwrap().replace("\r\n", "\n").trim_end(),
-            "See you at 8.\n\n-- \nHossam Ahmed\nHyperbox"
+            "See you at 8.\n\n-- \nHossam Ahmed\nMailbox"
         );
         assert_eq!(request.written().trim_end(), "See you at 8.");
     }
@@ -1906,13 +1906,13 @@ mod tests {
     fn a_name_that_is_not_ascii_is_an_encoded_word_in_from() {
         let mut draft = request(Kind::New, "Hi").draft(None, 0).unwrap();
         draft.from = Some(person(Some("Hossam Aḥmad"), "me@example.com"));
-        let raw = hyperbox_mime::build(&draft, 1_794_303_660, "s@example.com").unwrap();
+        let raw = mailbox_mime::build(&draft, 1_794_303_660, "s@example.com").unwrap();
         let raw = String::from_utf8_lossy(&raw);
         assert!(
             raw.starts_with("From: =?utf-8?B?SG9zc2FtIEHhuKVtYWQ=?= <me@example.com>\r\n"),
             "{raw}"
         );
-        let parsed = hyperbox_mime::parse_draft(raw.as_bytes()).unwrap();
+        let parsed = mailbox_mime::parse_draft(raw.as_bytes()).unwrap();
         assert_eq!(parsed.from.unwrap().name.as_deref(), Some("Hossam Aḥmad"));
     }
 

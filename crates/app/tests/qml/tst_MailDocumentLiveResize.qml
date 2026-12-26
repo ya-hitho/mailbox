@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox.Ui
-import Hyperbox.Render
+import Mailbox.Ui
+import Mailbox.Render
 import "../../../ui/tests/support"
 
 // While the width moves every frame (a live window resize), the page follows it: each layout

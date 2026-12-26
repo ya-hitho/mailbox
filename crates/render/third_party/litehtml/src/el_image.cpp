@@ -64,7 +64,7 @@ void litehtml::el_image::compute_styles(bool recursive)
 {
 	html_tag::compute_styles(recursive);
 
-	// Hyperbox: an image the page can never have (a part the host does not supply) shows its alt
+	// Mailbox: an image the page can never have (a part the host does not supply) shows its alt
 	// text in its place, as an inline of that text (HTML, 4.8.4.4.5: the element represents the
 	// text given by alt), as browsers do; without alt text it shows nothing.
 	if (!m_alt_shown && !m_src.empty() && get_document()->container()->image_missing(m_src.c_str(), nullptr))

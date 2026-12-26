@@ -57,7 +57,7 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "composeRequested"]
         fn compose_requested(self: Pin<&mut Tray>);
-        /// The person asked Hyperbox to quit from outside its window: the tray's or the menu
+        /// The person asked Mailbox to quit from outside its window: the tray's or the menu
         /// bar item's Quit, or a quit from the system (the Dock menu's Quit on macOS). An
         /// explicit quit: Main ends the app while it runs in the background.
         #[qsignal]
@@ -76,7 +76,7 @@ use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
 
 /// What the icon shows. The glyph is the status: paper inside the box while mail waits, an empty
-/// opening when the inbox is clear (Hyperbox Brand hand-off, "Glyphs for top bars, trays and
+/// opening when the inbox is clear (Mailbox Brand hand-off, "Glyphs for top bars, trays and
 /// panels").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Icon {
@@ -209,7 +209,7 @@ impl qobject::Tray {
     }
 
     /// Whether the desktop shows the item now. It can change during the session (a bar that
-    /// starts after Hyperbox, or restarts).
+    /// starts after Mailbox, or restarts).
     pub fn set_available(mut self: Pin<&mut Self>, available: bool) {
         if self.available == available {
             return;

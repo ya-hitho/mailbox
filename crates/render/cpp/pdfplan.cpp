@@ -71,7 +71,7 @@ struct HbPlanPart {
     size_t boxCount;
 };
 
-size_t hyperbox_render_pdf_plan(const HbPlanPart* parts, size_t count, double pageHeight, PlanSlice* out,
+size_t mailbox_render_pdf_plan(const HbPlanPart* parts, size_t count, double pageHeight, PlanSlice* out,
                                 size_t capacity)
 {
     std::vector<PlanPart> plan;

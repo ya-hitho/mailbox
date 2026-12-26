@@ -18,7 +18,7 @@ use crate::time::{
 };
 use calcard::icalendar::{ICalendarFrequency, ICalendarRecurrenceRule, ICalendarValue};
 use chrono::{Datelike, Days, Duration, Months, NaiveDateTime};
-use hyperbox_core::contract::calendar::{CalendarRange, When};
+use mailbox_core::contract::calendar::{CalendarRange, When};
 use jiff::tz::TimeZone;
 use rules::{MAX_WORK, RruleCrate, Rules};
 use std::collections::{BTreeSet, HashMap};
@@ -58,7 +58,7 @@ impl std::fmt::Display for ExpandError {
         f.write_str(match self {
             Self::Invalid => "The repeat rule of this event is not valid.",
             Self::Unsupported => {
-                "This event repeats too often: Hyperbox shows only its first date."
+                "This event repeats too often: Mailbox shows only its first date."
             }
         })
     }

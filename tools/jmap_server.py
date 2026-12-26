@@ -8,9 +8,9 @@
 `up` prints the environment for the crate's real-server tests:
 
     eval "$(python3 tools/jmap_server.py up)"
-    python3 tools/hb.py test hyperbox-jmap stalwart
+    python3 tools/hb.py test mailbox-jmap stalwart
 
-Without HYPERBOX_JMAP_SERVER those tests do nothing. The same server also speaks IMAP and SMTP
+Without MAILBOX_JMAP_SERVER those tests do nothing. The same server also speaks IMAP and SMTP
 on the printed ports, so one mailbox can be read both ways.
 
 The server listens on 127.0.0.1 only, over plain HTTP: the tests send their requests there
@@ -32,14 +32,14 @@ from email.utils import format_datetime
 from datetime import datetime, timedelta, timezone
 
 IMAGE = "stalwartlabs/stalwart:v1.3.1"
-CONTAINER = "hyperbox-jmap"
+CONTAINER = "mailbox-jmap"
 JMAP_HOST = "jmap.example.com"
 PORTS = {"http": (18080, 8080), "imap": (11143, 143), "smtp": (11587, 587)}
 ORIGIN = f"http://127.0.0.1:{PORTS['http'][0]}"
-ADMIN = ("admin", "hyperbox-test-admin")
+ADMIN = ("admin", "mailbox-test-admin")
 DOMAIN = "example.com"
 # The accounts: `ada` holds the fixture mail, `bob` starts empty.
-ACCOUNTS = {"ada": "hyperbox-test-ada", "bob": "hyperbox-test-bob"}
+ACCOUNTS = {"ada": "mailbox-test-ada", "bob": "mailbox-test-bob"}
 # Ada's own folder, beside the server's Inbox, Sent, Drafts, Trash and Junk.
 FOLDER = "Travel"
 # Ada's fixture mail: (folder, subject, from), newest first. A test counts on it.
@@ -141,7 +141,7 @@ def seed():
         message["Subject"] = subject
         message["Date"] = format_datetime(sent)
         message["Message-ID"] = f"<fixture-{i}@{DOMAIN}>"
-        message.set_content(f"{subject}.\n\nA test message for Hyperbox's JMAP tests.\n")
+        message.set_content(f"{subject}.\n\nA test message for Mailbox's JMAP tests.\n")
         upload = request("POST", f"/jmap/upload/{account}/", ada, message.as_bytes(), "message/rfc822")
         imports[f"m{i}"] = {
             "blobId": json.loads(upload)["blobId"],
@@ -154,14 +154,14 @@ def seed():
 
 def env():
     lines = {
-        "HYPERBOX_JMAP_SERVER": ORIGIN,
-        "HYPERBOX_JMAP_SESSION": f"https://{JMAP_HOST}/jmap/session",
-        "HYPERBOX_JMAP_USER": f"ada@{DOMAIN}",
-        "HYPERBOX_JMAP_PASSWORD": ACCOUNTS["ada"],
-        "HYPERBOX_JMAP_USER2": f"bob@{DOMAIN}",
-        "HYPERBOX_JMAP_PASSWORD2": ACCOUNTS["bob"],
-        "HYPERBOX_JMAP_IMAP_PORT": str(PORTS["imap"][0]),
-        "HYPERBOX_JMAP_SMTP_PORT": str(PORTS["smtp"][0]),
+        "MAILBOX_JMAP_SERVER": ORIGIN,
+        "MAILBOX_JMAP_SESSION": f"https://{JMAP_HOST}/jmap/session",
+        "MAILBOX_JMAP_USER": f"ada@{DOMAIN}",
+        "MAILBOX_JMAP_PASSWORD": ACCOUNTS["ada"],
+        "MAILBOX_JMAP_USER2": f"bob@{DOMAIN}",
+        "MAILBOX_JMAP_PASSWORD2": ACCOUNTS["bob"],
+        "MAILBOX_JMAP_IMAP_PORT": str(PORTS["imap"][0]),
+        "MAILBOX_JMAP_SMTP_PORT": str(PORTS["smtp"][0]),
     }
     for key, value in lines.items():
         print(f"export {key}={value}")

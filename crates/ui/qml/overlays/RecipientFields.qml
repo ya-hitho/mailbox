@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One recipient list for all three address roles. Chip removal reports an index in
 // the owner's original list, even when the roles are interleaved. A chip whose address is in

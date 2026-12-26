@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The full headers of one message, inside its card: label and value rows, then View original and
 // Copy message ID. MessageDetails { rows: [{ label: qsTr("From"), value: { name: "…", email: "…" }, copy: true }] }

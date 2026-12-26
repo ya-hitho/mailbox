@@ -9,8 +9,8 @@
 //! are empty. The Akonadi files of the other resources (contacts, calendar, local folders) stay,
 //! because the scan must skip them. The expected values are what KMail shows for each account.
 
-use hyperbox_core::contract::model::Security;
-use hyperbox_migrate::{
+use mailbox_core::contract::model::Security;
+use mailbox_migrate::{
     AccountKind, Check, FoundAccount, Install, Platform, Roots, Server, SignIn, scan,
 };
 use std::path::Path;
@@ -72,7 +72,7 @@ fn expected() -> Vec<FoundAccount> {
                 server("mail.example.net", 587, starttls, "bob@example.org"),
             ),
         ),
-        // A plain IMAP resource on Gmail's host with a password: Hyperbox signs in with
+        // A plain IMAP resource on Gmail's host with a password: Mailbox signs in with
         // Google. Its identity has an empty `Email Aliases=` line.
         account(
             "carol@example.com",

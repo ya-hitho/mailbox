@@ -1,9 +1,9 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
-// View options for the mailbox on screen (Hyperbox UI ViewOptions README,
+// View options for the mailbox on screen (Mailbox UI ViewOptions README,
 // the reading spec's "View options"). Density and Previews are the app-wide Appearance
 // settings (the shell asks Main.qml to change them); Group by and Show only belong to each
 // mailbox, kept between runs. A search uses the view of the mailbox it searches.

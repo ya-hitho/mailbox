@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// Settings › Appearance › Text › Font (Hyperbox Screens, FontPicker): a Select whose name shows in
+// Settings › Appearance › Text › Font (Mailbox Screens, FontPicker): a Select whose name shows in
 // its own font. It opens a picker under its right edge: a search field, Geist (the default) and
 // System font (the desktop's interface font), a line, then every font family on the computer, each
 // name in itself. Up and Down move the current row, typing filters, Enter or a click picks, Esc

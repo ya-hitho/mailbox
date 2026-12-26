@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Record the real stack's download requests while scrolling fake missing-body cards through it.
@@ -19,7 +19,7 @@ Item {
             test.warm = preload
         }
     }
-    // A 180 px reader: hyperbox-capture sizes the test's root to its 1280 x 800 window, where all
+    // A 180 px reader: mailbox-capture sizes the test's root to its 1280 x 800 window, where all
     // the cards would show.
     Flickable {
         id: viewport

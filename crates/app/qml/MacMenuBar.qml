@@ -1,7 +1,7 @@
 import QtQuick
 import Qt.labs.platform as Native
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The native menu bar on macOS (Main.qml makes it there only): the app menu (About, Settings,
 // Quit, which Cocoa places by their roles), File, Edit, View, Window and Help. The items call the
@@ -30,9 +30,9 @@ Native.MenuBar {
 
     Native.Menu {
         title: qsTr("File")
-        Native.MenuItem { text: qsTr("About Hyperbox"); role: Native.MenuItem.AboutRole; onTriggered: bar.host.openSettingsSection(qsTr("About")) }
+        Native.MenuItem { text: qsTr("About Mailbox"); role: Native.MenuItem.AboutRole; onTriggered: bar.host.openSettingsSection(qsTr("About")) }
         Native.MenuItem { text: qsTr("Settings…"); role: Native.MenuItem.PreferencesRole; shortcut: bar.firstKey("app.settings"); onTriggered: bar.host.toggleSettings() }
-        Native.MenuItem { text: qsTr("Quit Hyperbox"); role: Native.MenuItem.QuitRole; shortcut: bar.firstKey("app.quit"); onTriggered: bar.host.requestQuit() }
+        Native.MenuItem { text: qsTr("Quit Mailbox"); role: Native.MenuItem.QuitRole; shortcut: bar.firstKey("app.quit"); onTriggered: bar.host.requestQuit() }
         Native.MenuItem { text: qsTr("New Message"); shortcut: bar.firstKey("app.newMessage"); enabled: bar.host.mailReady; onTriggered: bar.host.composeFromLaunch() }
     }
     Native.Menu {
@@ -69,6 +69,6 @@ Native.MenuBar {
         title: qsTr("Help")
         Native.MenuItem { text: qsTr("Keyboard Shortcuts"); enabled: bar.host.mailReady; onTriggered: bar.host.openShortcuts("app_menu") }
         Native.MenuItem { text: qsTr("Report a Problem"); onTriggered: Qt.openUrlExternally(AppInfo.reportUrl) }
-        Native.MenuItem { text: qsTr("Hyperbox Website"); onTriggered: Qt.openUrlExternally("https://hyperbox.email") }
+        Native.MenuItem { text: qsTr("Mailbox Website"); onTriggered: Qt.openUrlExternally("https://mailbox.email") }
     }
 }

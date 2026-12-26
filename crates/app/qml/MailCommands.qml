@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // What Mail gives the command palette (CommandCenter): the actions of the open thread or the
 // selection, a reply's booking links, then Mail's own actions and its folders. Also the Shortcuts

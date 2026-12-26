@@ -1,15 +1,15 @@
 import QtCore
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Captures of Settings › Keyboard on the real window (Main.qml) in the demo, with the design's
 // own keys (Ctrl P on Command palette, Y on Archive, G then G on Go to Starred, Ctrl S on Star).
 // The out file's name picks the view (the design's names, artboards Settings2Keyboard*), the
 // theme and the window size:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/KeyboardApp.qml <dir>/keyboard-record-dark-1280x800.png 1280 800 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/KeyboardApp.qml <dir>/keyboard-record-dark-1280x800.png 1280 800 dark
 // Views: keyboard, keyboard-first (no keys of one's own), keyboard-row-focus, keyboard-record,
 // keyboard-record-two, keyboard-record-prefix, keyboard-record-tab, keyboard-record-modifier,
 // keyboard-refused, keyboard-types, keyboard-replace, keyboard-recorded, keyboard-removed,
@@ -53,7 +53,7 @@ Item {
     Settings { id: keyboard; location: AppInfo.settingsFile; category: "keyboard" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", "islands")
         look.setValue("motion", view.endsWith("-reduced") ? "reduced" : "full")
         look.setValue("textSize", view.endsWith("-larger") ? "larger" : "default")

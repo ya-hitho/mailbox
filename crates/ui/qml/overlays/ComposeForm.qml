@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The composer: From, the recipients, Subject, the formatted body, the files and the Send menu.
 // The ComposeSheet shows it over the app; the app's compose window shows it as a window of its own

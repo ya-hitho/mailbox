@@ -4,14 +4,14 @@
 //! most once and leaves no draft, and the engine never sees the draft.
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph_mail::{
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph_mail::{
     DRAFTS, FakeAttachment, FakeFolder, FakeGraphMail, FakeMessage, SENT, TOKEN,
 };
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{Address, Draft, DraftAttachment};
-use hyperbox_core::contract::source::{Change, MailSource, MailSubmission, SentCopy, SyncCursor};
-use hyperbox_graph::{Graph, GraphMail, MailboxLimit};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{Address, Draft, DraftAttachment};
+use mailbox_core::contract::source::{Change, MailSource, MailSubmission, SentCopy, SyncCursor};
+use mailbox_graph::{Graph, GraphMail, MailboxLimit};
 use serde_json::json;
 
 const MESSAGE_ID: &str = "<hb-247-1@example.com>";
@@ -396,7 +396,7 @@ async fn a_retry_removes_only_a_draft_never_a_sent_item() {
             let mut state = fake.state();
             state.folders.push(FakeFolder {
                 hidden: true,
-                ..FakeFolder::new("f-hidden", "Hyperbox outgoing", None)
+                ..FakeFolder::new("f-hidden", "Mailbox outgoing", None)
             });
             let json = json!({
                 "id": "taken-1",
@@ -470,7 +470,7 @@ async fn an_upload_goes_on_from_the_next_expected_range() {
     assert_sent_once(&fake, &files);
 }
 
-/// A message as the composer writes it (`hyperbox_mime::build`), with one large file.
+/// A message as the composer writes it (`mailbox_mime::build`), with one large file.
 fn composed(file: DraftAttachment) -> Vec<u8> {
     let draft = Draft {
         from: Some(Address {
@@ -486,7 +486,7 @@ fn composed(file: DraftAttachment) -> Vec<u8> {
         attachments: vec![file],
         ..Draft::default()
     };
-    hyperbox_mime::build(&draft, 1_794_304_800, "hb-247-1@example.com").unwrap()
+    mailbox_mime::build(&draft, 1_794_304_800, "hb-247-1@example.com").unwrap()
 }
 
 /// The one attachment the draft got, sent once.

@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use hyperbox_core::contract::model::{AccountId, MessageBody, MessageId, MessageMeta, ThreadId};
+use mailbox_core::contract::model::{AccountId, MessageBody, MessageId, MessageMeta, ThreadId};
 use tokio::sync::watch;
 
 use crate::OutboxId;
@@ -58,7 +58,7 @@ impl Previews {
         raw: Vec<u8>,
     ) {
         self.start(id, now_ms, move || {
-            match hyperbox_mime::parse(&raw, account, "", None) {
+            match mailbox_mime::parse(&raw, account, "", None) {
                 Ok((meta, body)) => Some(Parsed { reply, meta, body }),
                 Err(e) => {
                     log::warn!("account {}: the Outbox preview: {e}", account.0);

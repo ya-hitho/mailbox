@@ -1,9 +1,9 @@
 import QtQuick
-import Hyperbox.Ui
-import Hyperbox
+import Mailbox.Ui
+import Mailbox
 
 // The theme in use (docs/adr/0019): Mode (system, dark, light) picks the version; the theme (and,
-// for the light version, an optional other theme) picks the colors. Hyperbox is Theme.qml's own
+// for the light version, an optional other theme) picks the colors. Mailbox is Theme.qml's own
 // Dark and Light; every other theme puts its two palettes in Theme.systemPalettes, so the
 // system-dark and system-light ids (and their shadow images) serve every theme the engine makes.
 // The editor's draft wins while the editor is open.
@@ -33,8 +33,8 @@ QtObject {
     // A theme by id as the picker and the editor read it: { id, kind, name, origin, theme?, dark,
     // light }, each version holding a `palette`. Null while the list is still loading.
     function entry(id) {
-        if (id === "hyperbox")
-            return { id, kind: "builtin", name: "Hyperbox", origin: qsTr("Built-in"),
+        if (id === "mailbox")
+            return { id, kind: "builtin", name: "Mailbox", origin: qsTr("Built-in"),
                      dark: { palette: Theme._palettes.dark }, light: { palette: Theme._palettes.light } }
         if (id === "desktop")
             return { id, kind: "desktop", name: qsTr("Desktop"), origin: DesktopTheme.origin,
@@ -47,10 +47,10 @@ QtObject {
         return version === "light" && appearance.themeLight !== "" ? appearance.themeLight : appearance.theme
     }
 
-    // The palettes of the theme in use as Theme.systemPalettes takes them; null for Hyperbox, and
+    // The palettes of the theme in use as Theme.systemPalettes takes them; null for Mailbox, and
     // for a theme that is gone or not made yet and that the last run did not show.
     function activePalettes() {
-        if (activeId === "hyperbox") return null
+        if (activeId === "mailbox") return null
         if (activeId === "desktop" ? DesktopTheme.ready : Themes.listJson !== "") {
             const e = entry(activeId)
             return e && { "system-dark": e.dark.palette, "system-light": e.light.palette }
@@ -60,12 +60,12 @@ QtObject {
     }
 
     // Keeps what is on show for the next start: both versions, as the desktop can change between
-    // light and dark while Hyperbox is closed.
+    // light and dark while Mailbox is closed.
     function remember() {
         const palettes = JSON.parse(lastShown.palettes)
         for (const version of ["dark", "light"]) {
             const id = idFor(version)
-            if (id === "hyperbox") delete palettes[version]
+            if (id === "mailbox") delete palettes[version]
             else if (id === "desktop" ? DesktopTheme.ready : Themes.listJson !== "") {
                 const e = entry(id)
                 if (e) palettes[version] = { id, palette: e[version].palette }
@@ -119,7 +119,7 @@ QtObject {
         const old = appearance.theme
         if (old === "system" || old === "dark" || old === "light") {
             appearance.mode = old
-            appearance.theme = old === "system" ? "desktop" : "hyperbox"
+            appearance.theme = old === "system" ? "desktop" : "mailbox"
         }
     }
 }

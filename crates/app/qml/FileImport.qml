@@ -1,15 +1,15 @@
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
-// A Hyperbox file comes in (artboard MoveIn, screens file-*; docs/adr/0030): its password when it
+// A Mailbox file comes in (artboard MoveIn, screens file-*; docs/adr/0030): its password when it
 // has one, what to take from it, the import, and what came in. At first start and in Settings ›
 // Import and export, on the page of the account setup.
 //     FileImport { firstRun: true; settings: () => moved.all(); onClosed: …; onFinished: name => … }
 // It opens the file dialog itself and stays hidden (`shown`) until a file is chosen: the page
-// under it shows on. An import that runs already shows at once. HyperboxFile does the work, and
+// under it shows on. An import that runs already shows at once. MailboxFile does the work, and
 // goes on when this page is gone; Main.qml writes the settings that came in.
 Rectangle {
     id: root
@@ -19,14 +19,14 @@ Rectangle {
     // Every setting now, as JSON (MovedSettings.all).
     property var settings: () => "{}"
     // Seams for tests: the bridge, and the system's file dialog.
-    property QtObject file: HyperboxFile
+    property QtObject file: MailboxFile
     property var openDialog: d => d.open()
 
     // Nothing came in, or the person goes back.
     signal closed()
     // "Open the inbox": `name` is the first new account ("": none is new).
     signal finished(string name)
-    // "Check for updates", for a file of a newer Hyperbox.
+    // "Check for updates", for a file of a newer Mailbox.
     signal updatesRequested()
 
     readonly property bool shown: view !== ""
@@ -121,7 +121,7 @@ Rectangle {
         switch (shownView) {
         case "locked": return unlock()
         case "newer":
-            if (firstRun) return Qt.openUrlExternally("https://hyperbox.email")
+            if (firstRun) return Qt.openUrlExternally("https://mailbox.email")
             close()
             return updatesRequested()
         case "damaged":
@@ -136,8 +136,8 @@ Rectangle {
 
     FileDialog {
         id: dialog
-        title: qsTr("Choose a Hyperbox file")
-        nameFilters: [qsTr("Hyperbox file (*.hyperbox)"), qsTr("All files (*)")]
+        title: qsTr("Choose a Mailbox file")
+        nameFilters: [qsTr("Mailbox file (*.mailbox)"), qsTr("All files (*)")]
         onAccepted: root.open(String(selectedFile))
         onRejected: if (!root.shown) root.closed()
     }
@@ -150,17 +150,17 @@ Rectangle {
         switch (shownView) {
         case "opening": return [qsTr("Opening the file"), name]
         case "locked": return [qsTr("This file has a password"), name]
-        case "newer": return [qsTr("This file needs a newer Hyperbox"),
-            qsTr("A newer version of Hyperbox exported it. Update Hyperbox, then import the file again.")]
-        case "damaged": return [qsTr("Hyperbox could not read this file"),
+        case "newer": return [qsTr("This file needs a newer Mailbox"),
+            qsTr("A newer version of Mailbox exported it. Update Mailbox, then import the file again.")]
+        case "damaged": return [qsTr("Mailbox could not read this file"),
             qsTr("The file is damaged or not complete. Copy it again from the other computer, or export a new one. Nothing changed here.")]
-        case "unreadable": return [qsTr("Hyperbox could not read this file"),
-            qsTr("The file is gone, or this computer does not let Hyperbox open it. Nothing changed here.")]
+        case "unreadable": return [qsTr("Mailbox could not read this file"),
+            qsTr("The file is gone, or this computer does not let Mailbox open it. Nothing changed here.")]
         case "room": return [qsTr("There is not enough free space"),
-            qsTr("Hyperbox needs space to unlock the file. Free some space, then try again. Nothing changed here.")]
-        case "choose": return [qsTr("Import from Hyperbox"), from]
+            qsTr("Mailbox needs space to unlock the file. Free some space, then try again. Nothing changed here.")]
+        case "choose": return [qsTr("Import from Mailbox"), from]
         case "running": return [qsTr("Importing"), from]
-        case "summary": return [firstRun || (answer.added ?? 0) > 0 ? qsTr("Your Hyperbox is here") : qsTr("The import is done"),
+        case "summary": return [firstRun || (answer.added ?? 0) > 0 ? qsTr("Your Mailbox is here") : qsTr("The import is done"),
             qsTr("New mail syncs from your accounts now.")]
         case "ended": return [qsTr("The import did not finish"),
             qsTr("What came in stays. Import the file again to add the rest: nothing comes in twice.")]
@@ -186,7 +186,7 @@ Rectangle {
     readonly property string partNames: plan ? ["accounts", "signIns", "settings"].filter(p => plan.parts[p]).join(" ") : ""
     readonly property string note: {
         if (!plan || firstRun) return ""
-        const safe = qsTr("Hyperbox never deletes or replaces your accounts when it imports.")
+        const safe = qsTr("Mailbox never deletes or replaces your accounts when it imports.")
         return plan.parts.signIns || newAccounts === 0 ? safe
             : safe + " " + (newAccounts === 1 ? qsTr("This file has no passwords, so you sign in to the new account.")
                                               : qsTr("This file has no passwords, so you sign in to the new accounts."))
@@ -373,7 +373,7 @@ Rectangle {
                         loadingLabel: qsTr("Unlocking…")
                         text: ({
                             locked: qsTr("Unlock"),
-                            newer: root.firstRun ? qsTr("Open hyperbox.email") : qsTr("Check for updates"),
+                            newer: root.firstRun ? qsTr("Open mailbox.email") : qsTr("Check for updates"),
                             damaged: qsTr("Choose another file"),
                             unreadable: qsTr("Choose another file"),
                             room: qsTr("Try again"),

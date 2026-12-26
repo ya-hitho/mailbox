@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One thread in a mail list. Compact (one line): unread dot, avatar, sender, subject and snippet, then
 // attachment, star, account mark and time. Comfortable: an avatar, then sender over subject and

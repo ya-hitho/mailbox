@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One reversible amount for painting. Logical visibility and input change at intent time.
 // With a `target`, the amount is that item's opacity, faded on the render thread (OpacityAnimator,

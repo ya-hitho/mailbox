@@ -13,7 +13,7 @@
 
 using namespace Qt::StringLiterals;
 
-Q_STATIC_LOGGING_CATEGORY(lcWheel, "hyperbox.wheel")
+Q_STATIC_LOGGING_CATEGORY(lcWheel, "mailbox.wheel")
 
 namespace {
 
@@ -68,15 +68,15 @@ QWindow *visibleWindow()
 
 } // namespace
 
-void hyperbox_app_install_wheel_debug()
+void mailbox_app_install_wheel_debug()
 {
-    if (!qEnvironmentVariableIsSet("HYPERBOX_DEBUG_WHEEL"))
+    if (!qEnvironmentVariableIsSet("MAILBOX_DEBUG_WHEEL"))
         return;
-    QLoggingCategory::setFilterRules(u"hyperbox.wheel.debug=true"_s);
+    QLoggingCategory::setFilterRules(u"mailbox.wheel.debug=true"_s);
     qApp->installEventFilter(new WheelLog(qApp));
 }
 
-bool hyperbox_app_send_wheel(double x, double y, std::int32_t pixel_dx, std::int32_t pixel_dy,
+bool mailbox_app_send_wheel(double x, double y, std::int32_t pixel_dx, std::int32_t pixel_dy,
                             std::int32_t angle_dx, std::int32_t angle_dy, std::int32_t phase,
                             bool touchpad, std::int32_t modifiers, std::int64_t timestamp)
 {
@@ -99,7 +99,7 @@ bool hyperbox_app_send_wheel(double x, double y, std::int32_t pixel_dx, std::int
     return QWindowSystemInterface::flushWindowSystemEvents();
 }
 
-bool hyperbox_app_send_pinch(double x, double y, double scale)
+bool mailbox_app_send_pinch(double x, double y, double scale)
 {
     QWindow *window = visibleWindow();
     if (!window)
@@ -120,7 +120,7 @@ bool hyperbox_app_send_pinch(double x, double y, double scale)
     return QWindowSystemInterface::flushWindowSystemEvents();
 }
 
-bool hyperbox_app_move_pointer(double x, double y)
+bool mailbox_app_move_pointer(double x, double y)
 {
     QWindow *window = visibleWindow();
     if (!window)
@@ -130,7 +130,7 @@ bool hyperbox_app_move_pointer(double x, double y)
             window, local, window->mapToGlobal(local), Qt::NoButton, Qt::NoButton, QEvent::MouseMove);
 }
 
-bool hyperbox_app_click_pointer(double x, double y, std::int32_t button)
+bool mailbox_app_click_pointer(double x, double y, std::int32_t button)
 {
     QWindow *window = visibleWindow();
     if (!window)
@@ -144,7 +144,7 @@ bool hyperbox_app_click_pointer(double x, double y, std::int32_t button)
             window, local, global, Qt::NoButton, which, QEvent::MouseButtonRelease);
 }
 
-bool hyperbox_app_mouse_pointer(double x, double y, std::int32_t button, std::int32_t kind)
+bool mailbox_app_mouse_pointer(double x, double y, std::int32_t button, std::int32_t kind)
 {
     QWindow *window = visibleWindow();
     if (!window)

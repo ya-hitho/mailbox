@@ -5,18 +5,18 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{Flags, FolderRole, Timestamp};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::{Flags, FolderRole, Timestamp};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, DeltaKind, MailCapabilities, MailSource, MailSubmission,
     Priority, Progress, PushKind, RemoteFolder, RemoteMessage, RemoteSummary, SearchPage, SentCopy,
     SyncCursor,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use tokio::time::Instant;
 
 /// How the server names a Message after a move or trash. With `Copyuid` and `Unknown` the ids
-/// are mailbox UIDs: a move or trash of a gone id is `Applied::Unknown`, as `hyperbox-imap`
+/// are mailbox UIDs: a move or trash of a gone id is `Applied::Unknown`, as `mailbox-imap`
 /// answers it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Ids {
@@ -424,7 +424,7 @@ impl MailSource for Fake {
         _query: &'a Query,
         limit: usize,
         _cursor: Option<&'a SyncCursor>,
-        stored: &'a dyn hyperbox_core::contract::source::StoredMessages,
+        stored: &'a dyn mailbox_core::contract::source::StoredMessages,
     ) -> BoxFuture<'a, Result<SearchPage>> {
         Box::pin(async move {
             let (mut messages, more) = {
@@ -695,7 +695,7 @@ impl MailSource for Fake {
 
     fn mirror_draft<'a>(
         &'a self,
-        draft: &'a hyperbox_core::contract::source::DraftMirror,
+        draft: &'a mailbox_core::contract::source::DraftMirror,
         raw: Option<&'a [u8]>,
     ) -> BoxFuture<'a, Result<Option<String>>> {
         Box::pin(async move {

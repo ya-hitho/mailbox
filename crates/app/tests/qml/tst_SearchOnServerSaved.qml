@@ -1,7 +1,7 @@
-// env: HYPERBOX_DEMO_STATE=search
+// env: MAILBOX_DEMO_STATE=search
 import QtQuick
 import QtCore
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 Item {

@@ -1116,7 +1116,7 @@ void litehtml::html_tag::draw_list_marker( uint_ptr hdc, const position& pos, co
 		lm.pos.height	= img_size.height;
 	}
 
-	// Hyperbox: the marker box sits on the line's start side (CSS Lists 3, 3.2): at the right of a
+	// Mailbox: the marker box sits on the line's start side (CSS Lists 3, 3.2): at the right of a
 	// right-to-left item, as its mirror image.
 	const bool rtl = m_css.get_direction() == direction_rtl;
 	if (m_css.get_list_style_position() == list_style_position_outside)
@@ -1160,7 +1160,7 @@ void litehtml::html_tag::draw_list_marker( uint_ptr hdc, const position& pos, co
 				text_pos.move_to(rtl ? lm.pos.x : text_pos.right() - tw, text_pos.y);
 				text_pos.width = tw;
 				text_pos.round();
-				// Hyperbox: in a right-to-left item the marker is a right-to-left run (".1" as browsers draw it).
+				// Mailbox: in a right-to-left item the marker is a right-to-left run (".1" as browsers draw it).
 				get_document()->container()->draw_text(hdc, marker_text.c_str(), lm.font, lm.color, text_pos, rtl);
 			}
 		}

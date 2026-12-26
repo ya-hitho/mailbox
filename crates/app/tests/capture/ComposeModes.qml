@@ -1,11 +1,11 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The reply mode switch, the selection quote and snippets in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/ComposeModes.qml <dir>/<state>-dark-1280x900.png 1280 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/ComposeModes.qml <dir>/<state>-dark-1280x900.png 1280 900
 // state: modes (a reply in its own window: the mode switch in place of the title) | selection (a
 // reply that quotes only the selected words) | snippets (a new message with the snippet list
 // open under ";")
@@ -21,7 +21,7 @@ Item {
     Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         composeFile.setValue("snippets", JSON.stringify([

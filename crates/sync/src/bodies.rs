@@ -7,15 +7,15 @@ use std::collections::{HashMap, HashSet, hash_map::Entry};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{AccountId, MessageBody};
-use hyperbox_core::contract::source::MailSource;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{AccountId, MessageBody};
+use mailbox_core::contract::source::MailSource;
+use mailbox_core::contract::{Error, Result};
 
 use crate::account::Worker;
 use crate::db::Db;
 use crate::invitations::Mail;
 use crate::{AccountState, Event};
-use hyperbox_core::debug_fetch::{self, Tag};
+use mailbox_core::debug_fetch::{self, Tag};
 use tokio::sync::{broadcast::error::RecvError, watch};
 use tokio::time::Instant;
 
@@ -149,7 +149,7 @@ pub async fn fetch(
     let id = remote_id.clone();
     let (attachments, body, invitation) =
         tokio::task::spawn_blocking(
-            move || match hyperbox_mime::parse(&raw, account, &id, None) {
+            move || match mailbox_mime::parse(&raw, account, &id, None) {
                 Ok((meta, body)) => {
                     let message_id = meta.message_id.as_deref();
                     let invitation = Mail::of(&raw, message_id, &meta.from.email, &id);

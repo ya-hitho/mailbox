@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Records a key for a keymap action (Settings › Keyboard): while it has the focus, every key press
 // goes here and no shortcut runs (it accepts the ShortcutOverride of every key: Ctrl Q, Ctrl , and

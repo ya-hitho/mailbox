@@ -1,4 +1,4 @@
-//! `hyperbox-caldav` against `FakeCalDav`: one test binary, so the conformance crate links once.
+//! `mailbox-caldav` against `FakeCalDav`: one test binary, so the conformance crate links once.
 
 mod calendars;
 mod discovery;
@@ -7,8 +7,8 @@ mod write;
 
 use std::sync::Arc;
 
-use hyperbox_caldav::{CalDav, Discovery, Found, Net, Service};
-use hyperbox_conformance::caldav::{FakeCalDav, credentials};
+use mailbox_caldav::{CalDav, Discovery, Found, Net, Service};
+use mailbox_conformance::caldav::{FakeCalDav, credentials};
 
 pub async fn discover(fake: &Arc<FakeCalDav>, address: &str) -> Service {
     let net: Arc<dyn Net> = fake.clone();

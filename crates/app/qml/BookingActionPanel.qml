@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // A host action on a booking, in the card that shows it (artboards BookAppCardMove,
 // BookAppCardAsk, BookAppCardCancel): "move" picks a new time in the card (the host's limits do

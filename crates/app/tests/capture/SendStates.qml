@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Every state of the SendStates artboards on the real window (Main.qml) in the demo, walked with
@@ -13,8 +13,8 @@ import "../../../ui/tests/support"
 // and what LayoutAudit finds wrong ("layout: …"). Each run takes its own TMPDIR (the capture's
 // settings live there), the demo stage of its walk, and the wall clock for its animations, so a
 // moment of a motion is saved at its real time:
-//   TMPDIR=$(mktemp -d) HYPERBOX_DEMO_STATE=send-slow QSG_USE_SIMPLE_ANIMATION_DRIVER=1 \
-//       hyperbox-capture file://$PWD/crates/app/tests/capture/SendStates.qml <dir>/reply-dark-1280x800.png 1280 800 dark
+//   TMPDIR=$(mktemp -d) MAILBOX_DEMO_STATE=send-slow QSG_USE_SIMPLE_ANIMATION_DRIVER=1 \
+//       mailbox-capture file://$PWD/crates/app/tests/capture/SendStates.qml <dir>/reply-dark-1280x800.png 1280 800 dark
 // The window walk runs on Qt's own clock: on the wall clock driver, the steps' timer ticks only
 // when a window draws, and the compose window in front starves it.
 // The walks, with their stages:
@@ -63,7 +63,7 @@ Item {
     Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("motion", test.walk === "reduced" ? "reduced" : "full")
         placement.setValue("normalBounds", Qt.rect(0, 0, test.windowWidth, test.windowHeight))
         placement.setValue("maximized", false)

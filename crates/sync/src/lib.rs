@@ -1,4 +1,4 @@
-//! The Hyperbox sync engine (docs/adr/0006): one loop per Account on tokio, user
+//! The Mailbox sync engine (docs/adr/0006): one loop per Account on tokio, user
 //! actions that change the store at once and reach the server later, and the Outbox.
 //!
 //! The app owns one [`Engine`]. It works with any [`MailSource`], [`MailSubmission`] and
@@ -8,12 +8,12 @@
 //!
 //! ```no_run
 //! # use std::sync::Arc;
-//! # use hyperbox_core::contract::model::{Account, Draft};
-//! # use hyperbox_core::contract::session::Session;
-//! # use hyperbox_core::contract::store::Store;
+//! # use mailbox_core::contract::model::{Account, Draft};
+//! # use mailbox_core::contract::session::Session;
+//! # use mailbox_core::contract::store::Store;
 //! # async fn run(store: Box<dyn Store>, account: Account, session: Session)
-//! # -> hyperbox_core::contract::Result<()> {
-//! use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine};
+//! # -> mailbox_core::contract::Result<()> {
+//! use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine};
 //!
 //! let engine = Engine::open(store, "queue.sqlite3", DEFAULT_UNDO_WINDOW).await?;
 //! let mut events = engine.events();
@@ -24,9 +24,9 @@
 //! # Ok(()) }
 //! ```
 //!
-//! [`MailSource`]: hyperbox_core::contract::source::MailSource
-//! [`MailSubmission`]: hyperbox_core::contract::source::MailSubmission
-//! [`Store`]: hyperbox_core::contract::store::Store
+//! [`MailSource`]: mailbox_core::contract::source::MailSource
+//! [`MailSubmission`]: mailbox_core::contract::source::MailSubmission
+//! [`Store`]: mailbox_core::contract::store::Store
 
 mod account;
 mod bodies;
@@ -71,15 +71,15 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use hyperbox_core::contract::calendar::Rsvp;
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::calendar::Rsvp;
+use mailbox_core::contract::model::{
     Account, AccountId, Address, Draft, FlagChanges, FolderId, MessageId, ThreadId, Timestamp,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::SyncCursor;
-use hyperbox_core::contract::store::Store;
-use hyperbox_core::contract::{Blocked, Error, Result};
-use hyperbox_core::debug_fetch;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::SyncCursor;
+use mailbox_core::contract::store::Store;
+use mailbox_core::contract::{Blocked, Error, Result};
+use mailbox_core::debug_fetch;
 use tokio::runtime::Handle;
 use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
@@ -147,7 +147,7 @@ pub enum OutboxState {
     /// Waits for its send time (the undo window or a scheduled time), or for the network.
     Queued,
     Sending,
-    /// Left Hyperbox; it is no longer in the Outbox.
+    /// Left Mailbox; it is no longer in the Outbox.
     Sent,
     /// Delivery failed or needs review. The reason stays with the Message until the user
     /// retries it with [`Engine::send_now`] or takes it back with [`Engine::undo`].
@@ -308,7 +308,7 @@ pub enum Event {
         retrying: bool,
     },
     /// A user action did not reach the server. Either it was dropped: refused for good, its
-    /// Message is gone, or Hyperbox could not find the Message for sure after an IMAP move;
+    /// Message is gone, or Mailbox could not find the Message for sure after an IMAP move;
     /// the local change stays until the server reports a change to that Message. Or the server
     /// failed it [`MAX_ATTEMPTS`] times: it stays queued as failed, with its local change, until
     /// [`Engine::retry_failed_action`] or [`Engine::discard_failed_action`] (also a new action
@@ -470,7 +470,7 @@ pub struct Removed {
 impl Engine {
     /// Opens the engine on `store` with its queue file at `queue_path` (made when it is not
     /// there). Call it inside a tokio runtime: the engine runs its loops there. Actions and
-    /// Outbox Messages from an earlier run are kept; a Message that was sending when Hyperbox
+    /// Outbox Messages from an earlier run are kept; a Message that was sending when Mailbox
     /// stopped stays in the Outbox for the user to check.
     pub async fn open(
         store: Box<dyn Store>,
@@ -580,7 +580,7 @@ impl Engine {
     /// Starts the Account's loop with its services (contract v14a): it sends queued work with
     /// `session.submit`, then syncs `session.mail`, then syncs again every `poll`. The calendar
     /// loop, when there is a calendar, reads the window every
-    /// [`CalendarCapabilities::poll`](hyperbox_core::contract::calendar::CalendarCapabilities)
+    /// [`CalendarCapabilities::poll`](mailbox_core::contract::calendar::CalendarCapabilities)
     /// of its source. `Error::Invalid` when the loop runs already or the engine is shut down. A
     /// loop that stopped (a panic) can start again.
     pub fn start(&self, account: AccountId, session: Session, poll: Duration) -> Result<()> {
@@ -838,7 +838,7 @@ impl Engine {
     pub fn set_calendar_source(
         &self,
         account: AccountId,
-        source: Option<Arc<dyn hyperbox_core::contract::calendar::CalendarSource>>,
+        source: Option<Arc<dyn mailbox_core::contract::calendar::CalendarSource>>,
     ) -> Result<()> {
         let mut loops = self.loops();
         let running = loops
@@ -855,7 +855,7 @@ impl Engine {
     fn calendar_loop(
         &self,
         worker: &Arc<Worker>,
-        source: Option<Arc<dyn hyperbox_core::contract::calendar::CalendarSource>>,
+        source: Option<Arc<dyn mailbox_core::contract::calendar::CalendarSource>>,
         loops: &mut CalendarLoops,
     ) {
         loops.abort();
@@ -905,7 +905,7 @@ impl Engine {
 
     /// Syncs the Account now ("check now"). Also the way to resume after sign-in. A person asks
     /// for it, so the source checks every Folder in full in that round
-    /// ([`MailSource::refresh`](hyperbox_core::contract::source::MailSource::refresh), contract
+    /// ([`MailSource::refresh`](mailbox_core::contract::source::MailSource::refresh), contract
     /// v14c); a timed poll and a push do not.
     pub fn wake(&self, account: AccountId) {
         if let Some(r) = self.loops().running.get(&account) {
@@ -1145,7 +1145,7 @@ impl Engine {
             None => now.saturating_add(undo.map_or_else(|| self.undo_ms(), millis)),
         };
         let (new, raw) = tokio::task::spawn_blocking(move || {
-            let raw = hyperbox_mime::build(&draft, date, &message_id)?;
+            let raw = mailbox_mime::build(&draft, date, &message_id)?;
             let new = NewOutbox {
                 account,
                 draft,
@@ -1212,7 +1212,7 @@ impl Engine {
     /// Answers the invitation copy `id` ([`Invitation::id`]) of `account` (contract
     /// v16d). The REPLY mail waits the undo-send time in the Outbox; a changed answer in that
     /// time takes it out, so Yes then No sends one mail. An event that a calendar of the account holds is answered there
-    /// (`Change::Answer`, `CalendarSource::respond`), unless Hyperbox wrote it there on an
+    /// (`Change::Answer`, `CalendarSource::respond`), unless Mailbox wrote it there on an
     /// earlier Yes: then the copy with the new answer is written there again, and No removes
     /// it. Else a Yes or a Maybe writes the copy with the answer to the account's primary
     /// writable calendar (a server without scheduling only). Except on the `Change::Answer`
@@ -1617,7 +1617,7 @@ pub(crate) fn new_message_id(address: &str) -> String {
         .rsplit_once('@')
         .map(|(_, d)| d)
         .filter(|d| !d.is_empty())
-        .unwrap_or("hyperbox.invalid");
+        .unwrap_or("mailbox.invalid");
     format!(
         "{:016x}{:016x}@{domain}",
         fastrand::u64(..),

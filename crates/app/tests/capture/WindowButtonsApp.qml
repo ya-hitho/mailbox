@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The app's window buttons (Windows, title bar hidden) on every page of the demo, at one window
@@ -11,7 +11,7 @@ import "../../../ui/tests/support"
 // <page>-<that name>.png beside it:
 //   hb capture crates/app/tests/capture/WindowButtonsApp.qml /tmp/wb/dark-islands-1440x900.png 1440 900
 // "maximized" shows the window maximized (give the offscreen platform a screen of the window's
-// size: HYPERBOX_CAPTURE_PLATFORM=offscreen:configfile=<json>), "hover-close" and "hover-maximize"
+// size: MAILBOX_CAPTURE_PLATFORM=offscreen:configfile=<json>), "hover-close" and "hover-maximize"
 // a button under the pointer, and fade-NN-TTTms-* the close button's fade-out, 8 times slower
 // (run with QSG_USE_SIMPLE_ANIMATION_DRIVER=1). Before each still, every control under the
 // buttons prints an "under:" line.
@@ -32,7 +32,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[1])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", test.parts[2])
         look.setValue("motion", "full")
         look.sync()

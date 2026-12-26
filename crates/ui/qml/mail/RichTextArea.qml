@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The message body of the composer (the sheet and the inline reply): rich text with only the
 // formats a mail keeps. The host sets the font, padding and caret, as for any TextArea.

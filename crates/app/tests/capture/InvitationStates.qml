@@ -1,12 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "InvitationStates.js" as Board
 
 // Invitation capture: every state of the invitation card, as the InvitationStates board shows them
 // (a message card of the full-window reader width: the card is 784 px).
-// hyperbox-capture file://…/InvitationStates.qml out.png 1800 3840 dark
+// mailbox-capture file://…/InvitationStates.qml out.png 1800 3840 dark
 Rectangle {
     id: root
     color: Theme.canvas

@@ -12,8 +12,8 @@
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_net::{Answer, Budget, ErrorStatusHook, Gate, Http, Lane, Limiter, Transport};
+use mailbox_core::contract::source::TokenSource;
+use mailbox_net::{Answer, Budget, ErrorStatusHook, Gate, Http, Lane, Limiter, Transport};
 use reqwest::header::{CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, HeaderMap, IF_MATCH};
 use reqwest::{Method, StatusCode, Url};
 use serde_json::Value;
@@ -651,7 +651,7 @@ mod tests {
     impl TokenSource for NoToken {
         fn access_token(
             &self,
-        ) -> hyperbox_core::contract::BoxFuture<'_, hyperbox_core::contract::Result<String>>
+        ) -> mailbox_core::contract::BoxFuture<'_, mailbox_core::contract::Result<String>>
         {
             Box::pin(async { Ok(String::new()) })
         }

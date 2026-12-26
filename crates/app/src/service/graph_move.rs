@@ -15,11 +15,11 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_core::contract::source::{MailSource, RemoteFolder};
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_graph::GraphMail;
-use hyperbox_sync::{DEFAULT_POLL, KeyListing, KeyPage, MessageKey, Switched};
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::source::{MailSource, RemoteFolder};
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_graph::GraphMail;
+use mailbox_sync::{DEFAULT_POLL, KeyListing, KeyPage, MessageKey, Switched};
 
 use super::Service;
 
@@ -60,7 +60,7 @@ static MOVING: Mutex<BTreeSet<AccountId>> = Mutex::new(BTreeSet::new());
 /// A new sign-in of a Microsoft Account still on IMAP asks for `Mail.ReadWrite`: the
 /// consent its move waited for. The move starts again, unless one runs.
 pub(super) fn after_sign_in(account: &Account) {
-    if hyperbox_backends::moves_to_graph(account) && super::moves_run() {
+    if mailbox_backends::moves_to_graph(account) && super::moves_run() {
         super::service().start_move(account.id);
     }
 }
@@ -69,7 +69,7 @@ impl Service {
     /// Starts the move of every saved Microsoft Account still on IMAP.
     pub(super) fn start_moves(&'static self) {
         for account in self.accounts() {
-            if hyperbox_backends::moves_to_graph(&account) {
+            if mailbox_backends::moves_to_graph(&account) {
                 self.start_move(account.id);
             }
         }
@@ -153,12 +153,12 @@ impl Service {
 mod tests {
     use std::sync::Arc;
 
-    use hyperbox_auth::MemorySecrets;
-    use hyperbox_conformance::gmail::FakeToken;
-    use hyperbox_conformance::graph_mail::{FakeGraphMail, INBOX, TOKEN};
-    use hyperbox_core::contract::model::{MailBackend, ProfileId, SubmitBackend};
-    use hyperbox_graph::MailboxLimit;
-    use hyperbox_imap::ImapSettings;
+    use mailbox_auth::MemorySecrets;
+    use mailbox_conformance::gmail::FakeToken;
+    use mailbox_conformance::graph_mail::{FakeGraphMail, INBOX, TOKEN};
+    use mailbox_core::contract::model::{MailBackend, ProfileId, SubmitBackend};
+    use mailbox_graph::MailboxLimit;
+    use mailbox_imap::ImapSettings;
 
     use super::*;
 

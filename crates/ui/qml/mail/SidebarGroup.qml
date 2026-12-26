@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One account's group in the mail panel (Folders) and the calendar panel (Calendars): a quiet head
 // and, while open, the account's rows under it (artboard "Account groups" on the Sidebar page,

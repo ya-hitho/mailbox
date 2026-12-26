@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fake, events, result, task};
-use hyperbox_ai::{AiBackend, AiError, Event, FailKind, RetryReason, SignIn, driver};
+use mailbox_ai::{AiBackend, AiError, Event, FailKind, RetryReason, SignIn, driver};
 use serde_json::json;
 
 fn print(lines: &[&str]) -> String {

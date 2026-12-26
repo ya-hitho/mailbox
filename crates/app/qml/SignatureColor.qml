@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The signature's custom colour (artboard Signatures, "colour-custom"): the theme editor's parts,
 // Hue and Strength tracks in OKLCH and the exact field (hex or oklch()). The colour is kept as
-// picked for the rule and the logo; Hyperbox derives the link and icon tones from it, and the
+// picked for the rule and the logo; Mailbox derives the link and icon tones from it, and the
 // note says when links take a darker tone.
 Popover {
     id: root

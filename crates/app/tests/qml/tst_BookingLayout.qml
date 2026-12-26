@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The booking parts keep their size in a layout (the screen check
@@ -68,7 +68,7 @@ Item {
             Form {}
             ColumnLayout {
                 Layout.fillWidth: true
-                Label { text: "How Hyperbox finds your free times" }
+                Label { text: "How Mailbox finds your free times" }
                 BookingFreeTimes {
                     id: free
                     Layout.fillWidth: true

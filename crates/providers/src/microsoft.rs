@@ -22,7 +22,7 @@
 
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{CredentialRef, GrantId, MailSemantics, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, GrantId, MailSemantics, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, ImapLimits, Login, Profile, Rate, Server};
 
@@ -80,7 +80,7 @@ pub const OUTLOOK: Profile = Profile {
         security: Security::StartTls,
     }),
     login: Login::Address,
-    // Not documented for Outlook.com: Hyperbox saves one (a second copy is better than none).
+    // Not documented for Outlook.com: Mailbox saves one (a second copy is better than none).
     smtp_saves_sent: false,
     // Graph takes 150 MB through an upload session, but Outlook and Exchange Online take 35 MB
     // by default: https://learn.microsoft.com/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A reply draft after Esc: one 44 px line in the message it answers (artboard ThreadDraft, step
 // line): the accent "Draft" badge, "to" and the recipients, the words, when it was saved, Edit and

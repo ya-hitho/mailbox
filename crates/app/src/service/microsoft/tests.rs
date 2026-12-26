@@ -8,19 +8,19 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hyperbox_auth::{
+use mailbox_auth::{
     MICROSOFT_CALENDAR_SCOPE, MICROSOFT_IMAP_SCOPE, MICROSOFT_MAIL_SCOPE, MICROSOFT_SMTP_SCOPE,
     SecretKind, Secrets,
 };
-use hyperbox_conformance::mail::{Fake, imap_folders};
-use hyperbox_core::contract::model::{Address, Draft};
-use hyperbox_core::contract::model::{
+use mailbox_conformance::mail::{Fake, imap_folders};
+use mailbox_core::contract::model::{Address, Draft};
+use mailbox_core::contract::model::{
     Issuer, MailBackend, MailSemantics, ServiceConfig, SubmitBackend,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{MailSubmission, SentCopy};
-use hyperbox_core::contract::{Blocked, BoxFuture, Result};
-use hyperbox_sync::{AccountState, DEFAULT_POLL, Event, OutboxState, Service as SyncService};
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{MailSubmission, SentCopy};
+use mailbox_core::contract::{Blocked, BoxFuture, Result};
+use mailbox_sync::{AccountState, DEFAULT_POLL, Event, OutboxState, Service as SyncService};
 use serde_json::json;
 use wiremock::matchers::{body_string_contains, method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
@@ -250,7 +250,7 @@ fn microsoft_sign_in_waits_for_add_then_saves_a_graph_account() {
     let s = &test.service;
 
     let (open, opened) = opener();
-    // The page offers the address Hyperbox knows first (an account from another mail app).
+    // The page offers the address Mailbox knows first (an account from another mail app).
     let (page, url) = std::sync::mpsc::channel();
     let open = move |consent: &str| {
         let _ = page.send(consent.to_owned());
@@ -588,7 +588,7 @@ fn microsofts_trace_and_client_ids_stay_out_of_text_details_and_log() {
 }
 
 /// "Need admin approval" in the browser is not the person's no: the sign-in says
-/// that the admin must allow Hyperbox, and Details has the admin-consent page to give them.
+/// that the admin must allow Mailbox, and Details has the admin-consent page to give them.
 #[test]
 fn a_sign_in_that_needs_admin_approval_gives_the_admin_page() {
     let test = Test::start("ms-admin", LONG, |_, _, _, _| {});
@@ -606,7 +606,7 @@ fn a_sign_in_that_needs_admin_approval_gives_the_admin_page() {
     let error = signed_in.unwrap_err();
     assert_eq!(
         error.text_for(Issuer::Microsoft),
-        "Your organization's admin must allow Hyperbox first."
+        "Your organization's admin must allow Mailbox first."
     );
     assert!(
         error.details().contains("adminconsent?client_id="),
@@ -618,9 +618,9 @@ fn a_sign_in_that_needs_admin_approval_gives_the_admin_page() {
 
 #[test]
 fn every_error_names_microsoft_where_google_named_google() {
-    let file = std::path::PathBuf::from("/home/me/.config/hyperbox/microsoft.env");
+    let file = std::path::PathBuf::from("/home/me/.config/mailbox/microsoft.env");
     let errors = [
-        SignInError::NotSetUp(hyperbox_auth::ClientError::NotSetUp { file }),
+        SignInError::NotSetUp(mailbox_auth::ClientError::NotSetUp { file }),
         SignInError::BadClient("AADSTS700016".into()),
         SignInError::Denied("access_denied".into()),
         SignInError::TimedOut,
@@ -635,7 +635,7 @@ fn every_error_names_microsoft_where_google_named_google() {
     }
     let bad_client = SignInError::BadClient(String::new()).text_for(Issuer::Microsoft);
     assert!(
-        bad_client.contains("HYPERBOX_MICROSOFT_CLIENT_ID"),
+        bad_client.contains("MAILBOX_MICROSOFT_CLIENT_ID"),
         "{bad_client}"
     );
 }

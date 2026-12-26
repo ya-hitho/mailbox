@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // A thread in a window of its own ("Open in new window"): the reader (ThreadPane) with its own
 // ThreadReader, reading state and actions, so the main window's thread, mailbox and selection never
@@ -36,7 +36,7 @@ Window {
     title: (content.item?.subject ?? "").trim() || qsTr("No subject")
 
     // The close itself is refused, as in ComposeWindow: Qt quits when the last visible window
-    // closes, also with Hyperbox in the background. Once the quit flow runs it closes at once.
+    // closes, also with Mailbox in the background. Once the quit flow runs it closes at once.
     onClosing: close => {
         if (shell.compose.quitting || !content.active) return
         close.accepted = false

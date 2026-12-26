@@ -1,4 +1,4 @@
-//! `KeymapEngine`: the keymap (`hyperbox-keymap`) for QML. QML reads it through the `Keymap`
+//! `KeymapEngine`: the keymap (`mailbox-keymap`) for QML. QML reads it through the `Keymap`
 //! singleton (`qml/foundation/Keymap.qml`), which parses `table` once per change; the app keeps
 //! `savedPreset` and `saved` in its settings and gives them back with `load` at start.
 //!
@@ -17,7 +17,7 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qml_singleton]
-        /// Every action's keys, as JSON (`hyperbox_keymap::table_json`).
+        /// Every action's keys, as JSON (`mailbox_keymap::table_json`).
         #[qproperty(QString, table, READ, NOTIFY)]
         /// The person's own keys, as the app saves them: empty for none.
         #[qproperty(QString, saved, READ, NOTIFY)]
@@ -115,7 +115,7 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use hyperbox_keymap::{
+use mailbox_keymap::{
     Keymap, Os, Sequence, System, add_json, check_json, press_json, press_text, problems_json,
     refusal_json, table_json,
 };

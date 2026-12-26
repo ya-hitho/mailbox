@@ -19,7 +19,7 @@ use crate::config::{CLIENT_ID_VAR, CLIENT_SECRET_VAR, parse_env};
 use crate::issuers::GOOGLE;
 
 /// The line in `google.env` with the Google Cloud project of an imported client.
-pub const PROJECT_ID_VAR: &str = "HYPERBOX_GOOGLE_PROJECT_ID";
+pub const PROJECT_ID_VAR: &str = "MAILBOX_GOOGLE_PROJECT_ID";
 
 /// A client file from Google Cloud is a few hundred bytes; a larger file is not one.
 const MAX_FILE: usize = 64 * 1024;
@@ -31,7 +31,7 @@ pub struct ImportedClient {
     secret: Zeroizing<String>,
 }
 
-/// Why a file is not a client Hyperbox can use. The texts never quote the file: it holds a
+/// Why a file is not a client Mailbox can use. The texts never quote the file: it holds a
 /// secret.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportError {
@@ -95,7 +95,7 @@ fn usable(value: &str) -> bool {
 pub fn save_google_client(client: &ImportedClient, home: &Path) -> io::Result<()> {
     fs::create_dir_all(home)?;
     let file = home.join(GOOGLE.client_file);
-    let tmp = home.join(format!("{}.hyperbox-tmp", GOOGLE.client_file));
+    let tmp = home.join(format!("{}.mailbox-tmp", GOOGLE.client_file));
     let text = Zeroizing::new(format!(
         "# Your own Google app, from its client file.\n\
          {CLIENT_ID_VAR}={}\n{CLIENT_SECRET_VAR}={}\n{PROJECT_ID_VAR}={}\n",
@@ -103,7 +103,7 @@ pub fn save_google_client(client: &ImportedClient, home: &Path) -> io::Result<()
         client.secret.as_str(),
         client.project_id
     ));
-    let mut out = hyperbox_core::private_fs::file_options()
+    let mut out = mailbox_core::private_fs::file_options()
         .write(true)
         .create(true)
         .truncate(true)
@@ -133,8 +133,8 @@ mod tests {
     use super::*;
     use crate::OAuthClient;
 
-    const DESKTOP: &str = r#"{"installed":{"client_id":"802113947286-fake.apps.googleusercontent.com","project_id":"hyperbox-me-48213","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token","client_secret":"GOCSPX-fake-secret","redirect_uris":["http://localhost"]}}"#;
-    const WEB: &str = r#"{"web":{"client_id":"802113947286-web.apps.googleusercontent.com","project_id":"hyperbox-me-48213","client_secret":"GOCSPX-fake-secret","redirect_uris":["https://example.com/callback"]}}"#;
+    const DESKTOP: &str = r#"{"installed":{"client_id":"802113947286-fake.apps.googleusercontent.com","project_id":"mailbox-me-48213","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token","client_secret":"GOCSPX-fake-secret","redirect_uris":["http://localhost"]}}"#;
+    const WEB: &str = r#"{"web":{"client_id":"802113947286-web.apps.googleusercontent.com","project_id":"mailbox-me-48213","client_secret":"GOCSPX-fake-secret","redirect_uris":["https://example.com/callback"]}}"#;
 
     #[test]
     fn reads_a_desktop_app_client() {
@@ -143,7 +143,7 @@ mod tests {
             client.client_id,
             "802113947286-fake.apps.googleusercontent.com"
         );
-        assert_eq!(client.project_id, "hyperbox-me-48213");
+        assert_eq!(client.project_id, "mailbox-me-48213");
         assert_eq!(client.secret.as_str(), "GOCSPX-fake-secret");
     }
 
@@ -189,7 +189,7 @@ mod tests {
         let home = dir.path().join("home");
         // A client file written by hand, readable by others, is replaced.
         fs::create_dir_all(&home).unwrap();
-        fs::write(home.join("google.env"), "HYPERBOX_GOOGLE_CLIENT_ID=old\n").unwrap();
+        fs::write(home.join("google.env"), "MAILBOX_GOOGLE_CLIENT_ID=old\n").unwrap();
         #[cfg(unix)]
         fs::set_permissions(home.join("google.env"), fs::Permissions::from_mode(0o644)).unwrap();
         assert_eq!(own_google_project(&home), None);
@@ -202,14 +202,14 @@ mod tests {
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
         );
-        assert!(!home.join("google.env.hyperbox-tmp").exists());
+        assert!(!home.join("google.env.mailbox-tmp").exists());
 
         let loaded = OAuthClient::load(&GOOGLE, |_| None, &file).unwrap();
         assert_eq!(loaded.id, client.client_id);
         assert_eq!(loaded.secret.as_deref(), Some("GOCSPX-fake-secret"));
         assert_eq!(
             own_google_project(&home).as_deref(),
-            Some("hyperbox-me-48213")
+            Some("mailbox-me-48213")
         );
     }
 

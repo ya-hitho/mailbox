@@ -1,11 +1,11 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. With the tray (Hyperbox runs in the background), the main
-// window hides on close, and closing the last compose window then leaves Hyperbox running: the
+// Run by crates/app/tests/qml.rs. With the tray (Mailbox runs in the background), the main
+// window hides on close, and closing the last compose window then leaves Mailbox running: the
 // compose window's close never counts as the last window's close. A compose window closed during
 // its send's countdown while the main window is hidden hands no pill over: a pill there would not
 // show. The window hides, and the send goes on.
@@ -20,7 +20,7 @@ Item {
     property var sender: null
     property real outbox: -1
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Connections {
         target: Qt.application
         function onAboutToQuit() { test.ended = true }
@@ -62,7 +62,7 @@ Item {
                 compose.windows[0].close()
             } },
             { what: "the compose window closes", until: () => compose.windows.length === 0 && !compose.windowPool[0].visible },
-            { what: "Hyperbox keeps running", until: () => driver.waited >= 300, then: () => {
+            { what: "Mailbox keeps running", until: () => driver.waited >= 300, then: () => {
                 check(!test.ended && !test.quitAsked && !compose.quitting, "closing the last compose window did not quit")
                 test.Window.window.visible = true
                 compose.toast.dismiss()

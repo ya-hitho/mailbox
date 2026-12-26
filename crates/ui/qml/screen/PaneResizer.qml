@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The handle on a pane's right border that changes the pane's width (the ARIA window-splitter
 // pattern). Drag it; with keyboard focus, Left and Right step 16 px (Shift: 64 px), Home and End go
@@ -164,7 +164,7 @@ T.Control {
         y: root.horizontal ? 5 + Theme.space2 : Math.round(at.y - height / 2)
         visible: (root.hovered || root.visualFocus) && !root.dragging && !root.tipDone
         text: root.label
-        // Keys as words, as everywhere in Hyperbox (the Geist latin subset has no arrow glyphs).
+        // Keys as words, as everywhere in Mailbox (the Geist latin subset has no arrow glyphs).
         kbd: root.horizontal ? "Up Down" : "Left Right"
     }
 }

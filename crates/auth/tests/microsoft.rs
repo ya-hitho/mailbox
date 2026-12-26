@@ -9,15 +9,15 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hyperbox_auth::{
+use mailbox_auth::{
     Endpoints, GOOGLE_MAIL, MICROSOFT, MICROSOFT_CALENDAR_SCOPE, MICROSOFT_GRAPH,
     MICROSOFT_GRAPH_MAIL, MICROSOFT_IMAP_SCOPE, MICROSOFT_MAIL, MICROSOFT_MAIL_SCOPE,
     MICROSOFT_SEND_SCOPE, MICROSOFT_SMTP_SCOPE, MemorySecrets, OAuth, OAuthClient, SecretKind,
     Secrets, Tokens,
 };
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -290,7 +290,7 @@ async fn a_sign_in_that_needs_admin_approval_gives_the_admin_page() {
     assert_eq!(
         Error::from(grant.unwrap_err()),
         Error::Blocked {
-            reason: hyperbox_core::contract::Blocked::AdminConsent,
+            reason: mailbox_core::contract::Blocked::AdminConsent,
             help: Some(format!(
                 "https://login.microsoftonline.com/organizations/adminconsent?client_id={CLIENT_ID}"
             )),
@@ -542,7 +542,7 @@ fn admin_consent_required() -> ResponseTemplate {
         "error": "invalid_grant",
         "error_description": format!(
             "AADSTS65001: The user or administrator has not consented to use the application \
-             with ID '{CLIENT_ID}' named 'Hyperbox'. Send an interactive authorization request \
+             with ID '{CLIENT_ID}' named 'Mailbox'. Send an interactive authorization request \
              for this user and resource. Trace ID: 0b7e3c2a-0000-0000-0000-000000000001"
         ),
         "error_codes": [65001],
@@ -578,7 +578,7 @@ async fn a_missing_admin_consent_is_blocked_with_the_consent_page_until_the_admi
         assert_eq!(
             error,
             Error::Blocked {
-                reason: hyperbox_core::contract::Blocked::AdminConsent,
+                reason: mailbox_core::contract::Blocked::AdminConsent,
                 help: Some(page.clone()),
             }
         );

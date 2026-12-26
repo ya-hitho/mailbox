@@ -17,11 +17,11 @@ use crate::status::{BackendStatus, ModelOption, SignIn, parse_version};
 use crate::task::Task;
 use crate::{BoxFuture, Driver};
 
-const ISOLATED_PROFILE: &str = "hyperbox-isolated";
-const WORKSPACE_PROFILE: &str = "hyperbox-workspace";
-const ISOLATED_AGENT: &str = "hyperbox-text";
+const ISOLATED_PROFILE: &str = "mailbox-isolated";
+const WORKSPACE_PROFILE: &str = "mailbox-workspace";
+const ISOLATED_AGENT: &str = "mailbox-text";
 const MIN_VERSION: (u64, u64, u64) = (1, 6, 1);
-const ISOLATED_AGENT_MD: &str = "---\nname: hyperbox-text\ndescription: Isolated text-only agent for Hyperbox\ntools: []\n---\n";
+const ISOLATED_AGENT_MD: &str = "---\nname: mailbox-text\ndescription: Isolated text-only agent for Mailbox\ntools: []\n---\n";
 
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -195,12 +195,12 @@ impl Driver for Antigravity {
 }
 
 /// Base arguments for `agy acp`: disable telemetry, skip default customizations, and point `agy`
-/// at Hyperbox's managed profile under `~/.gemini/antigravity-cli/<profile>/settings.json`.
+/// at Mailbox's managed profile under `~/.gemini/antigravity-cli/<profile>/settings.json`.
 ///
 /// Without `permissions.deny` rules in the profile's `settings.json`, `agy acp` executes
 /// `read_file` silently without sending `session/request_permission` and exposes user-configured
 /// MCP servers from `~/.gemini/config/mcp_config.json` (and `~/.gemini/antigravity/mcp_config.json`).
-/// For runs without a workspace, `--agent hyperbox-text` also removes all built-in tools outside
+/// For runs without a workspace, `--agent mailbox-text` also removes all built-in tools outside
 /// `permissions.deny` (such as `search_web` and subagents) from the tool schema.
 fn base_args(profile: &str, isolated_agent: bool) -> Vec<OsString> {
     let mut args = vec![
@@ -330,7 +330,7 @@ async fn ensure_no_user_hooks_or_plugins(
         Ok(false) => {}
         Ok(true) => {
             log::warn!(
-                "ai: agy: refusing run because global hooks file has active entries; remove hooks from hooks.json to use Antigravity in Hyperbox"
+                "ai: agy: refusing run because global hooks file has active entries; remove hooks from hooks.json to use Antigravity in Mailbox"
             );
             return Err(AiError::Failed(FailKind::PluginsEnabled));
         }
@@ -443,7 +443,7 @@ fn write_file_atomic_verified(path: &Path, content: &str) -> Result<(), AiError>
     let file_name = path
         .file_name()
         .and_then(OsStr::to_str)
-        .unwrap_or("hyperbox");
+        .unwrap_or("mailbox");
     let tmp_path = parent.join(format!(".{file_name}.{}.{seq}.tmp", std::process::id()));
 
     if std::fs::write(&tmp_path, content).is_err() {
@@ -460,7 +460,7 @@ fn write_file_atomic_verified(path: &Path, content: &str) -> Result<(), AiError>
     Ok(())
 }
 
-/// Ensures Hyperbox's Antigravity CLI profile has the exact expected `settings.json` before
+/// Ensures Mailbox's Antigravity CLI profile has the exact expected `settings.json` before
 /// spawning `agy acp`. Fails closed on any missing `HOME` or I/O error so a run never starts
 /// with tools enabled.
 fn ensure_profile_settings<'a>(
@@ -477,7 +477,7 @@ fn ensure_profile_settings<'a>(
 
 /// Creates a dedicated empty folder for one no-workspace run under `env.scratch_dir()`, separate
 /// from `env.work_dir()` so concurrent `status()` or `models()` calls never delete
-/// `.agents/agents/hyperbox-text.md` before `agy` reads it.
+/// `.agents/agents/mailbox-text.md` before `agy` reads it.
 fn create_isolated_run_dir(env: &Env) -> Result<tempfile::TempDir, AiError> {
     let root = env.scratch_dir().map_err(|e| {
         log::warn!("ai: agy: no scratch folder: {}", e.kind());
@@ -492,7 +492,7 @@ fn create_isolated_run_dir(env: &Env) -> Result<tempfile::TempDir, AiError> {
         })
 }
 
-/// Writes `<cwd>/.agents/agents/hyperbox-text.md` with `tools: []` so `--agent hyperbox-text`
+/// Writes `<cwd>/.agents/agents/mailbox-text.md` with `tools: []` so `--agent mailbox-text`
 /// strips all built-in tools (including `search_web` and subagents) from no-workspace runs.
 fn ensure_isolated_agent(cwd: &Path) -> Result<(), AiError> {
     let path = cwd
@@ -610,9 +610,9 @@ mod tests {
                 OsString::from("--disable-telemetry"),
                 OsString::from("--include-default-customizations=false"),
                 OsString::from("--cli_dir_name"),
-                OsString::from("hyperbox-isolated"),
+                OsString::from("mailbox-isolated"),
                 OsString::from("--agent"),
-                OsString::from("hyperbox-text"),
+                OsString::from("mailbox-text"),
             ]
         );
         assert_eq!(
@@ -622,7 +622,7 @@ mod tests {
                 OsString::from("--disable-telemetry"),
                 OsString::from("--include-default-customizations=false"),
                 OsString::from("--cli_dir_name"),
-                OsString::from("hyperbox-workspace"),
+                OsString::from("mailbox-workspace"),
             ]
         );
     }
@@ -778,7 +778,7 @@ mod tests {
         ensure_profile_settings(|name| (name == "HOME").then_some(home), false).unwrap();
         let path = dir
             .path()
-            .join(".gemini/antigravity-cli/hyperbox-isolated/settings.json");
+            .join(".gemini/antigravity-cli/mailbox-isolated/settings.json");
         let saved: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved["allowNonWorkspaceAccess"], json!(false));
 

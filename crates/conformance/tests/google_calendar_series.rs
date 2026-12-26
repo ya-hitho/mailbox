@@ -3,13 +3,13 @@
 //! master's occurrences, and an edit queued offline on one occurrence is sent once and kept.
 use std::time::Duration;
 
-use hyperbox_conformance::calendar_suite::Run;
-use hyperbox_conformance::google_calendar::{FakeGoogle, HOME, basic};
-use hyperbox_core::contract::calendar::{
+use mailbox_conformance::calendar_suite::Run;
+use mailbox_conformance::google_calendar::{FakeGoogle, HOME, basic};
+use mailbox_core::contract::calendar::{
     CalendarCursor, CalendarInfo, CalendarItem, CalendarObject, CalendarUpdate, Coverage, Details,
     Event as Values, ItemKey, ItemKind, ObjectInfo, Occurrence, Role, When,
 };
-use hyperbox_sync::{CalendarOutcome, Event, calendar_window};
+use mailbox_sync::{CalendarOutcome, Event, calendar_window};
 
 const E1: &str = "00000000-0000-4000-8000-0000000000e1";
 const DAY_MS: i64 = 86_400_000;
@@ -206,9 +206,9 @@ async fn queued_before_p15(by_series: bool) {
         serde_json::json!({
             "id": moved, "status": "confirmed", "summary": "Standup (moved)",
             "recurringEventId": "weekly",
-            "originalStartTime": { "dateTime": hyperbox_conformance::google_calendar::rfc3339(starts[1]) },
-            "start": { "dateTime": hyperbox_conformance::google_calendar::rfc3339(starts[1] + HOUR_MS) },
-            "end": { "dateTime": hyperbox_conformance::google_calendar::rfc3339(starts[1] + 2 * HOUR_MS) },
+            "originalStartTime": { "dateTime": mailbox_conformance::google_calendar::rfc3339(starts[1]) },
+            "start": { "dateTime": mailbox_conformance::google_calendar::rfc3339(starts[1] + HOUR_MS) },
+            "end": { "dateTime": mailbox_conformance::google_calendar::rfc3339(starts[1] + 2 * HOUR_MS) },
             "organizer": { "email": "me@example.com", "self": true },
         }),
     );
@@ -362,7 +362,7 @@ async fn a_waiting_edit_on_an_instance_keyed_by_its_own_id_shows_once() {
 /// and the other device's title and time stay. Both etag models, through the real adapter.
 #[tokio::test]
 async fn an_edit_of_an_occurrence_changed_on_another_device_is_a_conflict() {
-    use hyperbox_conformance::google_calendar::rfc3339;
+    use mailbox_conformance::google_calendar::rfc3339;
     for own in [false, true] {
         let f = FakeGoogle::start().await;
         {
@@ -429,7 +429,7 @@ async fn edit_after_guests_change(
     own: bool,
     guests: serde_json::Value,
 ) -> (CalendarOutcome, Vec<String>, serde_json::Value) {
-    use hyperbox_conformance::google_calendar::rfc3339;
+    use mailbox_conformance::google_calendar::rfc3339;
     let f = FakeGoogle::start().await;
     {
         let mut state = f.state();
@@ -550,8 +550,8 @@ async fn an_edit_of_an_occurrence_that_a_guest_answered_is_sent() {
 /// copy stays until they pick one, also after the next read.
 #[tokio::test]
 async fn an_edit_of_an_exception_of_a_deleted_series_keeps_the_persons_copy_as_a_conflict() {
-    use hyperbox_conformance::google_calendar::rfc3339;
-    use hyperbox_core::contract::calendar::NextAction;
+    use mailbox_conformance::google_calendar::rfc3339;
+    use mailbox_core::contract::calendar::NextAction;
     let f = FakeGoogle::start().await;
     f.state().takes_edits = true;
     let starts = starts();

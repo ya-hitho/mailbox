@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. Menu, Dialog, CommandPalette, ShortcutSheet and ComposeSheet:
@@ -21,7 +21,7 @@ Item {
         return Qt.colorEqual(a, b)
     }
     function make(qml) {
-        return Qt.createQmlObject("import QtQuick; import Hyperbox.Ui; " + qml, root)
+        return Qt.createQmlObject("import QtQuick; import Mailbox.Ui; " + qml, root)
     }
     // The first item under `item` (itself included) for which `pred` is true.
     function find(item, pred) {

@@ -24,11 +24,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{AccountId, AttachmentInfo, MessageId};
-use hyperbox_core::contract::source::{MailSource, Priority, Progress};
-use hyperbox_core::contract::store::{CachedFile, CachedKind};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_core::private_fs;
+use mailbox_core::contract::model::{AccountId, AttachmentInfo, MessageId};
+use mailbox_core::contract::source::{MailSource, Priority, Progress};
+use mailbox_core::contract::store::{CachedFile, CachedKind};
+use mailbox_core::contract::{Error, Result};
+use mailbox_core::private_fs;
 use tokio::sync::{Notify, watch};
 use tokio::task::AbortHandle;
 

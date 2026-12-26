@@ -4,8 +4,8 @@
 //! server. The expected values are what each app shows in its account settings. The files are
 //! the app's own, with only the absolute folder paths taken out (the scan does not read them).
 
-use hyperbox_core::contract::model::Security;
-use hyperbox_migrate::{
+use mailbox_core::contract::model::Security;
+use mailbox_migrate::{
     AccountKind, Check, FoundAccount, FoundApp, Install, Platform, Roots, Server, SignIn, scan,
 };
 use std::path::{Path, PathBuf};

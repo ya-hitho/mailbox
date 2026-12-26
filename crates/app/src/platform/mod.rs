@@ -49,8 +49,8 @@ pub enum TitleBarClick {
     Minimize,
 }
 
-/// Where Hyperbox shows itself while it runs, on a system with a Dock (Settings › General ›
-/// Show Hyperbox in). Hyperbox is never in neither place: it would have no way back.
+/// Where Mailbox shows itself while it runs, on a system with a Dock (Settings › General ›
+/// Show Mailbox in). Mailbox is never in neither place: it would have no way back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presence {
     DockAndMenuBar,
@@ -84,7 +84,7 @@ pub trait Platform: Sync {
         None
     }
 
-    /// The scene graph backend that `hyperbox-capture` forces, or `None` for Qt's own choice.
+    /// The scene graph backend that `mailbox-capture` forces, or `None` for Qt's own choice.
     /// Linux names OpenGL: the offscreen platform there falls back to the software renderer,
     /// which cannot draw shaders. macOS keeps Qt's choice (Metal): its offscreen platform has no
     /// OpenGL, and a forced OpenGL ends the threaded render loop in `-[NSOpenGLContext setView:]`.
@@ -104,18 +104,18 @@ pub trait Platform: Sync {
         false
     }
 
-    /// Whether Hyperbox can leave the Dock and live in its menu bar item (macOS): Settings ›
+    /// Whether Mailbox can leave the Dock and live in its menu bar item (macOS): Settings ›
     /// General then asks where it shows.
     fn dock_optional(&self) -> bool {
         false
     }
 
-    /// Shows Hyperbox where the person chose. The system keeps it in the Dock while its menu bar
+    /// Shows Mailbox where the person chose. The system keeps it in the Dock while its menu bar
     /// item does not show, whatever the choice.
     fn set_presence(&self, _presence: Presence) {}
 
     /// Whether the person chooses what closing the main window does (Settings › General): keep
-    /// Hyperbox running in the background, or quit as the explicit quit does. macOS keeps its
+    /// Mailbox running in the background, or quit as the explicit quit does. macOS keeps its
     /// own convention: a closed window leaves the app running, and Quit ends it.
     fn close_can_quit(&self) -> bool {
         true
@@ -160,18 +160,18 @@ pub trait Platform: Sync {
     fn install_label(&self) -> &'static str;
 
     /// The system, as usage data names it (docs/adr/0026).
-    fn analytics_os(&self) -> hyperbox_analytics::Os;
+    fn analytics_os(&self) -> mailbox_analytics::Os;
 
     /// A release install that updates itself, as usage data names it: the AppImage, the app
     /// bundle from the DMG, the Setup.exe install.
-    fn analytics_install(&self) -> hyperbox_analytics::Install;
+    fn analytics_install(&self) -> mailbox_analytics::Install;
 
-    /// The path that starts Hyperbox from outside (the agents' command in Settings › AI). This
+    /// The path that starts Mailbox from outside (the agents' command in Settings › AI). This
     /// binary unless the install has a better entry point; neither is on PATH for sure.
     fn executable(&self) -> String {
         std::env::current_exe()
             .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| "hyperbox".into())
+            .unwrap_or_else(|_| "mailbox".into())
     }
 
     /// Whether the system draws the app's menu bar (macOS): Main then makes the native menus.
@@ -256,7 +256,7 @@ pub trait Platform: Sync {
     /// the windows close, the event loop ends and `main` does its last steps. Qt's own quit,
     /// unless the system brings that back as a new request (macOS).
     fn quit(&self) {
-        crate::platform_qml::qobject::hyperbox_app_qt_quit();
+        crate::platform_qml::qobject::mailbox_app_qt_quit();
     }
 
     /// The person kept working at the quit flow's question (or a draft could not be saved): a
@@ -267,9 +267,9 @@ pub trait Platform: Sync {
     /// system that waited for the flow gets its answer, yes.
     fn ended(&self) {}
 
-    /// The system whose mail apps Hyperbox looks for accounts in (`hyperbox_migrate::scan`), or
-    /// `None` where Hyperbox knows of none.
-    fn mail_apps_platform(&self) -> Option<hyperbox_migrate::Platform> {
+    /// The system whose mail apps Mailbox looks for accounts in (`mailbox_migrate::scan`), or
+    /// `None` where Mailbox knows of none.
+    fn mail_apps_platform(&self) -> Option<mailbox_migrate::Platform> {
         None
     }
 }
@@ -311,14 +311,14 @@ pub unsafe fn set_qt_env(name: &str, value: impl AsRef<std::ffi::OsStr>) {
     }
 }
 
-/// Applies the platform's Qt choices. `HYPERBOX_PLATFORM_THEME=<plugin>` loads that theme plugin
+/// Applies the platform's Qt choices. `MAILBOX_PLATFORM_THEME=<plugin>` loads that theme plugin
 /// in place of the platform's choice (for example `kde`). It wins over `QT_QPA_PLATFORMTHEME`,
 /// which desktop setups often set for every Qt app.
 ///
 /// # Safety
 /// Sets environment variables: call it before any other thread starts.
 pub unsafe fn configure_qt(platform: &dyn Platform) {
-    let theme = std::env::var_os("HYPERBOX_PLATFORM_THEME")
+    let theme = std::env::var_os("MAILBOX_PLATFORM_THEME")
         .or_else(|| platform.qt_platform_theme().map(Into::into));
     if let Some(theme) = theme {
         // SAFETY: the caller promises that no other thread runs yet.
@@ -328,7 +328,7 @@ pub unsafe fn configure_qt(platform: &dyn Platform) {
     unsafe { configure_controls_style(platform) };
 }
 
-/// Applies the platform's Qt Quick Controls style only (`hyperbox-bench`, which keeps Qt's own
+/// Applies the platform's Qt Quick Controls style only (`mailbox-bench`, which keeps Qt's own
 /// platform theme). `QT_QUICK_CONTROLS_STYLE` wins.
 ///
 /// # Safety

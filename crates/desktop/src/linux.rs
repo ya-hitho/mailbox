@@ -1,6 +1,6 @@
 //! The Linux desktop: the appearance from the theme tools and the portal, D-Bus activation,
 //! the StatusNotifierItem tray, the network and power watchers, the portal's file opener and
-//! what the system allows Hyperbox. No Qt.
+//! what the system allows Mailbox. No Qt.
 
 pub mod appearance;
 pub mod application;

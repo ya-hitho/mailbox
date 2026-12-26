@@ -1,8 +1,8 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. Checks each control's colors per variant and state against the
-// rules in the Hyperbox UI bundle.css, in every theme.
+// rules in the Mailbox UI bundle.css, in every theme.
 Item {
     id: root
 
@@ -13,7 +13,7 @@ Item {
         return Qt.colorEqual(a, b)
     }
     function make(qml) {
-        return Qt.createQmlObject("import Hyperbox.Ui; " + qml, root)
+        return Qt.createQmlObject("import Mailbox.Ui; " + qml, root)
     }
     // The fill colors of the brand mark in a button: the Icon's Shapes (under its Loader), one
     // ShapePath each.

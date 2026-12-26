@@ -18,7 +18,7 @@ use crate::model::Tokens;
 use crate::qml;
 use crate::system::{DesktopColors, Scheme, build, copy_sources, lift, repair, thin};
 
-/// The largest theme file Hyperbox reads.
+/// The largest theme file Mailbox reads.
 pub const MAX_FILE_BYTES: usize = 64 * 1024;
 /// The longest theme name.
 pub const MAX_NAME_CHARS: usize = 60;
@@ -31,7 +31,7 @@ pub struct Seed {
     pub accent: Option<Oklch>,
     pub neutral: Option<Oklch>,
     /// The scheme's own syntax colors, in the order of [`CODE`], for raw mail. A popular scheme
-    /// publishes them and its stock theme keeps them; without them the engine turns Hyperbox's with
+    /// publishes them and its stock theme keeps them; without them the engine turns Mailbox's with
     /// the accent.
     pub code: Option<[Oklch; 4]>,
     /// Single-color edits: token name → `oklch(…)`.
@@ -101,7 +101,7 @@ impl Theme {
             Value::Object(m)
         };
         let mut m = Map::new();
-        m.insert("format".into(), "hyperbox-theme".into());
+        m.insert("format".into(), "mailbox-theme".into());
         m.insert("version".into(), VERSION.into());
         m.insert("name".into(), self.name.clone().into());
         if let Some(a) = &self.author {
@@ -167,15 +167,15 @@ pub fn parse_color(value: &str) -> Option<Oklch> {
         })
 }
 
-/// Reads a Hyperbox theme file. `known` holds the color token names: other names are ignored.
+/// Reads a Mailbox theme file. `known` holds the color token names: other names are ignored.
 pub fn read(text: &str, known: &[&str]) -> Result<(Theme, ReadNotes), Error> {
     if text.len() > MAX_FILE_BYTES {
         return Err(Error::new("The file is larger than 64 KB."));
     }
     let file: File =
-        serde_json::from_str(text).map_err(|_| Error::new("It is not a Hyperbox theme."))?;
-    if file.format != "hyperbox-theme" {
-        return Err(Error::new("It is not a Hyperbox theme."));
+        serde_json::from_str(text).map_err(|_| Error::new("It is not a Mailbox theme."))?;
+    if file.format != "mailbox-theme" {
+        return Err(Error::new("It is not a Mailbox theme."));
     }
     let mut notes = ReadNotes {
         newer_version: file.version > VERSION,
@@ -287,7 +287,7 @@ pub fn derive(tokens: &Tokens, scheme: Scheme, seed: &Seed) -> Result<Made, Erro
             fails,
         })
     };
-    // The kept ground first; when it fails, the largest step toward Hyperbox's own ground that
+    // The kept ground first; when it fails, the largest step toward Mailbox's own ground that
     // passes. The audit holds at step 0 (`build`), and a smaller shift breaks fewer pairs, so a
     // binary search finds it in a few builds.
     let made = at(steps)?;
@@ -467,7 +467,7 @@ mod tests {
         let t = tokens();
         let names = known(&t);
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let text = r##"{"format":"hyperbox-theme","version":1,"name":"Moss","author":"Lina",
+        let text = r##"{"format":"mailbox-theme","version":1,"name":"Moss","author":"Lina",
             "dark":{"accent":"oklch(0.78 0.13 152)","neutral":"#232826",
                     "tokens":{"highlight":"oklch(0.60 0.12 152 / 0.30)","nope":"#000000"}},
             "light":{"accent":"#2f7d4f"}}"##;
@@ -489,11 +489,11 @@ mod tests {
             "{",
             "[]",
             "null",
-            r##"{"format":"hyperbox-theme","version":1}"##,
+            r##"{"format":"mailbox-theme","version":1}"##,
             r##"{"format":"x","version":1,"dark":{}}"##,
-            r##"{"format":"hyperbox-theme","version":99,"dark":{"accent":"oklch(nan nan nan)"}}"##,
-            r##"{"format":"hyperbox-theme","version":1,"dark":{"accent":"#zzzzzz"}}"##,
-            r##"{"format":"hyperbox-theme","version":1,"name":"\u0000\u0007","dark":{"tokens":{"fg":"1"}}}"##,
+            r##"{"format":"mailbox-theme","version":99,"dark":{"accent":"oklch(nan nan nan)"}}"##,
+            r##"{"format":"mailbox-theme","version":1,"dark":{"accent":"#zzzzzz"}}"##,
+            r##"{"format":"mailbox-theme","version":1,"name":"\u0000\u0007","dark":{"tokens":{"fg":"1"}}}"##,
         ] {
             let _ = read(text, &names);
         }
@@ -789,7 +789,7 @@ mod tests {
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let file = |dark: Value, light: Value| {
             serde_json::json!({
-                "format": "hyperbox-theme", "version": 1, "dark": dark, "light": light,
+                "format": "mailbox-theme", "version": 1, "dark": dark, "light": light,
             })
             .to_string()
         };

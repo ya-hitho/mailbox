@@ -1,21 +1,21 @@
 //! Google Calendar is opened on demand, independent of each account's mail transport. The
 //! engine syncs each account's calendar window and sends its queued changes through the source
-//! that `hyperbox-backends` makes (contract v12b); the sign-in and the week refresh here share its
+//! that `mailbox-backends` makes (contract v12b); the sign-in and the week refresh here share its
 //! sessions. A week outside the engine's window reads through the same `Backends::calendar`
 //! for every provider (Google, CalDAV, Graph).
 use super::{SIGN_IN_TIMEOUT, Service};
-use hyperbox_auth::{
+use mailbox_auth::{
     Endpoints, GoogleClient, GoogleOAuth, GoogleTokens, Grant, SecretKind, SignInFailure, grants,
 };
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarCursor, CalendarInfo, CalendarRange, CalendarSource, CalendarUpdate,
 };
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     Error, Result,
     model::{Account, AccountId, ProfileId, ServiceConfig},
 };
-use hyperbox_gmail::calendar::BASE_URL;
-use hyperbox_store::calendar::FailedCalendar;
+use mailbox_gmail::calendar::BASE_URL;
+use mailbox_store::calendar::FailedCalendar;
 use jiff::{ToSpan, civil::Date, tz::TimeZone};
 use std::collections::HashSet;
 use std::fmt;
@@ -94,14 +94,14 @@ pub(crate) fn connected(account: &Account) -> bool {
     account.calendar.is_some()
 }
 
-/// The Account cannot have a calendar in Hyperbox: its provider does not share one with mail
+/// The Account cannot have a calendar in Mailbox: its provider does not share one with mail
 /// apps (Proton). A Microsoft Account is never one: the Microsoft sign-in brings its calendar
 /// (Graph), and one from before that has no calendar that a step here could turn on.
 pub(crate) fn calendarless(account: &Account) -> bool {
     !connected(account)
         && !supports_google(account)
         && !super::caldav::can_connect(account)
-        && hyperbox_providers::of_account(account).calendar.is_none()
+        && mailbox_providers::of_account(account).calendar.is_none()
 }
 
 pub(crate) fn valid_guests(guests: &[String]) -> Result<()> {

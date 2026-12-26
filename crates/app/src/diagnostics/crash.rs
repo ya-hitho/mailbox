@@ -12,7 +12,7 @@ use std::panic::{self, PanicHookInfo};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use hyperbox_crash::{Kind, Stack};
+use mailbox_crash::{Kind, Stack};
 
 use super::logger;
 use super::redact::redact;
@@ -79,13 +79,13 @@ fn write(dir: &Path, system: &str, info: &PanicHookInfo) -> io::Result<PathBuf> 
             if let Some(stack) = &stack {
                 let _ = stack.save(&path.with_extension("stack"));
                 if !stack.gui_thread {
-                    hyperbox_analytics::record(hyperbox_analytics::Event::Panicked(
-                        hyperbox_analytics::StackReport::new(stack.clone()),
+                    mailbox_analytics::record(mailbox_analytics::Event::Panicked(
+                        mailbox_analytics::StackReport::new(stack.clone()),
                     ));
                 }
             }
             let report = format!(
-                "Hyperbox crash report\n\
+                "Mailbox crash report\n\
                  time: {}\n\
                  {system}\
                  thread: {}\n\
@@ -126,7 +126,7 @@ fn stack(info: &PanicHookInfo) -> Option<Stack> {
     }
     let text = info.payload().downcast_ref::<&'static str>().copied();
     // The two innermost frames are the unwinder's call and the capture.
-    let stack = hyperbox_crash::capture(Kind::Panic, hyperbox_crash::on_watched_thread(), text, 2);
+    let stack = mailbox_crash::capture(Kind::Panic, mailbox_crash::on_watched_thread(), text, 2);
     CAPTURING.set(false);
     Some(stack)
 }
@@ -165,7 +165,7 @@ pub fn note_earlier(dir: &Path) {
     let new = new_since(&reports, noted.trim());
     if let Some(newest) = new.last() {
         log::warn!(
-            "Hyperbox stopped or had a panic since the last start: {} new crash report(s), the newest is {}",
+            "Mailbox stopped or had a panic since the last start: {} new crash report(s), the newest is {}",
             new.len(),
             dir.join(newest).display()
         );

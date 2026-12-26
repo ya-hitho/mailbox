@@ -1,4 +1,4 @@
-//! The Hunspell dictionaries Hyperbox can use: the ones installed on the system (`hunspell` and
+//! The Hunspell dictionaries Mailbox can use: the ones installed on the system (`hunspell` and
 //! `myspell` folders in the XDG data folders) and a bundled en_US, so spell check works on a
 //! system with none. The bundled one is SCOWL's en_US 2020.12.07, as packaged by
 //! wooorm/dictionaries (`dictionary-en`); its license is `dictionaries/en_US/LICENSE`.

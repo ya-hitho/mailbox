@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The first run's "Add your first account" page shows the usage
@@ -44,17 +44,17 @@ Item {
                   test.link = test.findBy(flow, c => c.objectName === "usageNoticeLink")
                   check(test.notice && test.link, "the notice and its link")
                   check(test.notice.visible, "the first run shows the notice")
-                  const words = test.findBy(test.notice, c => c.text !== undefined && c.text.startsWith("Hyperbox sends"))
-                  check(words && words.text === "Hyperbox sends anonymous usage data, never your mail. You can turn it off in Settings.",
+                  const words = test.findBy(test.notice, c => c.text !== undefined && c.text.startsWith("Mailbox sends"))
+                  check(words && words.text === "Mailbox sends anonymous usage data, never your mail. You can turn it off in Settings.",
                         "the notice's words")
-                  check(test.link.text === "What Hyperbox sends", "the link's words, got " + test.link.text)
+                  check(test.link.text === "What Mailbox sends", "the link's words, got " + test.link.text)
                   const top = test.notice.mapToItem(flow, 0, 0).y
                   check(top + test.notice.height <= flow.height && top + test.notice.height >= flow.height - 40, "the notice is held at the bottom")
                   events.mouseClick(test.link, test.link.width / 2, test.link.height / 2, Qt.LeftButton, Qt.NoModifier, -1)
               } },
             { what: "the link opens the privacy page", until: () => test.opened !== "",
               then: () => {
-                  check(test.opened === "https://hyperbox.email/privacy", "the privacy page, got " + test.opened)
+                  check(test.opened === "https://mailbox.email/privacy", "the privacy page, got " + test.opened)
                   flow.firstRun = false
               } },
             { what: "not the first run: no notice", until: () => !test.notice.visible }

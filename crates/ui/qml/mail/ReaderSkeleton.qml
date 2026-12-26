@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The reader while a thread loads (LoadingEmptyKit, "Loading thread"): a subject bar, then a
 // collapsed and an open message card, all placeholder bars. Like Skeleton, it shows only after

@@ -16,9 +16,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use hyperbox_core::contract::source::{MailSubmission, SentCopy};
-use hyperbox_core::contract::{BoxFuture, Result};
-use hyperbox_gmail::{GmailSource, SendAs};
+use mailbox_core::contract::source::{MailSubmission, SentCopy};
+use mailbox_core::contract::{BoxFuture, Result};
+use mailbox_gmail::{GmailSource, SendAs};
 use tokio::sync::Mutex;
 
 /// How long a read send-as list holds.
@@ -64,7 +64,7 @@ impl AliasRelaySubmission {
     }
 
     async fn submit(&self, raw: &[u8], thread: Option<&str>) -> Result<SentCopy> {
-        let from = hyperbox_imap::from_address(raw).map(|a| a.to_ascii_lowercase());
+        let from = mailbox_imap::from_address(raw).map(|a| a.to_ascii_lowercase());
         let alias = from.filter(|f| !f.eq_ignore_ascii_case(&self.address));
         match alias {
             Some(alias) if self.own_server(&alias).await? => {

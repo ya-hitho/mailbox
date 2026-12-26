@@ -1,7 +1,7 @@
-// env: HYPERBOX_DEMO_STATE=slow
+// env: MAILBOX_DEMO_STATE=slow
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The first load: the demo's first sync answers after

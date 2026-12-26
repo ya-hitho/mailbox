@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The toolbar above an open thread: Archive · Move · Star · Delete, and at the far end More, then
 // the pane's own buttons: Full view and Close. The pane's buttons stay when the thread's are not

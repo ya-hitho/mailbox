@@ -1,8 +1,8 @@
-// env: HYPERBOX_DEMO_STATE=body-failed
+// env: MAILBOX_DEMO_STATE=body-failed
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. A message whose body the server does not give. A forward of it
@@ -16,7 +16,7 @@ Item {
     readonly property var state: compose.replyState
     readonly property string subject: "Your receipt from Flyrail"
     readonly property var outbox: JSON.parse(Composer.outboxJson)
-    readonly property string without: "Hyperbox could not download the original message. The reply is sent without it."
+    readonly property string without: "Mailbox could not download the original message. The reply is sent without it."
     property string error
     property int answers: 0
 
@@ -56,7 +56,7 @@ Item {
               then: () => type("lina@example.com,") },
             { what: "the original does not come", until: () => test.state.recipients.length === 1 && test.state.loading === "failed",
               then: () => {
-                  const why = "Hyperbox could not download the original message. It tries again."
+                  const why = "Mailbox could not download the original message. It tries again."
                   check(test.error === why && reply.status === why, "the footer says why, got " + reply.status)
                   check(!reply.canSend, "Send and Send later wait")
                   check(reply.sendReason === why, "the tooltip of Send has all of it, got " + reply.sendReason)

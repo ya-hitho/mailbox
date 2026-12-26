@@ -1,17 +1,17 @@
 [package]
-name = "hyperbox-ui"
-description = "The Hyperbox UI QML module (Hyperbox.Ui): Theme and the component library."
+name = "mailbox-ui"
+description = "The Mailbox UI QML module (Mailbox.Ui): Theme and the component library."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-links = "hyperbox_ui"
+links = "mailbox_ui"
 
 [dependencies]
 cxx.workspace = true
 cxx-qt.workspace = true
 cxx-qt-lib.workspace = true
-hyperbox-keymap = { path = "../keymap" }
+mailbox-keymap = { path = "../keymap" }
 serde_json = "1"
 
 [build-dependencies]

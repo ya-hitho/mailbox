@@ -2,16 +2,16 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Captures of Settings › AI (Hyperbox Screens, board SettingsAgents) on the real window in the
+// Captures of Settings › AI (Mailbox Screens, board SettingsAgents) on the real window in the
 // demo. Run it with a new scratch TMPDIR each time (the capture keeps its home there): it makes the board’s agents (Claude
 // Code, Codex and Cursor) through Agents, as Settings does.
-//   TMPDIR=<scratch> hyperbox-capture file://$PWD/crates/app/tests/capture/AgentsApp.qml <dir>/agent-dark-islands-1890x992.png 1890 992 dark
+//   TMPDIR=<scratch> mailbox-capture file://$PWD/crates/app/tests/capture/AgentsApp.qml <dir>/agent-dark-islands-1890x992.png 1890 992 dark
 // Views: off, empty, list, listhover, paused, agent, agentpreset, agentfocus, agentbulk, agentone,
-// agentpaused, agentremove, agenthyperbox (Change signatures and the Hyperbox group, scrolled to
+// agentpaused, agentremove, agentmailbox (Change signatures and the Mailbox group, scrolled to
 // them), new, newother, command, commandcopied, commandother, connected.
 // Motion (the AgentMotion boards), recorded as frames in <dir>/<name>/fNNN-<ms>.png, 8 times
 // slower (<ms> is the time at normal speed): motionall (All on Delete), motionreadoff (Fastmail's
@@ -34,7 +34,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", test.layout)
         look.setValue("motion", "full")
         look.sync()
@@ -138,12 +138,12 @@ Item {
             events.mouseClick(box, 7, 7, Qt.LeftButton, Qt.NoModifier, -1)
         }
         if (view === "agentremove") named(p.agentPage, "removeAgent").clicked()
-        if (view === "agenthyperbox") {
+        if (view === "agentmailbox") {
             // Stored through Agents, as the table does: Change signatures for Gmail, two
-            // Hyperbox boxes; then the page scrolls to the end of the table.
+            // Mailbox boxes; then the page scrolls to the end of the table.
             const access = JSON.parse(JSON.stringify(p.agent.access))
             access.accounts[String(p.aiColumns[0].id)].push("signatures")
-            access.hyperbox = ["appearance", "compose"]
+            access.mailbox = ["appearance", "compose"]
             Agents.setAccess(p.agent.id, JSON.stringify(access))
             const f = p.agentPage.flickable
             const end = named(p.agentPage, "box:privacy/all").mapToItem(f.contentItem, 0, 0).y

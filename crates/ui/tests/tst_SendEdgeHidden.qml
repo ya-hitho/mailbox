@@ -2,7 +2,7 @@
 // serial
 import QtQuick
 import QtQuick.Window
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A message's edge light runs only while someone can see it: not in a hidden host or window, not

@@ -2,13 +2,13 @@
 //! owner to run by hand; agents never run it (no real accounts in tool runs).
 //!
 //! ```text
-//! cargo run -p hyperbox-graph --example probe -- <account-id>                   # read-only checks
-//! cargo run -p hyperbox-graph --example probe -- <account-id> --write           # also the write checks
-//! cargo run -p hyperbox-graph --example probe -- <account-id> --deleted-master  # also the 404 check
+//! cargo run -p mailbox-graph --example probe -- <account-id>                   # read-only checks
+//! cargo run -p mailbox-graph --example probe -- <account-id> --write           # also the write checks
+//! cargo run -p mailbox-graph --example probe -- <account-id> --deleted-master  # also the 404 check
 //! ```
 //!
-//! `<account-id>`: the Hyperbox account number of a Microsoft account. The probe first reads the
-//! account from the app's database (read-only, `HYPERBOX_DATA_DIR` or the profile's home folder)
+//! `<account-id>`: the Mailbox account number of a Microsoft account. The probe first reads the
+//! account from the app's database (read-only, `MAILBOX_DATA_DIR` or the profile's home folder)
 //! and stops unless it is a Microsoft account: a Google token must never go to Microsoft. Only
 //! then does it read the refresh token from the keyring (a rotated token is saved back, as the
 //! app does). The output is one line per check: PASS, FAIL, SKIP or NOTE, with an error kind at
@@ -20,17 +20,17 @@
 //! - `shared-calendar-path`: an event of a calendar another person shared, read under
 //!   `/me/calendars/{calendar}/events/{id}`.
 //! - `deleted-master` (`--deleted-master`): the probe finds the recurring event titled
-//!   `Hyperbox probe (delete me)` in the calendar `Hyperbox probe`, asks the owner to delete the
+//!   `Mailbox probe (delete me)` in the calendar `Mailbox probe`, asks the owner to delete the
 //!   series in Outlook, and reads its master again. PASS: Graph answers 404 (the sync removes a
 //!   master only then). FAIL: the master is still readable (for example from Deleted Items).
 //!
 //! Write checks (`--write`) touch only a calendar the owner made for this, named
-//! `Hyperbox probe`, and in it only:
+//! `Mailbox probe`, and in it only:
 //! - `transaction-dedupe`: two creates with one `transactionId`. PASS: one event. The probe
 //!   deletes the events it made (by the ids its creates gave, and by the transaction id in a
 //!   delta as a backup) and prints a NOTE with the count of any it could not delete.
 //! - `patch-empty-values`: an event the owner made in that calendar in the next 30 days, with
-//!   the title `Hyperbox probe`, a location and a description, no attendees, not all-day, and
+//!   the title `Mailbox probe`, a location and a description, no attendees, not all-day, and
 //!   organized by this account (else SKIP). The probe clears the location and the description,
 //!   and sends `attendees: []` and `isAllDay: false`, which change nothing on such an event; no
 //!   invitation goes out.
@@ -40,20 +40,20 @@ use std::io::BufRead;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use hyperbox_auth::{
+use mailbox_auth::{
     MICROSOFT, MICROSOFT_GRAPH, OAuth, OAuthClient, SecretKind, SecretService, Secrets, Tokens,
 };
-use hyperbox_core::contract::model::{AccountId, GrantId, Issuer};
-use hyperbox_graph::{
+use mailbox_core::contract::model::{AccountId, GrantId, Issuer};
+use mailbox_graph::{
     Attendee, Calendar, DateTimeTimeZone, Draft, EmailAddress, Event, EventType, Graph, ItemBody,
     Location, Span, Write,
 };
 use jiff::{SignedDuration, Timestamp};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
-const PROBE_CALENDAR: &str = "Hyperbox probe";
-const PROBE_TITLE: &str = "Hyperbox probe";
-const DELETE_ME: &str = "Hyperbox probe (delete me)";
+const PROBE_CALENDAR: &str = "Mailbox probe";
+const PROBE_TITLE: &str = "Mailbox probe";
+const DELETE_ME: &str = "Mailbox probe (delete me)";
 
 #[tokio::main]
 async fn main() {
@@ -118,10 +118,10 @@ async fn main() {
 
 /// The app's database, as the app finds it.
 fn database() -> Result<PathBuf, String> {
-    if let Some(dir) = std::env::var_os("HYPERBOX_DATA_DIR") {
+    if let Some(dir) = std::env::var_os("MAILBOX_DATA_DIR") {
         return Ok(PathBuf::from(dir).join("mail.sqlite"));
     }
-    Ok(hyperbox_core::profile::home().join("mail.sqlite"))
+    Ok(mailbox_core::profile::home().join("mail.sqlite"))
 }
 
 /// The OAuth issuer of the account's mail grant (contract v13, `oauth_grants`), read without
@@ -129,7 +129,7 @@ fn database() -> Result<PathBuf, String> {
 fn stored_account(account: AccountId) -> Result<Option<String>, String> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(database()?, flags)
-        .map_err(|_| "cannot read the Hyperbox database")?;
+        .map_err(|_| "cannot read the Mailbox database")?;
     mail_issuer(&conn, account)
 }
 
@@ -143,7 +143,7 @@ fn mail_issuer(conn: &Connection, account: AccountId) -> Result<Option<String>, 
         |row| row.get(0),
     )
     .optional()
-    .map_err(|_| "cannot read the accounts (a Hyperbox older than schema 16?)".to_owned())?
+    .map_err(|_| "cannot read the accounts (a Mailbox older than schema 16?)".to_owned())?
     .ok_or_else(|| "no account with this number".to_owned())
 }
 
@@ -176,11 +176,11 @@ async fn connect(account: AccountId) -> Result<Graph, String> {
     let source = tokens
         .token_source(&MICROSOFT_GRAPH)
         .map_err(|e| e.to_string())?;
-    Graph::new(source, &hyperbox_graph::MailboxLimit::new()).map_err(|e| e.to_string())
+    Graph::new(source, &mailbox_graph::MailboxLimit::new()).map_err(|e| e.to_string())
 }
 
 /// Every event of one run over `window`, or the error.
-async fn events(graph: &Graph, calendar: &str, window: Span) -> hyperbox_graph::Result<Vec<Event>> {
+async fn events(graph: &Graph, calendar: &str, window: Span) -> mailbox_graph::Result<Vec<Event>> {
     let known = HashMap::new();
     let mut run = graph.changes(calendar, window, None, &known)?;
     let mut events = Vec::new();
@@ -266,7 +266,7 @@ async fn deleted_master_check(graph: &Graph, probe: &Calendar, window: Span) {
 }
 
 /// PASS only when Graph answers 404 for the deleted master.
-fn deleted_master_verdict(read: hyperbox_graph::Result<Option<Event>>) -> String {
+fn deleted_master_verdict(read: mailbox_graph::Result<Option<Event>>) -> String {
     match read {
         Ok(None) => "PASS deleted-master (Graph answers 404)".into(),
         Ok(Some(_)) => "FAIL deleted-master (the master is still readable)".into(),
@@ -284,7 +284,7 @@ async fn transaction_dedupe(graph: &Graph, probe: &Calendar, window: Span) {
         )),
         ..Draft::default()
     };
-    let transaction = format!("hyperbox-probe-{}", Timestamp::now().as_millisecond());
+    let transaction = format!("mailbox-probe-{}", Timestamp::now().as_millisecond());
     let first = graph.create(probe, &draft, &transaction).await;
     let second = graph.create(probe, &draft, &transaction).await;
     let verdict = match (&first, &second) {
@@ -327,7 +327,7 @@ async fn transaction_dedupe(graph: &Graph, probe: &Calendar, window: Span) {
 /// The ids of the events the probe made: from its creates' answers, and from the delta by its
 /// transaction id (a backup for an answer that was lost). Each id once.
 fn made_by_probe(
-    created: &[hyperbox_graph::Result<Event>],
+    created: &[mailbox_graph::Result<Event>],
     found: &[Event],
     transaction: &str,
 ) -> BTreeSet<String> {
@@ -455,7 +455,7 @@ mod tests {
     #[test]
     fn only_a_microsoft_account_goes_on() {
         let conn = Connection::open_in_memory().unwrap();
-        // The tables of schema 16 that the probe reads (`hyperbox-store` m16).
+        // The tables of schema 16 that the probe reads (`mailbox-store` m16).
         conn.execute_batch(
             r#"CREATE TABLE accounts (id INTEGER PRIMARY KEY);
                CREATE TABLE oauth_grants (account INTEGER, "grant" TEXT, issuer TEXT,
@@ -497,7 +497,7 @@ mod tests {
     fn the_cleanup_takes_the_created_ids_and_the_delta_matches() {
         let created = vec![
             Ok(event(serde_json::json!({ "id": "a" }))),
-            Err(hyperbox_core::contract::Error::Offline("cut".into())),
+            Err(mailbox_core::contract::Error::Offline("cut".into())),
         ];
         // "a" is not in the delta (the delta read failed or came too early); "b" is there only.
         let found = vec![

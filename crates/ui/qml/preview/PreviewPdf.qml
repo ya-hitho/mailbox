@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Pdf
 import QtQuick.Shapes
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A PDF in the previewer (attachments.md P2), with Qt PDF (PDFium: no scripts, no network): the
 // pages in a vertical scroll, fit (zoom 0: the whole first page in view) or at a scale, 16px apart, each with

@@ -194,7 +194,7 @@ fn inert_element(el: &mut Element<'_, '_>) {
 
 /// Whether a URL attribute value may stay: relative, or with a scheme on the list.
 fn safe_url(value: &str, image: bool) -> bool {
-    let decoded = hyperbox_mime::decode_entities(value);
+    let decoded = mailbox_mime::decode_entities(value);
     // Browsers ignore white space and control characters in a scheme.
     let url: String = decoded
         .chars()

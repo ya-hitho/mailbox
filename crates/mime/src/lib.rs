@@ -14,10 +14,10 @@
 //! Bad input never panics: [`parse`] returns [`Error::Parse`] when nothing is readable, and
 //! reads as much as it can from broken MIME.
 //!
-//! [`MessageMeta`]: hyperbox_core::contract::model::MessageMeta
-//! [`MessageBody`]: hyperbox_core::contract::model::MessageBody
-//! [`Draft`]: hyperbox_core::contract::model::Draft
-//! [`Error::Parse`]: hyperbox_core::contract::Error::Parse
+//! [`MessageMeta`]: mailbox_core::contract::model::MessageMeta
+//! [`MessageBody`]: mailbox_core::contract::model::MessageBody
+//! [`Draft`]: mailbox_core::contract::model::Draft
+//! [`Error::Parse`]: mailbox_core::contract::Error::Parse
 
 mod automated;
 mod build;

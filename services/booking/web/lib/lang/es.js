@@ -1,6 +1,6 @@
 export default {
   poweredBy: "Hecho con",
-  poweredByHyperbox: "Hecho con Hyperbox",
+  poweredByMailbox: "Hecho con Mailbox",
   min: "{n} min",
   selectDateTime: "Elige una fecha y una hora",
   timeZone: "Zona horaria",
@@ -53,7 +53,7 @@ export default {
   networkErr: "No se pudo cargar.",
   submitErr: "Algo salió mal. Inténtalo de nuevo.",
   rateLimited: "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
-  botCheck: "Hyperbox no pudo verificar este navegador. Recarga la página e inténtalo de nuevo.",
+  botCheck: "Mailbox no pudo verificar este navegador. Recarga la página e inténtalo de nuevo.",
   retry: "Reintentar",
   linkOffTitle: "Este enlace ya no funciona",
   linkOffDesc: "Pide a {name} un enlace nuevo.",

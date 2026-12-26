@@ -1,7 +1,7 @@
 //! A logo the person picks: its format and size from its bytes (no Qt; the window reads it on
 //! its worker thread). The image host takes PNG, JPEG and GIF up to 1 MB and 2048 px a side.
 
-use hyperbox_signature::MAX_IMAGE_BYTES;
+use mailbox_signature::MAX_IMAGE_BYTES;
 
 /// A logo file, read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,9 +27,9 @@ pub fn read(bytes: Vec<u8>) -> Result<Picked, &'static str> {
     } else {
         return Err("Use a PNG, JPEG or GIF image for the logo.");
     };
-    let (width, height) = size.ok_or("Hyperbox could not read this image.")?;
+    let (width, height) = size.ok_or("Mailbox could not read this image.")?;
     if width == 0 || height == 0 {
-        return Err("Hyperbox could not read this image.");
+        return Err("Mailbox could not read this image.");
     }
     if width > 2048 || height > 2048 {
         return Err("The logo is too large. Use an image of at most 2048 px on each side.");

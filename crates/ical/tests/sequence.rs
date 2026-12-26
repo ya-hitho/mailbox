@@ -2,11 +2,11 @@
 //! value outside it is unreadable and refused; a raise past its end is refused. Never a
 //! panic, never a wrap to 0.
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::{Change, EventEdit, Scope, When};
-use hyperbox_ical::itip::{self, Holder, Ignored, Method, Receipt, Received, read, receive};
-use hyperbox_ical::scope::{Action, ObjectEdit, apply};
-use hyperbox_ical::{Object, parse};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::{Change, EventEdit, Scope, When};
+use mailbox_ical::itip::{self, Holder, Ignored, Method, Receipt, Received, read, receive};
+use mailbox_ical::scope::{Action, ObjectEdit, apply};
+use mailbox_ical::{Object, parse};
 
 const ALEX: &str = "alex@example.com";
 

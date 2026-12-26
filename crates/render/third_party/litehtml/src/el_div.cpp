@@ -13,7 +13,7 @@ void litehtml::el_div::parse_attributes()
 	const char* str = get_attr("align");
 	if(str)
 	{
-		// Hyperbox: align=center is the legacy centering (see text_align_legacy_center).
+		// Mailbox: align=center is the legacy centering (see text_align_legacy_center).
 		m_style.add_property(_text_align_, t_strcasecmp(str, "center") == 0 ? "-webkit-center" : str);
 	}
 	html_tag::parse_attributes();

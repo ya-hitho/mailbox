@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The Outbox list (compose.md C12–C15, artboard Outbox), by send time: rows name the recipients
 // ("To Lina Haddad"), and the time column says when it leaves, "Sending…", "Not sent" or

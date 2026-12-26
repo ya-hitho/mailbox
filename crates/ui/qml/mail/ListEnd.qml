@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The end of a thread list (Hyperbox UI ListEnd README, old-mail.md O2–O10): the
+// The end of a thread list (Mailbox UI ListEnd README, old-mail.md O2–O10): the
 // skeleton rows while older mail loads, or a line that says why no more rows come.
 // ListEnd { state: "error"; onRetryClicked: … }
 // The skeleton rows and the line crossfade over duration-base; the height changes only by the
@@ -32,7 +32,7 @@ ColumnLayout {
         end: ["", mailbox ? qsTr("No older mail in %1.").arg(mailbox) : qsTr("No older mail."), ""],
         offline: ["wifi-off", qsTr("%1 is on the server. Connect to the internet to load it.").arg(older), ""],
         error: ["alert", qsTr("%1 did not load.").arg(older), qsTr("Try again")],
-        busy: ["clock", qsTr("%1 asked Hyperbox to wait. %2 loads at %3.").arg(provider).arg(older)
+        busy: ["clock", qsTr("%1 asked Mailbox to wait. %2 loads at %3.").arg(provider).arg(older)
             .arg(new Date(retryAt).toLocaleTimeString(Format.locale, Locale.ShortFormat)), ""],
         signin: ["alert", qsTr("Sign in to %1 to load older mail.").arg(signInAccount), qsTr("Sign in")]
     })[state] ?? null

@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../qml" as App
 import "../../../ui/tests/support"
 
@@ -79,12 +79,12 @@ Item {
                   tracker.messages = test.base
                   test.send(1, 10)
                   test.send(2, 11)
-                  tracker.rows = [test.row(10, "a@hyperbox.email", "sending"), test.row(11, "b@hyperbox.email", "sending")]
+                  tracker.rows = [test.row(10, "a@mailbox.email", "sending"), test.row(11, "b@mailbox.email", "sending")]
               } },
             { what: "they have cards", until: () => tracker.outgoingFor(test.thread).length === 2,
               then: () => {
                   tracker.rows = []
-                  tracker.done = [test.sent(10, "a@hyperbox.email", test.sentAt), test.sent(11, "b@hyperbox.email", test.sentAt + 20)]
+                  tracker.done = [test.sent(10, "a@mailbox.email", test.sentAt), test.sent(11, "b@mailbox.email", test.sentAt + 20)]
               } },
             { what: "they left", until: () => record(1)?.phase === "sent" && record(2)?.phase === "sent",
               then: () => {
@@ -98,7 +98,7 @@ Item {
                   // Graph's hidden send draft with the first send's Message-ID, a message of yours
                   // from long before, and two new messages of yours near the Date that left.
                   tracker.messages = test.base.concat([
-                      mine(20, test.sentAt, { message_id: "a@hyperbox.email", draft: true }),
+                      mine(20, test.sentAt, { message_id: "a@mailbox.email", draft: true }),
                       mine(21, test.sentAt - 4000),
                       mine(22, test.sentAt + 5, { message_id: "rewritten-1@server.example.com" }),
                       mine(23, test.sentAt + 30, { message_id: "rewritten-2@server.example.com" })
@@ -128,12 +128,12 @@ Item {
                   tracker.messages = test.base
                   tracker.retireAfter = 50
                   test.send(3, 12)
-                  tracker.rows = [test.row(12, "c@hyperbox.email", "sending")]
+                  tracker.rows = [test.row(12, "c@mailbox.email", "sending")]
               } },
             { what: "a third reply has its card", until: () => tracker.outgoingFor(test.thread).length === 1,
               then: () => {
                   tracker.rows = []
-                  tracker.done = [test.sent(12, "c@hyperbox.email", test.sentAt + 100)]
+                  tracker.done = [test.sent(12, "c@mailbox.email", test.sentAt + 100)]
               } },
             { what: "it left, and its copy never comes", until: () => record(3)?.phase === "sent",
               then: () => {
@@ -152,15 +152,15 @@ Item {
                   tracker.messages = test.base
                   test.send(4, 13)
                   test.send(5, 14)
-                  tracker.rows = [test.row(13, "d@hyperbox.email", "sending"), test.row(14, "e@hyperbox.email", "sending")]
+                  tracker.rows = [test.row(13, "d@mailbox.email", "sending"), test.row(14, "e@mailbox.email", "sending")]
               } },
             { what: "two more replies have cards", until: () => tracker.outgoingFor(test.thread).length === 2,
               then: () => {
                   tracker.rows = []
                   // The sync names the first send's copy; the second send's copy is not known yet.
-                  const named = test.sent(13, "d@hyperbox.email", test.sentAt + 200)
+                  const named = test.sent(13, "d@mailbox.email", test.sentAt + 200)
                   named.copy = { message: 30, thread: test.thread, loading: false }
-                  tracker.done = [named, test.sent(14, "e@hyperbox.email", test.sentAt + 210)]
+                  tracker.done = [named, test.sent(14, "e@mailbox.email", test.sentAt + 210)]
               } },
             { what: "they left", until: () => record(4)?.phase === "sent" && record(5)?.phase === "sent",
               then: () => {

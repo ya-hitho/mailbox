@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // At reduced motion a decorative spinner draws nothing, even when its host binds `visible` to its

@@ -4,7 +4,7 @@
 //! | --- | --- |
 //! | 401, also after one token refresh | `Auth`: sign in again |
 //! | 403 with `AADSTS65001` or `consent_required` | `Blocked(AdminConsent)` |
-//! | 403 `ErrorAccessDenied` or `Authorization_RequestDenied` to the calendar list, a delta page or a send | `Blocked(AdminConsent)`: the tenant did not approve Hyperbox (for a send: the token has no `Mail.Send`) |
+//! | 403 `ErrorAccessDenied` or `Authorization_RequestDenied` to the calendar list, a delta page or a send | `Blocked(AdminConsent)`: the tenant did not approve Mailbox (for a send: the token has no `Mail.Send`) |
 //! | 403 `ErrorAccessDenied` to the check of a message that left a mail folder | no error: the message leaves that folder ([`is_item_denied`]) |
 //! | other 403 (one event read, such as a private master in a shared calendar; a write to a calendar the person cannot change) | `Rejected` |
 //! | a delta answer 410, or a 4xx with `syncStateNotFound` or `resyncRequired` | `CursorExpired`: sync again from the start (the calendar window, the mail folder) |
@@ -28,9 +28,9 @@
 //! mailbox for that long before the error is made. No text holds a URL, an id, a token or
 //! Graph's own message (it can name the mailbox); only the status and Graph's error code.
 
-use hyperbox_core::contract;
-use hyperbox_net::Transport;
-use hyperbox_net::http::retry_after;
+use mailbox_core::contract;
+use mailbox_net::Transport;
+use mailbox_net::http::retry_after;
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
 use serde::Deserialize;
@@ -88,7 +88,7 @@ pub(crate) fn is_item_denied(status: StatusCode, body: &[u8]) -> bool {
         && !wants_consent(body)
 }
 
-/// A 403 that says the tenant did not approve Hyperbox, whatever its code.
+/// A 403 that says the tenant did not approve Mailbox, whatever its code.
 fn wants_consent(body: &[u8]) -> bool {
     let text = String::from_utf8_lossy(body);
     text.contains("AADSTS65001") || text.contains("consent_required")
@@ -110,7 +110,7 @@ pub(crate) fn is_find_limit(body: &[u8]) -> bool {
 /// A part of the calendar window that cannot be split again still holds too many instances.
 pub(crate) fn find_limit() -> Error {
     Error::Rejected(
-        "Outlook has too many events in one day of this calendar for Hyperbox to read".into(),
+        "Outlook has too many events in one day of this calendar for Mailbox to read".into(),
     )
 }
 
@@ -261,7 +261,7 @@ pub(crate) fn no_message_id() -> Error {
 /// The mailbox has a folder named like the hidden folder of outgoing drafts, and it is not
 /// hidden: it is the person's, and drafts never go there.
 pub(crate) fn outgoing_taken() -> Error {
-    Error::Rejected("a folder in this mailbox has the name Hyperbox uses for large messages".into())
+    Error::Rejected("a folder in this mailbox has the name Mailbox uses for large messages".into())
 }
 
 /// Graph said the hidden folder exists (409), and a look did not find it yet: a new try

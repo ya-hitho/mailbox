@@ -1,14 +1,14 @@
 //! Calendar colors for the calendar views: each calendar's seven event colors in the
 //! theme in use, from the person's pick or the server's color, by the CalendarColors rule
-//! (`hyperbox_tokens::calendar`). A calendar with neither keeps the account shades, which QML
+//! (`mailbox_tokens::calendar`). A calendar with neither keeps the account shades, which QML
 //! reads from the theme. The colors are made with the range layout, off the GUI thread, once per
 //! calendar and never per event.
 
 use std::collections::HashMap;
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_store::calendar::{Calendar, CalendarPick};
-use hyperbox_tokens::{
+use mailbox_core::contract::model::AccountId;
+use mailbox_store::calendar::{Calendar, CalendarPick};
+use mailbox_tokens::{
     calendar::{self as rule, Grounds, Placed, Source, Tone},
     color::Oklch,
 };

@@ -3,7 +3,7 @@
 //! number as its tag, in one group, so a show with `replaces` updates it in place and a close
 //! removes it from the Notification Center. A click (on the toast or a button) and a dismiss
 //! come back while the app runs; a click on a toast that the Notification Center kept after the
-//! app quit starts Hyperbox.
+//! app quit starts Mailbox.
 //!
 //! Also the start at login: the `Run` key (`windows::install`). Windows lets every app run on
 //! with no window.
@@ -25,7 +25,7 @@ use super::{
     BackgroundPermission, Capabilities, Error, Notice, NoticeEvent, NoticeId, Notifier, Permission,
     Result,
 };
-use hyperbox_core::profile::APP_ID;
+use mailbox_core::profile::APP_ID;
 
 /// The service name in [`NoticeId`]s.
 const SERVICE: &str = "windows";
@@ -57,7 +57,7 @@ fn notifier() -> windows::core::Result<ToastNotifier> {
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))
 }
 
-/// Turns the WinRT notification setting into Hyperbox's three answers. A failed query is unknown,
+/// Turns the WinRT notification setting into Mailbox's three answers. A failed query is unknown,
 /// not a denial.
 fn classify<E>(setting: std::result::Result<NotificationSetting, E>) -> Permission {
     match setting {
@@ -67,7 +67,7 @@ fn classify<E>(setting: std::result::Result<NotificationSetting, E>) -> Permissi
     }
 }
 
-/// What Windows reports for Hyperbox's notification permission.
+/// What Windows reports for Mailbox's notification permission.
 pub fn permission() -> Permission {
     classify(notifier().and_then(|n| n.Setting()))
 }
@@ -342,7 +342,7 @@ pub async fn request_background(autostart: bool) -> Result<BackgroundPermission>
     read_background(autostart).await
 }
 
-/// The state now: Hyperbox follows the startup apps list, where the person can turn it off.
+/// The state now: Mailbox follows the startup apps list, where the person can turn it off.
 pub async fn read_background(_stored: bool) -> Result<BackgroundPermission> {
     Ok(BackgroundPermission {
         background: true,

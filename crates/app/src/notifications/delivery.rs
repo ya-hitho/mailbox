@@ -6,12 +6,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use cxx_qt::CxxQtThread;
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::model::{AccountId, MessageId, Timestamp};
-use hyperbox_core::contract::store::NoticeMessage;
-use hyperbox_desktop::notifications::{
+use mailbox_core::contract::model::{AccountId, MessageId, Timestamp};
+use mailbox_core::contract::store::NoticeMessage;
+use mailbox_desktop::notifications::{
     self as desktop, Category, NoticeEvent, NoticeId, Notifier, debug,
 };
-use hyperbox_sync::{AccountState, CalendarOutcome, Event, OutboxId, OutboxState};
+use mailbox_sync::{AccountState, CalendarOutcome, Event, OutboxId, OutboxState};
 use jiff::tz::TimeZone;
 use tokio::sync::{broadcast, mpsc, watch};
 
@@ -48,14 +48,14 @@ enum Key {
     /// A booking change (booking.md H-6), by a hash of the booking id; 0 is "Booking cannot
     /// reach your calendar".
     Booking(u64),
-    /// A new version of Hyperbox: one at a time, updated in place as the update moves on.
+    /// A new version of Mailbox: one at a time, updated in place as the update moves on.
     AppUpdate,
 }
 
 /// What the app asks the worker for, besides the settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Request {
-    /// The window closed for the first time and Hyperbox runs on in the background.
+    /// The window closed for the first time and Mailbox runs on in the background.
     StillRunning,
     /// A new version: its text, and the label of the button that takes the next step.
     AppUpdate {
@@ -473,7 +473,7 @@ impl<N: Notifier> Delivery<N> {
                 let (title, body) = if crate::service::signs_in_with_google(&a) {
                     (
                         "Gmail asks to sign in again".into(),
-                        "Google asks every 7 days while Hyperbox is in testing.",
+                        "Google asks every 7 days while Mailbox is in testing.",
                     )
                 } else {
                     (
@@ -519,7 +519,7 @@ impl<N: Notifier> Delivery<N> {
                     return;
                 }
                 let subject = text_or(&item.subject, "No subject");
-                let title = if reason == hyperbox_core::contract::Error::SendUnconfirmed.to_string()
+                let title = if reason == mailbox_core::contract::Error::SendUnconfirmed.to_string()
                 {
                     format!("“{subject}” needs attention")
                 } else {
@@ -999,7 +999,7 @@ impl<N: Notifier> Delivery<N> {
             };
             let _ = qt.queue(move |bridge| {
                 let token = QString::from(token.as_str());
-                // Join opens the browser; Hyperbox stays where it is.
+                // Join opens the browser; Mailbox stays where it is.
                 if kind != "join" {
                     crate::instance::activate_window(&token);
                 }
@@ -1075,7 +1075,7 @@ pub(super) async fn run<N, F>(
             request = requests.recv() => match request {
                 None => break,
                 Some(Request::StillRunning) => {
-                    state.show(Key::Background, Notice { title: "Hyperbox is still running".into(),
+                    state.show(Key::Background, Notice { title: "Mailbox is still running".into(),
                         body: "It keeps getting mail and sending from the Outbox. Quit from the menu to stop it.".into(), thread: None, event: None }).await;
                 }
                 Some(Request::AppUpdate { title, body, button }) => {
@@ -1130,7 +1130,7 @@ pub(super) async fn run<N, F>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{Address, ThreadId};
+    use mailbox_core::contract::model::{Address, ThreadId};
 
     fn example(id: i64) -> NoticeMessage {
         NoticeMessage {
@@ -1211,7 +1211,7 @@ mod tests {
 
     #[tokio::test]
     async fn one_notification_per_account_updated_in_place_through_any_notifier() {
-        use hyperbox_desktop::notifications::fake;
+        use mailbox_desktop::notifications::fake;
         let (notifier, driver) = fake::fake();
         let mut delivery = Delivery::new(Some(notifier));
         let work = Key::Mail(AccountId(1));
@@ -1249,14 +1249,14 @@ mod tests {
         let mut none = Delivery::<fake::Fake>::new(None);
         assert!(
             !none
-                .show(Key::Background, text("Hyperbox is still running"))
+                .show(Key::Background, text("Mailbox is still running"))
                 .await
         );
     }
 
     #[tokio::test]
     async fn the_app_update_carries_its_next_step_and_stays_while_the_window_is_active() {
-        use hyperbox_desktop::notifications::fake;
+        use mailbox_desktop::notifications::fake;
         let (notifier, driver) = fake::fake();
         let mut delivery = Delivery::new(Some(notifier));
         let notice = |title: &str| Notice {
@@ -1268,14 +1268,14 @@ mod tests {
         delivery.update_button = Some("Update now".into());
         assert!(
             delivery
-                .show(Key::AppUpdate, notice("Hyperbox 9.9.9 is available"))
+                .show(Key::AppUpdate, notice("Mailbox 9.9.9 is available"))
                 .await
         );
         // A package install has no button: the package manager takes the step.
         delivery.update_button = None;
         assert!(
             delivery
-                .show(Key::AppUpdate, notice("Hyperbox 9.9.9 is installed"))
+                .show(Key::AppUpdate, notice("Mailbox 9.9.9 is installed"))
                 .await
         );
         {
@@ -1304,7 +1304,7 @@ mod tests {
 
     #[tokio::test]
     async fn no_reply_notifies_with_the_subject_unless_notifications_are_off() {
-        use hyperbox_desktop::notifications::fake;
+        use mailbox_desktop::notifications::fake;
         let (notifier, driver) = fake::fake();
         let mut delivery = Delivery::new(Some(notifier));
         let prefs = |scope, foreground| Preferences {

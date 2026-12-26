@@ -1,8 +1,8 @@
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The merged shell, demo engine and actual popup controls. A context click must never

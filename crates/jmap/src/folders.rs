@@ -6,10 +6,10 @@
 
 use std::collections::HashSet;
 
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::source::RemoteFolder;
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_core::folder_names;
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::source::RemoteFolder;
+use mailbox_core::contract::{Error, Result};
+use mailbox_core::folder_names;
 use serde::Deserialize;
 use serde_json::json;
 

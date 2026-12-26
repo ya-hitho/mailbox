@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The day around an invitation (.inv__agenda): the person's own events of that day and the
 // invitation, on the calendar's event look. `agenda`: { day, note, from, to, px, events: [{ title,

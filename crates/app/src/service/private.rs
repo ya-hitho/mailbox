@@ -1,5 +1,5 @@
 //! The mail store's folder and files are the owner's only: the folder 0700, the SQLite files
-//! 0600, whatever the umask. A store from an older Hyperbox, made with the default umask, is
+//! 0600, whatever the umask. A store from an older Mailbox, made with the default umask, is
 //! made private at the next start.
 //!
 //! The files are made (or changed) before SQLite opens them, and not with a narrow umask around
@@ -89,7 +89,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("hyperbox-private-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("mailbox-private-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }

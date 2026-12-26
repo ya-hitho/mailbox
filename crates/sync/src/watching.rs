@@ -4,8 +4,8 @@
 use crate::account::Worker;
 use crate::clock::Backoff;
 use crate::{AccountState, Event};
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::source::{CALENDAR_PUSH, PushKind};
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::source::{CALENDAR_PUSH, PushKind};
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, PoisonError};

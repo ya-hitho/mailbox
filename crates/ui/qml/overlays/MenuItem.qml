@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One action in a Menu, with its key: MenuItem { text: qsTr("Archive"); icon.name: "archive"; kbd: "E" }
 // `danger` for a destructive action (last, after a separator). A person (the composer's recipient

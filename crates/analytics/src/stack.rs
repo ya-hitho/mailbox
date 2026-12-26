@@ -5,7 +5,7 @@
 //! into PostHog's `$exception_list` and `$debug_images`; PostHog names our own frames from the
 //! symbols each release uploads.
 
-use hyperbox_crash::{Kind, Stack};
+use mailbox_crash::{Kind, Stack};
 use serde_json::{Value, json};
 
 /// The most frames sent, innermost first: a deep recursion keeps where it ended.
@@ -30,7 +30,7 @@ impl StackReport {
     pub(crate) fn json(&self) -> Value {
         let s = &self.0;
         let frames = &s.frames[..s.frames.len().min(MAX_FRAMES)];
-        let mut images: Vec<&hyperbox_crash::Module> = Vec::new();
+        let mut images: Vec<&mailbox_crash::Module> = Vec::new();
         let frames: Vec<Value> = frames
             .iter()
             .map(|f| {
@@ -89,7 +89,7 @@ impl StackReport {
             "images": images,
             "recent": recent,
         });
-        if let Some(name) = s.signal.and_then(hyperbox_crash::signal_name) {
+        if let Some(name) = s.signal.and_then(mailbox_crash::signal_name) {
             out["signal"] = json!(name);
         }
         if let Some(message) = s.message.as_deref().filter(|m| text_ok(m, 200)) {
@@ -105,7 +105,7 @@ fn text_ok(text: &str, max: usize) -> bool {
 }
 
 /// A module's ID and file name: a UUID, a hex build ID and a plain file name.
-fn image_ok(m: &hyperbox_crash::Module) -> bool {
+fn image_ok(m: &mailbox_crash::Module) -> bool {
     let uuid = m.debug_id.len() == 36
         && m.debug_id
             .bytes()

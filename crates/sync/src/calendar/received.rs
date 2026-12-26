@@ -1,11 +1,11 @@
 //! iTIP messages from mail on the account's calendar (contract v16d): a REPLY
-//! or CANCEL that came by mail, and the account's own answer to an invitation that Hyperbox
+//! or CANCEL that came by mail, and the account's own answer to an invitation that Mailbox
 //! writes to its calendar. Only a server without scheduling (`Scheduling::Imip`) needs this:
 //! another server or provider applies the message itself, and the action ends with nothing
 //! sent. While the source does not know yet who schedules (`None`: CalDAV asks at its first
 //! list and write, ADR 0006 v16c), the action waits and is tried again.
 //!
-//! The message goes through `hyperbox_ical::itip::receive` into the provider's copy as the
+//! The message goes through `mailbox_ical::itip::receive` into the provider's copy as the
 //! changes sent so far left it (`ObjectCopy::Sent`; the copy's ORGANIZER keeps no SENT-BY for
 //! the check, and the written result gets it back: `itip::keep_delegate`), and the result is
 //! written at that copy's revision. A newer copy (CalDAV 412) takes the message again, at most
@@ -16,13 +16,13 @@
 //! calendar takes nothing of the account's answer (its server schedules itself, or the copy
 //! there is not the invitation's), the queue file says so (`Invitation::calendar`).
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarObject, CalendarSource, ItipMethod, QueuedAction, Scheduling, WriteResult,
 };
-use hyperbox_core::contract::store::ObjectCopy;
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_ical::itip::{self, Holder, Method, Receipt, Received};
-use hyperbox_ical::{Object, PartStat};
+use mailbox_core::contract::store::ObjectCopy;
+use mailbox_core::contract::{Error, Result};
+use mailbox_ical::itip::{self, Holder, Method, Receipt, Received};
+use mailbox_ical::{Object, PartStat};
 
 use super::{Taken, address, build, object};
 use crate::account::Worker;
@@ -55,7 +55,7 @@ pub(super) async fn send(
         Scheduling::Imip => {}
         Scheduling::None => {
             return Err(Error::Server {
-                message: "Hyperbox does not know yet who sends this calendar's invitations.".into(),
+                message: "Mailbox does not know yet who sends this calendar's invitations.".into(),
                 retry_after: None,
             });
         }
@@ -111,12 +111,12 @@ pub(super) async fn send(
         }
     }
     Err(Error::Server {
-        message: "The event changed again while Hyperbox wrote it.".into(),
+        message: "The event changed again while Mailbox wrote it.".into(),
         retry_after: None,
     })
 }
 
-/// The account's answer (a REQUEST that Hyperbox queued) left nothing on the calendar.
+/// The account's answer (a REQUEST that Mailbox queued) left nothing on the calendar.
 async fn not_written(
     worker: &Worker,
     queued: &QueuedAction,
@@ -137,9 +137,9 @@ async fn not_written(
         .await
 }
 
-/// The queued message. Hyperbox wrote it, so text it cannot read is refused for good.
+/// The queued message. Mailbox wrote it, so text it cannot read is refused for good.
 fn message(method: ItipMethod, ics: &str) -> Result<Object> {
-    let unusable = || Error::Rejected("Hyperbox cannot read this invitation.".into());
+    let unusable = || Error::Rejected("Mailbox cannot read this invitation.".into());
     let mut message = itip::read(ics.as_bytes(), FLOATING).map_err(|_| unusable())?;
     if message.method != method_of(method) || message.objects.len() != 1 {
         return Err(unusable());
@@ -174,7 +174,7 @@ fn next(
     own: &str,
     now_ms: i64,
 ) -> Result<Next> {
-    let unwritable = || Error::Rejected("Hyperbox cannot write this event.".into());
+    let unwritable = || Error::Rejected("Mailbox cannot write this event.".into());
     let parsed = match copy {
         Some(copy) => Some(object::parsed(copy).ok_or_else(unwritable)?),
         None => None,

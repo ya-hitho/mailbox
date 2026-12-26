@@ -1,4 +1,4 @@
-//! What the system allows Hyperbox, for Settings › General and › Notifications: the default
+//! What the system allows Mailbox, for Settings › General and › Notifications: the default
 //! email app, the login item, notifications and the badge. Each system reads what it can
 //! (`linux::system`, `macos::system`) and leaves the rest `None`, which Settings does not
 //! show; for each check the system can open its own settings page, or ask the person.
@@ -24,7 +24,7 @@ pub struct State {
 /// The app that opens `mailto:` links.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MailHandler {
-    Hyperbox,
+    Mailbox,
     /// Another app, by its name; empty when the system names no app.
     Other(String),
 }
@@ -63,10 +63,10 @@ pub enum Badge {
     Off,
 }
 
-/// A page of the system's settings that Hyperbox opens.
+/// A page of the system's settings that Mailbox opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
-    /// Notifications for Hyperbox (and its badge).
+    /// Notifications for Mailbox (and its badge).
     Notifications,
     /// Where the person approves the login item.
     LoginItems,
@@ -84,12 +84,12 @@ pub fn ask_notifications() {
     imp::ask_notifications()
 }
 
-/// Makes Hyperbox open `mailto:` links; the system may ask the person first.
+/// Makes Mailbox open `mailto:` links; the system may ask the person first.
 pub fn make_mail_handler() -> Result<(), String> {
     imp::make_mail_handler()
 }
 
-/// Whether this system has a settings page for `page` that Hyperbox can open; Settings shows
+/// Whether this system has a settings page for `page` that Mailbox can open; Settings shows
 /// the button only then.
 pub fn has_settings_page(page: Page) -> bool {
     imp::has_settings_page(page)

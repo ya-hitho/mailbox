@@ -1,7 +1,7 @@
-// env: HYPERBOX_DEMO_STATE=paged
+// env: MAILBOX_DEMO_STATE=paged
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // A real first-sync page arrives. The footer keeps the saved count through list resizes.

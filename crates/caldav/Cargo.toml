@@ -1,15 +1,15 @@
 [package]
-name = "hyperbox-caldav"
-description = "Hyperbox calendar backend over CalDAV: discovery (RFC 6764), the calendar list, the read sync and the writes. No Qt."
+name = "mailbox-caldav"
+description = "Mailbox calendar backend over CalDAV: discovery (RFC 6764), the calendar list, the read sync and the writes. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-hyperbox-core.workspace = true
-hyperbox-ical = { path = "../ical" }
-hyperbox-net = { path = "../net" }
+mailbox-core.workspace = true
+mailbox-ical = { path = "../ical" }
+mailbox-net = { path = "../net" }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 hickory-resolver = { version = "0.26.2", default-features = false, features = ["system-config", "tokio"] }
 quick-xml = "0.39"
@@ -20,5 +20,5 @@ sha2 = "0.10"
 tokio = { version = "1", features = ["time"] }
 
 [dev-dependencies]
-hyperbox-conformance = { path = "../conformance" }
+mailbox-conformance = { path = "../conformance" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

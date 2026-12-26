@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A label whose text cross-fades when it changes: the old text fades out over duration-exit and the
 // new fades in over duration-base, in place (calendar.md M1, M2, M5). Nothing moves, and the layout

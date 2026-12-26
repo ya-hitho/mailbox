@@ -7,7 +7,7 @@
 //! - MX of Yandex 360 domains: https://yandex.com/support/yandex-360/business/admin/en/domains/dns/mx.html
 //! - Address domains: https://autoconfig.thunderbird.net/v1.1/yandex.ru
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

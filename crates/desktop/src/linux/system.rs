@@ -39,7 +39,7 @@ fn mail_handler() -> Option<MailHandler> {
 fn mail_handler_from(answer: &str, data_dirs: &[PathBuf]) -> MailHandler {
     let entry = answer.trim();
     if entry == desktop_entry() {
-        return MailHandler::Hyperbox;
+        return MailHandler::Mailbox;
     }
     if entry.is_empty() {
         return MailHandler::Other(String::new());
@@ -68,7 +68,7 @@ fn entry_name(path: &Path) -> Option<String> {
 }
 
 /// The Background portal writes `autostart/<app id>.desktop` in the config home when the
-/// person lets Hyperbox start at login, and removes it when they stop that.
+/// person lets Mailbox start at login, and removes it when they stop that.
 fn login() -> Login {
     login_from(&autostart_dir())
 }
@@ -171,10 +171,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_handler_is_hyperbox_only_for_its_own_entry() {
+    fn the_handler_is_mailbox_only_for_its_own_entry() {
         assert_eq!(
             mail_handler_from(&format!("{APP_ID}.desktop\n"), &[]),
-            MailHandler::Hyperbox
+            MailHandler::Mailbox
         );
         assert_eq!(
             mail_handler_from("\n", &[]),

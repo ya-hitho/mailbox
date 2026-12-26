@@ -7,10 +7,10 @@
 //! - CalDAV: https://help.aol.com/articles/sync-or-access-your-calendar-on-multiple-devices-and-applications
 //! - Address domains: https://autoconfig.thunderbird.net/v1.1/aol.com (no AOL page lists them)
 //!
-//! The SMTP server's own Sent copy is not documented: Hyperbox saves one. AOL's MX host
+//! The SMTP server's own Sent copy is not documented: Mailbox saves one. AOL's MX host
 //! (mx-aol.mail.gm0.yahoodns.net) also serves verizon.net, so no MX suffix is safe.
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

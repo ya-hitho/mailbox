@@ -1,4 +1,4 @@
-//! A fake JMAP server (RFC 8620, RFC 8621) for `hyperbox-jmap`: one local wiremock server with
+//! A fake JMAP server (RFC 8620, RFC 8621) for `mailbox-jmap`: one local wiremock server with
 //! a small state machine.
 //!
 //! - `GET /jmap/session`: [`JmapState::session`], the session JSON, which a test can change

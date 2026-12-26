@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run hyperbox-bench and report frame intervals and memory per scenario; compare a run with a baseline.
+"""Run mailbox-bench and report frame intervals and memory per scenario; compare a run with a baseline.
 
 Usage: bench.py [--label NAME] [--rows N] [--only scroll,flick] [--env KEY=VALUE ...] [--data DIR]
                 [--headless] [--compare BASELINE.json] [--report RUN.json]
@@ -36,7 +36,7 @@ import memtree  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / 'target' / 'bench'
-BIN = ROOT / 'target' / 'release' / 'hyperbox-bench'
+BIN = ROOT / 'target' / 'release' / 'mailbox-bench'
 MACOS = sys.platform == 'darwin'
 PRIVATE_BUS = [] if MACOS else ['dbus-run-session', f"--config-file={ROOT / 'tools/dbus/session.conf'}", '--']
 HEADLESS_HZ = 60
@@ -93,7 +93,7 @@ class Headless:
     def __enter__(self):
         if not shutil.which('weston'):
             sys.exit('bench: --headless needs weston')
-        self.socket = f'hyperbox-bench-{os.getpid()}'
+        self.socket = f'mailbox-bench-{os.getpid()}'
         runtime = pathlib.Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp'))
         self.proc = subprocess.Popen(['weston', '--backend=headless', '--renderer=gl', f'--socket={self.socket}',
                                       '--idle-time=0', '--width=1920', '--height=1200',
@@ -200,14 +200,14 @@ def memory_report(rec, names):
 
 
 def build():
-    subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'hyperbox', '--bin', 'hyperbox-bench'], cwd=ROOT, check=True)
+    subprocess.run(['cargo', 'build', '-q', '--release', '-p', 'mailbox', '--bin', 'mailbox-bench'], cwd=ROOT, check=True)
 
 
 def run_bench(args):
     build()
     # A fresh temp folder per run: the bench keeps its settings and home (page heights) there, and a
     # warm home from an earlier run would change both speed and memory.
-    work = pathlib.Path(tempfile.mkdtemp(prefix='hyperbox-bench-'))
+    work = pathlib.Path(tempfile.mkdtemp(prefix='mailbox-bench-'))
     env = dict(os.environ, QSG_INFO='1', QSG_RENDER_TIMING='1', TMPDIR=str(work))
     env.update(kv.split('=', 1) for kv in args.env)
     if args.data:
@@ -215,7 +215,7 @@ def run_bench(args):
         data.mkdir()
         for f in pathlib.Path(args.data).glob('*.sqlite*'):
             shutil.copy2(f, data / f.name)
-        env['HYPERBOX_DATA_DIR'] = str(data)
+        env['MAILBOX_DATA_DIR'] = str(data)
     headless = Headless() if args.headless else None
     try:
         if headless:
@@ -230,7 +230,7 @@ def run_bench(args):
         shutil.rmtree(work)
     marker = log.find('BENCH {')
     if code != 0 or marker < 0:
-        sys.exit(f'hyperbox-bench failed ({code}):\n{log[-3000:]}')
+        sys.exit(f'mailbox-bench failed ({code}):\n{log[-3000:]}')
     data = json.loads(log[marker + 6:].split('\n', 1)[0])
 
     hz = refresh_hz(args, env)

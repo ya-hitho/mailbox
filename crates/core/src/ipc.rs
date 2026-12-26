@@ -3,7 +3,7 @@
 //! socket address holds at most [`SUN_PATH_MAX`] bytes, and a profile folder under a long XDG
 //! path can be longer. On Linux a path that does not fit goes through the open folder's
 //! `/proc/self/fd` entry, which is short for any folder; elsewhere the path is used as it is
-//! (macOS has no `/proc`, and the profile's home folder, `~/.hyperbox`, is short).
+//! (macOS has no `/proc`, and the profile's home folder, `~/.mailbox`, is short).
 
 use std::fs::File;
 use std::io;
@@ -68,7 +68,7 @@ pub fn pipe_name(dir: &Path, name: &str) -> String {
             hash = hash.wrapping_mul(0x0100_0000_01b3);
         }
     }
-    format!(r"\\.\pipe\hyperbox-{hash:016x}-{name}")
+    format!(r"\\.\pipe\mailbox-{hash:016x}-{name}")
 }
 
 #[cfg(test)]
@@ -85,16 +85,16 @@ mod tests {
 
     #[test]
     fn each_folder_has_its_own_pipe() {
-        let a = pipe_name(Path::new("C:/Users/a/Hyperbox"), "agents.sock");
+        let a = pipe_name(Path::new("C:/Users/a/Mailbox"), "agents.sock");
         assert_eq!(
             a,
-            pipe_name(Path::new("c:/users/A/hyperbox"), "agents.sock")
+            pipe_name(Path::new("c:/users/A/mailbox"), "agents.sock")
         );
         assert_ne!(
             a,
-            pipe_name(Path::new("C:/Users/b/Hyperbox"), "agents.sock")
+            pipe_name(Path::new("C:/Users/b/Mailbox"), "agents.sock")
         );
-        assert!(a.starts_with(r"\\.\pipe\hyperbox-") && a.ends_with("-agents.sock"));
+        assert!(a.starts_with(r"\\.\pipe\mailbox-") && a.ends_with("-agents.sock"));
     }
 
     #[cfg(target_os = "linux")]

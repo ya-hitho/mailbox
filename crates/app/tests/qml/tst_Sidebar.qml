@@ -1,8 +1,8 @@
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The rail and the mail panel with real clicks and keys
@@ -124,14 +124,14 @@ Item {
         steps: [
             { what: "the Unified Inbox with three accounts", until: () => shell.nav.accounts.length === 3 && shell.threads.threadCount === 16 && test.mark("Work") !== null,
               then: () => {
-                  check(shell.windowTitle === "Unified Inbox · Hyperbox", "the window title, got " + shell.windowTitle)
+                  check(shell.windowTitle === "Unified Inbox · Mailbox", "the window title, got " + shell.windowTitle)
                   check(workspace.rail.scopeIndex === -1, "the rail shows all accounts")
                   test.press(test.mark("Work"))
               } },
             { what: "Work's Inbox", until: () => shell.scope === test.work.id && test.list.listView.count > 0 && test.list.listView.count < 16,
               then: () => {
                   check(test.list.title === "Inbox", "the title is Inbox, got " + test.list.title)
-                  check(shell.windowTitle === "Inbox · Work · Hyperbox", "the window title, got " + shell.windowTitle)
+                  check(shell.windowTitle === "Inbox · Work · Mailbox", "the window title, got " + shell.windowTitle)
                   check(test.list.footerEnd.endsWith(test.list.listView.count + " threads"), "the footer counts Work's threads, got " + test.list.footerEnd)
                   check(workspace.rail.scopeIndex === shell.nav.accounts.indexOf(test.work), "the rail's ring is on Work")
                   check(!!test.control(shell, "Archive") && !test.control(shell, "Unified Inbox"), "the panel shows Work's mailboxes")
@@ -140,7 +140,7 @@ Item {
             { what: "Work's Clients folder", until: () => shell.folder === "Clients" && test.emptyState() !== null,
               then: () => {
                   check(test.emptyState().title === "Nothing in Clients", "the empty folder, got " + test.emptyState().title)
-                  check(shell.windowTitle === "Clients · Work · Hyperbox", "the window title, got " + shell.windowTitle)
+                  check(shell.windowTitle === "Clients · Work · Mailbox", "the window title, got " + shell.windowTitle)
                   check(test.control(shell, "Clients").current, "Clients is the current row")
                   test.list.listView.forceActiveFocus()
                   test.keys(Qt.Key_G, Qt.Key_S)

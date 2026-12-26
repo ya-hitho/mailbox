@@ -41,12 +41,12 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{Account, AccountId, Timestamp};
-use hyperbox_core::contract::query::{Clause, Query, State, Term};
-use hyperbox_core::contract::source::DraftMirror;
-use hyperbox_core::contract::store::Store;
-use hyperbox_sync::{Event, OutboxItem, OutboxState};
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{Account, AccountId, Timestamp};
+use mailbox_core::contract::query::{Clause, Query, State, Term};
+use mailbox_core::contract::source::DraftMirror;
+use mailbox_core::contract::store::Store;
+use mailbox_sync::{Event, OutboxItem, OutboxState};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::watch;
@@ -296,14 +296,14 @@ impl qobject::Mailboxes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::FolderRole;
-    use hyperbox_core::contract::source::RemoteFolder;
-    use hyperbox_store::SqliteStore;
+    use mailbox_core::contract::model::FolderRole;
+    use mailbox_core::contract::source::RemoteFolder;
+    use mailbox_store::SqliteStore;
 
     #[test]
     fn scheduled_mail_counts_in_scheduled_and_not_in_the_outbox() {
         let item = |id, state, scheduled| OutboxItem {
-            id: hyperbox_sync::OutboxId(id),
+            id: mailbox_sync::OutboxId(id),
             account: AccountId(1),
             message_id: String::new(),
             reply: None,
@@ -358,7 +358,7 @@ mod tests {
         let add = |store: &mut SqliteStore, id: &str, date, automated| {
             let raw = format!("From: A <a@example.com>\r\nSubject: {id}\r\n\r\nMail");
             let (mut meta, body) =
-                hyperbox_mime::parse(raw.as_bytes(), account.id, id, Some(1)).unwrap();
+                mailbox_mime::parse(raw.as_bytes(), account.id, id, Some(1)).unwrap();
             meta.folders = vec![inbox];
             meta.provider_thread = Some(id.into());
             meta.date = date;
@@ -371,7 +371,7 @@ mod tests {
         let new = |store: &SqliteStore| store.count(&new_since(account.id, 150)).unwrap().threads;
         assert_eq!(new(&store), 1, "only the unread people mail after the mark");
         // C3: mail you read before you look is not new.
-        let flags = hyperbox_core::contract::model::Flags {
+        let flags = mailbox_core::contract::model::Flags {
             seen: true,
             ..Default::default()
         };

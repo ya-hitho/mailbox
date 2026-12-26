@@ -1,5 +1,5 @@
 //! The object builder (docs/adr/0016 D5, D6): one iCalendar object from its item rows,
-//! and an action on it as whole-object writes through `hyperbox_ical::scope`, the same for
+//! and an action on it as whole-object writes through `mailbox_ical::scope`, the same for
 //! every backend; the new object of a create. Pure; the drain calls it.
 //!
 //! A uid with a master is a series: its exceptions are its overrides, and server instances
@@ -11,16 +11,16 @@
 //! The rows hold provider values that an iCalendar event has no place for (the instance id,
 //! the etag, the role, the video room). An edited event takes them from the row it came from,
 //! and a guest list that the action did not change stays the row's own list.
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, CalendarRange, Change, ConferenceKind, ConferenceState, Details,
     Event, Guest, GuestStatus, ItemKey, ItemKind, NewEvent, ObjectInfo, Occurrence, Recurrence,
     Role, RoomState, Rsvp, Scope, When,
 };
-use hyperbox_core::contract::store::{ObjectCopy, Store};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_ical as ical;
-use hyperbox_ical::itip::Target;
-use hyperbox_ical::scope::{Action, ObjectEdit};
+use mailbox_core::contract::store::{ObjectCopy, Store};
+use mailbox_core::contract::{Error, Result};
+use mailbox_ical as ical;
+use mailbox_ical::itip::Target;
+use mailbox_ical::scope::{Action, ObjectEdit};
 use std::collections::HashSet;
 
 /// One write of an action, in the order to write them.
@@ -65,7 +65,7 @@ pub fn object(
 }
 
 /// The object a create makes: a single event, or a series with the composer's rule (an RRULE
-/// built in `hyperbox-ical`), keyed by the client id. A timed series repeats in its zone. Its
+/// built in `mailbox-ical`), keyed by the client id. A timed series repeats in its zone. Its
 /// iCalendar text is for a backend that writes text (CalDAV): an event with guests names the
 /// account as its organizer there (RFC 5545 3.8.4.1).
 pub(crate) fn created(key: &ItemKey, new: &NewEvent, account: &str) -> Result<CalendarObject> {
@@ -131,7 +131,7 @@ pub(crate) fn created(key: &ItemKey, new: &NewEvent, account: &str) -> Result<Ca
 /// that only the provider's copy holds stays. The rows decide who is invited, but not what a
 /// guest answered: a guest's ATTENDEE line is the provider's, where the server put the guest's
 /// reply after the person's edit. The account's own answer is the rows' only on the items
-/// `answered` (by RECURRENCE-ID), whose answer the person gave in Hyperbox (the engine's mark).
+/// `answered` (by RECURRENCE-ID), whose answer the person gave in Mailbox (the engine's mark).
 /// Else it is the provider's too, so an answer given on another device stays.
 pub(crate) fn over(
     object: &mut CalendarObject,
@@ -173,7 +173,7 @@ pub(crate) fn over(
 
 /// The items of the person's copy `local` whose own answer differs from the provider's copy
 /// after the changes sent so far (`sent`, `ObjectCopy::Sent`): the answers that queued changes
-/// gave in Hyperbox. An occurrence without its own item in `sent` has the master's answer.
+/// gave in Mailbox. An occurrence without its own item in `sent` has the master's answer.
 pub(crate) fn answered(local: &[CalendarItem], sent: &[CalendarItem]) -> Vec<Option<String>> {
     let own = |i: &CalendarItem| {
         let me = (i.event.details.guests.iter()).find(|g| g.is_self);
@@ -381,7 +381,7 @@ pub(crate) fn parsed(object: &CalendarObject) -> Option<ical::Object> {
     parsed.objects.into_iter().find(|o| o.uid == object.uid)
 }
 
-/// The object as `hyperbox-ical` edits it: the stored text when there is one, so that every
+/// The object as `mailbox-ical` edits it: the stored text when there is one, so that every
 /// line the rows do not hold is kept, with the rows' values over it.
 fn to_ical(object: &CalendarObject) -> Result<ical::Object> {
     let items = object.master.iter().chain(&object.overrides);
@@ -529,7 +529,7 @@ fn part_stat(status: GuestStatus) -> ical::PartStat {
     }
 }
 
-/// The object that `hyperbox-ical` wrote, as rows. `new`: the object a split starts, which
+/// The object that `mailbox-ical` wrote, as rows. `new`: the object a split starts, which
 /// has no provider identity yet.
 fn back(
     source: &CalendarObject,
@@ -727,7 +727,7 @@ fn rid_ms(rid: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::calendar::EventEdit;
+    use mailbox_core::contract::calendar::EventEdit;
 
     const ME: &str = "lina@example.com";
 
@@ -747,7 +747,7 @@ mod tests {
             when: when.clone(),
             guests: Vec::new(),
             add_meet: false,
-            repeat: Some(hyperbox_core::contract::calendar::RepeatRule {
+            repeat: Some(mailbox_core::contract::calendar::RepeatRule {
                 draft: r#"{"frequency":"YEARLY","interval":1}"#.into(),
                 timezone: "UTC".into(),
             }),
@@ -774,7 +774,7 @@ mod tests {
         )
     }
 
-    /// The person's copy of an invitation: the rows over the text Hyperbox last read.
+    /// The person's copy of an invitation: the rows over the text Mailbox last read.
     fn mine(read: &str, own: GuestStatus) -> CalendarObject {
         let guest = |email: &str, status, is_self| Guest {
             email: email.into(),
@@ -837,7 +837,7 @@ mod tests {
     fn keep_mine_takes_the_own_answer_from_here_only_when_it_was_given_here() {
         let read = text("NEEDS-ACTION", "NEEDS-ACTION");
         let theirs = text("ACCEPTED", "TENTATIVE");
-        // Answered on the phone: the rows still show the answer that Hyperbox read.
+        // Answered on the phone: the rows still show the answer that Mailbox read.
         let mut elsewhere = mine(&read, GuestStatus::Unanswered);
         over(&mut elsewhere, Some(theirs.clone()), &here(&[])).unwrap();
         assert_eq!(partstat(&elsewhere, ME), ical::PartStat::Accepted);

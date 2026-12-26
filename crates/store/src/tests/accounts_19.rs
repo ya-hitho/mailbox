@@ -141,7 +141,7 @@ fn step_19_stops_on_an_account_without_its_submit_service() {
         assert!(
             matches!(
                 crate::schema::migrate(&mut conn),
-                Err(hyperbox_core::contract::Error::Storage(_))
+                Err(mailbox_core::contract::Error::Storage(_))
             ),
             "{broken}"
         );
@@ -161,8 +161,8 @@ fn step_19_stops_on_an_account_without_its_submit_service() {
     }
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_19_DB";
-const KILL_AT: &str = "HYPERBOX_TEST_UPGRADE_19_CUT";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_19_DB";
+const KILL_AT: &str = "MAILBOX_TEST_UPGRADE_19_CUT";
 
 /// The step killed (SIGKILL) at each row it writes (two submit services, then three settings)
 /// and before its commit: the store stays at schema 18 with `sent_copy` and the old submit
@@ -213,7 +213,7 @@ fn a_killed_step_19_keeps_schema_18_and_the_next_start_upgrades() {
         drop(conn);
         let name = format!(
             "{}::a_killed_step_19_keeps_schema_18_and_the_next_start_upgrades",
-            module_path!().trim_start_matches("hyperbox_store::")
+            module_path!().trim_start_matches("mailbox_store::")
         );
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &name, "--nocapture", "--test-threads=1"])

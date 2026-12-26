@@ -1,5 +1,5 @@
-//! The client for the analytics gate (`services/telemetry`, `t.hyperbox.email`): one gzipped
-//! `POST /batch` at a time, through the shared transport (`hyperbox-net`): rustls only, HTTPS only,
+//! The client for the analytics gate (`services/telemetry`, `t.mailbox.email`): one gzipped
+//! `POST /batch` at a time, through the shared transport (`mailbox-net`): rustls only, HTTPS only,
 //! no redirect for a POST, a connect and a read timeout. Behind [`Transport`], so tests use a fake.
 
 use std::io::Write;
@@ -7,14 +7,14 @@ use std::sync::Arc;
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use hyperbox_core::contract::BoxFuture;
-use hyperbox_net::http::retry_after;
-use hyperbox_net::{Budget, Http, Limiter};
+use mailbox_core::contract::BoxFuture;
+use mailbox_net::http::retry_after;
+use mailbox_net::{Budget, Http, Limiter};
 use reqwest::header::{CONTENT_ENCODING, CONTENT_TYPE, HeaderMap};
 use reqwest::{Method, StatusCode, Url};
 
 /// The gate.
-pub const ENDPOINT: &str = "https://t.hyperbox.email/batch";
+pub const ENDPOINT: &str = "https://t.mailbox.email/batch";
 
 /// What became of one batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

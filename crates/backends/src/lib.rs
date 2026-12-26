@@ -1,8 +1,8 @@
-//! Hyperbox backends: the composition root (docs/adr/0016 D1). [`Backends::build`] reads an
+//! Mailbox backends: the composition root (docs/adr/0016 D1). [`Backends::build`] reads an
 //! Account record (its profile, its mail, submit and calendar services, and their credentials)
 //! and makes the [`Session`] the sync engine runs. Each part reads its secret through
 //! [`Secrets`] at each sign-in and never keeps it (D7); a missing secret is `Error::Auth`, and
-//! no error text holds a secret. A calendar record Hyperbox cannot use builds no calendar part,
+//! no error text holds a secret. A calendar record Mailbox cannot use builds no calendar part,
 //! and mail still syncs (D4). A Microsoft calendar (Graph) reads the Account's one refresh
 //! token through the same token source as its mail and sending: one secret, one pause. Every
 //! Graph client of an Account (its mail and sending on Graph, its calendar, a week read, the
@@ -27,21 +27,21 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use hyperbox_auth::{MICROSOFT_GRAPH, MICROSOFT_GRAPH_MAIL, Resource, SecretKind, Secrets, Tokens};
-use hyperbox_caldav::{CalDav, Net, Quirks, SystemNet};
-use hyperbox_core::contract::calendar::CalendarSource;
-use hyperbox_core::contract::model::{
+use mailbox_auth::{MICROSOFT_GRAPH, MICROSOFT_GRAPH_MAIL, Resource, SecretKind, Secrets, Tokens};
+use mailbox_caldav::{CalDav, Net, Quirks, SystemNet};
+use mailbox_core::contract::calendar::CalendarSource;
+use mailbox_core::contract::model::{
     Account, AccountId, CalendarBackend, CredentialRef, GrantId, Issuer, MailBackend, ProfileId,
     ServiceConfig, SubmitBackend,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{MailSource, MailSubmission, PasswordSource, TokenSource};
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_gmail::{DEFAULT_BASE_URL, GmailSource, SendAs};
-use hyperbox_graph::{ConsentPage, Graph, GraphMail, MailboxLimit};
-use hyperbox_imap::setup::gmail_settings;
-use hyperbox_imap::{Credentials, ImapSettings, ImapSource, Sasl, SmtpSubmission};
-use hyperbox_jmap::Jmap;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{MailSource, MailSubmission, PasswordSource, TokenSource};
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_gmail::{DEFAULT_BASE_URL, GmailSource, SendAs};
+use mailbox_graph::{ConsentPage, Graph, GraphMail, MailboxLimit};
+use mailbox_imap::setup::gmail_settings;
+use mailbox_imap::{Credentials, ImapSettings, ImapSource, Sasl, SmtpSubmission};
+use mailbox_jmap::Jmap;
 use url::Url;
 
 use alias_relay::AliasRelaySubmission;
@@ -51,7 +51,7 @@ pub use fastmail::{Fastmail, fastmail_settings};
 use google::{AccountTokens, ResourceTokens};
 pub use google::{ClientUnavailable, Google, signs_in_with_google};
 pub use google_calendar::{GoogleCalendars, ReadSession, Readers, Writers};
-use hyperbox_imap::Fingerprint;
+use mailbox_imap::Fingerprint;
 pub use microsoft::{
     GRAPH_HOST, Microsoft, microsoft_profile, microsoft_settings, signed_in_profile,
     signs_in_with_microsoft,
@@ -155,7 +155,7 @@ impl Backends {
         &self.calendars
     }
 
-    /// How the Account reads, sends and reads its calendar. An Account whose record Hyperbox
+    /// How the Account reads, sends and reads its calendar. An Account whose record Mailbox
     /// cannot use (no server, a sign-in not built yet) gets `Error::Invalid`: it never connects.
     /// Without a Google or Microsoft client such an Account still builds: its loop reports
     /// sign-in needed.
@@ -204,7 +204,7 @@ impl Backends {
                 }
                 let mut source = ImapSource::new(settings, credentials).with_limits(
                     &account.semantics,
-                    hyperbox_providers::of_account(account).imap_limits,
+                    mailbox_providers::of_account(account).imap_limits,
                 );
                 if let Some(pins) = &pins {
                     source = source.with_pin(Arc::clone(pins.get(Pinned::Mail)));
@@ -239,7 +239,7 @@ impl Backends {
                     account: account.id,
                     kind: SecretKind::Password,
                 });
-                let sign_in = hyperbox_jmap::SignIn::Password {
+                let sign_in = mailbox_jmap::SignIn::Password {
                     user: account.address.clone(),
                     password,
                 };
@@ -293,7 +293,7 @@ impl Backends {
     ) -> Result<Arc<dyn MailSubmission>> {
         let graph = self
             .graph(account, Arc::clone(&tokens))
-            .map_err(|e| Error::Invalid(format!("Hyperbox cannot send through Microsoft: {e}")))?;
+            .map_err(|e| Error::Invalid(format!("Mailbox cannot send through Microsoft: {e}")))?;
         let smtp_off = lock(&self.smtp_off).entry(account.id).or_default().clone();
         Ok(Arc::new(FallbackSubmission {
             primary: smtp,
@@ -427,9 +427,9 @@ impl Backends {
                             account: account.id,
                             kind,
                         });
-                        hyperbox_caldav::Credentials::from_source(user, password)
+                        mailbox_caldav::Credentials::from_source(user, password)
                     }
-                    CalDavSecret::MailToken => hyperbox_caldav::Credentials::bearer(
+                    CalDavSecret::MailToken => mailbox_caldav::Credentials::bearer(
                         user,
                         tokens()? as Arc<dyn TokenSource>,
                     ),
@@ -594,7 +594,7 @@ fn graph_resource(account: &Account) -> &'static Resource {
 }
 
 fn graph_failed(error: Error) -> Error {
-    Error::Invalid(format!("Hyperbox cannot open Microsoft mail: {error}"))
+    Error::Invalid(format!("Mailbox cannot open Microsoft mail: {error}"))
 }
 
 /// What an Account record asks for, before anything is made.
@@ -711,7 +711,7 @@ impl Plan {
             (MailBackend::Graph, SubmitBackend::Graph) if sign_in == SignIn::Microsoft => {
                 Mail::Graph { window }
             }
-            // A password goes to a JMAP server Hyperbox found in setup. Mail and sending are both
+            // A password goes to a JMAP server Mailbox found in setup. Mail and sending are both
             // on JMAP: the server sends what it stores (contract v17).
             (MailBackend::Jmap { session }, SubmitBackend::Jmap) if sign_in == SignIn::Password => {
                 Mail::Jmap {
@@ -731,7 +731,7 @@ impl Plan {
         })
     }
 
-    /// A calendar record Hyperbox cannot use builds no calendar part, and mail still syncs
+    /// A calendar record Mailbox cannot use builds no calendar part, and mail still syncs
     /// (D4: a calendar fault never stops mail).
     fn calendar(account: &Account) -> Option<Calendar> {
         let calendar = account.calendar.as_ref()?;
@@ -809,11 +809,11 @@ impl SignIn {
                 Some(Issuer::Microsoft) => Ok(Self::Microsoft),
                 Some(Issuer::Fastmail) => Ok(Self::Fastmail),
                 None => Err(Error::Invalid(
-                    "Hyperbox cannot sign in to this account yet.".into(),
+                    "Mailbox cannot sign in to this account yet.".into(),
                 )),
             },
             _ => Err(Error::Invalid(
-                "Hyperbox cannot sign in to this account yet.".into(),
+                "Mailbox cannot sign in to this account yet.".into(),
             )),
         }
     }

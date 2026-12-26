@@ -1,4 +1,4 @@
-//! View options (Hyperbox UI ViewOptions README): what the list shows
+//! View options (Mailbox UI ViewOptions README): what the list shows
 //! ("Show only" filters, part of the store query) and how it groups the rows (group keys and
 //! the row order, made here from the loaded rows). The order is always newest first, in the list
 //! and inside each group.
@@ -9,11 +9,11 @@
 
 use std::collections::HashMap;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, Address, MessageId, MessageMeta, ThreadId, ThreadRow, Timestamp,
 };
-use hyperbox_core::contract::query::{Clause, Query, State, Term};
-use hyperbox_core::contract::source::DraftMirror;
+use mailbox_core::contract::query::{Clause, Query, State, Term};
+use mailbox_core::contract::source::DraftMirror;
 use serde::Deserialize;
 
 use super::Row;
@@ -463,7 +463,7 @@ pub(super) fn with_sending(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::ThreadId;
+    use mailbox_core::contract::model::ThreadId;
 
     fn row(id: i64, account: i64, date: i64, sender: &str) -> Row {
         Row {
@@ -604,9 +604,9 @@ mod tests {
 
     /// One Account's store with a Thread, for the rows of sends on their way.
     struct Mail {
-        store: hyperbox_store::SqliteStore,
+        store: mailbox_store::SqliteStore,
         account: AccountId,
-        inbox: hyperbox_core::contract::model::FolderId,
+        inbox: mailbox_core::contract::model::FolderId,
     }
 
     const OWN: &str = "omar@example.org";
@@ -614,10 +614,10 @@ mod tests {
 
     impl Mail {
         fn new() -> Self {
-            use hyperbox_core::contract::model::FolderRole;
-            use hyperbox_core::contract::source::RemoteFolder;
-            use hyperbox_core::contract::store::Store;
-            let mut store = hyperbox_store::SqliteStore::in_memory().unwrap();
+            use mailbox_core::contract::model::FolderRole;
+            use mailbox_core::contract::source::RemoteFolder;
+            use mailbox_core::contract::store::Store;
+            let mut store = mailbox_store::SqliteStore::in_memory().unwrap();
             let mut account = crate::service::gmail_api_account(OWN, "Work", 1);
             account.id = store.add_account(&account).unwrap();
             let inbox = store
@@ -644,9 +644,9 @@ mod tests {
         }
 
         fn add_with(&mut self, remote: &str, raw: &str, draft: bool) {
-            use hyperbox_core::contract::store::Store;
+            use mailbox_core::contract::store::Store;
             let (mut meta, body) =
-                hyperbox_mime::parse(raw.as_bytes(), self.account, remote, None).unwrap();
+                mailbox_mime::parse(raw.as_bytes(), self.account, remote, None).unwrap();
             meta.folders = vec![self.inbox];
             meta.provider_thread = Some("t-1".into());
             meta.flags.draft = draft;
@@ -660,13 +660,13 @@ mod tests {
         }
 
         fn delete(&mut self, remote: &str) {
-            use hyperbox_core::contract::store::Store;
+            use mailbox_core::contract::store::Store;
             self.store.delete_message(self.account, remote).unwrap();
         }
 
         /// The Thread's row as the store lists it, and its Messages.
         fn thread(&self) -> (ThreadRow, Vec<Listed>) {
-            use hyperbox_core::contract::store::{Page, Store};
+            use mailbox_core::contract::store::{Page, Store};
             let rows = (self.store)
                 .threads(
                     &Query::default(),
@@ -693,7 +693,7 @@ mod tests {
     /// The Unix time of 10:`minute` on the Thread's day.
     fn at(minute: u32) -> Timestamp {
         let raw = mail(OWN, minute, "probe@example.org", "probe");
-        hyperbox_mime::parse(raw.as_bytes(), AccountId(1), "probe", None)
+        mailbox_mime::parse(raw.as_bytes(), AccountId(1), "probe", None)
             .unwrap()
             .0
             .date
@@ -1082,10 +1082,10 @@ mod tests {
 
     #[test]
     fn people_filter_keeps_personal_mail_and_hides_machine_mail() {
-        use hyperbox_core::contract::model::FolderRole;
-        use hyperbox_core::contract::source::RemoteFolder;
-        use hyperbox_core::contract::store::{Page, Store};
-        use hyperbox_store::SqliteStore;
+        use mailbox_core::contract::model::FolderRole;
+        use mailbox_core::contract::source::RemoteFolder;
+        use mailbox_core::contract::store::{Page, Store};
+        use mailbox_store::SqliteStore;
 
         let mut store = SqliteStore::in_memory().unwrap();
         let mut account = crate::service::gmail_api_account("me@example.com", "Work", 1);
@@ -1106,7 +1106,7 @@ mod tests {
         let mut deliver = |id: &str, thread: Option<&str>, raw: &str| {
             next_date += 60;
             let (mut meta, body) =
-                hyperbox_mime::parse(raw.as_bytes(), account.id, id, Some(next_date)).unwrap();
+                mailbox_mime::parse(raw.as_bytes(), account.id, id, Some(next_date)).unwrap();
             meta.folders = vec![inbox];
             meta.provider_thread = Some(thread.unwrap_or(id).into());
             store.upsert_message(&meta, &body).unwrap();

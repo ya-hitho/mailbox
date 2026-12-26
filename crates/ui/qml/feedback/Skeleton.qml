@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Placeholder bars for content on its way, as wide and as tall as the real lines:
 //     Skeleton { Layout.fillWidth: true; lines: [42, 96, 90, 64] }

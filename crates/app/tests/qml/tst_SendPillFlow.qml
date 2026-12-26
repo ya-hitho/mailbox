@@ -1,9 +1,9 @@
-// env: HYPERBOX_DEMO_STATE=send-offline
+// env: MAILBOX_DEMO_STATE=send-offline
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. A new message on the pill path, with no network at its send: the

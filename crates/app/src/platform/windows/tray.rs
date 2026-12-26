@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use cxx_qt::CxxQtThread;
 use cxx_qt_lib::QString;
-use hyperbox_desktop::tray_glyphs::{CLEAR, SIZES, WAITS};
+use mailbox_desktop::tray_glyphs::{CLEAR, SIZES, WAITS};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
 
 use super::ffi;
@@ -61,7 +61,7 @@ impl NotificationArea {
         } else {
             format!("{}\n{}", self.title, self.state)
         };
-        ffi::hyperbox_app_tray_show(glyph(self.mail_waits), &QString::from(&tip));
+        ffi::mailbox_app_tray_show(glyph(self.mail_waits), &QString::from(&tip));
     }
 }
 
@@ -71,7 +71,7 @@ impl TrayBackend for NotificationArea {
         self.title = words.title;
         self.mail_waits = icon.mail_waits;
         self.show();
-        self.started = ffi::hyperbox_app_tray_start(
+        self.started = ffi::mailbox_app_tray_start(
             &QString::from(&words.open),
             &QString::from(&words.compose),
             &QString::from(&words.quit),
@@ -89,7 +89,7 @@ impl TrayBackend for NotificationArea {
     }
 
     fn set_badge(&mut self, count: u32) {
-        ffi::hyperbox_app_taskbar_badge(count, &QString::from(count.to_string().as_str()));
+        ffi::mailbox_app_taskbar_badge(count, &QString::from(count.to_string().as_str()));
     }
 
     /// The tooltip's second line: "3 new in Unified Inbox", "Inbox clear".

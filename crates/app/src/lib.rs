@@ -1,5 +1,5 @@
-//! The Hyperbox app library: the QML module `Hyperbox` and the bridge objects it uses.
-//! It imports `Hyperbox.Ui` (Theme and the components) from the hyperbox-ui crate.
+//! The Mailbox app library: the QML module `Mailbox` and the bridge objects it uses.
+//! It imports `Mailbox.Ui` (Theme and the components) from the mailbox-ui crate.
 //! Binaries call [`init`] before they create a QML engine.
 
 pub mod account_avatar;
@@ -26,7 +26,7 @@ mod file_url;
 pub mod fold_rule;
 pub mod graphics;
 pub mod html;
-pub mod hyperbox_file;
+pub mod mailbox_file;
 pub mod install;
 pub mod instance;
 mod invitation_card;
@@ -75,11 +75,11 @@ pub fn set_identity(app: std::pin::Pin<&mut cxx_qt_lib::QGuiApplication>) {
     use cxx_qt_lib::QString;
     let mut app = app;
     app.as_mut()
-        .set_organization_name(&QString::from(hyperbox_core::profile::FOLDER));
+        .set_organization_name(&QString::from(mailbox_core::profile::FOLDER));
     app.as_mut()
-        .set_organization_domain(&QString::from(hyperbox_core::DOMAIN));
+        .set_organization_domain(&QString::from(mailbox_core::DOMAIN));
     app.as_mut()
-        .set_application_name(&QString::from(hyperbox_core::profile::FOLDER));
+        .set_application_name(&QString::from(mailbox_core::profile::FOLDER));
 }
 
 /// Names the app for the desktop: the Wayland app ID and X11 class, so the desktop matches the
@@ -87,7 +87,7 @@ pub fn set_identity(app: std::pin::Pin<&mut cxx_qt_lib::QGuiApplication>) {
 /// QGuiApplication exists: Qt registers the name with the portal while it starts.
 pub fn set_desktop_identity() {
     cxx_qt_lib::QGuiApplication::set_desktop_file_name(&cxx_qt_lib::QString::from(
-        hyperbox_desktop::notifications::APP_ID,
+        mailbox_desktop::notifications::APP_ID,
     ));
 }
 
@@ -112,10 +112,10 @@ fn software_rendering() -> bool {
     std::env::var_os("QT_QUICK_BACKEND").is_some_and(|backend| backend == "software")
 }
 
-/// Logs wheel events when HYPERBOX_DEBUG_WHEEL is set (docs/adr/0008). Call after the
+/// Logs wheel events when MAILBOX_DEBUG_WHEEL is set (docs/adr/0008). Call after the
 /// QGuiApplication exists.
 pub fn install_wheel_debug() {
-    wheel::ffi::hyperbox_app_install_wheel_debug();
+    wheel::ffi::mailbox_app_install_wheel_debug();
 }
 
 /// Runs the event loop and returns its exit code. The QML engine and the app
@@ -137,8 +137,8 @@ pub fn exec(
 
 /// Registers this crate's QML module with Qt. Call once, before a QML engine loads anything.
 pub fn init() {
-    hyperbox_ui::init();
-    hyperbox_render::init();
-    cxx_qt::init_crate!(hyperbox);
-    cxx_qt::init_qml_module!("Hyperbox");
+    mailbox_ui::init();
+    mailbox_render::init();
+    cxx_qt::init_crate!(mailbox);
+    cxx_qt::init_qml_module!("Mailbox");
 }

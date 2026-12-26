@@ -1,4 +1,4 @@
-//! A fake Google Calendar API (v3) for the calendar adapter of `hyperbox-gmail`: one local
+//! A fake Google Calendar API (v3) for the calendar adapter of `mailbox-gmail`: one local
 //! wiremock server with a small state machine, and [`FakeGoogle`], the calendar suite's fixture
 //! on it (`calendar_suite!`).
 //!
@@ -45,9 +45,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::time::Duration;
 
-use hyperbox_core::contract::calendar::CalendarSource;
-use hyperbox_core::contract::model::Account;
-use hyperbox_gmail::calendar::{GoogleCalendar, GoogleCalendarSource};
+use mailbox_core::contract::calendar::CalendarSource;
+use mailbox_core::contract::model::Account;
+use mailbox_gmail::calendar::{GoogleCalendar, GoogleCalendarSource};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
@@ -119,7 +119,7 @@ pub struct GoogleState {
     pub series: BTreeMap<(String, String), (Vec<i64>, i64)>,
     /// A virtual occurrence has an etag of its own, not its master's.
     pub instance_etags: bool,
-    /// The edit id (`hyperboxEditId`) of each edit the fake took, in order.
+    /// The edit id (`mailboxEditId`) of each edit the fake took, in order.
     pub edits: Vec<String>,
     /// The id of each read of one event, in order. The adapter reads the event before each
     /// edit, so this counts the sends of edits.
@@ -543,7 +543,7 @@ fn edit(state: &mut GoogleState, request: &Request, calendar: &str, id: &str) ->
     state.version += 1;
     let version = state.version;
     let edit_id = body
-        .pointer("/extendedProperties/private/hyperboxEditId")
+        .pointer("/extendedProperties/private/mailboxEditId")
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();

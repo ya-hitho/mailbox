@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // A page that grows after its first layout (remote images that load late) grows in the reader too.

@@ -1,6 +1,6 @@
 import QtCore
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Gravatar photos drew the DiceBear faces too before the faces had

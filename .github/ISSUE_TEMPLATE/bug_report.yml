@@ -1,16 +1,16 @@
 name: Bug report
-description: Hyperbox did something wrong, stopped, or did not start.
+description: Mailbox did something wrong, stopped, or did not start.
 labels: ["bug", "triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for your report. Issues are public: remove personal data (addresses, names, subjects, message text, server names) from everything you paste or attach. [docs/bug-report.md](https://github.com/daedlock/hyperbox/blob/main/docs/bug-report.md) tells you where the log and crash files are and what to remove.
+        Thank you for your report. Issues are public: remove personal data (addresses, names, subjects, message text, server names) from everything you paste or attach. [docs/bug-report.md](https://github.com/ya-hitho/mailbox/blob/main/docs/bug-report.md) tells you where the log and crash files are and what to remove.
   - type: input
     id: version
     attributes:
-      label: Hyperbox version
-      description: Settings → About, or the first line of `hyperbox.log`.
+      label: Mailbox version
+      description: Settings → About, or the first line of `mailbox.log`.
     validations:
       required: true
   - type: dropdown
@@ -19,7 +19,7 @@ body:
       label: Install type
       options:
         - AppImage (install script or download)
-        - AUR (hyperbox-bin)
+        - AUR (mailbox-bin)
         - Source build
         - Other
     validations:
@@ -61,14 +61,14 @@ body:
     id: expected
     attributes:
       label: Expected
-      description: What you expected Hyperbox to do.
+      description: What you expected Mailbox to do.
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: Actual
-      description: What Hyperbox did. A screenshot helps; hide personal data first.
+      description: What Mailbox did. A screenshot helps; hide personal data first.
     validations:
       required: true
   - type: textarea
@@ -76,7 +76,7 @@ body:
     attributes:
       label: Log and crash report
       description: |
-        Attach or paste `hyperbox.log`, and the newest `crash-*.txt` or `hang-*.txt` if there is one. They are in `~/.hyperbox/logs/` (`~/.hyperbox-devel/logs/` for a debug build). Read them and remove personal data first.
+        Attach or paste `mailbox.log`, and the newest `crash-*.txt` or `hang-*.txt` if there is one. They are in `~/.mailbox/logs/` (`~/.mailbox-devel/logs/` for a debug build). Read them and remove personal data first.
       render: text
   - type: checkboxes
     id: privacy

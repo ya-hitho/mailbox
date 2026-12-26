@@ -1,4 +1,4 @@
-//! Hyperbox calendar backend and mail submission over Microsoft Graph (docs/adr/0016 D3–D7,
+//! Mailbox calendar backend and mail submission over Microsoft Graph (docs/adr/0016 D3–D7,
 //! D9): Outlook.com and Microsoft 365. Shaped after evolution-ews's Microsoft 365 backend, as
 //! a small API:
 //!
@@ -17,10 +17,10 @@
 //!   where the pattern maps (`recurrence.rs`), and its writes (`put.rs`): `put`,
 //!   `delete` and `respond`, with RRULE written back as `patternedRecurrence`.
 //!
-//! The transport is `hyperbox_net::Http`: rustls and HTTPS only, redirects only on the same
+//! The transport is `mailbox_net::Http`: rustls and HTTPS only, redirects only on the same
 //! origin, a body-size limit per kind of answer, no URL, id or token in an error's text, and
 //! a link Graph sends is followed only under Graph's own root. The token comes from the
-//! account's Graph `TokenSource` (`hyperbox-auth`, one refresh token for mail and Graph).
+//! account's Graph `TokenSource` (`mailbox-auth`, one refresh token for mail and Graph).
 //! Errors are the contract kinds plus `Blocked` (`error.rs` has the table).
 //! This crate does not store, sleep or retry: the caller saves what it returns.
 
@@ -39,7 +39,7 @@ mod write;
 
 use std::sync::{Arc, Mutex, OnceLock};
 
-use hyperbox_core::contract::source::TokenSource;
+use mailbox_core::contract::source::TokenSource;
 
 pub use api::MailboxLimit;
 pub use calendars::Calendar;
@@ -103,7 +103,7 @@ impl Graph {
     }
 
     /// The contract's error, with the admin-consent page on a refused consent.
-    pub(crate) fn contract(&self, err: Error) -> hyperbox_core::contract::Error {
+    pub(crate) fn contract(&self, err: Error) -> mailbox_core::contract::Error {
         source::with_page(err, self.consent_page.as_ref())
     }
 
@@ -123,7 +123,7 @@ impl Graph {
         limit: &MailboxLimit,
     ) -> Result<Self> {
         let origin = reqwest::Url::parse(origin).map_err(|_| {
-            hyperbox_core::contract::Error::Invalid("bad fake Graph address".into())
+            mailbox_core::contract::Error::Invalid("bad fake Graph address".into())
         })?;
         Ok(Self {
             api: api::Api::new(token, Some(origin), limit)?,

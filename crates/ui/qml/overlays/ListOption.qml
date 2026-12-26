@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One choice in a Listbox (.hb-option): a Select's value, a suggestion under a field.
 //     ListOption { text: "30 days"; checked: true; showCheck: true; current: true }

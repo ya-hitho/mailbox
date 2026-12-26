@@ -1,12 +1,12 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
 // Run by crates/app/tests/qml.rs. Settings › Import and export (artboard SettingsLayout, views
-// io-*) and the pages of a Hyperbox file that comes in (MoveIn, file-*), on a bridge with no
+// io-*) and the pages of a Mailbox file that comes in (MoveIn, file-*), on a bridge with no
 // service. Real clicks on each part, the lock, Export, Cancel, and on each row and
 // button of the import; what the bridge is asked is checked.
 Item {
@@ -31,7 +31,7 @@ Item {
     }
 
     TestEvent { id: events }
-    FakeHyperboxFile { id: fake }
+    FakeMailboxFile { id: fake }
 
     ImportExportPage {
         id: page
@@ -86,7 +86,7 @@ Item {
                 click(page.exportButton)
                 const [name, choice, settings] = fake.last
                 check(name === "exportFile" && test.dialogs === 1, "it asks where, then exports")
-                check(/\/Hyperbox \d{4}-\d\d-\d\d\.hyperbox$/.test(choice.file), "the file's name, got " + choice.file)
+                check(/\/Mailbox \d{4}-\d\d-\d\d\.mailbox$/.test(choice.file), "the file's name, got " + choice.file)
                 delete choice.file
                 same(choice, { accounts: true, settings: false, signIns: true, password: "correct horse" }, "the choice")
                 same(settings, { "appearance/mode": "dark" }, "the settings")
@@ -98,10 +98,10 @@ Item {
                 check(!page.withSettings, "a click on a row changes nothing")
                 click(page.exportButton)
                 check(fake.last[0] === "stopExport", "Cancel stops it")
-                fake.exports({ state: "done", at: Date.now(), file: "/tmp/Hyperbox.hyperbox", folder: "tmp", size: 9 })
+                fake.exports({ state: "done", at: Date.now(), file: "/tmp/Mailbox.mailbox", folder: "tmp", size: 9 })
             } },
             { what: "the file is ready", until: () => page.exported === "done", then: () => {
-                check(test.asked.pop() === "Exported to Hyperbox.hyperbox" && fake.last[0] === "showInFolder", "the toast and its action")
+                check(test.asked.pop() === "Exported to Mailbox.mailbox" && fake.last[0] === "showInFolder", "the toast and its action")
                 check(page.passwordField.text === "" && page.repeatField.text === "", "the password is gone")
                 check(page.status.tone === "ok" && /^Exported today at .* to tmp$/.test(page.statusLabel.text), "got " + page.statusLabel.text)
                 click(page.part("settings"))
@@ -117,15 +117,15 @@ Item {
                 page.mailApps = []
                 check(!page.appsButton.enabled, "no app: off")
                 // The file: a password first.
-                into.open("file:///tmp/a.hyperbox")
-                same(fake.last, ["openFile", "file:///tmp/a.hyperbox", ""], "no password at first")
+                into.open("file:///tmp/a.mailbox")
+                same(fake.last, ["openFile", "file:///tmp/a.mailbox", ""], "no password at first")
                 fake.imports({ state: "locked", wrong: false })
             } },
             { what: "the file has a password", until: () => into.shownView === "locked", then: () => {
                 check(!into.primaryButton.enabled, "Unlock waits for it")
                 into.passwordField.text = "wrong"
                 click(into.primaryButton)
-                same(fake.last, ["openFile", "file:///tmp/a.hyperbox", "wrong"], "Unlock")
+                same(fake.last, ["openFile", "file:///tmp/a.mailbox", "wrong"], "Unlock")
                 fake.imports({ state: "opening" })
                 check(into.view === "locked" && into.primaryButton.loading, "the page stays while it opens")
                 fake.imports({ state: "locked", wrong: true })
@@ -135,7 +135,7 @@ Item {
                 into.unlock()
                 fake.imports(Object.assign({}, test.plan, { known: 2 }))
             } },
-            { what: "a Hyperbox with accounts: nothing here changes unless the person says so", until: () => into.shownView === "choose", then: () => {
+            { what: "a Mailbox with accounts: nothing here changes unless the person says so", until: () => into.shownView === "choose", then: () => {
                 same(into.take, { accounts: true, signIns: true, settings: false }, "the first choice")
                 check(into.row("accounts").detail === "1 new, 2 already here", "got " + into.row("accounts").detail)
                 check(into.row("settings").detail === "Replaces the settings here", "got " + into.row("settings").detail)
@@ -169,12 +169,12 @@ Item {
             } },
             { what: "it did not finish", until: () => into.shownView === "ended", then: () => {
                 click(into.primaryButton)
-                same(fake.last, ["openFile", "file:///tmp/a.hyperbox", "right"], "Import again opens the same file")
+                same(fake.last, ["openFile", "file:///tmp/a.mailbox", "right"], "Import again opens the same file")
                 fake.imports({ state: "full" })
             } },
             { what: "no space to unlock the file", until: () => into.shownView === "room", then: () => {
                 click(into.primaryButton)
-                same(fake.last, ["openFile", "file:///tmp/a.hyperbox", "right"], "Try again")
+                same(fake.last, ["openFile", "file:///tmp/a.mailbox", "right"], "Try again")
                 fake.imports({ state: "damaged" })
             } },
             { what: "a damaged file", until: () => into.shownView === "damaged", then: () => {
@@ -184,7 +184,7 @@ Item {
                 into.firstRun = false
                 fake.imports({ state: "newer" })
             } },
-            { what: "a file of a newer Hyperbox", until: () => into.shownView === "newer", then: () => {
+            { what: "a file of a newer Mailbox", until: () => into.shownView === "newer", then: () => {
                 click(into.primaryButton)
                 same(test.asked.splice(0), ["closed", "updates"], "Check for updates")
                 fake.imports({ state: "unreadable" })

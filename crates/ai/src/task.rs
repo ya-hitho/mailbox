@@ -8,8 +8,8 @@ use serde_json::Value;
 /// only when the task is about that mail.
 #[derive(Debug, Clone)]
 pub struct Task {
-    /// Hyperbox's own instructions for this kind of task. It goes on the backend's command line,
-    /// which other programs of this user can see: it must hold only Hyperbox's fixed text,
+    /// Mailbox's own instructions for this kind of task. It goes on the backend's command line,
+    /// which other programs of this user can see: it must hold only Mailbox's fixed text,
     /// never the person's data.
     pub system_prompt: String,
     /// The request with the person's data. It goes to the backend on stdin, never on the command
@@ -68,7 +68,7 @@ impl Default for Limits {
     }
 }
 
-/// The largest prompt Hyperbox sends (Claude Code refuses more than 10 MB on stdin).
+/// The largest prompt Mailbox sends (Claude Code refuses more than 10 MB on stdin).
 pub(crate) const MAX_PROMPT_BYTES: usize = 8 * 1024 * 1024;
 
 /// The backend's structured answer, checked against the task's schema.
@@ -113,7 +113,7 @@ pub(crate) fn check_answer(schema: &Value, value: &Value) -> Result<(), String> 
     Ok(())
 }
 
-/// Schema keys are Hyperbox's own, but keep a strange one out of messages.
+/// Schema keys are Mailbox's own, but keep a strange one out of messages.
 fn printable_key(key: &str) -> &str {
     if key.len() <= 64 && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         key

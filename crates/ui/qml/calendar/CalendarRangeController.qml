@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The one way the calendar changes range, view or data (calendar.md M1–M7, M11–M15; ADR 0012).
 // What the person asks for (a mode, a date, the first day of the data) changes at once; what is

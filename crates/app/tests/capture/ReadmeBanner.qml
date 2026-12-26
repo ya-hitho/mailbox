@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The README banner, as the brand artboard "Hyperbox brand · hand-off" says (docs/brand/README.md):
+// The README banner, as the brand artboard "Mailbox brand · hand-off" says (docs/brand/README.md):
 // the wordmark in Space Grotesk 700 at -4.5 %, the icon 1.6 x the font size, the gap 0.45 x;
 // the slogan in Space Grotesk, the rest in Geist. Under it the app window: the README's inbox
 // screenshot (Readme.qml), so capture that first. Drawn at 2x for HiDPI:
@@ -97,13 +97,13 @@ Item {
             spacing: 0.45 * banner.word
             Image {
                 anchors.verticalCenter: parent.verticalCenter
-                source: Qt.resolvedUrl("../../../desktop/data/icons/hicolor/512x512/apps/email.hyperbox.Hyperbox.png")
+                source: Qt.resolvedUrl("../../../desktop/data/icons/hicolor/512x512/apps/email.mailbox.Mailbox.png")
                 width: 1.6 * banner.word; height: width
                 mipmap: true
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "hyperbox"
+                text: "mailbox"
                 color: Theme.fg
                 font { family: grotesk.font.family; weight: 700; pixelSize: banner.word; letterSpacing: -0.045 * banner.word }
                 renderType: Text.QtRendering

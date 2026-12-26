@@ -20,7 +20,7 @@ Other battle-tested open-source clients (source read 2026-11-16) do the same:
 No client unwraps hard-wrapped plain text with a guess. No client picks between render paths with a guess. Every client uses one small margin (8–12 px) and fills the width.
 
 ## Decision
-1. **One path.** Plain text, text-only HTML and designed HTML all render in `HtmlBody` with one Hyperbox user stylesheet, in the same padded card frame. The QML plain-text renderer and the designed/text-only heuristic go.
+1. **One path.** Plain text, text-only HTML and designed HTML all render in `HtmlBody` with one Mailbox user stylesheet, in the same padded card frame. The QML plain-text renderer and the designed/text-only heuristic go.
 2. **Plain text as Geary does it.** In Rust: flowed unwrap (exists), links (exists), `<blockquote>` per quote level, a signature marker, then one `<div class="plaintext">` with `white-space: break-spaces` and `overflow-wrap: break-word`. No other line-break changes. The hard-wrap unwrap heuristic from HB-156 goes.
 3. **One stylesheet, Geary's rules.** The `html` and `body` lock-down above, with the card padding as the body margin. Tables inherit the font size. `pre` uses `break-spaces`. The blockquote style and quote folding follow Geary (folding with `details`/`summary`, because our JavaScript is off).
 4. **Fonts and colors.** Plain text and the plain-text div use Geist at the Theme body size (the embedded fonts from HB-156). HTML mail keeps its own fonts and sizes, as in Geary and Apple Mail. The theme colors follow HB-046 and ADR on the mail color engine (Dark Reader rules), which is our addition and owner-approved.

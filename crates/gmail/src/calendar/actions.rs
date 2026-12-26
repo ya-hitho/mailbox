@@ -3,8 +3,8 @@
 //! only, so the organizer's and the other guests' values stay.
 use super::wire::SavedEvent;
 use super::{GoogleCalendar, RemoteCalendar, invalid_response, manages_event, valid_etag};
-use hyperbox_core::contract::calendar::{ItemKey, Rsvp, WriteResult, Written};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::calendar::{ItemKey, Rsvp, WriteResult, Written};
+use mailbox_core::contract::{Error, Result};
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 use reqwest::{Method, StatusCode, header};
 use serde_json::{Value, json};
@@ -118,7 +118,7 @@ pub(super) fn absent(s: StatusCode) -> bool {
 
 impl GoogleCalendar {
     /// Whether `instance` is an occurrence whose series is still at `etag` (its master read
-    /// again, unless `master` is that read) and that no device changed on its own. Hyperbox shows
+    /// again, unless `master` is that read) and that no device changed on its own. Mailbox shows
     /// an occurrence without an exception with its master's etag; Google may give the instance
     /// an etag of its own, and may keep the master's etag when one instance changes. One read,
     /// never a loop.
@@ -304,7 +304,7 @@ impl GoogleCalendar {
         }
         Err(Error::Server {
             message:
-                "Google Calendar changed this event while Hyperbox answered. Hyperbox tries again."
+                "Google Calendar changed this event while Mailbox answered. Mailbox tries again."
                     .into(),
             retry_after: None,
         })

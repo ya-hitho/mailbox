@@ -1,5 +1,5 @@
 //! One open editor: the message's text in a private file, the editor started on it, and a
-//! worker that reports each save and the end. The file is the only channel: Hyperbox never
+//! worker that reports each save and the end. The file is the only channel: Mailbox never
 //! reads the editor's output and never sends anything.
 
 use std::fs;
@@ -16,7 +16,7 @@ use super::command::{self, Editor};
 const TICK: Duration = Duration::from_millis(150);
 /// A GUI editor that ends this fast without a save gave the file to a running instance.
 const HANDOFF: Duration = Duration::from_millis(1200);
-/// Most text Hyperbox reads back: a body larger than this is not a message.
+/// Most text Mailbox reads back: a body larger than this is not a message.
 pub const MAX_TEXT: u64 = 4 * 1024 * 1024;
 
 /// What happened, in order: zero or more saves, at most one hand-off, then one end.
@@ -24,7 +24,7 @@ pub const MAX_TEXT: u64 = 4 * 1024 * 1024;
 pub enum Event {
     /// The file has new text.
     Saved(String),
-    /// The editor gave the file to a window that was open already and ended: Hyperbox cannot see
+    /// The editor gave the file to a window that was open already and ended: Mailbox cannot see
     /// when that window closes. Saves still arrive until `stop`.
     HandedOff,
     /// The editor closed with status 0.

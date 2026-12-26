@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Dates and sizes as people read them in mail: Format.mailTime(seconds), Format.size(bytes).
 // Local time zone, and `locale` (the system locale unless set).

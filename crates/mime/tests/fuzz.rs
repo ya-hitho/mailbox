@@ -1,8 +1,8 @@
 //! Fuzz-style checks: random, cut and mangled bytes never panic `parse` or `part`. Seeded, so a failure
 //! repeats.
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_mime::{parse, part};
+use mailbox_core::contract::model::AccountId;
+use mailbox_mime::{parse, part};
 
 /// xorshift64*: small, seeded, good enough to pick bytes.
 struct Rng(u64);

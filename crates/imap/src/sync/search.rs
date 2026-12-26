@@ -2,10 +2,10 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::query::{FolderRef, Query, State as MailState, Term};
-use hyperbox_core::contract::source::{Change, RemoteFolder, SearchPage, SyncCursor};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::query::{FolderRef, Query, State as MailState, Term};
+use mailbox_core::contract::source::{Change, RemoteFolder, SearchPage, SyncCursor};
+use mailbox_core::contract::{Error, Result};
 
 use super::{
     Run, account_state, fetch_headers, join_copies, mailbox_unavailable, selected_headers,
@@ -27,7 +27,7 @@ fn date(timestamp: i64) -> Result<String> {
 
 pub(crate) fn criteria(query: &Query, gmail: bool) -> Result<Command> {
     if gmail {
-        let expression = hyperbox_core::gmail_search::gmail_query(query)?;
+        let expression = mailbox_core::gmail_search::gmail_query(query)?;
         // The mailbox selection limits visibility. Gmail's own query otherwise
         // excludes Spam/Trash even when the user explicitly searches those folders.
         return Ok(search_command(!expression.is_ascii())
@@ -167,7 +167,7 @@ pub(crate) async fn run(
     query: &Query,
     limit: usize,
     cursor: Option<&SyncCursor>,
-    stored: &dyn hyperbox_core::contract::source::StoredMessages,
+    stored: &dyn mailbox_core::contract::source::StoredMessages,
 ) -> Result<SearchPage> {
     let limit = limit.min(200);
     let mut state = account_state(cursor)?;
@@ -271,7 +271,7 @@ pub(crate) async fn run(
             .filter_map(|(_, meta, _)| {
                 meta.header
                     .as_deref()
-                    .and_then(hyperbox_mime::headers::message_id)
+                    .and_then(mailbox_mime::headers::message_id)
             })
             .collect();
         if !candidate_ids.is_empty() {
@@ -283,7 +283,7 @@ pub(crate) async fn run(
                     && let Some(id) = meta
                         .header
                         .as_deref()
-                        .and_then(hyperbox_mime::headers::message_id)
+                        .and_then(mailbox_mime::headers::message_id)
                     && let Some(copy) = copies.get(&id)
                 {
                     let canonical = state.canonical(*copy);
@@ -341,7 +341,7 @@ pub(crate) async fn run(
             .filter_map(|h| {
                 h.header
                     .as_deref()
-                    .and_then(hyperbox_mime::headers::message_id)
+                    .and_then(mailbox_mime::headers::message_id)
             })
             .collect();
         if !ids.is_empty() {
@@ -365,7 +365,7 @@ pub(crate) async fn run(
             headers.retain(|_, h| {
                 !h.header
                     .as_deref()
-                    .and_then(hyperbox_mime::headers::message_id)
+                    .and_then(mailbox_mime::headers::message_id)
                     .is_some_and(|id| excluded.contains(&id))
             });
         }

@@ -1,6 +1,6 @@
 import QtCore
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The AI backend's Settings key was `ai/tool` before the backend

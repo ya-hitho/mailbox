@@ -1,7 +1,7 @@
 import QtQuick
 
 // What an AI run does now, in words: the step ids of the app's `ai_run` (from
-// `hyperbox_ai::steps`) and the feature's own ids in `words`.
+// `mailbox_ai::steps`) and the feature's own ids in `words`.
 //     AiStep { id: step; step: editor.aiStep; backendName: editor.backendName
 //              words: ({ layout: qsTr("Laying out the signature") }) }
 //     Label { text: step.text }

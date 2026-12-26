@@ -3,7 +3,7 @@
 //! refuses a DOCTYPE (no entity tricks), an undeclared prefix, a mismatched end tag, a second
 //! root and bytes that are not UTF-8, and stops at a depth and an element count.
 
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use quick_xml::NsReader;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesStart, Event};

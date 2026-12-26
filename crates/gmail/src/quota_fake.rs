@@ -1,5 +1,5 @@
 //! A fake Gmail (wiremock) that enforces Google's 2026 per-user quota with
-//! `hyperbox_net::fake::Ledger`: 6,000 units in any minute, with the 2026-05-01 costs
+//! `mailbox_net::fake::Ledger`: 6,000 units in any minute, with the 2026-05-01 costs
 //! (developers.google.com/workspace/gmail/api/reference/quota).
 //! A first sync of 10,000 Messages runs against it under paused tokio time.
 //!
@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use hyperbox_core::contract::source::{Change, MailSource, Priority, TokenSource};
-use hyperbox_core::contract::{BoxFuture, Result};
+use mailbox_core::contract::source::{Change, MailSource, Priority, TokenSource};
+use mailbox_core::contract::{BoxFuture, Result};
 use serde_json::json;
 use tokio::time::Instant;
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
@@ -39,7 +39,7 @@ impl TokenSource for ClockToken {
 
 /// Google's per-user quota, and what the tests look at.
 struct Ledger {
-    quota: hyperbox_net::fake::Ledger,
+    quota: mailbox_net::fake::Ledger,
     bodies: u64,
     /// When each whole message (`format=raw`) left, by its id: just after its quota units.
     raw_sent: HashMap<String, u64>,
@@ -48,7 +48,7 @@ struct Ledger {
 impl Default for Ledger {
     fn default() -> Self {
         Self {
-            quota: hyperbox_net::fake::Ledger::new(LIMIT, MINUTE),
+            quota: mailbox_net::fake::Ledger::new(LIMIT, MINUTE),
             bodies: 0,
             raw_sent: HashMap::new(),
         }

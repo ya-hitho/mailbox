@@ -1,14 +1,14 @@
 //! Every `Store` method.
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{Flags, FolderRole, MessageBody};
-use hyperbox_core::contract::query::{self, Query};
-use hyperbox_core::contract::source::SyncCursor;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{Flags, FolderRole, MessageBody};
+use mailbox_core::contract::query::{self, Query};
+use mailbox_core::contract::source::SyncCursor;
 
 use super::*;
 use crate::{messages, schema};
 
-fn not_found<T: std::fmt::Debug>(r: hyperbox_core::contract::Result<T>) -> bool {
+fn not_found<T: std::fmt::Debug>(r: mailbox_core::contract::Result<T>) -> bool {
     matches!(r, Err(Error::NotFound(_)))
 }
 
@@ -85,7 +85,7 @@ fn a_connection_with_its_own_cache_keeps_to_it() {
     // SQLite (with memory management, as rusqlite bundles it) sizes one page cache for all the
     // connections of a process by the sum of their budgets: the check runs alone, in a process
     // of its own (this test binary again, with only this test).
-    const ALONE: &str = "HYPERBOX_STORE_CACHE_ALONE";
+    const ALONE: &str = "MAILBOX_STORE_CACHE_ALONE";
     if std::env::var_os(ALONE).is_none() {
         let status = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
@@ -144,7 +144,7 @@ fn connections_that_open_together_migrate_once() {
 }
 
 #[test]
-fn a_database_from_a_newer_hyperbox_does_not_open() {
+fn a_database_from_a_newer_mailbox_does_not_open() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("mail.db");
     drop(SqliteStore::open(&path).unwrap());

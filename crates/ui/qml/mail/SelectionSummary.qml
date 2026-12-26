@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The reader while threads are checked (ActionBar README, "SelectionSummary"): a deck of up to
 // three cards, the count and one line that names the senders and accounts. It holds no actions.

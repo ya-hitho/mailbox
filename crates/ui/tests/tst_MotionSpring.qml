@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. The springs (Theme.spring) as Qt plays them, and Motion's curve
 // helpers: springAt, reach, split and delayed. Each failed check prints an error, which fails the

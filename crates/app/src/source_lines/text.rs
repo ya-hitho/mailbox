@@ -4,8 +4,8 @@
 
 use std::ops::Range;
 
-use hyperbox_mime::original::Original;
-use hyperbox_mime::original::lines::{Class, Match};
+use mailbox_mime::original::Original;
+use mailbox_mime::original::lines::{Class, Match};
 use serde::Deserialize;
 
 /// The colors of the pieces, from the theme (`#rrggbb`).

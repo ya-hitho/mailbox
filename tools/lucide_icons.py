@@ -32,7 +32,7 @@ def number_end(s, i):
 
 
 def standalone(path):
-    """A path that is safe to join with others, as hyperbox-tokens' icons.rs makes the kit's: a
+    """A path that is safe to join with others, as mailbox-tokens' icons.rs makes the kit's: a
     leading relative `m9 13 3 3` becomes `M9 13 l3 3`."""
     if not path.startswith('m'):
         return path

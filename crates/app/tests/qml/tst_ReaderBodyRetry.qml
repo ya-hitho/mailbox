@@ -1,8 +1,8 @@
-// env: HYPERBOX_DEMO_STATE=body-retry
+// env: MAILBOX_DEMO_STATE=body-retry
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Folder headers arrive first. The source then reports offline, a server failure,

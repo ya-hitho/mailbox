@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One mailbox in the rail: RailItem { icon.name: "inbox"; text: qsTr("Unified Inbox"); kbd: "G I"; current: true }
 // The name and shortcut show in the tooltip. `count` adds a count box (the Unified Inbox, the

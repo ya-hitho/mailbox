@@ -28,7 +28,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use reqwest::header::ETAG;
 use reqwest::{Method, StatusCode, Url};
 
@@ -527,7 +527,7 @@ impl CalDav {
         &self,
         collection: &Url,
         body: String,
-    ) -> Result<hyperbox_net::Answer> {
+    ) -> Result<mailbox_net::Answer> {
         self.dav
             .send(
                 dav::method("REPORT"),
@@ -930,7 +930,7 @@ fn refused(status: StatusCode) -> bool {
 /// The stored token is too old: RFC 6578's `DAV:valid-sync-token` error body, or (as
 /// Evolution reads it) a 409, 410 or 412 to the first request, whatever its body (a proxy
 /// sends an HTML error page).
-fn expired(answer: &hyperbox_net::Answer, round: usize) -> bool {
+fn expired(answer: &mailbox_net::Answer, round: usize) -> bool {
     if !answer.status.is_client_error() {
         return false;
     }

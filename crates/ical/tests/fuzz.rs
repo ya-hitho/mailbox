@@ -3,10 +3,10 @@
 //! input.
 
 use chrono::NaiveDateTime;
-use hyperbox_core::contract::calendar::{CalendarRange, Change, EventEdit, Rsvp, Scope, When};
-use hyperbox_ical::itip::{Holder, Method, Receipt, Received};
-use hyperbox_ical::scope::{Action, ObjectEdit, apply};
-use hyperbox_ical::{Object, PartStat, expand, itip, parse, repeat};
+use mailbox_core::contract::calendar::{CalendarRange, Change, EventEdit, Rsvp, Scope, When};
+use mailbox_ical::itip::{Holder, Method, Receipt, Received};
+use mailbox_ical::scope::{Action, ObjectEdit, apply};
+use mailbox_ical::{Object, PartStat, expand, itip, parse, repeat};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -69,18 +69,18 @@ const TOKENS: &[&str] = &[
     "ORGANIZER;SENT-BY=\"mailto:\":mailto:alex@example.com\r\n",
     "ORGANIZER:mailto:kim@example.com\r\n",
     "ATTENDEE;PARTSTAT=ACCEPTED;SENT-BY=\"\":mailto:kim@example.com\r\n",
-    "X-HYPERBOX-CARRIER:TRUE\r\n",
-    "X-HYPERBOX-UNCONFIRMED:TRUE\r\n",
-    // Attacks on Hyperbox's own state (fix round 6b): a sender sets or clears a mark, or
+    "X-MAILBOX-CARRIER:TRUE\r\n",
+    "X-MAILBOX-UNCONFIRMED:TRUE\r\n",
+    // Attacks on Mailbox's own state (fix round 6b): a sender sets or clears a mark, or
     // brings a CANCEL record or parameters; each holds ATTACK, which no copy may keep.
-    "x-hyperbox-carrier:ATTACK\r\n",
-    "X-HYPERBOX-UNCONFIRMED;X-ATTACK=1:FALSE\r\n",
-    "X-HYPERBOX-CANCELLED;SEQUENCE=2147483647;X-ATTACK=1:20261202T100000Z\r\n",
-    "X-HYPERBOX-ENDED;SEQUENCE=2147483647;X-ATTACK=1:20261201T100000Z\r\n",
-    "X-HYPERBOX-HEARD:ATTACK\r\n",
+    "x-mailbox-carrier:ATTACK\r\n",
+    "X-MAILBOX-UNCONFIRMED;X-ATTACK=1:FALSE\r\n",
+    "X-MAILBOX-CANCELLED;SEQUENCE=2147483647;X-ATTACK=1:20261202T100000Z\r\n",
+    "X-MAILBOX-ENDED;SEQUENCE=2147483647;X-ATTACK=1:20261201T100000Z\r\n",
+    "X-MAILBOX-HEARD:ATTACK\r\n",
     "DTSTAMP:99991231T235959Z\r\n",
-    ";X-HYPERBOX-ATTACK=TRUE;X-CALENDARSERVER-DTSTAMP=99991231T235959Z",
-    "ORGANIZER;X-HYPERBOX-ATTACK=TRUE:mailto:alex@example.com\r\n",
+    ";X-MAILBOX-ATTACK=TRUE;X-CALENDARSERVER-DTSTAMP=99991231T235959Z",
+    "ORGANIZER;X-MAILBOX-ATTACK=TRUE:mailto:alex@example.com\r\n",
     "ATTENDEE;PARTSTAT=X-ODD;CN=\"a\\\"b\":urn:uuid:1\r\n",
     "CONFERENCE;VALUE=URI:data:text/plain;base64,QUJD\r\n",
 ];
@@ -306,14 +306,14 @@ fn heads(text: &str) -> Vec<String> {
     text.split("\r\n").map(head).collect()
 }
 
-/// A received copy keeps no `X-HYPERBOX-` parameter and no `X-HYPERBOX-` line of a sender.
+/// A received copy keeps no `X-MAILBOX-` parameter and no `X-MAILBOX-` line of a sender.
 fn keeps_no_attack(text: &str) {
     for head in heads(text) {
         assert!(
-            !head.contains(";X-HYPERBOX-"),
+            !head.contains(";X-MAILBOX-"),
             "a parameter came in: {head}\n{text}"
         );
-        let attack = head.starts_with("X-HYPERBOX-") && head.contains("ATTACK");
+        let attack = head.starts_with("X-MAILBOX-") && head.contains("ATTACK");
         assert!(!attack, "a line came in: {head}\n{text}");
     }
 }
@@ -434,15 +434,15 @@ fn stamps_by_now(text: &str, copy: Option<&Object>) {
     }
 }
 
-/// An outgoing message carries none of Hyperbox's own state.
+/// An outgoing message carries none of Mailbox's own state.
 fn sends_no_state(text: &str) {
     for head in heads(text) {
         let mut parts = head.split(';');
         let name = parts.next().unwrap_or_default();
-        let state = name.starts_with("X-HYPERBOX-")
+        let state = name.starts_with("X-MAILBOX-")
             || parts.any(|param| {
                 let name = param.split('=').next().unwrap_or_default();
-                name.starts_with("X-HYPERBOX-") || name == "X-CALENDARSERVER-DTSTAMP"
+                name.starts_with("X-MAILBOX-") || name == "X-CALENDARSERVER-DTSTAMP"
             });
         assert!(!state, "sent: {head}\n{text}");
     }
@@ -646,18 +646,18 @@ fn messages() -> Vec<(String, String)> {
     };
     let stored = calendar(None, &series("3"));
     let mut seeds = Vec::new();
-    // A REQUEST that sets Hyperbox's own state everywhere (fix round 6b).
-    let attack = "X-HYPERBOX-CARRIER:ATTACK\r\nX-HYPERBOX-UNCONFIRMED;X-ATTACK=1:FALSE\r\n\
-        X-HYPERBOX-ENDED;SEQUENCE=9;X-ATTACK=1:20261206T100000Z\r\nEND:VEVENT";
+    // A REQUEST that sets Mailbox's own state everywhere (fix round 6b).
+    let attack = "X-MAILBOX-CARRIER:ATTACK\r\nX-MAILBOX-UNCONFIRMED;X-ATTACK=1:FALSE\r\n\
+        X-MAILBOX-ENDED;SEQUENCE=9;X-ATTACK=1:20261206T100000Z\r\nEND:VEVENT";
     let attacked = calendar(Some("REQUEST"), &series("4"))
         .replace("END:VEVENT", attack)
         .replace(
             "ATTENDEE;",
-            "ATTENDEE;X-HYPERBOX-ATTACK=1;X-CALENDARSERVER-DTSTAMP=99991231T235959Z;",
+            "ATTENDEE;X-MAILBOX-ATTACK=1;X-CALENDARSERVER-DTSTAMP=99991231T235959Z;",
         )
         .replacen(
             "VERSION:2.0\r\n",
-            "VERSION:2.0\r\nX-HYPERBOX-ATTACK:1\r\n",
+            "VERSION:2.0\r\nX-MAILBOX-ATTACK:1\r\n",
             1,
         );
     seeds.push(attacked.clone());
@@ -726,7 +726,7 @@ fn messages() -> Vec<(String, String)> {
     // also without a master, and a REQUEST that claims the sign of the organizer's message.
     let unconfirmed = stored.replace(
         "SEQUENCE:3\r\n",
-        "SEQUENCE:3\r\nX-HYPERBOX-UNCONFIRMED:TRUE\r\n",
+        "SEQUENCE:3\r\nX-MAILBOX-UNCONFIRMED:TRUE\r\n",
     );
     let one = event(
         "4",
@@ -738,7 +738,7 @@ fn messages() -> Vec<(String, String)> {
         calendar(Some("CANCEL"), &one),
         calendar(
             Some("REQUEST"),
-            &one.replace("END:VEVENT", "X-HYPERBOX-HEARD:ATTACK\r\nEND:VEVENT"),
+            &one.replace("END:VEVENT", "X-MAILBOX-HEARD:ATTACK\r\nEND:VEVENT"),
         ),
     ] {
         pairs.push((seed, unconfirmed.clone()));

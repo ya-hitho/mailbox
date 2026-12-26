@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The name of a control and its shortcut, shown on hover or keyboard focus after delay-tooltip.
 // Controls make their own: Tooltip { text: control.text; kbd: control.kbd; visible: … }

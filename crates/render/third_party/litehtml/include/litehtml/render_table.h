@@ -25,7 +25,7 @@ namespace litehtml
 		void draw_children(uint_ptr hdc, pixel_t x, pixel_t y, const position* clip, draw_flag flag, int zindex) override;
 		pixel_t get_draw_vertical_offset() override;
 		std::shared_ptr<render_item> init() override;
-		// Hyperbox: a table's baseline is its first row's, for its last line too.
+		// Mailbox: a table's baseline is its first row's, for its last line too.
 		pixel_t get_first_baseline() override;
 		pixel_t get_last_baseline() override { return get_first_baseline(); }
 	};

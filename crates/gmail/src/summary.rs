@@ -2,12 +2,12 @@
 //! a [`RemoteSummary`]: the headers as an RFC 5322 header section, so the engine parses them
 //! like any message, and Gmail's snippet as plain text.
 
-use hyperbox_core::contract::source::RemoteSummary;
+use mailbox_core::contract::source::RemoteSummary;
 
 use crate::labels;
 use crate::wire::{Header, Message};
 
-/// The headers a list row, threading and the automated-mail rule need (`hyperbox-mime`
+/// The headers a list row, threading and the automated-mail rule need (`mailbox-mime`
 /// `automated`). Gmail sends only these.
 pub const HEADERS: &[&str] = &[
     "From",
@@ -45,7 +45,7 @@ pub const HEADERS: &[&str] = &[
     "X-Mailgun-Variables",
 ];
 
-/// The most characters of a snippet, as `hyperbox-mime` makes them.
+/// The most characters of a snippet, as `mailbox-mime` makes them.
 const SNIPPET_CHARS: usize = 200;
 
 pub fn summary(m: Message) -> RemoteSummary {

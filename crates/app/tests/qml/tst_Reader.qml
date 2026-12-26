@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The reader on the demo mail (the Read*
@@ -16,7 +16,7 @@ Item {
     id: test
     readonly property bool busy: driver.busy
     property var opened: []
-    // mailto: links, for Hyperbox's own compose.
+    // mailto: links, for Mailbox's own compose.
     property var composed: []
     property var notices: []
     property var clicked: ({})
@@ -100,7 +100,7 @@ Item {
 
     TestCase { id: input; when: false }
 
-    readonly property string saveTo: "file:///tmp/hyperbox-reader-test-itinerary.pdf"
+    readonly property string saveTo: "file:///tmp/mailbox-reader-test-itinerary.pdf"
 
     // Each step waits until `until` holds (at most 8 s: the first web view starts Chromium), then runs `then`.
     StepDriver {
@@ -186,16 +186,16 @@ Item {
                   check(test.revisit.length > 0 && test.revisit.every(h => h === test.digestHeight),
                         "the card never jumps in any frame while the view loads, got " + test.revisit.join(" "))
                   test.revisit = null
-                  // Web links go to the desktop's browser, mail links to Hyperbox's compose; other
+                  // Web links go to the desktop's browser, mail links to Mailbox's compose; other
                   // schemes go nowhere.
-                  stack.link("https://taskline.example.com/hyperbox/digest")
+                  stack.link("https://taskline.example.com/mailbox/digest")
                   stack.link("mailto:billing@flyrail.example.com")
                   stack.link("file:///etc/passwd")
                   stack.link("javascript:alert(1)")
-                  check(JSON.stringify(test.opened) === '["https://taskline.example.com/hyperbox/digest"]',
+                  check(JSON.stringify(test.opened) === '["https://taskline.example.com/mailbox/digest"]',
                         "only web links open in the browser, got " + JSON.stringify(test.opened))
                   check(JSON.stringify(test.composed) === '["mailto:billing@flyrail.example.com"]',
-                        "a mail link opens Hyperbox's compose, got " + JSON.stringify(test.composed))
+                        "a mail link opens Mailbox's compose, got " + JSON.stringify(test.composed))
                   test.opened = []
                   test.openThread("Photos from the weekend")
               } },
@@ -223,7 +223,7 @@ Item {
               then: () => test.click(test.find(stack.fileMenu.contentItem, "MenuItem", i => i.text === "Open in app" && i.visible)) },
             { what: "Open fetches the file to a private folder for the desktop", until: () => test.opened.length === 1,
               then: () => {
-                  check(/^file:\/\/\/.*\/(opened|hyperbox-demo-\d+\.attachments)\/\d+-2\/itinerary-updated\.pdf$/.test(test.opened[0]), "a local file URL, got " + test.opened[0])
+                  check(/^file:\/\/\/.*\/(opened|mailbox-demo-\d+\.attachments)\/\d+-2\/itinerary-updated\.pdf$/.test(test.opened[0]), "a local file URL, got " + test.opened[0])
                   check(test.file(0).phase === "rest", "the file is back at rest")
                   check(test.openedHere, "a file opened in an app is here at once, so it is never offline")
                   stack.offline = true
@@ -253,7 +253,7 @@ Item {
             { what: "Show in folder opens the folder", until: () => test.opened.length === 2,
               then: () => {
                   check(test.opened[1] === "file:///tmp", "the folder, got " + test.opened[1])
-                  stack.save(test.message().id, "2", "itinerary-updated.pdf", "file:///hyperbox-no-such-folder/x.pdf")
+                  stack.save(test.message().id, "2", "itinerary-updated.pdf", "file:///mailbox-no-such-folder/x.pdf")
               } },
             { what: "a failed save says so", until: () => test.notices[test.notices.length - 1] === "Could not save itinerary-updated.pdf.",
               then: () => {

@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Hyperbox.Ui
-import Hyperbox
+import Mailbox.Ui
+import Mailbox
 
 // The theme editor (artboard ThemeEditor): a panel docked at the right edge of the mail window. The
 // draft colors the whole window as it changes (ThemeState.draft), so the person judges it on real
@@ -38,7 +38,7 @@ Item {
     readonly property var madeVersion: made ? made[version] : null
     readonly property var failVersions: !made ? [] : ["dark", "light"].filter(v => (made[v].fails?.length ?? 0) > 0)
 
-    // Quick hues: indigo (Hyperbox), blue, teal, green, yellow, orange, red, pink; lightness steps
+    // Quick hues: indigo (Mailbox), blue, teal, green, yellow, orange, red, pink; lightness steps
     // apart so they stay apart in color-blind vision.
     readonly property var quickHues: [280, 245, 195, 152, 95, 55, 25, 350]
     readonly property var quickLight: version === "light" ? [0.46, 0.50, 0.52, 0.50, 0.54, 0.50, 0.46, 0.48]
@@ -82,7 +82,7 @@ Item {
         root.copy = copy
         const text = entry?.theme ?? (entry?.kind === "desktop" ? DesktopTheme.themeText : "")
         const file = text ? JSON.parse(text) : {}
-        const base = entry ? entry.name : "Hyperbox"
+        const base = entry ? entry.name : "Mailbox"
         draft = {
             name: copy ? (entry && entry.kind === "custom" ? qsTr("%1 copy").arg(base) : qsTr("Untitled theme")) : (file.name ?? base),
             dark: seedFrom(file.dark ?? file.light),
@@ -103,7 +103,7 @@ Item {
             if (Object.keys(s.tokens).length) o.tokens = s.tokens
             return o
         }
-        return JSON.stringify({ format: "hyperbox-theme", version: 1, name: draft.name, dark: seedOut(draft.dark), light: seedOut(draft.light) })
+        return JSON.stringify({ format: "mailbox-theme", version: 1, name: draft.name, dark: seedOut(draft.dark), light: seedOut(draft.light) })
     }
 
     function edit(change) {
@@ -205,7 +205,7 @@ Item {
             Layout.leftMargin: 18
             style: Theme.text.caption
             color: Theme.fgMuted
-            text: qsTr("Starts from %1").arg(root.entry?.name ?? "Hyperbox")
+            text: qsTr("Starts from %1").arg(root.entry?.name ?? "Mailbox")
         }
 
         // The guided page.
@@ -322,7 +322,7 @@ Item {
                             color: Theme.fg
                             text: root.madeVersion?.colors?.accent?.replace(/(\.\d\d)\d+/g, "$1") ?? ""
                             ToolTip.visible: hover.hovered
-                            ToolTip.text: qsTr("Hyperbox changes the lightness so text keeps AAA contrast.")
+                            ToolTip.text: qsTr("Mailbox changes the lightness so text keeps AAA contrast.")
                             HoverHandler { id: hover }
                         }
                     }
@@ -472,7 +472,7 @@ Item {
                     elide: Text.ElideRight
                     text: root.failVersions.length
                         ? qsTr("Below AAA in %1").arg(root.failVersions.map(v => v === "dark" ? qsTr("Dark") : qsTr("Light")).join(qsTr(" and ")))
-                        : root.fixedNote ? qsTr("Hyperbox fixed the colors") : qsTr("Every text color meets AAA (7:1)")
+                        : root.fixedNote ? qsTr("Mailbox fixed the colors") : qsTr("Every text color meets AAA (7:1)")
                 }
                 Button { visible: root.failVersions.length > 0; size: "sm"; text: qsTr("Fix colors"); onClicked: root.fix() }
             }
@@ -644,7 +644,7 @@ Item {
     Dialog {
         id: discardDialog
         title: qsTr("Discard the changes to %1?").arg(root.draft?.name ?? "")
-        body: qsTr("Hyperbox has not saved them. If you discard them, the theme stays as it was.")
+        body: qsTr("Mailbox has not saved them. If you discard them, the theme stays as it was.")
         confirmText: qsTr("Discard changes")
         cancelText: qsTr("Keep editing")
         danger: true

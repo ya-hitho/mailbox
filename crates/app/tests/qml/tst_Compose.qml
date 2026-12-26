@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Compose, reply and forward on the mail engine, with
@@ -190,7 +190,7 @@ Item {
                   // A plain Enter cancels; it never sends.
                   key(Qt.Key_Return)
               } },
-            { what: "Enter cancels and keeps Hyperbox open", until: () => !compose.quitDialog.visible,
+            { what: "Enter cancels and keeps Mailbox open", until: () => !compose.quitDialog.visible,
               then: () => {
                   check(fakeWindow.closed === 0 && !compose.quitWhenSent, "nothing closes")
                   check(test.cancels === 1, "the quit is cancelled once, got " + test.cancels)
@@ -209,7 +209,7 @@ Item {
                   compose.quitDialog.confirm()
                   check(compose.quitDialog.visible && compose.quitDialog.busy, "the dialog stays, Sending…")
               } },
-            { what: "Send now and quit: the reply leaves at once, then Hyperbox quits", until: () => fakeWindow.closed === 1 && !compose.quitDialog.visible,
+            { what: "Send now and quit: the reply leaves at once, then Mailbox quits", until: () => fakeWindow.closed === 1 && !compose.quitDialog.visible,
               then: () => {
                   check(test.outbox.length === 0, "the Outbox is empty")
                   check(test.quits === 1, "the app quits, got " + test.quits)

@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// Settings › AI › Connect an agent (Hyperbox Screens, board SettingsAgents: AgentConnect,
+// Settings › AI › Connect an agent (Mailbox Screens, board SettingsAgents: AgentConnect,
 // AgentConnectOther): which agent (Claude Code, Codex or another, with its name), and its access,
 // Read only to start; "Make command" makes the agent and its key.
 //     AgentConnectPage { columns: …; onMakeClicked: (name, kind, access) => …; onCancelClicked: … }
@@ -36,7 +36,7 @@ SettingsPage {
     function readOnly() {
         const accounts = {}
         for (const c of columns) accounts[String(c.id)] = c.calendar ? ["read", "see"] : ["read"]
-        return { accounts: accounts, later: [], hyperbox: [] }
+        return { accounts: accounts, later: [], mailbox: [] }
     }
     function reset() {
         kind = "claude"
@@ -55,7 +55,7 @@ SettingsPage {
         SettingCard {
             SettingRow {
                 title: qsTr("Agent")
-                description: qsTr("Hyperbox makes a key for this agent only.")
+                description: qsTr("Mailbox makes a key for this agent only.")
                 Segmented {
                     objectName: "agentKind"
                     Layout.minimumWidth: 300
@@ -71,7 +71,7 @@ SettingsPage {
             SettingRow {
                 visible: root.kind === "other"
                 title: qsTr("Name")
-                description: qsTr("Hyperbox shows it in the list and in the activity.")
+                description: qsTr("Mailbox shows it in the list and in the activity.")
                 TextField {
                     id: nameField
                     objectName: "agentName"

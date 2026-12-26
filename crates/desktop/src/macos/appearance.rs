@@ -11,7 +11,7 @@ use objc2_foundation::{
 };
 
 use crate::Appearance;
-use hyperbox_tokens::system::Scheme;
+use mailbox_tokens::system::Scheme;
 
 /// Apple's accent colors (`NSColor.controlAccentColor` in the light appearance), by the value
 /// of `AppleAccentColor`; blue is the default and has no value.

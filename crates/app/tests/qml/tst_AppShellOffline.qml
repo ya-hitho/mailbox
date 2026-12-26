@@ -1,8 +1,8 @@
-// env: HYPERBOX_DEMO_STATE=busy
+// env: MAILBOX_DEMO_STATE=busy
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The demo's first sync gets Gmail's quota answer (wait

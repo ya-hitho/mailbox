@@ -238,8 +238,8 @@ fn an_id_that_the_saved_draft_names_is_never_given_again() {
     }
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_15_DB";
-const KILL_AT: &str = "HYPERBOX_TEST_UPGRADE_15_CUT";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_15_DB";
+const KILL_AT: &str = "MAILBOX_TEST_UPGRADE_15_CUT";
 
 /// The child dies by SIGKILL inside step 15 (with a page cache of 5 pages, so the copy has
 /// spilled pages to the WAL) or at its commit: the store stays at schema 14 with its tokens,
@@ -316,7 +316,7 @@ fn kill_schema_15_upgrade(cut: &str) {
         .unwrap();
     let name = format!(
         "{}::a_killed_schema_15_upgrade_keeps_schema_14_and_the_next_start_upgrades",
-        module_path!().trim_start_matches("hyperbox_store::")
+        module_path!().trim_start_matches("mailbox_store::")
     );
     let child = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", &name, "--nocapture", "--test-threads=1"])

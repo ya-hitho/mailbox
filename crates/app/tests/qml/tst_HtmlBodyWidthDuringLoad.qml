@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // Widen the pane as soon as the page's first, narrow layout is in. Both copies
 // of the same message must settle at the height of the one opened wide.

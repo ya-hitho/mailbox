@@ -1,11 +1,11 @@
-//! What the running Hyperbox gives the tools. The app implements it with the same Rust paths as
+//! What the running Mailbox gives the tools. The app implements it with the same Rust paths as
 //! its UI (store first, then the sync engine); this crate checks access before every call, so a
 //! `Host` method never decides who may do what.
 
 use std::future::Future;
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::AccountId;
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::AccountId;
 use serde_json::Value;
 
 use crate::ids::Id;
@@ -49,7 +49,7 @@ pub struct DraftInput {
     pub cc: Option<Vec<String>>,
     pub bcc: Option<Vec<String>>,
     pub subject: Option<String>,
-    /// Plain text; Hyperbox adds the quote of a reply or a forward.
+    /// Plain text; Mailbox adds the quote of a reply or a forward.
     pub body: Option<String>,
 }
 
@@ -68,7 +68,7 @@ pub struct EventEdit {
     pub end_ms: Option<i64>,
 }
 
-/// A write's result: what the agent sees, and the steps that undo it (none when Hyperbox cannot
+/// A write's result: what the agent sees, and the steps that undo it (none when Mailbox cannot
 /// undo it).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Written {
@@ -78,7 +78,7 @@ pub struct Written {
     pub title: Option<String>,
 }
 
-/// A setting where Hyperbox stores it: the settings file's category and name.
+/// A setting where Mailbox stores it: the settings file's category and name.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Stored {
     pub category: String,
@@ -159,7 +159,7 @@ pub enum CallOutcome {
     NoTool,
     /// The access table does not allow it.
     NoAccess,
-    /// It would reach other people, and Hyperbox cannot ask for the person's approval yet.
+    /// It would reach other people, and Mailbox cannot ask for the person's approval yet.
     NeedsApproval,
     /// Any other refusal: a bad argument, an error of the store or the server.
     Refused,
@@ -213,7 +213,7 @@ pub trait Host: Send + Sync + 'static {
         part: String,
     ) -> impl Future<Output = Result<Value>> + Send;
 
-    /// Saves a copy of an attachment in Hyperbox's folder in Downloads (or in `folder` there),
+    /// Saves a copy of an attachment in Mailbox's folder in Downloads (or in `folder` there),
     /// never over a file, and gives its path.
     fn save_attachment(
         &self,
@@ -270,7 +270,7 @@ pub trait Host: Send + Sync + 'static {
         scope: String,
     ) -> impl Future<Output = Result<Written>> + Send;
 
-    /// Shows a Thread, an Event or a Draft in the Hyperbox window.
+    /// Shows a Thread, an Event or a Draft in the Mailbox window.
     fn open(&self, id: Id) -> impl Future<Output = Result<()>> + Send;
 
     /// The stored values of settings, in order; null when the file has none.
@@ -291,7 +291,7 @@ pub trait Host: Send + Sync + 'static {
         id: Option<String>,
         input: ThemeInput,
     ) -> impl Future<Output = Result<Written>> + Send;
-    /// Deletes the person's theme `id`; when it is in use, Hyperbox uses its own theme.
+    /// Deletes the person's theme `id`; when it is in use, Mailbox uses its own theme.
     fn delete_theme(&self, id: String) -> impl Future<Output = Result<Written>> + Send;
 
     /// The signature of each address of the Account.

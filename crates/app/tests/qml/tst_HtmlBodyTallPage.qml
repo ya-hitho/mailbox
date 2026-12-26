@@ -1,6 +1,6 @@
-// env: HYPERBOX_CAPTURE_SCALE=1.6
+// env: MAILBOX_CAPTURE_SCALE=1.6
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // A very long mail is never cut: the page is scene graph nodes, not one texture, so no GPU limit

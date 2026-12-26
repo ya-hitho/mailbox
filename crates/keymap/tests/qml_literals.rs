@@ -10,7 +10,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use hyperbox_keymap::{ACTIONS, Sequence, is_reserved};
+use mailbox_keymap::{ACTIONS, Sequence, is_reserved};
 
 /// The QML folders of the product (tests and capture drivers may write keys).
 const FOLDERS: &[&str] = &["app/qml", "ui/qml"];

@@ -1,7 +1,7 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 Window {
     id: window
@@ -18,8 +18,8 @@ Window {
     // Shown when the desktop's appearance is applied, so the first frame is already in the System
     // theme; at the latest after `showAnyway` when the desktop does not answer.
     visible: false
-    // The scope on screen (sidebar.md): "Inbox · Work · Hyperbox".
-    title: displayingCalendar && !settingsOpen ? (calendar.item?.windowTitle ?? qsTr("Unified Calendar · Hyperbox")) : shell.item && !settingsOpen ? shell.item.windowTitle : qsTr("Hyperbox")
+    // The scope on screen (sidebar.md): "Inbox · Work · Mailbox".
+    title: displayingCalendar && !settingsOpen ? (calendar.item?.windowTitle ?? qsTr("Unified Calendar · Mailbox")) : shell.item && !settingsOpen ? shell.item.windowTitle : qsTr("Mailbox")
 
     // The window's round corners while the app draws its frame; 0 while it fills the screen or a
     // side of it, and where a window cannot be see-through (`cpp/window_chrome_linux.cpp` sets it).
@@ -143,7 +143,7 @@ Window {
         category: "appearance"
         // system (the desktop's choice) | dark | light: the version of the theme on show.
         property string mode: "system"
-        // The theme (docs/adr/0019): hyperbox | desktop | stock:<id> | custom:<id>.
+        // The theme (docs/adr/0019): mailbox | desktop | stock:<id> | custom:<id>.
         property string theme: "desktop"
         // Another theme for the light version; empty: the same theme.
         property string themeLight: ""
@@ -225,7 +225,7 @@ Window {
         property string internalDomains: ""
     }
 
-    // Settings › AI › AI in Hyperbox (docs/adr/0024): off until the person turns it on; an empty
+    // Settings › AI › AI in Mailbox (docs/adr/0024): off until the person turns it on; an empty
     // backend is the first one that is ready, an empty model the backend's own default. Agents
     // cannot change these (not in AgentSettings' stores).
     // The keymap: the preset of built-in keys (empty: none chosen) and the person's own keys beside
@@ -292,7 +292,7 @@ Window {
         // JSON: account key → that account's own choice; "Same as all accounts" has no entry.
         property string accountScopes: "{}"
         property bool login: false
-        // macOS: where Hyperbox shows (Settings › General): "dockAndMenuBar", "dock" or "menuBar"
+        // macOS: where Mailbox shows (Settings › General): "dockAndMenuBar", "dock" or "menuBar"
         // (the Dock only while a window is open). Apple's guidelines let the person choose.
         property string showIn: "dockAndMenuBar"
         // The menu bar switch before version 2, which became `showIn`.
@@ -301,7 +301,7 @@ Window {
         // unread threads in the inboxes, as Mail counts).
         property string dockCount: "new"
         // What closing the main window does where the person chooses (Platform.closeCanQuit,
-        // Settings › General): "background" keeps Hyperbox running, "quit" quits as Ctrl Q does.
+        // Settings › General): "background" keeps Mailbox running, "quit" quits as Ctrl Q does.
         property string closeAction: "background"
         property bool explainedBackground: false
         property bool explainedDenial: false
@@ -405,7 +405,7 @@ Window {
         if (compose.mayQuit()) compose.quit()
         else window.bringToFront()
     }
-    // The tray glyph is the status (Hyperbox Brand hand-off): paper in the box while the Unified
+    // The tray glyph is the status (Mailbox Brand hand-off): paper in the box while the Unified
     // Inbox has new mail (the sidebar's count), an empty box when it is clear. A bar that takes
     // pixmaps only gets white on a dark desktop, black on a light one.
     readonly property bool trayMailWaits: (shell.item?.newTotal ?? 0) > 0
@@ -422,7 +422,7 @@ Window {
         : trayUnified ? qsTr("%Ln New in Unified Inbox", "", badgeCount)
         : qsTr("%Ln New in Inbox", "", badgeCount)
     // A dev build names its profile, so its item and the release app's are told apart.
-    readonly property string trayName: AppInfo.profile ? qsTr("Hyperbox %1").arg(AppInfo.profile) : qsTr("Hyperbox")
+    readonly property string trayName: AppInfo.profile ? qsTr("Mailbox %1").arg(AppInfo.profile) : qsTr("Mailbox")
     readonly property string trayDescription: badgeCount === 0 ? qsTr("%1, inbox clear").arg(trayName)
         : trayUnified ? qsTr("%1, %Ln new in Unified Inbox", "", badgeCount).arg(trayName)
         : qsTr("%1, %Ln new in Inbox", "", badgeCount).arg(trayName)
@@ -433,7 +433,7 @@ Window {
     onDockCountChanged: if (desktopStarted) Tray.setBadge(dockCount)
     readonly property int badgeCount: shell.item?.newTotal ?? 0
     // The menu bar item shows unless the person chose the Dock only; with the menu bar only,
-    // Hyperbox leaves the Dock while no window is open (the platform keeps it there while the
+    // Mailbox leaves the Dock while no window is open (the platform keeps it there while the
     // item does not show).
     readonly property string showIn: notificationPrefs.showIn
     onShowInChanged: showWhereChosen()
@@ -457,7 +457,7 @@ Window {
             window.bringToFront()
             window.composeFromLaunch()
         }
-        // The person dragged the menu bar item out (macOS): Hyperbox stays in the Dock only.
+        // The person dragged the menu bar item out (macOS): Mailbox stays in the Dock only.
         function onRemoved() { notificationPrefs.showIn = "dock" }
         // The tray's or the menu bar item's Quit, the Dock menu's Quit and a quit from the
         // system (macOS): an explicit quit.
@@ -469,7 +469,7 @@ Window {
         if (desktop.liveProfile && desktop.backgroundReady && !Tray.available
                 && !desktop.backgroundAllowed && !notificationPrefs.explainedDenial && shell.item && lookingAtMail) {
             notificationPrefs.explainedDenial = true
-            shell.item.compose.showToast({ message: qsTr("Your desktop does not let Hyperbox run in the background. Closing the window quits Hyperbox") })
+            shell.item.compose.showToast({ message: qsTr("Your desktop does not let Mailbox run in the background. Closing the window quits Mailbox") })
         }
     }
 
@@ -484,7 +484,7 @@ Window {
         // A booking opens in the bookings list; a lost calendar opens Settings › Booking.
         if (kind === "booking") return openBookingAt("bookings", detail)
         if (kind === "bookingSettings") return openSettingsSection(qsTr("Booking"))
-        // Join opens the event's video link; the browser comes to the front, not Hyperbox.
+        // Join opens the event's video link; the browser comes to the front, not Mailbox.
         if (kind === "join") return openUrl(detail)
         if (kind === "event" || kind === "day" || kind === "today")
             return openCalendarAt(kind === "event" ? "e:" + target : "", kind === "today" ? "" : detail)
@@ -587,10 +587,10 @@ Window {
             const compose = shell.item.compose
             if (compose.sheet.visible) return
             if (updateFlow.startToast === "updated")
-                compose.showToast({ message: qsTr("Hyperbox is updated to %1").arg(updateFlow.version), action: qsTr("What is new") },
+                compose.showToast({ message: qsTr("Mailbox is updated to %1").arg(updateFlow.version), action: qsTr("What is new") },
                                   () => updateFlow.aboutRequested("notes"))
             else
-                compose.showToast({ message: qsTr("Hyperbox %1 did not install").arg(updatePrefs.restartVersion), action: qsTr("Details"), tone: "error" },
+                compose.showToast({ message: qsTr("Mailbox %1 did not install").arg(updatePrefs.restartVersion), action: qsTr("Details"), tone: "error" },
                                   () => updateFlow.aboutRequested("restart"))
             updateFlow.startToastShown()
         }
@@ -627,7 +627,7 @@ Window {
             if (toast && toast.visible && toast.inverse) toast.close()
         }
     }
-    // P4: a package manager may have installed a newer version while Hyperbox ran.
+    // P4: a package manager may have installed a newer version while Mailbox ran.
     onActiveChanged: if (active && updateFlow.packaged) updateFlow.source.refreshInstalled()
 
     Settings {
@@ -636,7 +636,7 @@ Window {
         category: "booking"
         property bool notify: true
     }
-    // An agent shows a thread, a draft or an event (open_in_hyperbox; docs/adr/0023), and Open in
+    // An agent shows a thread, a draft or an event (open_in_mailbox; docs/adr/0023), and Open in
     // Settings › AI › Recent activity.
     Connections {
         target: window.mailOpen ? Agents : null
@@ -660,7 +660,7 @@ Window {
         location: AppInfo.settingsFile
         category: "viewOptions"
     }
-    // Settings of a Hyperbox file (docs/adr/0030): more of them than an agent may change. The import
+    // Settings of a Mailbox file (docs/adr/0030): more of them than an agent may change. The import
     // can end with its page gone, so what it brought is written here.
     MovedSettings {
         id: movedSettings
@@ -680,7 +680,7 @@ Window {
             settingsView.item?.pages.reloadSettings(category)
         }
     }
-    readonly property string importState: mailOpen ? HyperboxFile.importState : "{}"
+    readonly property string importState: mailOpen ? MailboxFile.importState : "{}"
     onImportStateChanged: {
         const answer = JSON.parse(importState)
         if (answer.state !== "done") return
@@ -781,8 +781,8 @@ Window {
     function composeFromLaunch() {
         onMail(() => shell.item?.compose.newMessage("tray"))
     }
-    // A new message from a mailto: link that the desktop opened with Hyperbox. The app read the
-    // link (hyperbox_desktop::mailto): `fields` is JSON { to, cc, bcc, subject, body }.
+    // A new message from a mailto: link that the desktop opened with Mailbox. The app read the
+    // link (mailbox_desktop::mailto): `fields` is JSON { to, cc, bcc, subject, body }.
     function composeFromMailto(fields: string) {
         let link
         try { link = JSON.parse(fields) } catch (e) { return }
@@ -840,13 +840,13 @@ Window {
     onWidthChanged: if (opened) savePlacementLater.restart()
     onHeightChanged: if (opened) savePlacementLater.restart()
     onVisibilityChanged: if (opened) savePlacementLater.restart()
-    // The tray or the desktop's background permission keeps Hyperbox running with no window (a
+    // The tray or the desktop's background permission keeps Mailbox running with no window (a
     // seam for tests).
     property var runsInBackground: () => Tray.available || desktopStarted && desktop.liveProfile && desktop.backgroundAllowed
     // Closing the window quits, where the person chooses it (a seam for tests).
     property var closeQuits: () => Platform.closeCanQuit && notificationPrefs.closeAction === "quit"
-    // Hides the window while Hyperbox runs on: the drafts are saved first, and the first time
-    // the desktop says that Hyperbox still runs.
+    // Hides the window while Mailbox runs on: the drafts are saved first, and the first time
+    // the desktop says that Mailbox still runs.
     function keepInBackground() {
         if (!shell.item) return window.close()
         if (!shell.item.compose.flushDrafts()) return
@@ -860,7 +860,7 @@ Window {
         savePlacement()
         // An explicit quit (`requestQuit`) runs the quit flow, which sets `quitting`: the window
         // goes, and `quitApp` ends the app. A close with no quit flow (the window's close button,
-        // or a Qt.quit() from a host) keeps Hyperbox running in the background, unless the person
+        // or a Qt.quit() from a host) keeps Mailbox running in the background, unless the person
         // chose that closing the window quits: then the close is that explicit quit. It runs after
         // this close, which the quit flow's own close of the window must not be inside.
         if (shell.item?.compose.quitting) return
@@ -874,7 +874,7 @@ Window {
             keepInBackground()
             return
         }
-        // A compose window or a thread's window keeps Hyperbox open, as in other mail apps; the
+        // A compose window or a thread's window keeps Mailbox open, as in other mail apps; the
         // last one to close quits (`secondaryWindowClosed`).
         if (shell.item?.secondaryWindows) {
             close.accepted = false
@@ -1273,7 +1273,7 @@ Window {
     // or the menu bar item's Quit, the Dock menu's Quit and a quit from the system (Tray's
     // quitRequested), the More menu's Quit. It asks about unsent mail, saves the drafts, then
     // ends the app (`compose.quit`, which sets `quitting`): the window lets its close through
-    // while `quitting` is set, where a close of the window alone only hides it when Hyperbox
+    // while `quitting` is set, where a close of the window alone only hides it when Mailbox
     // runs in the background (`onClosing`). The question shows in the window, which may be
     // hidden (a quit from the Dock or the tray). The flow ends the app through `quitApp`,
     // whether the window shows, hid or never showed (a start at login).
@@ -1456,7 +1456,7 @@ Window {
 
     function followDesktop() {
         applyTheme()
-        console.info("hyperbox: System theme from " + (DesktopTheme.sources.replace(/\n/g, ", ") || "no desktop settings"))
+        console.info("mailbox: System theme from " + (DesktopTheme.sources.replace(/\n/g, ", ") || "no desktop settings"))
         // After the theme, which applies later in this turn: the first frame has it.
         Qt.callLater(openAtStart)
     }
@@ -1498,7 +1498,7 @@ Window {
         desktop.setForeground(lookingAtMail)
         desktop.setCalendarShown(lookingAtCalendar)
         configureNotifications()
-        // Read, not set: on macOS the person may have removed Hyperbox from Login Items since.
+        // Read, not set: on macOS the person may have removed Mailbox from Login Items since.
         if (desktop.liveProfile) desktop.readBackground(notificationPrefs.login)
         notifyUpdate()
         showTrayIcon()

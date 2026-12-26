@@ -2,13 +2,13 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
-// Run by crates/app/tests/qml.rs. Settings › General › Show Hyperbox in, on the real window in the
-// demo. The menu bar switch of an older version (off) becomes "Dock only". Where Hyperbox can
+// Run by crates/app/tests/qml.rs. Settings › General › Show Mailbox in, on the real window in the
+// demo. The menu bar switch of an older version (off) becomes "Dock only". Where Mailbox can
 // leave the Dock (macOS), the row shows that choice, and "Menu bar only" is clicked and stored as
 // a person does; elsewhere the row does not show.
 Item {
@@ -70,7 +70,7 @@ Item {
             { what: "General shows", until: () => !!test.named("usageDataRow"),
               then: () => {
                   test.select = test.named("showIn")
-                  check(!!test.select === Platform.dockOptional, "the row shows only where Hyperbox can leave the Dock")
+                  check(!!test.select === Platform.dockOptional, "the row shows only where Mailbox can leave the Dock")
                   if (!test.select) return
                   check(test.select.value === "dock", "the row shows the Dock only, got " + test.select.value)
                   check(test.select.items.map(o => o.label).join(",") === "Dock and menu bar,Dock only,Menu bar only",

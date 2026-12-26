@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use hyperbox_conformance::jmap::{EmailChange, EmailKind, FakeJmap, Fault, email, raw};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::{Change, Changes, MailSource, Priority, SyncCursor};
-use hyperbox_jmap::Jmap;
+use mailbox_conformance::jmap::{EmailChange, EmailKind, FakeJmap, Fault, email, raw};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::{Change, Changes, MailSource, Priority, SyncCursor};
+use mailbox_jmap::Jmap;
 use serde_json::{Value, json};
 
 use super::client;

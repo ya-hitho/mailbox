@@ -48,7 +48,7 @@ pub mod qobject {
         // The Accounts in their first sync, as JSON (module doc).
         #[qproperty(QString, syncing, READ, NOTIFY)]
         // The Google Cloud project of the person's own Google app, when one is imported; empty
-        // when sign-ins use Hyperbox's app.
+        // when sign-ins use Mailbox's app.
         #[qproperty(QString, google_project, cxx_name = "googleProject", READ, NOTIFY)]
         type AccountSetup = super::AccountSetupRust;
 
@@ -190,16 +190,16 @@ use std::sync::Arc;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_caldav::{CalDav, Candidate, Credentials, Found as DavFound, Net, Quirks, SystemNet};
-use hyperbox_core::contract::BoxFuture;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, FolderRole, ProfileId};
-use hyperbox_core::contract::source::PasswordSource;
-use hyperbox_imap::setup::{self, CertificateReason, Problem, ProblemKind, Side};
-use hyperbox_imap::{Fingerprint, ImapSettings, Security, Server};
-use hyperbox_providers::discovery::{self, Cancel, Discovery, Found, Ladder, Step};
-use hyperbox_providers::{CalendarService, Profile};
-use hyperbox_sync::{AccountState, Event};
+use mailbox_caldav::{CalDav, Candidate, Credentials, Found as DavFound, Net, Quirks, SystemNet};
+use mailbox_core::contract::BoxFuture;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, FolderRole, ProfileId};
+use mailbox_core::contract::source::PasswordSource;
+use mailbox_imap::setup::{self, CertificateReason, Problem, ProblemKind, Side};
+use mailbox_imap::{Fingerprint, ImapSettings, Security, Server};
+use mailbox_providers::discovery::{self, Cancel, Discovery, Found, Ladder, Step};
+use mailbox_providers::{CalendarService, Profile};
+use mailbox_sync::{AccountState, Event};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
@@ -309,7 +309,7 @@ impl cxx_qt::Initialize for qobject::AccountSetup {
         let s = service();
         let project_qt = self.qt_thread();
         std::thread::spawn(move || {
-            let project = hyperbox_auth::own_google_project(&hyperbox_core::profile::home());
+            let project = mailbox_auth::own_google_project(&mailbox_core::profile::home());
             let _ = project_qt.queue(move |setup| setup.set_project(project.unwrap_or_default()));
         });
         let mut events = s.engine.events();
@@ -360,7 +360,7 @@ impl cxx_qt::Initialize for qobject::AccountSetup {
 
 impl qobject::AccountSetup {
     fn is_address(&self, text: &QString) -> bool {
-        hyperbox_providers::is_address(&text.to_string())
+        mailbox_providers::is_address(&text.to_string())
     }
 
     /// A new run; answers of earlier runs are dropped and a running `find` stops.
@@ -473,7 +473,7 @@ impl qobject::AccountSetup {
             let mut jmap_problem = None;
             if let (Some(session), None) = (&request.jmap, &request.certificate) {
                 stage(Side::Imap);
-                // The saved Account signs in with its address (`hyperbox-backends`), so the
+                // The saved Account signs in with its address (`mailbox-backends`), so the
                 // check does too: a server that takes only another login fails here and gets
                 // IMAP, never an Account that cannot sign in after setup.
                 let user = request.address.trim();
@@ -667,7 +667,7 @@ impl qobject::AccountSetup {
         let qt = self.qt_thread();
         std::thread::spawn(move || {
             let saved = read_client(&file).and_then(|client| {
-                hyperbox_auth::save_google_client(&client, &hyperbox_core::profile::home())
+                mailbox_auth::save_google_client(&client, &mailbox_core::profile::home())
                     .map(|()| client.project_id)
                     .map_err(|e| {
                         log::warn!("cannot keep the Google client file: {e}");
@@ -759,15 +759,15 @@ impl qobject::AccountSetup {
 const MAX_CLIENT_FILE: u64 = 64 * 1024;
 
 /// Reads a Google client file; the error is the `kind` QML gets.
-fn read_client(file: &std::path::Path) -> Result<hyperbox_auth::ImportedClient, &'static str> {
+fn read_client(file: &std::path::Path) -> Result<mailbox_auth::ImportedClient, &'static str> {
     use std::io::Read;
     let mut bytes = Vec::new();
     std::fs::File::open(file)
         .and_then(|f| f.take(MAX_CLIENT_FILE + 1).read_to_end(&mut bytes))
         .map_err(|_| "unreadable")?;
-    hyperbox_auth::read_google_client(&bytes).map_err(|e| match e {
-        hyperbox_auth::ImportError::NotClient => "notClient",
-        hyperbox_auth::ImportError::WebClient => "web",
+    mailbox_auth::read_google_client(&bytes).map_err(|e| match e {
+        mailbox_auth::ImportError::NotClient => "notClient",
+        mailbox_auth::ImportError::WebClient => "web",
     })
 }
 
@@ -836,7 +836,7 @@ fn bridge_json(found: Result<setup::BridgeCertificate, ProblemKind>) -> Value {
 /// found home is listed once, so the calendar names show before the first sync.
 async fn find_calendar(net: Arc<dyn Net>, request: &CalendarRequest, password: &str) -> Value {
     let credentials = || Credentials::new(request.user.as_str(), password);
-    let Ok(discovery) = hyperbox_caldav::Discovery::new(Arc::clone(&net), credentials()) else {
+    let Ok(discovery) = mailbox_caldav::Discovery::new(Arc::clone(&net), credentials()) else {
         return json!({ "ok": false, "kind": "not_found" });
     };
     let typed = request.url.as_deref();
@@ -906,8 +906,8 @@ async fn find_calendar(net: Arc<dyn Net>, request: &CalendarRequest, password: &
 /// counts, so an account on another domain never sends its password to one of their servers.
 fn calendar_profile(id: ProfileId, address: &str) -> &'static Profile {
     match id {
-        ProfileId::Generic => hyperbox_providers::by_address(address),
-        id => hyperbox_providers::by_id(id),
+        ProfileId::Generic => mailbox_providers::by_address(address),
+        id => mailbox_providers::by_id(id),
     }
 }
 
@@ -923,10 +923,10 @@ pub(crate) fn caldav_host(profile: &Profile) -> Option<&'static str> {
 /// provider's CalDAV `host`. The provider's host decides about the password; its other failures
 /// leave the address's own answer.
 pub(crate) async fn find_home(
-    discovery: &hyperbox_caldav::Discovery,
+    discovery: &mailbox_caldav::Discovery,
     address: &str,
     host: Option<&str>,
-) -> hyperbox_core::contract::Result<DavFound> {
+) -> mailbox_core::contract::Result<DavFound> {
     let found = discovery.find(address).await;
     match (found, host.and_then(Candidate::typed)) {
         (Ok(DavFound::Service(s)), _) => Ok(DavFound::Service(s)),
@@ -939,12 +939,12 @@ pub(crate) async fn find_home(
     }
 }
 
-/// The swatch of each calendar by the CalendarColors rule (`hyperbox_tokens::calendar`): the
+/// The swatch of each calendar by the CalendarColors rule (`mailbox_tokens::calendar`): the
 /// server colors separated in the server's order, toned for the theme. A new account comes last
 /// in the calendar views, so its colors are placed the same way there, unless another account
 /// already holds a near color.
 fn swatches(colors: &[Option<String>], theme: &str) -> Vec<Option<String>> {
-    use hyperbox_tokens::calendar::{self as rule, Grounds, Source};
+    use mailbox_tokens::calendar::{self as rule, Grounds, Source};
     let parts: Vec<&str> = theme.split(' ').collect();
     let Some(grounds) = (parts.len() == 4)
         .then(|| Grounds::from_hex(parts[0], parts[1], parts[2], parts[3]))
@@ -967,7 +967,7 @@ fn swatches(colors: &[Option<String>], theme: &str) -> Vec<Option<String>> {
 }
 
 /// The CalDAV calendar's `discovered` facts: the server's quirks, under the field names of
-/// `hyperbox_caldav::Quirks`, for the backend to read back (docs/adr/0016 D2).
+/// `mailbox_caldav::Quirks`, for the backend to read back (docs/adr/0016 D2).
 pub fn caldav_discovered(quirks: &Quirks) -> Value {
     json!({
         "quirks": {
@@ -1037,10 +1037,10 @@ pub(crate) fn found_json(address: &str, found: Option<Found>) -> Value {
 }
 
 /// Signs in to the JMAP session at `session` and lists its folders. `Ok` with whether it has
-/// an Archive folder; the problem to show when the server is not one Hyperbox can use: it
+/// an Archive folder; the problem to show when the server is not one Mailbox can use: it
 /// cannot send, refuses the password or cannot be reached.
 async fn check_jmap(session: &str, user: &str, password: &str) -> Result<bool, ProblemKind> {
-    let sign_in = hyperbox_jmap::SignIn::Password {
+    let sign_in = mailbox_jmap::SignIn::Password {
         user: user.to_owned(),
         password: Arc::new(Typed(password.to_owned())),
     };
@@ -1054,7 +1054,7 @@ async fn check_jmap(session: &str, user: &str, password: &str) -> Result<bool, P
             _ => ProblemKind::CannotConnect,
         }
     };
-    let jmap = hyperbox_jmap::Jmap::new(sign_in, session, &[]).map_err(kind)?;
+    let jmap = mailbox_jmap::Jmap::new(sign_in, session, &[]).map_err(kind)?;
     let check = async {
         if !jmap.connect().await.map_err(kind)?.submission {
             log::warn!("the JMAP account cannot send, setup tries IMAP next");
@@ -1133,7 +1133,7 @@ mod tests {
     fn a_client_file_is_read_without_its_secret() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("client secret.json");
-        let desktop = r#"{"installed":{"client_id":"1-fake.apps.googleusercontent.com","client_secret":"GOCSPX-fake","project_id":"hyperbox-me-48213"}}"#;
+        let desktop = r#"{"installed":{"client_id":"1-fake.apps.googleusercontent.com","client_secret":"GOCSPX-fake","project_id":"mailbox-me-48213"}}"#;
         std::fs::write(&file, desktop).unwrap();
         let url = url::Url::from_file_path(&file).unwrap().to_string();
         assert!(url.contains("%20"));
@@ -1144,7 +1144,7 @@ mod tests {
         let answer: Value = serde_json::from_str(&client_json(&file, read)).unwrap();
         assert_eq!(
             answer,
-            json!({ "ok": true, "file": "client secret.json", "project": "hyperbox-me-48213" })
+            json!({ "ok": true, "file": "client secret.json", "project": "mailbox-me-48213" })
         );
         assert!(!answer.to_string().contains("GOCSPX"));
 
@@ -1214,7 +1214,7 @@ mod tests {
     /// server (not "none"), verified when the domain's own HTTPS gave it.
     #[test]
     fn found_json_carries_the_jmap_session() {
-        use hyperbox_providers::discovery::Candidate;
+        use mailbox_providers::discovery::Candidate;
         let session = "https://mail.example.org/jmap/session";
         let jmap = |verified| Candidate {
             value: session.to_owned(),
@@ -1253,7 +1253,7 @@ mod tests {
             submit: Vec::new(),
             calendar: Vec::new(),
             jmap: vec![jmap(true)],
-            auth: vec![hyperbox_core::contract::model::CredentialRef::Password],
+            auth: vec![mailbox_core::contract::model::CredentialRef::Password],
             from: Step::Jmap,
             verified: true,
         };
@@ -1289,11 +1289,11 @@ mod tests {
     #[test]
     fn found_json_for_custom_domains() {
         use discovery::{Candidate, Step};
-        use hyperbox_core::contract::model::Endpoint;
-        use hyperbox_providers::{FASTMAIL, MICROSOFT_365};
+        use mailbox_core::contract::model::Endpoint;
+        use mailbox_providers::{FASTMAIL, MICROSOFT_365};
 
         let found = |p: &'static Profile, from| {
-            let server = |s: hyperbox_providers::Server| Candidate {
+            let server = |s: mailbox_providers::Server| Candidate {
                 value: Endpoint {
                     host: s.host.into(),
                     port: s.port,
@@ -1457,9 +1457,9 @@ mod tests {
     mod calendar {
         use std::sync::Arc;
 
-        use hyperbox_caldav::Net;
-        use hyperbox_conformance::caldav::{DavState, FakeCalDav, PASSWORD};
-        use hyperbox_core::contract::model::ProfileId;
+        use mailbox_caldav::Net;
+        use mailbox_conformance::caldav::{DavState, FakeCalDav, PASSWORD};
+        use mailbox_core::contract::model::ProfileId;
         use serde_json::{Value, json};
 
         use super::super::{CalendarRequest, find_calendar};
@@ -1757,7 +1757,7 @@ mod tests {
                     home: Some("/h/".into()),
                     collections: [(
                         "work/".to_string(),
-                        hyperbox_conformance::caldav::Collection::events("Work"),
+                        mailbox_conformance::caldav::Collection::events("Work"),
                     )]
                     .into(),
                     ..DavState::default()
@@ -1774,7 +1774,7 @@ mod tests {
             .await;
             assert_eq!(json["ok"], true, "{json}");
             assert_eq!(names(&json), ["Work"]);
-            // A server Hyperbox does not know may miss deletions: the backend lists it now and then.
+            // A server Mailbox does not know may miss deletions: the backend lists it now and then.
             assert_eq!(json["discovered"]["quirks"]["may_miss_deletions"], true);
         }
     }

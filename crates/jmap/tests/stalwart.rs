@@ -1,5 +1,5 @@
-//! `hyperbox-jmap` against a real JMAP server: Stalwart from `tools/jmap_server.py up`, which
-//! prints the environment these tests read. Without `HYPERBOX_JMAP_SERVER` they do nothing, so a
+//! `mailbox-jmap` against a real JMAP server: Stalwart from `tools/jmap_server.py up`, which
+//! prints the environment these tests read. Without `MAILBOX_JMAP_SERVER` they do nothing, so a
 //! plain `cargo test` never needs Docker.
 //!
 //! The fixture mail is the tool's `MAIL`: five messages to Ada, four in the Inbox and one in
@@ -8,13 +8,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use hyperbox_core::contract::model::{FlagChanges, FolderRole};
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::{FlagChanges, FolderRole};
+use mailbox_core::contract::source::{
     Action, Applied, CALENDAR_PUSH, Change, MailSource, MailSubmission, PasswordSource,
     RemoteSummary, SentCopy, SyncCursor,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_jmap::{Jmap, SignIn};
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_jmap::{Jmap, SignIn};
 use serde_json::{Value, json};
 
 /// The server's address, the session URL, the user and the password; `None` without a server.
@@ -31,17 +31,17 @@ struct Server {
 impl Server {
     fn from_env() -> Option<Self> {
         let var = |key: &str| std::env::var(key).ok();
-        let Some(origin) = var("HYPERBOX_JMAP_SERVER") else {
-            eprintln!("no HYPERBOX_JMAP_SERVER: run `tools/jmap_server.py up` first; skipped");
+        let Some(origin) = var("MAILBOX_JMAP_SERVER") else {
+            eprintln!("no MAILBOX_JMAP_SERVER: run `tools/jmap_server.py up` first; skipped");
             return None;
         };
         Some(Self {
             origin,
-            session: var("HYPERBOX_JMAP_SESSION")?,
-            user: var("HYPERBOX_JMAP_USER")?,
-            password: var("HYPERBOX_JMAP_PASSWORD")?,
-            user2: var("HYPERBOX_JMAP_USER2")?,
-            password2: var("HYPERBOX_JMAP_PASSWORD2")?,
+            session: var("MAILBOX_JMAP_SESSION")?,
+            user: var("MAILBOX_JMAP_USER")?,
+            password: var("MAILBOX_JMAP_PASSWORD")?,
+            user2: var("MAILBOX_JMAP_USER2")?,
+            password2: var("MAILBOX_JMAP_PASSWORD2")?,
         })
     }
 
@@ -184,7 +184,7 @@ async fn stalwart_first_sync_brings_the_fixture_mail_and_its_bodies() {
     assert!(!mail["Lunch on Friday"].flags.seen);
     assert!(mail["Welcome to the team"].flags.seen);
     let body = jmap.body(&mail["Lunch on Friday"].remote_id).await.unwrap();
-    assert!(String::from_utf8_lossy(&body).contains("A test message for Hyperbox"));
+    assert!(String::from_utf8_lossy(&body).contains("A test message for Mailbox"));
 }
 
 #[tokio::test]
@@ -407,7 +407,7 @@ async fn stalwart_pushes_a_caldav_change_as_a_calendar_change() {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         let uid = format!("push-{}", std::process::id());
         let ics = format!(
-            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hyperbox test//EN\r\nBEGIN:VEVENT\r\n\
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Mailbox test//EN\r\nBEGIN:VEVENT\r\n\
              UID:{uid}@example.com\r\nDTSTAMP:20261218T100000Z\r\nDTSTART:20261220T100000Z\r\n\
              DTEND:20261220T110000Z\r\nSUMMARY:Pushed\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
         );

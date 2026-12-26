@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Keyboard keys, written as the design writes them: Kbd { keys: "Ctrl K" }. Each cap shows the
 // platform's own word or symbol for the key (KeyLabel: ⌘ K on macOS). Shown only in tooltips,

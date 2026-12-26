@@ -2,8 +2,8 @@
 // serial
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. How fast booking opens: from the click to the first frame that
@@ -12,7 +12,7 @@ import "../../../ui/tests/support"
 // copy is read once per change: one JSON.parse of the snapshot for every screen that shows it.
 // The numbers print as info lines, which test runs hide; to see them:
 //     QT_LOGGING_RULES=qml.info=true dbus-run-session --config-file=tools/dbus/session.conf -- \
-//         env HYPERBOX_QML_SOURCE=1 target/debug/hyperbox-capture file://$PWD/crates/app/tests/qml/tst_BookingSpeed.qml /tmp/s.png 800 600
+//         env MAILBOX_QML_SOURCE=1 target/debug/mailbox-capture file://$PWD/crates/app/tests/qml/tst_BookingSpeed.qml /tmp/s.png 800 600
 Item {
     id: test
     readonly property bool busy: driver.busy

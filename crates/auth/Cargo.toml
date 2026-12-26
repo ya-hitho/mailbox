@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-auth"
-description = "Hyperbox sign-in: Google OAuth 2 for installed apps (PKCE, loopback redirect, refresh) and secrets in the Secret Service keyring. No Qt."
+name = "mailbox-auth"
+description = "Mailbox sign-in: Google OAuth 2 for installed apps (PKCE, loopback redirect, refresh) and secrets in the Secret Service keyring. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 log = "0.4"
-hyperbox-core.workspace = true
+mailbox-core.workspace = true
 base64 = "0.22"
 getrandom = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

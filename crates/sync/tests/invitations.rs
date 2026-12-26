@@ -1,12 +1,12 @@
 //! Invitations from mail through the engine: a synced mail and a downloaded body
 //! become invitations, and the answer goes to the organizer once, through the Outbox.
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_core::contract::calendar::Rsvp;
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::{Change, RemoteMessage, RemoteSummary};
-use hyperbox_sync::InvitationOutcome;
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_core::contract::calendar::Rsvp;
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::{Change, RemoteMessage, RemoteSummary};
+use mailbox_sync::InvitationOutcome;
 
 const GOOGLE: &[u8] = include_bytes!("fixtures/imip/google-request.eml");
 const APPLE: &[u8] = include_bytes!("fixtures/imip/apple-request.eml");

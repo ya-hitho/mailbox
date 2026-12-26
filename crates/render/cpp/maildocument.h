@@ -255,7 +255,7 @@ public:
     // exist drops its decoded images, a page that does not show drops its parsed document too,
     // and each page on the shelf (`listenForImages(false)`) says `released`, so its owner can let
     // it go with its drawing and textures. The app calls it when every window was hidden for a
-    // while and on the system's memory pressure (`hyperbox_render::release_memory`); GUI thread.
+    // while and on the system's memory pressure (`mailbox_render::release_memory`); GUI thread.
     static void releaseAll();
     // For tests: `releaseAll`.
     Q_INVOKABLE void releaseMemory() { releaseAll(); }

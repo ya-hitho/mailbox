@@ -1,5 +1,5 @@
 [package]
-name = "hyperbox-spell"
+name = "mailbox-spell"
 description = "Spell check for the composer: Hunspell dictionaries (the system's and a bundled en_US), the words of a draft to check, and a personal word list. No Qt."
 version.workspace = true
 edition.workspace = true

@@ -1,4 +1,4 @@
-//! `HyperboxFile` (QML singleton): exports accounts, settings and sign-ins to one file, and
+//! `MailboxFile` (QML singleton): exports accounts, settings and sign-ins to one file, and
 //! brings such a file in (docs/adr/0030; the work is `migrate::file`).
 //!
 //! Two states go to QML as JSON objects, each empty (`{}`) while nothing was started:
@@ -25,49 +25,49 @@ pub mod qobject {
         #[qproperty(QString, export_state, cxx_name = "exportState", READ, NOTIFY)]
         #[qproperty(QString, import_state, cxx_name = "importState", READ, NOTIFY)]
         #[qproperty(QString, setting_keys, cxx_name = "settingKeys", READ, CONSTANT)]
-        type HyperboxFile = super::HyperboxFileRust;
+        type MailboxFile = super::MailboxFileRust;
 
         /// Exports `choice` (JSON: `{accounts, settings, signIns, password, file}`) with the values of `settings` (JSON: `{"category/key": value}`).
         #[qinvokable]
         #[cxx_name = "exportFile"]
-        fn export_file(self: Pin<&mut HyperboxFile>, choice: &QString, settings: &QString);
+        fn export_file(self: Pin<&mut MailboxFile>, choice: &QString, settings: &QString);
 
         #[qinvokable]
         #[cxx_name = "stopExport"]
-        fn stop_export(self: Pin<&mut HyperboxFile>);
+        fn stop_export(self: Pin<&mut MailboxFile>);
 
         /// Forgets the last export and its result.
         #[qinvokable]
         #[cxx_name = "closeExport"]
-        fn close_export(self: Pin<&mut HyperboxFile>);
+        fn close_export(self: Pin<&mut MailboxFile>);
 
         /// Opens the file at `file` (a path or a dialog's URL). `password` is empty for the
         /// first try.
         #[qinvokable]
         #[cxx_name = "openFile"]
-        fn open_file(self: Pin<&mut HyperboxFile>, file: &QString, password: &QString);
+        fn open_file(self: Pin<&mut MailboxFile>, file: &QString, password: &QString);
 
         /// Brings in `take` (JSON: `{accounts, signIns, settings}`) from the open
         /// file. `settings`: every setting now, as in `exportFile`.
         #[qinvokable]
         #[cxx_name = "importFile"]
-        fn import_file(self: Pin<&mut HyperboxFile>, take: &QString, settings: &QString);
+        fn import_file(self: Pin<&mut MailboxFile>, take: &QString, settings: &QString);
 
         #[qinvokable]
         #[cxx_name = "stopImport"]
-        fn stop_import(self: Pin<&mut HyperboxFile>);
+        fn stop_import(self: Pin<&mut MailboxFile>);
 
         /// Closes the open file and forgets its password.
         #[qinvokable]
         #[cxx_name = "closeFile"]
-        fn close_file(self: Pin<&mut HyperboxFile>);
+        fn close_file(self: Pin<&mut MailboxFile>);
 
         #[qinvokable]
         #[cxx_name = "showInFolder"]
-        fn show_in_folder(self: Pin<&mut HyperboxFile>, file: &QString);
+        fn show_in_folder(self: Pin<&mut MailboxFile>, file: &QString);
     }
 
-    impl cxx_qt::Threading for HyperboxFile {}
+    impl cxx_qt::Threading for MailboxFile {}
 }
 
 use std::path::{Path, PathBuf};
@@ -76,7 +76,7 @@ use std::sync::Arc;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_migrate::file::{EXTENSION, OpenError, Part};
+use mailbox_migrate::file::{EXTENSION, OpenError, Part};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
@@ -88,7 +88,7 @@ use crate::migrate::file::settings::KEYS;
 use crate::migrate::file::{Failed, Stop, Working};
 use crate::service::service;
 
-pub struct HyperboxFileRust {
+pub struct MailboxFileRust {
     export_state: QString,
     import_state: QString,
     /// JSON: `["category/key", …]`, the settings that a file can hold.
@@ -105,7 +105,7 @@ pub struct HyperboxFileRust {
     file: String,
 }
 
-impl Default for HyperboxFileRust {
+impl Default for MailboxFileRust {
     fn default() -> Self {
         Self {
             export_state: "{}".into(),
@@ -150,7 +150,7 @@ impl Choice {
     }
 }
 
-/// `file` with the extension of a Hyperbox file. A dialog asked before it replaces a file, but
+/// `file` with the extension of a Mailbox file. A dialog asked before it replaces a file, but
 /// not for the name with the extension: that one never replaces another file.
 fn named(file: &Path) -> PathBuf {
     let has = |p: &Path| {
@@ -193,7 +193,7 @@ fn made(size: u64, target: &Path) -> Value {
     })
 }
 
-impl qobject::HyperboxFile {
+impl qobject::MailboxFile {
     fn set_export(mut self: Pin<&mut Self>, state: &Value) {
         self.as_mut().rust_mut().export_state = state.to_string().as_str().into();
         self.export_state_changed();
@@ -284,7 +284,7 @@ impl qobject::HyperboxFile {
                     }
                     Err(e) => {
                         if !matches!(e, OpenError::Locked | OpenError::WrongPassword) {
-                            log::warn!("a Hyperbox file did not open: {e:?}");
+                            log::warn!("a Mailbox file did not open: {e:?}");
                         }
                         let wrong = e == OpenError::WrongPassword;
                         let state = if wrong { "locked" } else { open_error(&e) };
@@ -350,7 +350,7 @@ impl qobject::HyperboxFile {
         let path = PathBuf::from(file.to_string());
         std::thread::spawn(move || {
             service().spawn(async move {
-                if let Err(e) = hyperbox_desktop::open::show_in_folder(&path).await {
+                if let Err(e) = mailbox_desktop::open::show_in_folder(&path).await {
                     log::warn!("the folder of the export did not open: {e}");
                 }
             });
@@ -366,10 +366,10 @@ mod tests {
     fn a_name_without_the_extension_never_replaces_a_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = |n: &str| dir.path().join(n);
-        assert_eq!(named(&path("a.hyperbox")), path("a.hyperbox"));
-        assert_eq!(named(&path("a")), path("a.hyperbox"));
-        std::fs::write(path("a.hyperbox"), "").unwrap();
-        assert_eq!(named(&path("a")), path("a (2).hyperbox"));
-        assert_eq!(named(&path("b 1.0")), path("b 1.0.hyperbox"));
+        assert_eq!(named(&path("a.mailbox")), path("a.mailbox"));
+        assert_eq!(named(&path("a")), path("a.mailbox"));
+        std::fs::write(path("a.mailbox"), "").unwrap();
+        assert_eq!(named(&path("a")), path("a (2).mailbox"));
+        assert_eq!(named(&path("b 1.0")), path("b 1.0.mailbox"));
     }
 }

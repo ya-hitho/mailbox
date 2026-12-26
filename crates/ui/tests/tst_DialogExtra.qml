@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. Dialog `details` and `extra` (artboard
@@ -38,7 +38,7 @@ Item {
     Dialog {
         id: dialog
         title: "Remove Work?"
-        body: "Hyperbox deletes this account’s mail from this computer."
+        body: "Mailbox deletes this account’s mail from this computer."
         details: ["2 unsent messages in the Outbox will be deleted."]
         extraText: "Open Outbox"
         confirmText: "Remove account"

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A text button that reads as a link (.hb-selall__link): 500 12px/16px, accent, underlined; the
 // underline thickens on hover. TextLink { text: qsTr("Try again"); onClicked: … }

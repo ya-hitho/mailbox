@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The mail list column: a title, a search field, the rows, and a status
 // footer. ListPane { title: qsTr("Unified Inbox"); model: threads; footerStart: …; footerEnd: … }
@@ -221,7 +221,7 @@ T.Control {
     property string meta
     // The quiet count after the title ("1 unread"); hidden when empty. `meta` takes its place.
     property string count
-    // View options (Hyperbox UI ViewOptions README): the button at the title's
+    // View options (Mailbox UI ViewOptions README): the button at the title's
     // right (`viewButton`, the popover's anchor), its dot when this mailbox's view is not the
     // default, and its active state while the popover is open.
     property bool viewOptions: false
@@ -888,7 +888,7 @@ T.Control {
             }
 
             // The first load's skeleton rows, from the top of the rows area. When rows arrive
-            // after the skeleton showed, the two crossfade over duration-base (Hyperbox UI
+            // after the skeleton showed, the two crossfade over duration-base (Mailbox UI
             // README "List choreography"); before delay-skeleton, the rows simply appear.
             readonly property bool waiting: root.loading && count === 0
             onWaitingChanged: follow()

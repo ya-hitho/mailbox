@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The send pill in motion (artboards SendStates): it says in place what happens to a send, says
 // Sent with its drawn check, not sent or queued, comes in and leaves. One moves the main window's

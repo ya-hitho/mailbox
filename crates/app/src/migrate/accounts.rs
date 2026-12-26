@@ -1,12 +1,12 @@
 //! What a scan found, as `Migrate.scanned` gives it to QML (the module doc of `migrate.rs` has
-//! the shape). Each account that Hyperbox can add carries `found`: the answer that
+//! the shape). Each account that Mailbox can add carries `found`: the answer that
 //! `AccountSetup.found` gives for a typed address, made by the same code
 //! (`account_setup::found_json`), with the other app's servers in it.
 
-use hyperbox_core::contract::model::{Account, CredentialRef, Endpoint, ProfileId, Security};
-use hyperbox_migrate::{AccountKind, Check, FoundAccount, FoundApp, Install, Server, SignIn};
-use hyperbox_providers::discovery::{self, Candidate, Found, Step};
-use hyperbox_providers::{GENERIC, GOOGLE, MICROSOFT_365, PROTON, Profile};
+use mailbox_core::contract::model::{Account, CredentialRef, Endpoint, ProfileId, Security};
+use mailbox_migrate::{AccountKind, Check, FoundAccount, FoundApp, Install, Server, SignIn};
+use mailbox_providers::discovery::{self, Candidate, Found, Step};
+use mailbox_providers::{GENERIC, GOOGLE, MICROSOFT_365, PROTON, Profile};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -78,7 +78,7 @@ pub(crate) fn account_json(found: &FoundAccount, accounts: &[Account]) -> Value 
     })
 }
 
-/// The address is an account of Hyperbox, or another address of one, in any case.
+/// The address is an account of Mailbox, or another address of one, in any case.
 pub(crate) fn added(address: &str, accounts: &[Account]) -> bool {
     accounts.iter().any(|account| {
         std::iter::once(account.address.as_str())
@@ -94,7 +94,7 @@ pub(crate) fn added(address: &str, accounts: &[Account]) -> bool {
 /// characters go, spaces collapse, and a name longer than [`MAX_NAME`] characters is not taken.
 ///
 /// No two accounts share a name: when one of `taken` (the other accounts' names) is the label,
-/// or the name Hyperbox gave the Account (its domain, so two accounts on one domain got the
+/// or the name Mailbox gave the Account (its domain, so two accounts on one domain got the
 /// same one), the Account takes its address.
 pub(crate) fn kept_names(
     account: &Account,
@@ -135,10 +135,10 @@ fn clean(text: &str) -> Option<String> {
 }
 
 /// What `AccountSetup.found` gives for the account's address, with the other app's servers.
-/// `Value::Null` for a POP account, which Hyperbox does not add.
+/// `Value::Null` for a POP account, which Mailbox does not add.
 pub(crate) fn setup_found(account: &FoundAccount) -> Value {
     let address = account.address.trim();
-    let by_domain = hyperbox_providers::by_address(address);
+    let by_domain = mailbox_providers::by_address(address);
     let known = by_domain.key != GENERIC.key;
     let found = match &account.kind {
         AccountKind::Pop => return Value::Null,
@@ -159,17 +159,17 @@ pub(crate) fn setup_found(account: &FoundAccount) -> Value {
         }
     };
     let mut json = found_json(address, found);
-    // The servers came from the other app, not from Hyperbox's list of providers.
+    // The servers came from the other app, not from Mailbox's list of providers.
     if !known {
         json["from"] = json!("app");
     }
     json
 }
 
-/// The provider Hyperbox knows for an IMAP account: by its address's domain, else by its IMAP
+/// The provider Mailbox knows for an IMAP account: by its address's domain, else by its IMAP
 /// server.
 fn imap_profile(address: &str, imap: &Server) -> Option<&'static Profile> {
-    let by_domain = hyperbox_providers::by_address(address);
+    let by_domain = mailbox_providers::by_address(address);
     if by_domain.key != GENERIC.key {
         Some(by_domain)
     } else {
@@ -181,7 +181,7 @@ fn is_proton(profile: Option<&Profile>) -> bool {
     profile.is_some_and(|p| p.id == ProfileId::Proton)
 }
 
-/// [`FoundAccount::check`], except that no SMTP server is not a missing value when Hyperbox
+/// [`FoundAccount::check`], except that no SMTP server is not a missing value when Mailbox
 /// knows the provider's SMTP server: [`servers`] takes it, and the form has nothing to fill in.
 /// A Proton Mail account needs no check: Bridge's own steps check it (`setup_found`).
 fn check(found: &FoundAccount) -> Option<Check> {
@@ -222,7 +222,7 @@ fn provider(
 
 /// The other app's IMAP and SMTP servers as discovery's answer. They are verified: the person
 /// uses them already. A server with no encryption gets TLS on its standard port and is not
-/// verified (Hyperbox has no plain-text option; `needs_check` sends the person to the server
+/// verified (Mailbox has no plain-text option; `needs_check` sends the person to the server
 /// settings). With no SMTP server, the profile's is used, else `smtp.<domain>`, not verified.
 fn servers(
     profile: Option<&'static Profile>,
@@ -286,7 +286,7 @@ fn endpoint(server: &Server, fallback_user: &str, tls_port: u16) -> Candidate<En
 
 /// `smtp.example.com` for `ana@example.com`, as setup suggests when it knows nothing.
 fn smtp_host(address: &str) -> String {
-    let domain = hyperbox_providers::domain_of(address).unwrap_or_default();
+    let domain = mailbox_providers::domain_of(address).unwrap_or_default();
     if domain.is_empty() || domain.len() + 5 > 253 {
         String::new()
     } else {

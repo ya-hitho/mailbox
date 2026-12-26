@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use hyperbox_core::contract::model::MessageBody;
+use mailbox_core::contract::model::MessageBody;
 
 /// At most this many characters (the contract's `MessageMeta::snippet`).
 const MAX_CHARS: usize = 200;

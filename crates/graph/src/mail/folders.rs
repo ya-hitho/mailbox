@@ -3,14 +3,14 @@
 //! the well-known names (`GET mailFolders/inbox`, …), read once per `GraphMail`: the id of a
 //! well-known folder never changes.
 //!
-//! Left out: search folders (their mail is in other folders too), the Outbox (Hyperbox has its
+//! Left out: search folders (their mail is in other folders too), the Outbox (Mailbox has its
 //! own) and Sync Issues with its children (Outlook's conflict copies of other mail).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::source::RemoteFolder;
-use hyperbox_net::Lane;
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::source::RemoteFolder;
+use mailbox_net::Lane;
 use reqwest::{StatusCode, Url};
 use serde::Deserialize;
 use serde_json::Value;

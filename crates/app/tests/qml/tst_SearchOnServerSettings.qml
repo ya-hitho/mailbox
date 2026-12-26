@@ -1,7 +1,7 @@
 import QtQuick
 import QtCore
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 Item {

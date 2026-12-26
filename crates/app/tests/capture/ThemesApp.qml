@@ -2,14 +2,14 @@ import QtCore
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Captures of the theme engine's screens (Hyperbox Screens canvas, artboards ThemePicker,
+// Captures of the theme engine's screens (Mailbox Screens canvas, artboards ThemePicker,
 // ThemeEditor and ThemeImport) on the real window (Main.qml) in the demo. The out file's name picks
 // the state, the mode and the window size:
-//   TMPDIR=$(mktemp -d) hyperbox-capture file://$PWD/crates/app/tests/capture/ThemesApp.qml <dir>/picker-dark-1440x900.png 1440 900
+//   TMPDIR=$(mktemp -d) mailbox-capture file://$PWD/crates/app/tests/capture/ThemesApp.qml <dir>/picker-dark-1440x900.png 1440 900
 // States: picker, picker-stock (Nord in use), hover, add (the Add theme menu),
 // menu (a card's menu), deleted, editor, editor-single,
 // import, import-error. Run each with its own TMPDIR: the themes it saves stay in its home.
@@ -25,7 +25,7 @@ Item {
     readonly property int windowHeight: Number(parts[4])
 
     // A theme of the person's own, with one single color below AAA, for the card and the editor.
-    readonly property string moss: JSON.stringify({ format: "hyperbox-theme", version: 1, name: "Moss",
+    readonly property string moss: JSON.stringify({ format: "mailbox-theme", version: 1, name: "Moss",
         dark: { accent: "oklch(0.80 0.12 150)", neutral: "oklch(0.20 0.02 150)", tokens: { "fg-subtle": "oklch(0.52 0.02 150)" } },
         light: { accent: "oklch(0.48 0.12 150)", neutral: "oklch(0.98 0.01 150)" } })
     readonly property string base16: "scheme: \"Everforest Hard\"\nauthor: \"example\"\nbase00: \"272e33\"\nbase01: \"2e383c\"\nbase02: \"414b50\"\nbase03: \"859289\"\n"
@@ -35,7 +35,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.mode)
-        look.setValue("theme", test.state === "picker-stock" ? "stock:nord" : test.state === "picker" ? "hyperbox" : "custom:moss-000001")
+        look.setValue("theme", test.state === "picker-stock" ? "stock:nord" : test.state === "picker" ? "mailbox" : "custom:moss-000001")
         look.setValue("themeLight", "")
         look.setValue("layout", "classic")
         look.setValue("motion", "full")

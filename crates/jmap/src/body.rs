@@ -1,7 +1,7 @@
 //! Bodies and attachments: an Email's `blobId` is its raw RFC 5322 message (RFC 8621 §4.1.1),
 //! read through the session's `downloadUrl` (RFC 8620 §6.2). So the engine's parser and reader
 //! work as they do for IMAP. An attachment is one part of the same message, by the part path
-//! that the parser gave it (`hyperbox_mime::part`), as for Graph.
+//! that the parser gave it (`mailbox_mime::part`), as for Graph.
 //!
 //! The read stops past [`MAX_MESSAGE`] bytes, so a large message is never held whole. The last
 //! message read is kept for [`KEEP`], so the attachments of one message cost one download.
@@ -9,8 +9,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::{Error, Result};
+use mailbox_net::Lane;
 use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
@@ -92,7 +92,7 @@ pub(crate) async fn part(
             raw
         }
     };
-    hyperbox_mime::part(&raw, part)
+    mailbox_mime::part(&raw, part)
         .ok_or_else(|| Error::NotFound(format!("the message has no part {part}")))
 }
 

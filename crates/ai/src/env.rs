@@ -10,7 +10,7 @@ use crate::command::{Command, Missing, Program};
 
 /// Variables that a Claude Code or Codex session exports to the programs it starts. A backend
 /// started with them acts as a part of that session (its id, its socket, its effort), so a
-/// Hyperbox started from such a session removes them.
+/// Mailbox started from such a session removes them.
 const HOST_SESSION_VARIABLES: &[&str] = &[
     "CLAUDECODE",
     "CLAUDE_CODE_ENTRYPOINT",
@@ -30,7 +30,7 @@ const HOST_SESSION_VARIABLES: &[&str] = &[
     "CODEX_SANDBOX_NETWORK_DISABLED",
 ];
 
-/// How Hyperbox finds and starts the backends. Make one with [`Env::new`] in the app; tests use
+/// How Mailbox finds and starts the backends. Make one with [`Env::new`] in the app; tests use
 /// [`Env::with_search_path`] so that only fake backends can ever be found.
 #[derive(Debug, Clone)]
 pub struct Env {
@@ -44,7 +44,7 @@ pub struct Env {
 impl Env {
     /// The process's environment and the usual install folders.
     ///
-    /// `work_root` is a folder that Hyperbox owns (the profile's cache, `…/ai`). Each backend runs
+    /// `work_root` is a folder that Mailbox owns (the profile's cache, `…/ai`). Each backend runs
     /// in its own empty folder in it, never in a folder of the person's.
     pub fn new(work_root: impl Into<PathBuf>) -> Env {
         let vars: Vec<(OsString, OsString)> = std::env::vars_os().collect();
@@ -218,7 +218,7 @@ impl Env {
         Ok(dir)
     }
 
-    /// A folder for files that Hyperbox passes to a backend (Codex's schema file), outside the
+    /// A folder for files that Mailbox passes to a backend (Codex's schema file), outside the
     /// tool's working folder.
     pub(crate) fn scratch_dir(&self) -> std::io::Result<PathBuf> {
         let dir = self.work_root.join("files");

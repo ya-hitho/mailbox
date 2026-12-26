@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A persistent condition with one way to fix it, at the top of the pane it affects:
 //     Banner { Layout.fillWidth: true; tone: "warning"; text: qsTr("Offline. …"); action: qsTr("Retry") }

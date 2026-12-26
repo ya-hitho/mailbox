@@ -7,9 +7,9 @@
 //! - CalDAV: no Apple page names the host; caldav.icloud.com is from docs/adr/0016 D9 and
 //!   python-caldav. It answers 403 without a login, then sends each account to its partition.
 //!
-//! The SMTP server's own Sent copy is not documented: Hyperbox saves one.
+//! The SMTP server's own Sent copy is not documented: Mailbox saves one.
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

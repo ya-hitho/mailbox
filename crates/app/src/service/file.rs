@@ -1,11 +1,11 @@
-//! The accounts and sign-ins of a Hyperbox file (docs/adr/0030): what an export reads, and what
+//! The accounts and sign-ins of a Mailbox file (docs/adr/0030): what an export reads, and what
 //! an import adds. An account that is here keeps everything it has.
 
-use hyperbox_auth::{BOOKING_ACCOUNT, SecretKind};
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_migrate::file::{AccountRow, Holder, SignIn};
-use hyperbox_sync::DEFAULT_POLL;
+use mailbox_auth::{BOOKING_ACCOUNT, SecretKind};
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::{Error, Result};
+use mailbox_migrate::file::{AccountRow, Holder, SignIn};
+use mailbox_sync::DEFAULT_POLL;
 
 use super::{Service, adding, free_tone};
 use crate::migrate::file::accounts;
@@ -28,7 +28,7 @@ impl Joined {
 }
 
 impl Service {
-    /// Every sign-in of `list`, and Hyperbox's own booking key, from the keyring.
+    /// Every sign-in of `list`, and Mailbox's own booking key, from the keyring.
     pub(crate) async fn sign_ins(&self, list: &[AccountId]) -> Result<Vec<SignIn>> {
         let Some(secrets) = &self.secrets else {
             return Ok(Vec::new());
@@ -88,12 +88,12 @@ impl Service {
         if !others.is_empty() {
             self.take_sync_window(&mut account);
         }
-        // The first account of an empty Hyperbox starts the file's order.
+        // The first account of an empty Mailbox starts the file's order.
         let next = crate::account_order::next_position(&others);
         if let Some(position) = next.or(others.is_empty().then_some(0)) {
             account.settings = crate::account_order::with_position(&account.settings, position);
         }
-        // Services that this Hyperbox cannot make (a server it does not know) are refused before
+        // Services that this Mailbox cannot make (a server it does not know) are refused before
         // anything is saved.
         self.backends.build(&account)?;
         let id = self.engine.add_account(adding::pending(&account)).await?;
@@ -178,8 +178,8 @@ mod tests {
     use std::path::Path;
     use std::sync::Arc;
 
-    use hyperbox_auth::{MemorySecrets, Secrets};
-    use hyperbox_core::contract::BoxFuture;
+    use mailbox_auth::{MemorySecrets, Secrets};
+    use mailbox_core::contract::BoxFuture;
 
     use super::*;
     use crate::service::tests::{imap_account, real_service};
@@ -329,7 +329,7 @@ mod tests {
 
     /// The system keyring, with every id moved to `self.1`: far from the accounts that the
     /// person's own dev profile has.
-    struct Far(hyperbox_auth::SystemSecrets, i64);
+    struct Far(mailbox_auth::SystemSecrets, i64);
 
     impl Secrets for Far {
         fn store<'a>(
@@ -350,12 +350,12 @@ mod tests {
 
     /// Sign-ins go out of the system keyring and into it again, as from one computer to
     /// another. Ignored: it writes to the person's keyring, under the dev profile's app ID. Run
-    /// it by hand: `cargo test -p hyperbox --lib system_keyring -- --ignored`.
+    /// it by hand: `cargo test -p mailbox --lib system_keyring -- --ignored`.
     #[test]
     #[ignore]
     fn sign_ins_go_through_the_system_keyring() {
         let far = |s: &Service, by: i64| {
-            let system = s.runtime.block_on(hyperbox_auth::SystemSecrets::connect());
+            let system = s.runtime.block_on(mailbox_auth::SystemSecrets::connect());
             Arc::new(Far(system.unwrap(), by))
         };
         let (from_dir, to_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

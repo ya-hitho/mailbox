@@ -421,7 +421,7 @@ async fn an_oauth_only_entry_is_kept_and_names_its_provider() {
     assert_eq!(
         found.auth,
         [CredentialRef::OAuth {
-            grant: hyperbox_core::contract::model::GrantId::Mail
+            grant: mailbox_core::contract::model::GrantId::Mail
         }]
     );
     assert_eq!(found.profile.map(|p| p.id), Some(MICROSOFT_365.id));

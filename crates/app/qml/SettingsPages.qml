@@ -1,10 +1,10 @@
 import QtCore
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
-// The pages of Settings (Hyperbox Screens, page Settings: SettingsLayout): General, Appearance,
+// The pages of Settings (Mailbox Screens, page Settings: SettingsLayout): General, Appearance,
 // Accounts, Notifications, Privacy, Booking and About, an account's page over Accounts, and in a
 // narrow window the section list as a page of its own. Each page is a centered column of groups,
 // each group a card of rows. Changes apply at once and show no toast (except turning usage data
@@ -29,7 +29,7 @@ Item {
     required property QtObject privacy
     required property QtObject notifications
     required property QtObject desktop
-    // What the desktop allows Hyperbox (SystemSetup, read again each time the app comes to the
+    // What the desktop allows Mailbox (SystemSetup, read again each time the app comes to the
     // front): each check is ok, needsYou, unasked, unknown or unsupported, and a row shows only
     // where its check is not unsupported.
     property QtObject system: noSystem
@@ -50,7 +50,7 @@ Item {
         enabled: root.system.login !== "unsupported"
         function onLoginChanged() { root.system.refresh() }
     }
-    // The person can remove Hyperbox from the system's login items: the switch follows. Not while
+    // The person can remove Mailbox from the system's login items: the switch follows. Not while
     // a request runs (its answer sets the choice), and never for a test or demo profile, which
     // keeps its own choice and does not touch the login items.
     function followLoginItem() {
@@ -67,7 +67,7 @@ Item {
     required property QtObject advanced
     // { defaultReply: reply | replyAll } (QtCore Settings in Main.qml; the mail reads it).
     required property QtObject compose
-    // { enabled, tool, model } (QtCore Settings in Main.qml): Settings › AI › AI in Hyperbox.
+    // { enabled, tool, model } (QtCore Settings in Main.qml): Settings › AI › AI in Mailbox.
     required property QtObject ai
     // UpdateFlow (Main.qml): Settings › General.
     required property QtObject updates
@@ -79,7 +79,7 @@ Item {
     property bool adding: false
     property bool addingFromApps: false
     onAddingChanged: if (!adding) addingFromApps = false
-    // A Hyperbox file comes in, in place of the section (it stays until a file is chosen).
+    // A Mailbox file comes in, in place of the section (it stays until a file is chosen).
     property bool importingFile: false
     readonly property bool fileShown: importingFile && !!fileImport.item?.shown
     // MovedSettings (Main.qml): the values an export takes. Null in tests that drive Settings alone.
@@ -350,7 +350,7 @@ Item {
         removing = account
         MailService.countUnsent(account.id)
     }
-    // A seam for tests: the dialog that picks a Hyperbox file.
+    // A seam for tests: the dialog that picks a Mailbox file.
     property var openFileDialog: d => d.open()
     property var toastRun: null
     function showToast(message, error, action = "", run = null) {
@@ -389,7 +389,7 @@ Item {
             if (account === root.importingFor) {
                 root.importingFor = -1
                 if (error === "") {
-                    root.showToast(qsTr("Hyperbox read your addresses from Gmail"), false)
+                    root.showToast(qsTr("Mailbox read your addresses from Gmail"), false)
                     return
                 }
             }
@@ -512,7 +512,7 @@ Item {
     Section {
         id: generalPage
         title: qsTr("General")
-        lede: qsTr("How Hyperbox starts, shows senders and stays up to date on this computer.")
+        lede: qsTr("How Mailbox starts, shows senders and stays up to date on this computer.")
 
         readonly property QtObject flow: root.updates
         readonly property string kind: flow.kind
@@ -525,12 +525,12 @@ Item {
                 SettingRow {
                     title: qsTr("Default email app")
                     description: root.system.defaultMail === "ok"
-                        ? qsTr("Email links open a new message in Hyperbox.")
+                        ? qsTr("Email links open a new message in Mailbox.")
                         : qsTr("%1 opens email links now.").arg(root.system.mailHandler || qsTr("Another app"))
                     Button {
                         objectName: "systemDefaultMail"
                         visible: root.system.defaultMail === "needsYou"
-                        text: qsTr("Use Hyperbox")
+                        text: qsTr("Use Mailbox")
                         onClicked: root.system.makeDefaultMail()
                     }
                 }
@@ -544,10 +544,10 @@ Item {
                     // A system can register the login item at once but run it only after the
                     // person allows it (macOS: System Settings › General › Login Items).
                     readonly property bool waits: root.system.login === "needsYou"
-                    title: qsTr("Start Hyperbox at login")
+                    title: qsTr("Start Mailbox at login")
                     status: waits ? "warning" : ""
                     description: waits ? qsTr("Your system waits for your approval in Login Items.")
-                        : qsTr("Hyperbox runs in the background after you log in.")
+                        : qsTr("Mailbox runs in the background after you log in.")
                     Button {
                         objectName: "systemLoginItems"
                         visible: loginRow.waits
@@ -557,7 +557,7 @@ Item {
                     }
                     Switch {
                         id: loginSwitch
-                        text: qsTr("Start Hyperbox at login")
+                        text: qsTr("Start Mailbox at login")
                         hideLabel: true
                         property bool requested: false
                         enabled: !root.desktop.liveProfile || root.desktop.backgroundReady
@@ -572,16 +572,16 @@ Item {
                         }
                     }
                 }
-                // Where Hyperbox shows while it runs, where it can leave the Dock (macOS: Apple's
+                // Where Mailbox shows while it runs, where it can leave the Dock (macOS: Apple's
                 // guidelines ask for the choice of a menu bar extra). It is never in neither
                 // place, so it always has a way back.
                 SettingRow {
                     visible: Platform.dockOptional
-                    title: qsTr("Show Hyperbox in")
+                    title: qsTr("Show Mailbox in")
                     description: ({
                         dockAndMenuBar: qsTr("The menu bar icon fills with paper when new mail waits and is empty when the inbox is clear."),
-                        dock: qsTr("Hyperbox stays in the Dock while it runs, with no menu bar icon."),
-                        menuBar: qsTr("Hyperbox leaves the Dock when you close its last window. The menu bar icon opens it again.")
+                        dock: qsTr("Mailbox stays in the Dock while it runs, with no menu bar icon."),
+                        menuBar: qsTr("Mailbox leaves the Dock when you close its last window. The menu bar icon opens it again.")
                     })[root.notifications.showIn] ?? ""
                     // The system can hide the item (macOS: System Settings › Menu Bar) and does not
                     // tell the app.
@@ -593,7 +593,7 @@ Item {
                     Select {
                         objectName: "showIn"
                         Layout.preferredWidth: Theme.px(240)
-                        label: qsTr("Show Hyperbox in")
+                        label: qsTr("Show Mailbox in")
                         hideLabel: true
                         options: [
                             { value: "dockAndMenuBar", label: qsTr("Dock and menu bar") },
@@ -607,7 +607,7 @@ Item {
             }
         }
         // What closing the main window does, where the person chooses (Linux, Windows). macOS
-        // keeps its own convention: a closed window leaves Hyperbox running, and Quit ends it.
+        // keeps its own convention: a closed window leaves Mailbox running, and Quit ends it.
         SettingGroup {
             visible: Platform.closeCanQuit
             title: qsTr("Background")
@@ -615,15 +615,15 @@ Item {
                 SettingRow {
                     title: qsTr("When you close the window")
                     description: root.notifications.closeAction === "quit"
-                        ? qsTr("Hyperbox quits and gets no new mail until you open it again.")
-                        : qsTr("Hyperbox gets new mail and shows notifications with no window open.")
+                        ? qsTr("Mailbox quits and gets no new mail until you open it again.")
+                        : qsTr("Mailbox gets new mail and shows notifications with no window open.")
                     Select {
                         objectName: "closeAction"
                         Layout.preferredWidth: Theme.px(280)
                         label: qsTr("When you close the window")
                         hideLabel: true
                         options: [{ value: "background", label: qsTr("Keep running in the background") },
-                                  { value: "quit", label: qsTr("Quit Hyperbox") }]
+                                  { value: "quit", label: qsTr("Quit Mailbox") }]
                         value: root.notifications.closeAction
                         onActivated: v => root.notifications.closeAction = v
                     }
@@ -635,7 +635,7 @@ Item {
             SettingCard {
                 SettingRow {
                     title: qsTr("Gravatar photos")
-                    description: qsTr("Hyperbox sends a hash of each sender address to Gravatar.")
+                    description: qsTr("Mailbox sends a hash of each sender address to Gravatar.")
                     Switch {
                         objectName: "gravatarSwitch"
                         text: qsTr("Gravatar photos")
@@ -646,8 +646,8 @@ Item {
                 }
                 SettingRow {
                     title: qsTr("Company logos")
-                    description: AppInfo.logoDevAvailable ? qsTr("Hyperbox sends sender domains to Logo.dev, and to Google (t1.gstatic.com) for site icons.")
-                        : qsTr("Hyperbox sends sender domains to Google (t1.gstatic.com) for site icons.")
+                    description: AppInfo.logoDevAvailable ? qsTr("Mailbox sends sender domains to Logo.dev, and to Google (t1.gstatic.com) for site icons.")
+                        : qsTr("Mailbox sends sender domains to Google (t1.gstatic.com) for site icons.")
                     Switch {
                         objectName: "companyLogosSwitch"
                         text: qsTr("Company logos")
@@ -658,7 +658,7 @@ Item {
                 }
                 SettingRow {
                     title: qsTr("Senders with no photo")
-                    description: root.privacy.senderFaces === "initials" ? qsTr("Hyperbox shows their initials.")
+                    description: root.privacy.senderFaces === "initials" ? qsTr("Mailbox shows their initials.")
                         : qsTr("DiceBear draws a picture from a hash of each sender address.")
                     details: [
                         FaceStyleChoice {
@@ -689,7 +689,7 @@ Item {
                 SettingRow {
                     visible: generalPage.kind !== "source"
                     title: qsTr("Check for updates automatically")
-                    description: qsTr("Hyperbox asks GitHub for a new version every few hours.")
+                    description: qsTr("Mailbox asks GitHub for a new version every few hours.")
                     Switch {
                         objectName: "checkAutomaticallySwitch"
                         text: qsTr("Check for updates automatically")
@@ -702,7 +702,7 @@ Item {
                 SettingRow {
                     visible: generalPage.flow.selfUpdating
                     title: qsTr("Install updates automatically")
-                    description: qsTr("Hyperbox installs a new version when you quit.")
+                    description: qsTr("Mailbox installs a new version when you quit.")
                     Switch {
                         objectName: "installAutomaticallySwitch"
                         text: qsTr("Install updates automatically")
@@ -715,7 +715,7 @@ Item {
             }
         }
         // Usage analytics (docs/adr/0026): on by default, one switch turns them off. The
-        // environment (HYPERBOX_NO_ANALYTICS, DO_NOT_TRACK) can block them; the switch then shows
+        // environment (MAILBOX_NO_ANALYTICS, DO_NOT_TRACK) can block them; the switch then shows
         // off and cannot change.
         SettingGroup {
             title: qsTr("Usage data")
@@ -726,10 +726,10 @@ Item {
                     property bool listOpen: false
                     title: qsTr("Send anonymous usage data")
                     description: Analytics.blocked
-                        ? qsTr("HYPERBOX_NO_ANALYTICS or DO_NOT_TRACK is set, so Hyperbox sends no usage data.")
+                        ? qsTr("MAILBOX_NO_ANALYTICS or DO_NOT_TRACK is set, so Mailbox sends no usage data.")
                         : Analytics.enabled
-                            ? qsTr("Hyperbox sends which features and settings you use, crashes and system details to find what to fix.")
-                            : qsTr("Hyperbox sends no usage data.")
+                            ? qsTr("Mailbox sends which features and settings you use, crashes and system details to find what to fix.")
+                            : qsTr("Mailbox sends no usage data.")
                     details: ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
@@ -738,7 +738,7 @@ Item {
                             Layout.alignment: Qt.AlignLeft
                             Layout.leftMargin: -leftPadding
                             variant: "ghost"; size: "sm"
-                            text: qsTr("What Hyperbox sends")
+                            text: qsTr("What Mailbox sends")
                             icon.name: "chevron-right"
                             iconRotation: 90 * usageList.progress
                             Accessible.description: usageRow.listOpen ? qsTr("Expanded") : qsTr("Collapsed")
@@ -755,12 +755,12 @@ Item {
                                 Repeater {
                                     model: [
                                         qsTr("The app version and your system: Linux, macOS or Windows, its version and architecture, the desktop, the screen scale and the GPU maker."),
-                                        qsTr("A random install ID that is not linked to any account. Hyperbox makes a new one each time you turn this on again."),
+                                        qsTr("A random install ID that is not linked to any account. Mailbox makes a new one each time you turn this on again."),
                                         qsTr("Your country. The server reads it, then drops your IP address."),
                                         qsTr("The type of each account you add (Gmail, Microsoft, IMAP), never its address or domain."),
                                         qsTr("Which features you use and how you reach them (a button, a menu, a shortcut), as you use them."),
                                         qsTr("Your settings as choices, switches and counts, never their text."),
-                                        qsTr("Start time, sync times, crashes, hangs and error types, never error text. Crashes and errors go to the error tracker with the file and line in Hyperbox's own code."),
+                                        qsTr("Start time, sync times, crashes, hangs and error types, never error text. Crashes and errors go to the error tracker with the file and line in Mailbox's own code."),
                                         qsTr("When you turn this off: one last event that says so, then nothing.")
                                     ]
                                     delegate: RowLayout {
@@ -794,17 +794,17 @@ Item {
                         checked: Analytics.enabled && !Analytics.blocked
                         onToggled: {
                             Analytics.setEnabled(checked, "settings")
-                            if (!checked) root.showToast(qsTr("Hyperbox stopped sending usage data"), false)
+                            if (!checked) root.showToast(qsTr("Mailbox stopped sending usage data"), false)
                         }
                     }
                 }
                 SettingRow {
-                    title: qsTr("Hyperbox never sends")
+                    title: qsTr("Mailbox never sends")
                     description: qsTr("Addresses, names, domains, subjects, mail text, search words, folder or label names, contacts, calendar events or your IP address.")
                     ExternalLink {
                         objectName: "privacyPolicyLink"
                         text: qsTr("Privacy policy")
-                        onClicked: root.openUrl("https://hyperbox.email/privacy")
+                        onClicked: root.openUrl("https://mailbox.email/privacy")
                     }
                 }
             }
@@ -814,7 +814,7 @@ Item {
     Section {
         id: appearancePage
         title: qsTr("Appearance")
-        lede: qsTr("How Hyperbox looks on this computer.")
+        lede: qsTr("How Mailbox looks on this computer.")
 
         SettingGroup {
             title: qsTr("Interface")
@@ -956,7 +956,7 @@ Item {
                 SettingRow {
                     title: qsTr("Font")
                     description: fontControl.missing
-                        ? qsTr("%1 is not on this computer, so Hyperbox uses Geist. Pick another font or install it again.").arg(root.appearance.font)
+                        ? qsTr("%1 is not on this computer, so Mailbox uses Geist. Pick another font or install it again.").arg(root.appearance.font)
                         : qsTr("Any font on this computer.")
                     FontChoice {
                         id: fontControl
@@ -968,7 +968,7 @@ Item {
                 }
                 SettingRow {
                     title: qsTr("Size")
-                    description: qsTr("Changes all text in Hyperbox.")
+                    description: qsTr("Changes all text in Mailbox.")
                     Segmented {
                         id: textSizeControl
                         Layout.preferredWidth: Theme.px(240)
@@ -1126,7 +1126,7 @@ Item {
                 }
                 SettingRow {
                     title: qsTr("Mark addresses outside my domains")
-                    description: qsTr("Recipients at other domains show in the warning color, and Hyperbox asks before it sends to them.")
+                    description: qsTr("Recipients at other domains show in the warning color, and Mailbox asks before it sends to them.")
                     Switch {
                         objectName: "markExternalSwitch"
                         text: qsTr("Mark addresses outside my domains")
@@ -1178,7 +1178,7 @@ Item {
             lineHeight: Theme.px(22)
             color: Theme.fgSubtle
             keyColor: Theme.surfaceHover
-            text: qsTr("These keys run the actions in Hyperbox. Built-in keys always stay. To add a key of your own, select an action and press %1, or point to its row and select %2.")
+            text: qsTr("These keys run the actions in Mailbox. Built-in keys always stay. To add a key of your own, select an action and press %1, or point to its row and select %2.")
                 .arg("⟦Enter⟧").arg("⟦+⟧")
         }
         header: Button {
@@ -1393,7 +1393,7 @@ Item {
                     title: qsTr("Sync window")
                     description: qsTr("Applies to all accounts.")
                     // The engine keeps a running sync's window: say when the new one applies.
-                    note: root.windowChosen !== "" ? qsTr("Hyperbox uses %1 from its next start. You do not need to do anything.").arg(words[root.windowChosen]) : ""
+                    note: root.windowChosen !== "" ? qsTr("Mailbox uses %1 from its next start. You do not need to do anything.").arg(words[root.windowChosen]) : ""
                     Select {
                         id: windowControl
                         Layout.preferredWidth: Theme.px(240)
@@ -1495,9 +1495,9 @@ Item {
     Section {
         id: notificationsPage
         title: qsTr("Notifications")
-        lede: qsTr("Hyperbox tells you about new mail and bookings.")
+        lede: qsTr("Mailbox tells you about new mail and bookings.")
 
-        // What the system allows: Hyperbox can ask once; after that only the system's settings
+        // What the system allows: Mailbox can ask once; after that only the system's settings
         // change it.
         SettingGroup {
             visible: root.system.notifications !== "unsupported"
@@ -1510,10 +1510,10 @@ Item {
                     title: qsTr("Notifications")
                     status: state === "needsYou" || state === "unknown" ? "warning" : ""
                     description: state === "unasked" ? qsTr("Your system asks you once. Until then, new mail shows no banner.")
-                        : state === "ok" ? qsTr("Your system shows Hyperbox banners and plays their sound.")
-                        : state === "needsYou" && root.system.bannersOff ? qsTr("Allowed, but your system shows no banners for Hyperbox.")
+                        : state === "ok" ? qsTr("Your system shows Mailbox banners and plays their sound.")
+                        : state === "needsYou" && root.system.bannersOff ? qsTr("Allowed, but your system shows no banners for Mailbox.")
                         : state === "needsYou" ? qsTr("Turned off in System Settings. New mail shows no banner.")
-                        : state === "unknown" ? qsTr("Hyperbox could not read the notification setting. Check System Settings.")
+                        : state === "unknown" ? qsTr("Mailbox could not read the notification setting. Check System Settings.")
                         : ""
                     Button {
                         objectName: "systemAllowNotifications"
@@ -1628,7 +1628,7 @@ Item {
                 SettingRow {
                     visible: BookingKit.turnedOn
                     title: qsTr("Desktop notifications")
-                    description: qsTr("Hyperbox tells you when someone books, cancels or moves a booking.")
+                    description: qsTr("Mailbox tells you when someone books, cancels or moves a booking.")
                     Switch {
                         objectName: "bookingNotifyHere"
                         text: qsTr("Desktop notifications")
@@ -1683,15 +1683,15 @@ Item {
     Section {
         id: privacyPage
         title: qsTr("Privacy")
-        lede: qsTr("What Hyperbox loads from the web when it shows your mail.")
+        lede: qsTr("What Mailbox loads from the web when it shows your mail.")
 
         SettingGroup {
             title: qsTr("Remote content")
             SettingCard {
                 SettingRow {
                     title: qsTr("Load remote images")
-                    description: remoteImages.checked ? qsTr("Senders can see when Hyperbox loads their images.")
-                        : qsTr("Hyperbox blocks them. A message offers “Show images”.")
+                    description: remoteImages.checked ? qsTr("Senders can see when Mailbox loads their images.")
+                        : qsTr("Mailbox blocks them. A message offers “Show images”.")
                     Switch {
                         id: remoteImages
                         text: qsTr("Load remote images")
@@ -1838,14 +1838,14 @@ Item {
     Section {
         id: advancedPage
         title: qsTr("Advanced")
-        lede: qsTr("Choose how Hyperbox loads messages, searches mail and opens your text editor. Changes apply right away.")
+        lede: qsTr("Choose how Mailbox loads messages, searches mail and opens your text editor. Changes apply right away.")
 
         SettingGroup {
             title: qsTr("Messages")
             SettingCard {
                 SettingRow {
                     title: qsTr("Prepare messages")
-                    description: qsTr("Hyperbox prepares the messages you are likely to open next, so they open at once. Each prepared message uses about 40 MB of memory.")
+                    description: qsTr("Mailbox prepares the messages you are likely to open next, so they open at once. Each prepared message uses about 40 MB of memory.")
                     Segmented {
                         objectName: "preparedPagesControl"
                         label: qsTr("Prepare messages")
@@ -1865,7 +1865,7 @@ Item {
             SettingCard {
                 SettingRow {
                     title: qsTr("Search on server")
-                    description: qsTr("Hyperbox sends search requests to your mail server. When this is off, messages that Hyperbox has not downloaded do not appear in search results.")
+                    description: qsTr("Mailbox sends search requests to your mail server. When this is off, messages that Mailbox has not downloaded do not appear in search results.")
                     Switch {
                         objectName: "searchOnServerSwitch"
                         text: qsTr("Search on server")
@@ -1885,7 +1885,7 @@ Item {
     Section {
         id: aboutPage
         title: qsTr("About")
-        lede: qsTr("The version of Hyperbox on this computer, and where its code lives.")
+        lede: qsTr("The version of Mailbox on this computer, and where its code lives.")
 
         readonly property QtObject flow: root.updates
         readonly property string kind: flow.kind
@@ -1912,7 +1912,7 @@ Item {
                         text: copied ? qsTr("Copied") : qsTr("Copy version")
                         Accessible.description: copied ? qsTr("Copied") : ""
                         onClicked: {
-                            versionClipboard.text = qsTr("Hyperbox %1 (%2)").arg(aboutPage.flow.version).arg(aboutPage.tag)
+                            versionClipboard.text = qsTr("Mailbox %1 (%2)").arg(aboutPage.flow.version).arg(aboutPage.tag)
                             versionClipboard.selectAll()
                             versionClipboard.copy()
                             versionClipboard.clear()
@@ -1961,17 +1961,17 @@ Item {
             SettingCard {
                 SettingRow {
                     title: qsTr("Free software")
-                    description: qsTr("Hyperbox is under the GNU General Public License, version 3 or later.")
+                    description: qsTr("Mailbox is under the GNU General Public License, version 3 or later.")
                     leading: RowIcon { name: "code" }
                     ExternalLink {
                         logo: "github"
-                        text: "github.com/daedlock/hyperbox"
-                        onClicked: root.openUrl("https://github.com/daedlock/hyperbox")
+                        text: "github.com/ya-hitho/mailbox"
+                        onClicked: root.openUrl("https://github.com/ya-hitho/mailbox")
                     }
                 }
                 SettingRow {
                     title: qsTr("Report a problem")
-                    description: qsTr("Hyperbox opens a GitHub page where you can report the problem. Attach the log files from %1.").arg(AppInfo.logsFolder)
+                    description: qsTr("Mailbox opens a GitHub page where you can report the problem. Attach the log files from %1.").arg(AppInfo.logsFolder)
                     leading: RowIcon { name: "alert" }
                     ExternalLink {
                         text: qsTr("New issue")
@@ -1984,20 +1984,20 @@ Item {
             title: qsTr("Community")
             SettingCard {
                 SettingRow {
-                    title: qsTr("Star Hyperbox on GitHub")
-                    description: qsTr("Hyperbox is free and open source. A star helps more people find it.")
+                    title: qsTr("Star Mailbox on GitHub")
+                    description: qsTr("Mailbox is free and open source. A star helps more people find it.")
                     leading: RowIcon { name: "star-fill" }
                     Button {
                         objectName: "starOnGitHub"
                         icon.name: "star"
                         trailingIcon: "external"
                         text: qsTr("Star")
-                        onClicked: root.openUrl("https://github.com/daedlock/hyperbox")
+                        onClicked: root.openUrl("https://github.com/ya-hitho/mailbox")
                     }
                 }
                 SettingRow {
                     title: qsTr("Discord")
-                    description: qsTr("Ask a question, or talk with other people who use Hyperbox.")
+                    description: qsTr("Ask a question, or talk with other people who use Mailbox.")
                     leading: RowIcon { name: "discord" }
                     Button {
                         objectName: "joinDiscord"
@@ -2095,7 +2095,7 @@ Item {
         property int localDrafts: 0
         readonly property string name: root.removing ? root.removing.name : ""
         title: qsTr("Remove %1?").arg(name)
-        body: qsTr("Hyperbox deletes %1’s mail from this computer and its sign-in details from the keyring. Mail on the server stays.").arg(name)
+        body: qsTr("Mailbox deletes %1’s mail from this computer and its sign-in details from the keyring. Mail on the server stays.").arg(name)
         details: [
             ...(unsent === 1 ? [qsTr("1 unsent message in the Outbox will be deleted.")]
                 : unsent > 1 ? [qsTr("%1 unsent messages in the Outbox will be deleted.").arg(unsent)] : []),

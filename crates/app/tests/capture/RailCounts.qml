@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Capture driver for the numbers in the app rail: no account chosen, then each kind of account
 // chosen, with numbers of every length, a problem and no mail.

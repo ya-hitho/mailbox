@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Spell check for a RichTextArea, as in a mail app: a wavy line in danger under each misspelled
 // word, and on a right click on one (or the Menu key, Shift F10 at the caret) a menu with up to
@@ -242,7 +242,7 @@ Item {
             readonly property size size: Qt.size(width, height)
             readonly property real period: 4
             readonly property real thickness: 1.25
-            fragmentShader: "qrc:/qt/qml/Hyperbox/Ui/qml/foundation/shaders/spellwave.frag.qsb"
+            fragmentShader: "qrc:/qt/qml/Mailbox/Ui/qml/foundation/shaders/spellwave.frag.qsb"
             Rectangle {
                 visible: !Graphics.shaders
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }

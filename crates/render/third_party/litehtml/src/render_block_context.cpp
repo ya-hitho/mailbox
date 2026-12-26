@@ -145,7 +145,7 @@ litehtml::pixel_t litehtml::render_item_block_context::_render_content(pixel_t /
 				last_margin_el = el;
                 is_first = false;
 
-				// Hyperbox: a block with no height, padding or border is self-collapsing (CSS 2.1
+				// Mailbox: a block with no height, padding or border is self-collapsing (CSS 2.1
 				// 8.3.1): its own margins and the margins before and after it join into one, the
 				// largest. An empty paragraph between two others, or last in a cell, took its two
 				// margins in full.
@@ -219,7 +219,7 @@ litehtml::pixel_t litehtml::render_item_block_context::get_last_baseline()
 
 void litehtml::render_item_block_context::apply_vertical_align(pixel_t own_height)
 {
-	// Hyperbox: the floats count, through the cell's own height.
+	// Mailbox: the floats count, through the cell's own height.
 	pixel_t content_bottom = own_height;
 	for (const auto& child : children())
 	{

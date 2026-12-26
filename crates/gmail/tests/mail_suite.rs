@@ -1,10 +1,10 @@
-use hyperbox_conformance::suite::{self, MailFixture};
-use hyperbox_core::contract::{
+use mailbox_conformance::suite::{self, MailFixture};
+use mailbox_core::contract::{
     BoxFuture, Result,
     model::Account,
     source::{MailSource, MailSubmission, TokenSource},
 };
-use hyperbox_gmail::GmailSource;
+use mailbox_gmail::GmailSource;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -52,7 +52,7 @@ impl MailFixture for Fixture {
     fn refused_source(&self) -> Arc<dyn MailSource> {
         Arc::new(
             GmailSource::new(
-                hyperbox_conformance::gmail::FakeToken::new("refused"),
+                mailbox_conformance::gmail::FakeToken::new("refused"),
                 &self.server.uri(),
             )
             .unwrap(),
@@ -133,7 +133,7 @@ impl MailFixture for Fixture {
             .await;
     }
     fn account(&self) -> Account {
-        hyperbox_conformance::engine::gmail_account()
+        mailbox_conformance::engine::gmail_account()
     }
     fn source(&self) -> Arc<dyn MailSource> {
         self.source.clone()

@@ -14,8 +14,8 @@
 //!   message never turns a change Graph made into an error. A trash of a message Graph has no
 //!   more (404 `ErrorItemNotFound`) has reached its goal: a success too.
 
-use hyperbox_core::contract::model::FlagChanges;
-use hyperbox_core::contract::source::{Action, Applied};
+use mailbox_core::contract::model::FlagChanges;
+use mailbox_core::contract::source::{Action, Applied};
 use reqwest::Method;
 use serde_json::{Map, Value, json};
 

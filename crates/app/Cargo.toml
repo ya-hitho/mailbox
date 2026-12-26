@@ -1,7 +1,7 @@
 [package]
-name = "hyperbox"
-default-run = "hyperbox"
-description = "Hyperbox desktop app: the QML UI and the bridge to hyperbox-core."
+name = "mailbox"
+default-run = "mailbox"
+description = "Mailbox desktop app: the QML UI and the bridge to mailbox-core."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,40 +19,40 @@ shlex = "2"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # Accent folding for the recipient suggestions (already in the tree through `url`).
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
-hyperbox-avatars = { path = "../avatars" }
+mailbox-avatars = { path = "../avatars" }
 # The log facade that the engine crates, rustls, reqwest and Velopack write to; RUST_LOG syntax.
 log = "0.4"
 env_filter = { version = "2", default-features = false, features = ["std"] }
-hyperbox-auth = { path = "../auth" }
-hyperbox-backends = { path = "../backends" }
-hyperbox-booking = { path = "../booking" }
-hyperbox-caldav = { path = "../caldav" }
-hyperbox-core.workspace = true
-hyperbox-mcp.workspace = true
-hyperbox-ai = { path = "../ai" }
-hyperbox-analytics = { path = "../analytics" }
-hyperbox-crash = { path = "../crash" }
-hyperbox-signature = { path = "../signature" }
+mailbox-auth = { path = "../auth" }
+mailbox-backends = { path = "../backends" }
+mailbox-booking = { path = "../booking" }
+mailbox-caldav = { path = "../caldav" }
+mailbox-core.workspace = true
+mailbox-mcp.workspace = true
+mailbox-ai = { path = "../ai" }
+mailbox-analytics = { path = "../analytics" }
+mailbox-crash = { path = "../crash" }
+mailbox-signature = { path = "../signature" }
 # The image host names an image by the SHA-256 of its bytes; its install key is random.
 sha2 = "0.10"
 getrandom = "0.3"
-hyperbox-gmail = { path = "../gmail" }
-hyperbox-graph = { path = "../graph" }
-hyperbox-ical = { path = "../ical" }
-hyperbox-imap = { path = "../imap" }
-hyperbox-jmap = { path = "../jmap" }
-hyperbox-providers.workspace = true
-hyperbox-mime = { path = "../mime" }
+mailbox-gmail = { path = "../gmail" }
+mailbox-graph = { path = "../graph" }
+mailbox-ical = { path = "../ical" }
+mailbox-imap = { path = "../imap" }
+mailbox-jmap = { path = "../jmap" }
+mailbox-providers.workspace = true
+mailbox-mime = { path = "../mime" }
 # Finds the accounts of other mail apps on this computer (docs/adr/0027).
-hyperbox-migrate = { path = "../migrate" }
-hyperbox-demo = { path = "../demo" }
-hyperbox-store = { path = "../store" }
-hyperbox-spell = { path = "../spell" }
-hyperbox-sync = { path = "../sync" }
-hyperbox-desktop.workspace = true
-hyperbox-tokens.workspace = true
-hyperbox-ui.workspace = true
-hyperbox-render.workspace = true
+mailbox-migrate = { path = "../migrate" }
+mailbox-demo = { path = "../demo" }
+mailbox-store = { path = "../store" }
+mailbox-spell = { path = "../spell" }
+mailbox-sync = { path = "../sync" }
+mailbox-desktop.workspace = true
+mailbox-tokens.workspace = true
+mailbox-ui.workspace = true
+mailbox-render.workspace = true
 cxx.workspace = true
 cxx-qt.workspace = true
 cxx-qt-lib.workspace = true
@@ -82,8 +82,8 @@ rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
 # Graph on FakeGraph (`Backends::with_graph_origin`).
-hyperbox-backends = { path = "../backends", features = ["fake"] }
-hyperbox-conformance = { path = "../conformance" }
+mailbox-backends = { path = "../backends", features = ["fake"] }
+mailbox-conformance = { path = "../conformance" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 wiremock = "0.6"
 tempfile = "3"
@@ -95,14 +95,14 @@ dotenvy = "0.15"
 cxx-qt-build.workspace = true
 
 [[bin]]
-name = "hyperbox-capture"
-path = "src/bin/hyperbox-capture.rs"
+name = "mailbox-capture"
+path = "src/bin/mailbox-capture.rs"
 
 [[bin]]
-name = "hyperbox-bench"
-path = "src/bin/hyperbox-bench.rs"
+name = "mailbox-bench"
+path = "src/bin/mailbox-bench.rs"
 
 [features]
 default = ["updater"]
-# The AppImage updates itself. Off: no Velopack code (as HYPERBOX_DISABLE_AUTOUPDATE=1).
+# The AppImage updates itself. Off: no Velopack code (as MAILBOX_DISABLE_AUTOUPDATE=1).
 updater = ["dep:velopack"]

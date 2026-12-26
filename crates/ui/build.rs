@@ -1,4 +1,4 @@
-//! Builds the QML module `Hyperbox.Ui`. Every `.qml` file under `qml/` registers itself: a file that
+//! Builds the QML module `Mailbox.Ui`. Every `.qml` file under `qml/` registers itself: a file that
 //! starts with `pragma Singleton` becomes a singleton. Shaders in `shaders/` compile with qsb and sit
 //! next to the QML that uses them, under `qml/foundation/shaders/`.
 
@@ -41,7 +41,7 @@ fn main() {
         println!("cargo::rustc-link-lib=icuuc");
     }
 
-    let mut module = QmlModule::new("Hyperbox.Ui");
+    let mut module = QmlModule::new("Mailbox.Ui");
     for path in qml_files(Path::new("qml")) {
         let singleton =
             std::fs::read_to_string(&path).is_ok_and(|text| text.contains("pragma Singleton"));
@@ -115,7 +115,7 @@ fn compiled_shaders() -> QResource {
             .into_owned();
         let dst = out.join(format!("{name}.qsb"));
         // qsb writes to a scratch file; `dst` is replaced only when the bytes differ. A fresh
-        // mtime on `dst` (an rcc input) made cargo rerun this script, and rebuild hyperbox-ui and
+        // mtime on `dst` (an rcc input) made cargo rerun this script, and rebuild mailbox-ui and
         // the app, on every build.
         let fresh = out.join(format!("{name}.qsb.new"));
         // A material's vertex shader needs the variant that the scene graph batches with.

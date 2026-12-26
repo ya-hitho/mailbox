@@ -2,10 +2,10 @@
 //! or as a [`FakeGoogle`] behind the calendar trait.
 use super::*;
 use crate::service::Mode;
-use hyperbox_auth::{CALENDAR_EVENTS_SCOPE, CALENDAR_READONLY_SCOPE, Secrets, grants};
-use hyperbox_backends::Backends;
-use hyperbox_core::contract::calendar::{CalendarCapabilities, CalendarCursor, CalendarPage};
-use hyperbox_core::contract::{
+use mailbox_auth::{CALENDAR_EVENTS_SCOPE, CALENDAR_READONLY_SCOPE, Secrets, grants};
+use mailbox_backends::Backends;
+use mailbox_core::contract::calendar::{CalendarCapabilities, CalendarCursor, CalendarPage};
+use mailbox_core::contract::{
     BoxFuture,
     calendar::{
         CalendarInfo, CalendarItem, Coverage, Details, Event, EventAction, ItemKey, ItemKind,
@@ -14,8 +14,8 @@ use hyperbox_core::contract::{
     model::{CredentialRef, MailBackend, ProfileId},
     store::Store,
 };
-use hyperbox_gmail::calendar::capabilities;
-use hyperbox_store::SqliteStore;
+use mailbox_gmail::calendar::capabilities;
+use mailbox_store::SqliteStore;
 use reqwest::Url;
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -191,7 +191,7 @@ fn a_calendar_consent_with_another_google_account_is_wrong_account() {
         }
         assert!(
             page.contains(&format!(
-                "You signed in as other@example.com. Go back to Hyperbox and choose {ADDRESS} on \
+                "You signed in as other@example.com. Go back to Mailbox and choose {ADDRESS} on \
                  the Google page."
             )),
             "{page}"
@@ -492,7 +492,7 @@ fn calendar_write_permission_is_requested_on_save_and_reused_without_changing_ma
             .expect(2)
             .mount(&server)
             .await;
-        let create = |id: &str, title: &str| hyperbox_core::contract::calendar::CalendarObject {
+        let create = |id: &str, title: &str| mailbox_core::contract::calendar::CalendarObject {
             uid: id.into(),
             revision: None,
             handle: String::new(),
@@ -785,7 +785,7 @@ async fn save_here(service: &Service, id: AccountId) {
         .unwrap();
     service
         .calendar_write(move |store| {
-            use hyperbox_core::contract::calendar::{Change, NewEvent, Scope};
+            use mailbox_core::contract::calendar::{Change, NewEvent, Scope};
             let (start, end) = (1_794_492_000_000, 1_794_493_800_000);
             let action = EventAction {
                 request: "saved-here".into(),
@@ -797,7 +797,7 @@ async fn save_here(service: &Service, id: AccountId) {
                 change: Change::Create(NewEvent {
                     id: "saved-here".into(),
                     title: "Saved here".into(),
-                    when: hyperbox_store::calendar::When::Timed {
+                    when: mailbox_store::calendar::When::Timed {
                         start,
                         end,
                         timezone: "UTC".into(),
@@ -807,11 +807,11 @@ async fn save_here(service: &Service, id: AccountId) {
                     repeat: None,
                 }),
             };
-            let row = hyperbox_store::calendar::CalendarEvent {
+            let row = mailbox_store::calendar::CalendarEvent {
                 calendar,
                 uid: "saved-here".into(),
                 title: "Saved here".into(),
-                when: hyperbox_store::calendar::When::Timed {
+                when: mailbox_store::calendar::When::Timed {
                     start,
                     end,
                     timezone: "UTC".into(),
@@ -821,7 +821,7 @@ async fn save_here(service: &Service, id: AccountId) {
             store.queue_calendar_action(
                 calendar,
                 &action,
-                hyperbox_store::calendar_queue::LocalChange::Save(&[row]),
+                mailbox_store::calendar_queue::LocalChange::Save(&[row]),
             )
         })
         .await
@@ -857,7 +857,7 @@ fn app_starts_offline_after_upgrade_with_its_events() {
     // none of what a later schema adds (a migration that runs again fails on it).
     let thursday = 1_794_474_000_000;
     let occurrence = serde_json::to_string(&Details {
-        occurrence: hyperbox_core::contract::calendar::Occurrence::Instance,
+        occurrence: mailbox_core::contract::calendar::Occurrence::Instance,
         series_id: "standup".into(),
         original_start_ms: Some(thursday),
         ..Details::default()
@@ -952,7 +952,7 @@ fn app_starts_offline_after_upgrade_with_its_events() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!((version, tokens), (hyperbox_store::SCHEMA_VERSION, 0));
+    assert_eq!((version, tokens), (mailbox_store::SCHEMA_VERSION, 0));
     let account = &service.accounts()[0];
     assert_eq!(account.calendar, Some(ServiceConfig::google_calendar()));
     assert_eq!(account.settings, json!({}));
@@ -1083,7 +1083,7 @@ impl Secrets for RefusingKeyring {
 
 /// Gmail over IMAP with an app password, its Google calendar connected or not.
 fn gmail_imap(connected: bool) -> Account {
-    let imap = hyperbox_imap::setup::gmail_settings(ADDRESS);
+    let imap = mailbox_imap::setup::gmail_settings(ADDRESS);
     Account {
         id: AccountId(1),
         calendar: connected.then(ServiceConfig::google_calendar),
@@ -1111,13 +1111,13 @@ fn only_an_account_with_a_connected_calendar_gets_a_calendar_loop() {
     // A Google account can connect its calendar, with a Google sign-in or an app password.
     assert!(supports_google(&gmail_imap(false)));
     assert!(supports_google(&gmail_api(false)));
-    let imap = hyperbox_imap::ImapSettings {
-        imap: hyperbox_imap::Server {
+    let imap = mailbox_imap::ImapSettings {
+        imap: mailbox_imap::Server {
             host: "imap.example.com".into(),
             port: 993,
-            security: hyperbox_imap::Security::Tls,
+            security: mailbox_imap::Security::Tls,
         },
-        ..hyperbox_imap::setup::gmail_settings(ADDRESS)
+        ..mailbox_imap::setup::gmail_settings(ADDRESS)
     };
     let plain = crate::service::password_account(
         ADDRESS.into(),
@@ -1155,7 +1155,7 @@ const TEST_CLIENT: &str = "calendar-test.apps.example.com";
 
 /// A keyring that holds the read grant of every account, issued by the test client. Only the
 /// read grant and its client record: a record of another client makes the grant count as
-/// missing (`hyperbox_auth::grants`).
+/// missing (`mailbox_auth::grants`).
 struct ReadGrant;
 
 impl Secrets for ReadGrant {
@@ -1291,14 +1291,14 @@ fn service_with(
 /// (its read session on FakeGoogle).
 #[test]
 fn a_week_two_years_ahead_shows_the_events_of_a_google_account() {
-    use hyperbox_conformance::google_calendar::{FakeGoogle, HOME};
+    use mailbox_conformance::google_calendar::{FakeGoogle, HOME};
 
     let dir = tempfile::tempdir().unwrap();
     let (service, id, _) = service_with(dir.path(), &gmail_api(true));
     service.runtime.block_on(async {
         let google = FakeGoogle::start().await;
         google.put_in(HOME, "launch", "Launch", FAR_THURSDAY);
-        let tokens = token_server(hyperbox_conformance::gmail::TOKEN).await;
+        let tokens = token_server(mailbox_conformance::gmail::TOKEN).await;
         let oauth = oauth_for_base(Url::parse(&tokens.uri()).unwrap());
         let mut readers = service.backends.calendars().lock_readers().await;
         let session = readers
@@ -1325,11 +1325,11 @@ fn a_week_two_years_ahead_shows_the_events_of_a_google_account() {
 /// The same for a Fastmail account on FakeCalDav.
 #[test]
 fn a_week_two_years_ahead_shows_the_events_of_a_caldav_account() {
-    use hyperbox_conformance::caldav::{FakeCalDav, PASSWORD};
-    use hyperbox_core::contract::model::{CalendarBackend, Endpoint, Security};
+    use mailbox_conformance::caldav::{FakeCalDav, PASSWORD};
+    use mailbox_core::contract::model::{CalendarBackend, Endpoint, Security};
 
     const USER: &str = "lina@fastmail.com";
-    let mut account = hyperbox_conformance::engine::imap_account();
+    let mut account = mailbox_conformance::engine::imap_account();
     account.address = USER.into();
     account.profile = ProfileId::Fastmail;
     account.mail.backend = MailBackend::Imap(Endpoint {
@@ -1376,7 +1376,7 @@ fn microsoft_service(
 ) -> (
     Service,
     AccountId,
-    hyperbox_conformance::graph::FakeGraph,
+    mailbox_conformance::graph::FakeGraph,
     MockServer,
 ) {
     let account = crate::service::microsoft::microsoft_account(ADDRESS.into(), "Work".into(), 1);
@@ -1386,17 +1386,17 @@ fn microsoft_service(
             .store(id, SecretKind::RefreshToken, "microsoft-refresh")
             .await
             .unwrap();
-        let graph = hyperbox_conformance::graph::FakeGraph::start().await;
+        let graph = mailbox_conformance::graph::FakeGraph::start().await;
         (
             graph,
-            token_server(hyperbox_conformance::graph::TOKEN).await,
+            token_server(mailbox_conformance::graph::TOKEN).await,
         )
     });
     let base = Url::parse(&tokens.uri()).unwrap();
-    let microsoft = hyperbox_backends::Microsoft {
-        oauth: hyperbox_auth::OAuth::new(
-            hyperbox_auth::OAuthClient::new(
-                &hyperbox_auth::MICROSOFT,
+    let microsoft = mailbox_backends::Microsoft {
+        oauth: mailbox_auth::OAuth::new(
+            mailbox_auth::OAuthClient::new(
+                &mailbox_auth::MICROSOFT,
                 "fake-microsoft-client",
                 None,
             )
@@ -1419,7 +1419,7 @@ fn microsoft_service(
 /// The same for a Microsoft account on FakeGraph.
 #[test]
 fn a_week_two_years_ahead_shows_the_events_of_a_microsoft_account() {
-    use hyperbox_conformance::graph::single;
+    use mailbox_conformance::graph::single;
 
     let dir = tempfile::tempdir().unwrap();
     let (service, id, graph, _tokens) = microsoft_service(dir.path());
@@ -1447,7 +1447,7 @@ fn a_week_two_years_ahead_shows_the_events_of_a_microsoft_account() {
 /// occurrence that week) keeps the series that an earlier week read saved.
 #[test]
 fn a_graph_week_read_without_the_master_keeps_the_series() {
-    use hyperbox_conformance::graph::single;
+    use mailbox_conformance::graph::single;
 
     let dir = tempfile::tempdir().unwrap();
     let (service, id, graph, _tokens) = microsoft_service(dir.path());

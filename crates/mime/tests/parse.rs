@@ -1,8 +1,8 @@
 //! `parse` against the fixture messages in `tests/fixtures/` (all written for these tests).
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, Address, MessageBody, MessageMeta};
-use hyperbox_mime::{parse, part};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, Address, MessageBody, MessageMeta};
+use mailbox_mime::{parse, part};
 
 /// 2026-11-10 18:05:12 UTC.
 const NOV_10: i64 = 1_794_333_912;

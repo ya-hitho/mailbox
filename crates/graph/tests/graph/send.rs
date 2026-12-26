@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph::{CALENDAR_ONLY_TOKEN, FakeGraph, TOKEN};
-use hyperbox_core::contract;
-use hyperbox_graph::{Blocked, Error, Graph, ServerKept};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph::{CALENDAR_ONLY_TOKEN, FakeGraph, TOKEN};
+use mailbox_core::contract;
+use mailbox_graph::{Blocked, Error, Graph, ServerKept};
 
 use crate::{client, client_with};
 
@@ -258,7 +258,7 @@ async fn a_refused_token_is_refreshed_and_the_message_sent_once() {
 /// token without `Mail.Send` is the admin-consent block, and a lost answer stays unconfirmed.
 #[tokio::test]
 async fn as_the_accounts_submission_graph_keeps_the_sent_copy() {
-    use hyperbox_core::contract::source::{MailSubmission, SentCopy};
+    use mailbox_core::contract::source::{MailSubmission, SentCopy};
 
     let fake = FakeGraph::start().await;
     let raw = message(b"x");

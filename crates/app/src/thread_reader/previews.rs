@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::outbox::pending_id;
-use hyperbox_sync::OutboxId;
+use mailbox_sync::OutboxId;
 
 /// Previews kept at most: as many as the engine keeps (`Engine::outbox_preview`), so a card that
 /// never lets its preview go cannot make the reader grow.

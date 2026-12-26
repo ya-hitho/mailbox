@@ -1,6 +1,6 @@
 //! Prepare stored descriptions for the details card. Never render an invitation as rich text.
-use hyperbox_core::contract::calendar::RoomState;
-use hyperbox_store::calendar::Details;
+use mailbox_core::contract::calendar::RoomState;
+use mailbox_store::calendar::Details;
 use lol_html::{RewriteStrSettings, element, html_content::ContentType, rewrite_str};
 use serde::Serialize;
 use url::Url;
@@ -115,7 +115,7 @@ fn plain_notes(notes: &str) -> String {
         RewriteStrSettings {
             element_content_handlers: vec![element!("a[href]", |el| {
                 if let Some(link) = el.get_attribute("href") {
-                    let link = hyperbox_mime::decode_entities(&link);
+                    let link = mailbox_mime::decode_entities(&link);
                     if https(&link).is_some() {
                         el.after(&format!(" ({link})"), ContentType::Text);
                     }
@@ -125,7 +125,7 @@ fn plain_notes(notes: &str) -> String {
             ..Default::default()
         },
     );
-    hyperbox_store::html_to_plain(enriched.as_deref().unwrap_or(notes))
+    mailbox_store::html_to_plain(enriched.as_deref().unwrap_or(notes))
         .trim()
         .to_owned()
 }

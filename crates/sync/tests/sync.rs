@@ -2,15 +2,15 @@
 
 use std::time::Duration;
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{Account, AccountId, Flags, MailSemantics};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{Change, RemoteMessage, SyncCursor};
-use hyperbox_sync::{AccountState, Event};
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{Account, AccountId, Flags, MailSemantics};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{Change, RemoteMessage, SyncCursor};
+use mailbox_sync::{AccountState, Event};
 
 fn states(events: &[Event]) -> Vec<AccountState> {
     events
@@ -106,7 +106,7 @@ async fn incremental_sync_applies_each_change() {
     );
     t.events();
 
-    run_for(hyperbox_sync::DEFAULT_POLL.as_secs() - 1).await;
+    run_for(mailbox_sync::DEFAULT_POLL.as_secs() - 1).await;
     assert_eq!(
         fake.calls("sync").len(),
         1,
@@ -134,7 +134,7 @@ async fn hidden_gmail_mailboxes_keep_cached_mail_after_a_full_rescan() {
     let fake = Fake::new(imap_folders());
     fake.page(vec![inbox(1)], "first", false);
     let google = google_imap_account();
-    let store = hyperbox_store::SqliteStore::in_memory().unwrap();
+    let store = mailbox_store::SqliteStore::in_memory().unwrap();
     let t = setup_on(google, fake.clone(), Box::new(store)).await;
     t.start();
     run_for(1).await;
@@ -225,7 +225,7 @@ async fn the_cursor_restarts_at_most_once_per_sync() {
         let mut s = fake.script();
         s.pages.push_back(expired());
         s.pages
-            .push_back(Ok(hyperbox_core::contract::source::Changes {
+            .push_back(Ok(mailbox_core::contract::source::Changes {
                 changes: vec![inbox(2)],
                 cursor: SyncCursor("f1".into()),
                 more: true,
@@ -474,7 +474,7 @@ async fn a_cut_full_sync_starts_again_from_the_beginning_and_keeps_the_mail() {
     // Now the old cursor works again, and would show only the newest Message.
     fake.script().by_cursor.push((
         SyncCursor("c1".into()),
-        hyperbox_core::contract::source::Changes {
+        mailbox_core::contract::source::Changes {
             changes: vec![inbox(4)],
             cursor: SyncCursor("c2".into()),
             more: false,
@@ -511,7 +511,7 @@ async fn the_sweep_keeps_a_message_with_a_queued_action() {
     run_for(7).await;
     // The user stars message 2 while the full page is on its way.
     let id = t.message_id(2).await;
-    let star = hyperbox_core::contract::model::FlagChanges {
+    let star = mailbox_core::contract::model::FlagChanges {
         starred: Some(true),
         ..Default::default()
     };
@@ -534,7 +534,7 @@ async fn the_sweep_keeps_a_message_with_a_queued_action() {
 
 #[tokio::test(start_paused = true)]
 async fn opening_and_reopening_sent_preempts_background_and_keeps_saved_mail_through_sweep() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     let fake = Fake::new(gmail_folders());
     fake.page(vec![inbox(1)], "account", false);
     fake.script().sync_delay = Some(Duration::from_secs(20));
@@ -586,7 +586,7 @@ async fn opening_and_reopening_sent_preempts_background_and_keeps_saved_mail_thr
 
 #[tokio::test(start_paused = true)]
 async fn server_notification_refreshes_only_while_its_folder_is_open() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     use std::sync::Arc;
     let fake = Fake::new(gmail_folders());
     let push = Arc::new(tokio::sync::Notify::new());
@@ -633,7 +633,7 @@ fn syncs(fake: &Fake) -> usize {
 /// the person left is no longer watched.
 #[tokio::test(start_paused = true)]
 async fn the_inbox_is_watched_with_the_open_folder() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     use std::sync::Arc;
     let fake = Fake::new(gmail_folders());
     let inbox_push = Arc::new(tokio::sync::Notify::new());
@@ -684,7 +684,7 @@ async fn the_inbox_is_watched_with_the_open_folder() {
 /// IDLE on one connection only: the Inbox alone is watched, whatever folder is open.
 #[tokio::test(start_paused = true)]
 async fn without_many_the_inbox_alone_is_watched() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     use std::sync::Arc;
     let fake = Fake::new(gmail_folders());
     fake.script().folder_push = [("INBOX".to_owned(), Arc::new(tokio::sync::Notify::new()))].into();
@@ -709,7 +709,7 @@ async fn without_many_the_inbox_alone_is_watched() {
 /// is open, and a change syncs the account.
 #[tokio::test(start_paused = true)]
 async fn an_account_stream_watches_the_inbox_and_syncs_on_a_change() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     use std::sync::Arc;
     let fake = Fake::new(gmail_folders());
     let push = Arc::new(tokio::sync::Notify::new());
@@ -751,9 +751,9 @@ async fn an_open_account_stream_replaces_the_timed_sync() {
     let t = setup(gmail_account(), fake.clone()).await;
     t.start();
     // The first round, then the timed one that was due before the stream opened.
-    run_for(hyperbox_sync::DEFAULT_POLL.as_secs() + 1).await;
+    run_for(mailbox_sync::DEFAULT_POLL.as_secs() + 1).await;
     let before = syncs(&fake);
-    run_for(hyperbox_sync::DEFAULT_POLL.as_secs() * 3).await;
+    run_for(mailbox_sync::DEFAULT_POLL.as_secs() * 3).await;
     assert_eq!(
         syncs(&fake),
         before,
@@ -770,7 +770,7 @@ async fn wake_asks_the_source_to_refresh_and_the_poll_does_not() {
     t.start();
     run_for(1).await;
     let before = syncs(&fake);
-    run_for(hyperbox_sync::DEFAULT_POLL.as_secs() + 1).await;
+    run_for(mailbox_sync::DEFAULT_POLL.as_secs() + 1).await;
     assert!(syncs(&fake) > before, "the poll synced");
     assert_eq!(fake.script().refreshes, 0);
     t.engine.wake(t.account);
@@ -780,7 +780,7 @@ async fn wake_asks_the_source_to_refresh_and_the_poll_does_not() {
 
 #[tokio::test(start_paused = true)]
 async fn warm_open_rechecks_cached_members_before_updating_the_folder() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     let fake = Fake::new(gmail_folders());
     fake.page(vec![inbox(5), inbox(6)], "history", false);
     let t = setup(gmail_account(), fake.clone()).await;
@@ -844,7 +844,7 @@ async fn server_body_match_opens_as_one_cached_thread_without_advancing_sync() {
     let t = setup(gmail_account(), fake.clone()).await;
     t.start();
     run_for(1).await;
-    let query = hyperbox_core::contract::query::parse_search("onlyinbody").unwrap();
+    let query = mailbox_core::contract::query::parse_search("onlyinbody").unwrap();
     let (hits, filled) = t.engine.search_remote(t.account, &query, 1).await.unwrap();
     assert!(filled);
     assert_eq!(hits.len(), 1);
@@ -853,7 +853,7 @@ async fn server_body_match_opens_as_one_cached_thread_without_advancing_sync() {
         (hits.clone(), false)
     );
     assert_eq!(fake.script().search_headers, ["m2", "m3"]);
-    let other = hyperbox_core::contract::query::parse("another body match").unwrap();
+    let other = mailbox_core::contract::query::parse("another body match").unwrap();
     assert_eq!(
         t.engine.search_remote(t.account, &other, 10).await.unwrap(),
         (hits.clone(), false)
@@ -889,7 +889,7 @@ async fn server_search_cache_shares_downloads_and_survives_an_offline_restart() 
     let t = setup_on(gmail_account(), fake.clone(), file_store(&dir)).await;
     t.start();
     run_for(1).await;
-    let query = hyperbox_core::contract::query::parse_search("onlyinbody").unwrap();
+    let query = mailbox_core::contract::query::parse_search("onlyinbody").unwrap();
     let (a, b) = tokio::join!(
         t.engine.search_remote(t.account, &query, 25),
         t.engine.search_remote(t.account, &query, 25)
@@ -908,7 +908,7 @@ async fn server_search_cache_shares_downloads_and_survives_an_offline_restart() 
             .fresh
     );
     t.engine.shutdown().await;
-    let restarted = hyperbox_sync::Engine::open(
+    let restarted = mailbox_sync::Engine::open(
         file_store(&dir),
         t.dir.path().join("queue.sqlite3"),
         Duration::ZERO,
@@ -979,7 +979,7 @@ async fn server_search_cache_shares_downloads_and_survives_an_offline_restart() 
 
 #[tokio::test(start_paused = true)]
 async fn new_mail_is_a_delivery_after_the_initial_sync_once_across_folder_and_account_reads() {
-    use hyperbox_core::contract::source::Changes;
+    use mailbox_core::contract::source::Changes;
     let fake = Fake::new(gmail_folders());
     let delivered = |n| {
         let Change::Summary(mut mail) = fake.summary(n, 1700000000 + n as i64) else {

@@ -1,12 +1,12 @@
 //! Calendar windows use their own grant and resume a committed page after restart.
-use hyperbox_conformance::{
+use mailbox_conformance::{
     engine::{gmail_account, setup, with_calendar},
     mail::{Fake, gmail_folders},
     store::file_store,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result, calendar::*};
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{AccountState, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
+use mailbox_core::contract::{BoxFuture, Error, Result, calendar::*};
+use mailbox_store::SqliteStore;
+use mailbox_sync::{AccountState, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -41,7 +41,7 @@ fn page(
             },
             kind: ItemKind::Single,
             instance: Some(uid.into()),
-            event: hyperbox_core::contract::calendar::Event {
+            event: mailbox_core::contract::calendar::Event {
                 title: uid.into(),
                 when: When::Timed {
                     start: range.start_ms + 1,
@@ -230,7 +230,7 @@ async fn window_sync_cut_between_pages_resumes_from_saved_cursor() {
             .len(),
         2
     );
-    use hyperbox_core::contract::store::Store;
+    use mailbox_core::contract::store::Store;
     assert_eq!(db.calendar_cursors(id).unwrap()["home"].0, "final");
     let raw = rusqlite::Connection::open(dir.path().join("mail.sqlite3")).unwrap();
     assert_eq!(
@@ -323,18 +323,18 @@ async fn metering_and_calendar_auth_leave_mail_running() {
             DEFAULT_POLL,
         )
         .unwrap();
-    hyperbox_conformance::engine::run_for(125).await;
+    mailbox_conformance::engine::run_for(125).await;
     assert!(source.requests.lock().unwrap().is_empty());
     t.engine.set_metered(false);
-    hyperbox_conformance::engine::run_for(125).await;
+    mailbox_conformance::engine::run_for(125).await;
     let rounds = mail.calls("sync").len();
     t.engine.network_available();
-    hyperbox_conformance::engine::run_for(125).await;
+    mailbox_conformance::engine::run_for(125).await;
     assert_eq!(source.requests.lock().unwrap().len(), 1);
     assert!(mail.calls("sync").len() > rounds);
     *source.failure.lock().unwrap() = None;
     t.engine.wake(t.account);
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(source.requests.lock().unwrap().len(), 3);
 }
 
@@ -352,15 +352,15 @@ async fn metering_holds_the_poll_and_a_persons_refresh_still_syncs() {
         )
         .unwrap();
     let requests = || source.requests.lock().unwrap().len();
-    hyperbox_conformance::engine::run_for(125).await;
+    mailbox_conformance::engine::run_for(125).await;
     assert_eq!(requests(), 0, "no window sync at start");
     t.engine.wake(t.account);
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(requests(), 2, "a person's refresh syncs both pages");
-    hyperbox_conformance::engine::run_for(300).await;
+    mailbox_conformance::engine::run_for(300).await;
     assert_eq!(requests(), 2, "no window sync at the poll");
     t.engine.network_available();
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(requests(), 2, "no window sync when the network comes back");
 }
 
@@ -378,18 +378,18 @@ async fn power_saver_holds_the_window_sync_and_a_wake_still_syncs() {
         )
         .unwrap();
     let requests = || source.requests.lock().unwrap().len();
-    hyperbox_conformance::engine::run_for(125).await;
+    mailbox_conformance::engine::run_for(125).await;
     assert_eq!(requests(), 0, "no window sync at start");
     t.engine.wake(t.account);
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(requests(), 2, "a person's refresh syncs both pages");
-    hyperbox_conformance::engine::run_for(300).await;
+    mailbox_conformance::engine::run_for(300).await;
     assert_eq!(requests(), 2, "no window sync at the poll");
     t.engine.network_available();
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(requests(), 2, "no window sync when the network comes back");
     t.engine.set_power_saver(false);
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(requests(), 4, "the held sync runs when power-saver ends");
 }
 
@@ -406,12 +406,12 @@ async fn going_online_retries_an_offline_calendar_before_the_next_poll() {
             DEFAULT_POLL,
         )
         .unwrap();
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(t.engine.account_state(t.account), Some(AccountState::Idle));
     assert_eq!(source.requests.lock().unwrap().len(), 1);
     *source.failure.lock().unwrap() = None;
     t.engine.network_available();
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     assert_eq!(source.requests.lock().unwrap().len(), 3);
 }
 
@@ -432,7 +432,7 @@ async fn a_failed_refresh_is_logged_and_an_offline_one_is_not() {
         t.engine
             .start(t.account, with_calendar(mail, Some(source)), DEFAULT_POLL)
             .unwrap();
-        hyperbox_conformance::engine::run_for(1).await;
+        mailbox_conformance::engine::run_for(1).await;
     }
     let logged = LOGGED.lock().unwrap().clone();
     let count = |text: &str| logged.iter().filter(|l| l.contains(text)).count();
@@ -458,7 +458,7 @@ async fn a_per_calendar_not_found_or_rejected_failure_is_logged() {
         t.engine
             .start(t.account, with_calendar(mail, Some(source)), DEFAULT_POLL)
             .unwrap();
-        hyperbox_conformance::engine::run_for(1).await;
+        mailbox_conformance::engine::run_for(1).await;
     }
     let logged = LOGGED.lock().unwrap().clone();
     let count = |text: &str| logged.iter().filter(|l| l.contains(text)).count();
@@ -469,7 +469,7 @@ async fn a_per_calendar_not_found_or_rejected_failure_is_logged() {
 /// A fixed access token for the Google adapter on loopback.
 struct Token;
 
-impl hyperbox_core::contract::source::TokenSource for Token {
+impl mailbox_core::contract::source::TokenSource for Token {
     fn access_token(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("fixture".into()) })
     }
@@ -479,8 +479,8 @@ impl hyperbox_core::contract::source::TokenSource for Token {
 /// The Google adapter of the account "me@example.com" on `server`.
 fn google_source(
     server: &wiremock::MockServer,
-) -> Arc<hyperbox_gmail::calendar::GoogleCalendarSource> {
-    use hyperbox_gmail::calendar::{GoogleCalendar, GoogleCalendarSource};
+) -> Arc<mailbox_gmail::calendar::GoogleCalendarSource> {
+    use mailbox_gmail::calendar::{GoogleCalendar, GoogleCalendarSource};
     let client = Arc::new(GoogleCalendar::new(Arc::new(Token), &server.uri()).unwrap());
     Arc::new(GoogleCalendarSource::new(
         client.clone(),
@@ -508,7 +508,7 @@ async fn failed_snapshot_after_page_expiry_keeps_published_cursor() {
 }
 
 async fn google_resume(expire_page: bool) {
-    use hyperbox_core::contract::store::Store;
+    use mailbox_core::contract::store::Store;
     use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use wiremock::{Mock, MockServer, Request, ResponseTemplate, matchers::path};
@@ -703,13 +703,13 @@ async fn mail_and_calendar_use_independent_intervals() {
             DEFAULT_POLL,
         )
         .unwrap();
-    hyperbox_conformance::engine::run_for(1).await;
+    mailbox_conformance::engine::run_for(1).await;
     let initial = mail.calls("sync").len();
     assert!(initial > 0);
-    hyperbox_conformance::engine::run_for(64).await;
+    mailbox_conformance::engine::run_for(64).await;
     assert!(mail.calls("sync").len() > initial);
     assert_eq!(source.requests.lock().unwrap().len(), 2);
-    hyperbox_conformance::engine::run_for(30).await;
+    mailbox_conformance::engine::run_for(30).await;
     assert_eq!(source.requests.lock().unwrap().len(), 4);
 }
 
@@ -718,7 +718,7 @@ async fn mail_and_calendar_use_independent_intervals() {
 /// saying an event is gone removes it, so X stays in its week with the new values.
 #[tokio::test]
 async fn a_delta_keeps_an_event_that_a_week_read_saved_beyond_the_window() {
-    use hyperbox_core::contract::store::Store;
+    use mailbox_core::contract::store::Store;
     use jiff::{ToSpan, tz::TimeZone};
     use serde_json::json;
     use wiremock::{Mock, MockServer, Request, ResponseTemplate, matchers::path};

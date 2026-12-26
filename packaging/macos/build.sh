@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# The macOS release build for one architecture: HYPERBOX_MAC_ARCH (arm64 or x86_64), by default
+# The macOS release build for one architecture: MAILBOX_MAC_ARCH (arm64 or x86_64), by default
 # this Mac's. One cargo build, one app bundle, and from that bundle (docs/adr/0017):
-#   dist/macos/Hyperbox-<version>-macos-<arch>.dmg
-#                                             the disk image people download: Hyperbox.app and a
+#   dist/macos/Mailbox-<version>-macos-<arch>.dmg
+#                                             the disk image people download: Mailbox.app and a
 #                                             link to Applications on the brand background
-#   dist/macos/Hyperbox-*-macos-<arch>-full.nupkg, releases.macos-<arch>.json, assets.macos-<arch>.json
+#   dist/macos/Mailbox-*-macos-<arch>-full.nupkg, releases.macos-<arch>.json, assets.macos-<arch>.json
 #                                             the app's own updates (Velopack), as on Linux
 # Needs: Rust with the architecture's target, Qt 6 (QMAKE names its qmake, else qmake6 on PATH;
 # Qt's macOS builds hold both architectures), ICU (Homebrew's icu4c for this Mac's architecture;
 # for x86_64 on Apple silicon, icu.sh builds it under Rosetta), vpk (dotnet tool install -g vpk --version 1.3.39-g8d2844f) and dmgbuild (pip install dmgbuild).
 # Signing: APPLE_SIGN_IDENTITY names a code signing identity in the keychain (its SHA-1 hash or
-# its name): Hyperbox's self-signed certificate, or a "Developer ID Application" certificate. With
+# its name): Mailbox's self-signed certificate, or a "Developer ID Application" certificate. With
 # a Developer ID, APPLE_NOTARY_PROFILE names a notarytool keychain profile, and the DMG is signed
 # and notarized too (only then: see below). Without an identity
 # the bundle gets an ad hoc signature (docs/release.md).
@@ -18,13 +18,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-version=${HYPERBOX_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)}
-export HYPERBOX_VERSION=$version
-arch=${HYPERBOX_MAC_ARCH:-$(uname -m)}
+version=${MAILBOX_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)}
+export MAILBOX_VERSION=$version
+arch=${MAILBOX_MAC_ARCH:-$(uname -m)}
 case $arch in
   arm64) triple=aarch64-apple-darwin ;;
   x86_64) triple=x86_64-apple-darwin ;;
-  *) echo "HYPERBOX_MAC_ARCH is arm64 or x86_64, not $arch" >&2; exit 1 ;;
+  *) echo "MAILBOX_MAC_ARCH is arm64 or x86_64, not $arch" >&2; exit 1 ;;
 esac
 out=${OUT:-dist/macos}
 target=${CARGO_TARGET_DIR:-target}/$triple
@@ -47,18 +47,18 @@ export CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO=packed
 # Homebrew's icu4c is this Mac's architecture only, and Homebrew has no Intel bottles: another
 # architecture gets its own ICU build (crates/ui/build.rs reads ICU_ROOT).
 if [ "$arch" != "$(uname -m)" ] && [ -z "${ICU_ROOT:-}" ]; then
-  export ICU_ROOT="$HOME/hyperbox-icu/79.1-$arch"
+  export ICU_ROOT="$HOME/mailbox-icu/79.1-$arch"
   packaging/macos/icu.sh "$arch" "$ICU_ROOT"
 fi
-cargo build --release --locked --target "$triple" -p hyperbox --bin hyperbox
+cargo build --release --locked --target "$triple" -p mailbox --bin mailbox
 # Beside the release folder, whose files all go to the release.
 rm -rf dist/symbols
 mkdir -p dist/symbols
-cp -R "$target/release/hyperbox.dSYM" dist/symbols/
+cp -R "$target/release/mailbox.dSYM" dist/symbols/
 
 work=$(mktemp -d)
-app="$work/Hyperbox.app"
-python3 packaging/macos/bundle.py "$target/release/hyperbox" "$app" --version "$version"
+app="$work/Mailbox.app"
+python3 packaging/macos/bundle.py "$target/release/mailbox" "$app" --version "$version"
 # Qt's frameworks, the plugins and the QML modules that
 # the sources import, next to the binary, with their install names fixed. It prints errors for
 # plugins whose libraries are not on this Mac (the SQL drivers, the serial position plugin): they
@@ -76,7 +76,7 @@ done
 mkdir -p "$out"
 sign_args=()
 if [ -n "$identity" ]; then
-  sign_args+=(--signAppIdentity "$identity" --signEntitlements packaging/macos/hyperbox.entitlements)
+  sign_args+=(--signAppIdentity "$identity" --signEntitlements packaging/macos/mailbox.entitlements)
   [ -z "$notary" ] || sign_args+=(--notaryProfile "$notary")
 fi
 # vpk adds its updater (Contents/MacOS/UpdateMac) and the version file (sq.version), signs and
@@ -88,32 +88,32 @@ if [ -n "${PREVIOUS_RELEASES:-}" ]; then
   vpk download github --repoUrl "$PREVIOUS_RELEASES" --channel "$channel" --outputDir "$out" \
     || echo "no earlier release in $PREVIOUS_RELEASES: no delta package"
 fi
-vpk pack --yes --skip-updates --packId Hyperbox --packTitle Hyperbox --packVersion "$version" \
-  --channel "$channel" --packDir "$app" --mainExe hyperbox \
-  --icon crates/desktop/data/icons/macos/hyperbox.icns --noInst --outputDir "$out" \
+vpk pack --yes --skip-updates --packId Mailbox --packTitle Mailbox --packVersion "$version" \
+  --channel "$channel" --packDir "$app" --mainExe mailbox \
+  --icon crates/desktop/data/icons/macos/mailbox.icns --noInst --outputDir "$out" \
   ${sign_args[@]+"${sign_args[@]}"}
 
 # The finished app (with the updater) comes out of the portable zip; the DMG holds it.
 rm -rf "$work/dmg"
 mkdir -p "$work/dmg"
-ditto -x -k "$out/Hyperbox-$channel-Portable.zip" "$work/dmg"
-final="$work/dmg/Hyperbox.app"
-[ -d "$final" ] || { echo "vpk made no Hyperbox.app in the portable zip"; exit 1; }
+ditto -x -k "$out/Mailbox-$channel-Portable.zip" "$work/dmg"
+final="$work/dmg/Mailbox.app"
+[ -d "$final" ] || { echo "vpk made no Mailbox.app in the portable zip"; exit 1; }
 if [ -z "$identity" ]; then
   # An ad hoc signature on every part: Apple silicon runs no unsigned code at all.
   codesign --force --deep --sign - "$final"
 fi
-rm -f "$out/Hyperbox-$channel-Portable.zip"
+rm -f "$out/Mailbox-$channel-Portable.zip"
 
 # The disk image: dmgbuild writes the Finder layout itself (no Finder scripting), so it works on a
 # headless Mac and in CI. The background is a two-resolution TIFF for Retina displays.
 tiffutil -cathidpicheck packaging/macos/dmg/background.png packaging/macos/dmg/background@2x.png \
   -out "$work/background.tiff"
 # Every file people download names its version (owner, 2026-12-05).
-dmg="$out/Hyperbox-$version-$channel.dmg"
+dmg="$out/Mailbox-$version-$channel.dmg"
 rm -f "$dmg"
 dmgbuild -s packaging/macos/dmg/settings.py -D app="$final" -D background="$work/background.tiff" \
-  -D icon="$PWD/crates/desktop/data/icons/macos/hyperbox-volume.icns" "Hyperbox" "$dmg"
+  -D icon="$PWD/crates/desktop/data/icons/macos/mailbox-volume.icns" "Mailbox" "$dmg"
 # Only a notarized image gets a signature. macOS checks a signed image when it opens, so a
 # self-signed or not-yet-notarized one stops at "Not Opened" before anyone sees the app. macOS
 # does not check an unsigned image, and the app inside it gets the usual Open Anyway.

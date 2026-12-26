@@ -1,7 +1,7 @@
 //! Bodies and attachments: `GET /me/messages/{id}/$value` gives the whole message as
 //! MIME (Microsoft: "Get MIME content of a message"), so the engine's parser and reader work
 //! as they do for IMAP and Gmail. An attachment is one part of the same MIME, by the part path
-//! that the parser gave it (`hyperbox_mime::part`).
+//! that the parser gave it (`mailbox_mime::part`).
 //!
 //! Microsoft names no size limit for `$value` and no range read; Exchange Online takes
 //! messages up to 150 MB. This reads at most [`MAX_MIME`]: the transport stops reading a
@@ -14,14 +14,14 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use hyperbox_core::contract;
-use hyperbox_net::Lane;
+use mailbox_core::contract;
+use mailbox_net::Lane;
 
 use super::GraphMail;
 use crate::api::Request;
 use crate::error::{self, Asked, Result};
 
-/// The most bytes of MIME this reads, the same as the largest IMAP literal (`hyperbox-imap`).
+/// The most bytes of MIME this reads, the same as the largest IMAP literal (`mailbox-imap`).
 pub(crate) const MAX_MIME: usize = 64 << 20;
 /// How long the last message read is kept.
 const KEEP: Duration = Duration::from_secs(60);
@@ -101,7 +101,7 @@ impl GraphMail {
                 raw
             }
         };
-        hyperbox_mime::part(&raw, part)
+        mailbox_mime::part(&raw, part)
             .ok_or_else(|| contract::Error::NotFound(format!("the message has no part {part}")))
     }
 }

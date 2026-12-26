@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Captures of the two-finger swipe, held mid-way (no end sent). The out file's name picks the scene:
 //   hb.py capture crates/app/tests/capture/GestureNavigation.qml <dir>/<scene>-<theme>.png 1280 800 <theme>

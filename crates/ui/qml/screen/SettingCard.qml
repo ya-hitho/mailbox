@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The card of one settings group: rows on the card surface, a 1 px line-strong edge, radius 12.
 // Rows draw their own inset lines between them.

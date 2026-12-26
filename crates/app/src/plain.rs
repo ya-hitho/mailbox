@@ -1,7 +1,7 @@
 //! Plain-text mail for the reader, as Geary renders it (docs/adr/0015): [`html`] makes the page
 //! body, and [`blocks`] the StyledText that a reply quotes. The sender's line breaks stay, links are links with short labels, quotes keep their depth, the
 //! signature is apart, and long quotes fold. `format=flowed` text arrives unwrapped
-//! (`hyperbox_mime::parse`).
+//! (`mailbox_mime::parse`).
 
 use serde::Serialize;
 
@@ -47,7 +47,7 @@ struct Line<'a> {
 
 /// The blocks of a plain-text body.
 pub fn blocks(text: &str) -> Vec<Block> {
-    let text = hyperbox_mime::decode_entities(&text.replace("\r\n", "\n").replace('\t', "    "));
+    let text = mailbox_mime::decode_entities(&text.replace("\r\n", "\n").replace('\t', "    "));
     let lines = sort(&text);
     let mut out: Vec<Block> = Vec::new();
     // The lines of the block that is still open.
@@ -134,9 +134,9 @@ fn fold(blocks: Vec<Block>) -> Vec<Block> {
 /// `div.plaintext` (its style keeps the line breaks: `white-space: break-spaces`), links, one
 /// `<blockquote>` per quote level, the signature in `div.hb-signature`, and a unified diff in
 /// `div.hb-diff`, which does not wrap (as Roundcube). No other change to the lines:
-/// `format=flowed` text arrives unwrapped (`hyperbox_mime::parse`).
+/// `format=flowed` text arrives unwrapped (`mailbox_mime::parse`).
 pub fn html(text: &str) -> String {
-    let text = hyperbox_mime::decode_entities(&text.replace("\r\n", "\n").replace('\t', "    "));
+    let text = mailbox_mime::decode_entities(&text.replace("\r\n", "\n").replace('\t', "    "));
     let lines = sort(&text);
     let mut out = String::with_capacity(text.len() + text.len() / 4 + 64);
     out.push_str("<div class=\"plaintext\">");

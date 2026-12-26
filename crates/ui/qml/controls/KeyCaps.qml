@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One key of one or more presses, as a row of keys shows it (Settings › Keyboard), VS Code's way:
 // "+" between the caps of a press, a space between the presses.

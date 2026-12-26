@@ -1,6 +1,6 @@
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph::{FakeCalendar, FakeGraph, TOKEN};
-use hyperbox_graph::{Blocked, Error, MeetingProvider};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph::{FakeCalendar, FakeGraph, TOKEN};
+use mailbox_graph::{Blocked, Error, MeetingProvider};
 
 use crate::{MAIN, SHARED, client, client_with};
 

@@ -8,8 +8,8 @@
 //! bytes, except that the `signature_path` values (a path in the test user's home) are empty.
 //! The expected values are what Claws Mail shows for each account.
 
-use hyperbox_core::contract::model::Security;
-use hyperbox_migrate::{
+use mailbox_core::contract::model::Security;
+use mailbox_migrate::{
     AccountKind, Check, FoundAccount, Install, Platform, Roots, Server, SignIn, scan,
 };
 use std::path::Path;
@@ -75,7 +75,7 @@ fn expected() -> Vec<FoundAccount> {
             ),
             SignIn::Password,
         ),
-        // IMAP on Gmail's host with a password: Hyperbox signs in with Google.
+        // IMAP on Gmail's host with a password: Mailbox signs in with Google.
         account(
             "carol@example.com",
             "Carol Example",

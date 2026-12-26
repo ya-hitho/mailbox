@@ -5,7 +5,7 @@
 //!
 //! ```no_run
 //! # use std::{io, path::Path, sync::Arc};
-//! # use hyperbox_avatars::{DesktopContacts, Policy, Resolver};
+//! # use mailbox_avatars::{DesktopContacts, Policy, Resolver};
 //! # async fn example(private_cache: &Path) -> io::Result<()> {
 //! let resolver = Resolver::new(private_cache, Arc::new(DesktopContacts), None)?;
 //! let photo = resolver.resolve("work", "sender@example.com", Policy::default()).await?;
@@ -48,7 +48,7 @@ impl ContactPhotos for () {
     }
 }
 
-/// A DiceBear style that Hyperbox offers for a sender with no photo. All of them are CC0
+/// A DiceBear style that Mailbox offers for a sender with no photo. All of them are CC0
 /// (dicebear.com/licenses), so a drawn face needs no credit beside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaceStyle {

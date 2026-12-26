@@ -2,7 +2,7 @@
 //! The file is untrusted: plain-text servers, bad host names and unknown placeholders are
 //! refused. Entries that sign in with OAuth only are kept (docs/adr/0016 D8).
 
-use hyperbox_core::contract::model::{CredentialRef, Endpoint, GrantId, Security};
+use mailbox_core::contract::model::{CredentialRef, Endpoint, GrantId, Security};
 use quick_xml::Reader;
 use quick_xml::events::Event;
 
@@ -39,7 +39,7 @@ impl Entry {
         is_host(&host).then_some((host, port, security))
     }
 
-    /// The sign-ins Hyperbox can do here: a password (LOGIN or SASL PLAIN inside TLS) or OAuth.
+    /// The sign-ins Mailbox can do here: a password (LOGIN or SASL PLAIN inside TLS) or OAuth.
     /// No `authentication` element means a password.
     fn methods(&self) -> Vec<CredentialRef> {
         if self.auth.is_empty() {
@@ -298,7 +298,7 @@ mod tests {
     }
 
     /// OAuth-only entries are kept (Thunderbird drops them for a password client); a sign-in
-    /// Hyperbox cannot do is not.
+    /// Mailbox cannot do is not.
     #[test]
     fn keeps_oauth_only_entries() {
         let oauth = FILE.replace("password-cleartext", "OAuth2").replace(

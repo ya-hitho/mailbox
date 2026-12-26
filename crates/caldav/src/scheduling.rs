@@ -3,8 +3,8 @@
 //! has `calendar-auto-schedule` and the principal has a `schedule-outbox-URL`. Otherwise the
 //! engine sends them by mail (iMIP).
 
-use hyperbox_core::contract::calendar::Scheduling;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::calendar::Scheduling;
+use mailbox_core::contract::{Error, Result};
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
 

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Delivery path (artboard ViewOriginalPath): each server that moved the message, oldest first, with
 // the time between them. `path` is `info.path` of OriginalMessage. What the servers of the sender

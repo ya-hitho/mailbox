@@ -1,7 +1,7 @@
 //! [`FakeGraph`](crate::graph::FakeGraph)'s own expansion of a series master into the
 //! occurrences Graph gives in `calendarView`: Microsoft's `patternedRecurrence` rules as the
 //! Graph docs state them (recurrencePattern, recurrenceRange), walked day by day. It is written
-//! apart from `hyperbox-ical` and the RRULE converter, so a parity test that compares the two
+//! apart from `mailbox-ical` and the RRULE converter, so a parity test that compares the two
 //! checks the conversion, not one code against itself.
 //!
 //! - The interval counts from the range's `startDate`: days, weeks (from the week that holds
@@ -19,7 +19,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 
-/// The Windows zone names the fake knows, apart from `hyperbox-ical`'s table.
+/// The Windows zone names the fake knows, apart from `mailbox-ical`'s table.
 pub fn zone(name: &str) -> Option<&'static str> {
     Some(match name {
         "UTC" => "UTC",
@@ -32,7 +32,7 @@ pub fn zone(name: &str) -> Option<&'static str> {
     })
 }
 
-/// The zone of a timed series: a Windows name the fake knows, or an IANA name (Hyperbox
+/// The zone of a timed series: a Windows name the fake knows, or an IANA name (Mailbox
 /// writes IANA names).
 pub fn series_zone(master: &Value) -> Option<TimeZone> {
     let name = master["originalStartTimeZone"].as_str()?;

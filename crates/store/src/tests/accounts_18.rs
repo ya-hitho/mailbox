@@ -7,7 +7,7 @@ use super::accounts_16::{
     schema, three_accounts,
 };
 use super::*;
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     CalendarBackend, CredentialRef, MailBackend, ProfileId, Security, SubmitBackend,
 };
 use rusqlite::Connection;
@@ -176,7 +176,7 @@ fn step_18_stops_on_an_account_without_its_record() {
         assert!(
             matches!(
                 crate::schema::migrate(&mut conn),
-                Err(hyperbox_core::contract::Error::Storage(_))
+                Err(mailbox_core::contract::Error::Storage(_))
             ),
             "{broken}"
         );
@@ -201,8 +201,8 @@ fn typed_columns_or_null(conn: &Connection) -> Vec<Vec<Option<String>>> {
     .unwrap()
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_18_DB";
-const KILL_AT: &str = "HYPERBOX_TEST_UPGRADE_18_CUT";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_18_DB";
+const KILL_AT: &str = "MAILBOX_TEST_UPGRADE_18_CUT";
 
 /// The step killed (SIGKILL) at each write of its one transaction and at the column drop: the store stays at schema
 /// 17 with `provider` and the full settings, and the next start upgrades with nothing lost.
@@ -274,7 +274,7 @@ fn a_killed_step_18_keeps_schema_17_and_the_next_start_upgrades() {
         drop(conn);
         let name = format!(
             "{}::a_killed_step_18_keeps_schema_17_and_the_next_start_upgrades",
-            module_path!().trim_start_matches("hyperbox_store::")
+            module_path!().trim_start_matches("mailbox_store::")
         );
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &name, "--nocapture", "--test-threads=1"])

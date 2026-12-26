@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A sentence with keys in it, each key drawn as caps (Settings › Keyboard: hint lines, notes,
 // toasts, tooltips, problem lines). A key is written in the text as ⟦press‖press⟧ with the

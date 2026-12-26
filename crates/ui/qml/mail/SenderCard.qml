@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Who sent a message: avatar, name, address with a copy button, where their mail comes in, and two
 // next steps. The card of the sender popover; the message header opens it in a Popup.

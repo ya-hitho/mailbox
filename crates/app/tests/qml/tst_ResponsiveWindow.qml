@@ -1,11 +1,11 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The width classes on the real app window (Main.qml) in
-// the demo (the Hyperbox UI README "Layout"): expanded shows the sidebar, the list and the
+// the demo (the Mailbox UI README "Layout"): expanded shows the sidebar, the list and the
 // reader; medium the rail, the list and the reader, with L opening the sidebar over the list;
 // compact one page at a time. A change of class keeps the open thread; real keys and clicks
 // push and pop the compact pages, and archive on the reader page goes back to the list.

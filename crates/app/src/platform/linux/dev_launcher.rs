@@ -1,13 +1,13 @@
 //! The launcher files of a dev profile (a debug build): the desktop entry, the D-Bus service file
 //! and the dev icon (the app icon with a "DEV" pill), under the profile's app ID. The desktop then
-//! shows the dev icon and the name "Hyperbox (Devel)" in the launcher and the taskbar, and never
+//! shows the dev icon and the name "Mailbox (Devel)" in the launcher and the taskbar, and never
 //! the release app's. Each start writes what changed, so the entry runs the build that started
 //! last. The release app writes nothing here: its package or the AppImage installs its files.
 
 use std::path::{Path, PathBuf};
 
-use hyperbox_core::profile;
-use hyperbox_desktop::notifications::APP_ID;
+use mailbox_core::profile;
+use mailbox_desktop::notifications::APP_ID;
 
 use super::appimage::{Integration, install};
 
@@ -83,7 +83,7 @@ mod tests {
         let entry =
             fs::read_to_string(dir.path().join(format!("applications/{APP_ID}.desktop"))).unwrap();
         assert!(
-            entry.contains(&format!("\nName=Hyperbox ({})\n", profile::NAME)),
+            entry.contains(&format!("\nName=Mailbox ({})\n", profile::NAME)),
             "{entry}"
         );
         assert!(entry.contains(&format!("\nIcon={APP_ID}\n")), "{entry}");

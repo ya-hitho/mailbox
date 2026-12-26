@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A new search answer changes the rows with removals, moves up and inserts (the app's

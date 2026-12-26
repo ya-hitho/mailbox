@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // The mail search (artboards Search and SearchEmpty): runs the query on this computer, then asks
 // the servers, and keeps each account's server search state. AppShell makes one and keeps its

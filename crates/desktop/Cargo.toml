@@ -1,5 +1,5 @@
 [package]
-name = "hyperbox-desktop"
+name = "mailbox-desktop"
 description = "What the desktop (Linux, macOS or Windows) says about appearance: light or dark, accent, Material palette, reduced motion. No Qt."
 version.workspace = true
 edition.workspace = true
@@ -8,8 +8,8 @@ rust-version.workspace = true
 
 [dependencies]
 log = "0.4"
-hyperbox-core.workspace = true
-hyperbox-tokens.workspace = true
+mailbox-core.workspace = true
+mailbox-tokens.workspace = true
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 

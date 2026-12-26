@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // The native demo bridge uses an in-memory SQLite store. All changes in this journey are local.

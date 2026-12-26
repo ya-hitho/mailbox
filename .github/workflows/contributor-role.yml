@@ -1,5 +1,5 @@
 # Tells a contributor once, on a merged pull request, that the Contributor role in Discord is theirs to claim.
-# The hyperbox-discord-relay Worker checks the claim; this only says where it is.
+# The mailbox-discord-relay Worker checks the claim; this only says where it is.
 # pull_request_target runs this file from main and never checks out the pull request's code.
 name: Contributor role
 
@@ -27,10 +27,10 @@ jobs:
             })
             if (data.total_count > 0) return
             await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: [
-              'Thank you for your work on Hyperbox.',
+              'Thank you for your work on Mailbox.',
               '',
-              'You can now claim the Contributor role in the [Hyperbox Discord](https://discord.gg/SWndJDP7tn):',
+              'You can now claim the Contributor role in the [Mailbox Discord](https://discord.gg/SWndJDP7tn):',
               '',
               '1. In Discord, open User Settings, then Connections, and add your GitHub account.',
-              '2. In the Hyperbox server, open the server menu, then Linked Roles, and pick Contributor.',
+              '2. In the Mailbox server, open the server menu, then Linked Roles, and pick Contributor.',
             ].join('\n') })

@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The exit motion of a floating layer: opacity 1 → 0 over duration-exit (ease-exit), at any motion
 // scale (.hb-leaving). exit: Transition { PopOut { target: card } }. `target` must be an Item.

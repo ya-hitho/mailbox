@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use hyperbox_ai::{Env, Event, Limits, Run, Task};
+use mailbox_ai::{Env, Event, Limits, Run, Task};
 use serde_json::json;
 
 pub struct Fake {
@@ -110,7 +110,7 @@ pub async fn events(mut run: Run) -> Vec<Event> {
     all
 }
 
-pub fn result(events: &[Event]) -> &Result<hyperbox_ai::Answer, hyperbox_ai::AiError> {
+pub fn result(events: &[Event]) -> &Result<mailbox_ai::Answer, mailbox_ai::AiError> {
     match events.last() {
         Some(Event::Finished(result)) => result,
         other => panic!("no Finished event: {other:?}"),

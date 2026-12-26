@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::Mutex;
 
-use hyperbox_crash::Kind;
+use mailbox_crash::Kind;
 use serde_json::{Map, Value, json};
 use tokio::task::LocalSet;
 
@@ -53,7 +53,7 @@ impl Fake {
 }
 
 impl Transport for Fake {
-    fn send(&self, json: Vec<u8>) -> hyperbox_core::contract::BoxFuture<'_, Sent> {
+    fn send(&self, json: Vec<u8>) -> mailbox_core::contract::BoxFuture<'_, Sent> {
         let answer = self
             .answers
             .lock()
@@ -743,7 +743,7 @@ fn checked_texts_take_only_safe_values() {
         assert!(SourcePlace::of(bad, 1).is_none(), "{bad:?}");
     }
     assert_eq!(
-        QmlFile::of("qrc:/qt/qml/Hyperbox/qml/ListPane.qml")
+        QmlFile::of("qrc:/qt/qml/Mailbox/qml/ListPane.qml")
             .unwrap()
             .as_str(),
         "ListPane.qml"
@@ -1028,8 +1028,8 @@ fn allowed(rule: &Value, value: &Value) -> bool {
 
 /// A stack of this test's thread, as a crash report would hold it.
 fn sample_stack(kind: Kind) -> StackReport {
-    hyperbox_crash::crumb("app.mail.thread.opened");
-    let mut stack = hyperbox_crash::capture(
+    mailbox_crash::crumb("app.mail.thread.opened");
+    let mut stack = mailbox_crash::capture(
         kind,
         true,
         Some("called `Option::unwrap()` on a `None` value"),
@@ -1074,7 +1074,7 @@ fn stack_allowed(value: &Value) -> bool {
 
 #[test]
 fn a_stack_goes_with_its_modules_and_events_and_no_paths() {
-    hyperbox_crash::crumb("app.calendar.opened");
+    mailbox_crash::crumb("app.calendar.opened");
     let report = sample_stack(Kind::Signal);
     let json = report.json();
     assert_eq!(json["kind"], "signal");

@@ -9,9 +9,9 @@
 
 use std::collections::BTreeMap;
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::RemoteSummary;
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::RemoteSummary;
 use serde::Deserialize;
 use serde_json::Value;
 

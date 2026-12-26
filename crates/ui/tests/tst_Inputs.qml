@@ -1,10 +1,10 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. The input controls: real key presses (Space, Tab, arrows, Esc),
 // focus, accessible roles and names, and the color of each state in every theme, against the rules
-// in the Hyperbox UI bundle.css and the component READMEs.
+// in the Mailbox UI bundle.css and the component READMEs.
 Item {
     id: root
 
@@ -85,14 +85,14 @@ Item {
         for (const id of Theme.themes) {
             Theme.current = id
             // .hb-switch: control-off track; fg when on (mono, not accent); the knob is canvas.
-            const off = Qt.createQmlObject('import Hyperbox.Ui; Switch { text: "A" }', root)
-            const on = Qt.createQmlObject('import Hyperbox.Ui; Switch { text: "A"; checked: true }', root)
+            const off = Qt.createQmlObject('import Mailbox.Ui; Switch { text: "A" }', root)
+            const on = Qt.createQmlObject('import Mailbox.Ui; Switch { text: "A"; checked: true }', root)
             check(same(off.trackColor, Theme.controlOff), `${id} switch off track is control-off`)
             check(same(on.trackColor, Theme.primary), `${id} switch on track is primary`)
             check(same(find(on, c => c.objectName === "knob").color, Theme.canvas), `${id} switch knob is canvas`)
             // .hb-check: control-off border and no fill; on: fg fill and border, fg-on-primary check.
-            const boxOff = Qt.createQmlObject('import Hyperbox.Ui; Checkbox { text: "A" }', root)
-            const boxOn = Qt.createQmlObject('import Hyperbox.Ui; Checkbox { text: "A"; checked: true }', root)
+            const boxOff = Qt.createQmlObject('import Mailbox.Ui; Checkbox { text: "A" }', root)
+            const boxOn = Qt.createQmlObject('import Mailbox.Ui; Checkbox { text: "A"; checked: true }', root)
             check(boxOff.fill.a === 0 && same(boxOff.borderColor, Theme.controlOff), `${id} checkbox off: no fill, control-off border`)
             check(same(boxOn.fill, Theme.primary) && same(boxOn.borderColor, Theme.primary), `${id} checkbox on: primary fill and border`)
             // The check is an icon in a mark that fades with `on` (the mixed dash is the other mark).
@@ -106,7 +106,7 @@ Item {
             check(same(opts[1].contentItem.color, Theme.fg) && same(opts[0].contentItem.color, Theme.fgMuted),
                   `${id} the selected option is fg, the others fg-muted`)
             // .hb-field__box: line-strong border; accent-solid with focus; danger with an error, also with focus.
-            const field = (extra) => Qt.createQmlObject(`import Hyperbox.Ui; TextField { label: "A"; hint: "h"; ${extra} }`, root)
+            const field = (extra) => Qt.createQmlObject(`import Mailbox.Ui; TextField { label: "A"; hint: "h"; ${extra} }`, root)
             const rest = field(""), focus = field('forceState: "focus"'), error = field('error: "e"'), both = field('error: "e"; forceState: "focus"')
             check(same(rest.borderColor, Theme.lineStrong), `${id} field border at rest is line-strong`)
             check(same(focus.borderColor, Theme.accentSolid), `${id} field border with focus is accent-solid`)
@@ -118,7 +118,7 @@ Item {
                   `${id} an error with focus shows the shadow-focus rings`)
             check(same(message(rest).color, Theme.fgMuted) && same(message(error).color, Theme.danger), `${id} the hint is fg-muted, the error danger`)
             // .hb-search: surface-hover, no border; hover: control-off border; focus: accent-solid on canvas.
-            const search = (extra) => Qt.createQmlObject(`import Hyperbox.Ui; SearchField { ${extra} }`, root)
+            const search = (extra) => Qt.createQmlObject(`import Mailbox.Ui; SearchField { ${extra} }`, root)
             const sRest = search(""), sHover = search('forceState: "hover"'), sFocus = search('forceState: "focus"')
             check(same(sRest.background.color, Theme.surfaceHover) && sRest.background.border.color.a === 0, `${id} search at rest: surface-hover, no border`)
             check(same(sHover.background.border.color, Theme.controlOff), `${id} search on hover: control-off border`)
@@ -131,7 +131,7 @@ Item {
     // Form control states (system README table; bundle.css .hb-switch, .hb-check, .hb-seg, .hb-field
     // rules for :hover, :active and disabled), in every theme.
     function formStates() {
-        const make = (qml) => Qt.createQmlObject("import Hyperbox.Ui; " + qml, root)
+        const make = (qml) => Qt.createQmlObject("import Mailbox.Ui; " + qml, root)
         for (const id of Theme.themes) {
             Theme.current = id
             const made = []
@@ -248,7 +248,7 @@ Item {
         before.forceActiveFocus(Qt.MouseFocusReason)
         sw.forceActiveFocus(Qt.MouseFocusReason)
         check(sw.activeFocus && !ringOf(sw).visible, "a click does not show the focus ring")
-        const hidden = Qt.createQmlObject('import Hyperbox.Ui; Switch { text: "Quiet mode"; hideLabel: true }', root)
+        const hidden = Qt.createQmlObject('import Mailbox.Ui; Switch { text: "Quiet mode"; hideLabel: true }', root)
         check(hidden.Accessible.name === "Quiet mode" && hidden.implicitWidth === 32, "a hidden label stays the accessible name; the switch is the 32 px track")
         hidden.destroy()
     }
@@ -311,11 +311,11 @@ Item {
         // The clear button shows only while a query (text or a chip) is in the field.
         const clearOf = field => find(field, c => c.text === "Clear search")
         check(!clearOf(sf).visible, "no clear button without a query")
-        const chipsOnly = Qt.createQmlObject('import Hyperbox.Ui; SearchField { clearable: true; chips: ["from:stripe"] }', root)
+        const chipsOnly = Qt.createQmlObject('import Mailbox.Ui; SearchField { clearable: true; chips: ["from:stripe"] }', root)
         check(clearOf(chipsOnly).visible, "a chip alone is a query: the clear button shows")
         chipsOnly.chips = []
         check(!clearOf(chipsOnly).visible, "with no chip and no text, the clear button hides")
-        const notClearable = Qt.createQmlObject('import Hyperbox.Ui; SearchField { text: "fly" }', root)
+        const notClearable = Qt.createQmlObject('import Mailbox.Ui; SearchField { text: "fly" }', root)
         check(!clearOf(notClearable).visible, "a field that is not clearable shows no clear button")
         chipsOnly.destroy()
         notClearable.destroy()

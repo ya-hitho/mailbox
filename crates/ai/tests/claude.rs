@@ -5,7 +5,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use common::{Fake, RECORD, events, result, task, wait_gone};
-use hyperbox_ai::{AiBackend, AiError, Event, FailKind, RetryReason, SignIn, driver};
+use mailbox_ai::{AiBackend, AiError, Event, FailKind, RetryReason, SignIn, driver};
 use serde_json::json;
 
 const ANSWER: &str = r#"{"type":"result","subtype":"success","is_error":false,"result":"","structured_output":{"name":"Lina","html":"<p>Lina</p>"}}"#;
@@ -56,7 +56,7 @@ async fn success_streams_and_answers() {
     }
     let model = args.iter().position(|a| a == "--model").unwrap();
     assert_eq!(args[model + 1], "haiku");
-    // It ran in Hyperbox's empty folder.
+    // It ran in Mailbox's empty folder.
     assert!(fake.read("cwd").trim().ends_with("work/claude"));
     assert_eq!(fake.read("cwd-files"), "");
 }

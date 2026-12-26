@@ -244,7 +244,7 @@ void litehtml::table_grid::distribute_width( pixel_t width, int start, int end )
 
 		if(!distribute_columns.empty() || step == 2)
 		{
-			// Hyperbox: columns already at their widest share what is left in proportion to that
+			// Mailbox: columns already at their widest share what is left in proportion to that
 			// width, as browsers do (a wide column takes more); below it, by the room they have.
 			const bool at_max = width > 0 && std::all_of(distribute_columns.begin(), distribute_columns.end(),
 				[](const table_column* column) { return column->width >= column->max_width; });
@@ -280,7 +280,7 @@ void litehtml::table_grid::distribute_width( pixel_t width, int start, int end )
 				}
 			} else
 			{
-				// Hyperbox: columns with nothing to grow by (empty cells beside a fixed one) share
+				// Mailbox: columns with nothing to grow by (empty cells beside a fixed one) share
 				// the free width equally, as browsers do; litehtml gave it all to the last one.
 				pixel_t each = width / (pixel_t) distribute_columns.size();
 				for(const auto& column : distribute_columns)
@@ -321,7 +321,7 @@ litehtml::pixel_t litehtml::table_grid::calc_table_width(pixel_t block_width, bo
 
 		if(!m_columns[col].css_width.is_predefined())
 		{
-			// Hyperbox: a fixed width is the cells' content box: their measured width (with
+			// Mailbox: a fixed width is the cells' content box: their measured width (with
 			// their padding, render_table.cpp) is the column's, as in browsers.
 			m_columns[col].width = m_columns[col].css_width.units() == css_units_percentage
 				? m_columns[col].css_width.calc_percent(block_width)
@@ -424,7 +424,7 @@ litehtml::pixel_t litehtml::table_grid::calc_table_width(pixel_t block_width, bo
 				}
 			}
 		}
-		// Hyperbox: columns with fixed widths wider than the table shrink too (`<td width="1456">`
+		// Mailbox: columns with fixed widths wider than the table shrink too (`<td width="1456">`
 		// in a 100% table), in proportion, down to their least width; litehtml let the table grow
 		// past its box, and the page with it. An auto-width table does the same (its used width is
 		// its containing block when MAX is wider, CSS 2.1 17.5.2.2), so a nested table's least

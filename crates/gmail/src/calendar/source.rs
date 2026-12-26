@@ -1,6 +1,6 @@
 //! Google Calendar as a [`CalendarSource`] for one account (docs/adr/0011).
 use super::{GoogleCalendar, RemoteCalendar};
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     BoxFuture, Error, Result,
     calendar::{
         CalendarCapabilities, CalendarCursor, CalendarInfo, CalendarObject, CalendarPage,
@@ -157,7 +157,7 @@ impl CalendarSource for GoogleCalendarSource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::source::TokenSource;
+    use mailbox_core::contract::source::TokenSource;
     use serde_json::json;
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
 

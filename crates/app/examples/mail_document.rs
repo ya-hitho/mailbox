@@ -15,7 +15,7 @@ fn main() {
     for file in files {
         let html = std::fs::read_to_string(file).expect("read the mail");
         let name = std::path::Path::new(file).file_name().expect("a file name");
-        let document = hyperbox::html::document(&html, true, look, themed);
+        let document = mailbox::html::document(&html, true, look, themed);
         std::fs::write(std::path::Path::new(out_dir).join(name), document).expect("write the page");
     }
 }

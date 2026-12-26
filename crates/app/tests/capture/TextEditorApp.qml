@@ -2,14 +2,14 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
 // The message text in the person's own editor, on the real window (Main.qml) in the demo, one
 // state per run (artboards ExternalEditorStates and Settings2Editor):
-//   PATH=<fake bin>:$PATH TERMINAL=kitty EDITOR=nvim hyperbox-capture \
+//   PATH=<fake bin>:$PATH TERMINAL=kitty EDITOR=nvim mailbox-capture \
 //     file://$PWD/crates/app/tests/capture/TextEditorApp.qml <dir>/<state>-dark-1440x900.png 1440 900
 // The reply box: menu, rich, writing, saved, done, cancelled, notfound. Settings › Advanced:
 // editor-off, editor, editor-tested, editor-testfail, editor-unset, editor-error.
@@ -41,7 +41,7 @@ Item {
     Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", "islands")
         look.setValue("motion", "full")
         advanced.setValue("textEditor", test.state !== "editor-off")

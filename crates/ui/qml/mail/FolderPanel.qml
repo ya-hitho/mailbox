@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The folder list beside the rail, 248 px: pinned folders on top (Unified Inbox, Outbox, Drafts…),
 // then each account's folders under its dot, name and address. It scrolls when it is long.

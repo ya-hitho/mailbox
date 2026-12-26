@@ -89,7 +89,7 @@ fn real_path(path: &Path) -> PathBuf {
 }
 
 /// What every client's account gets: a name that is empty, or only the address (Evolution and
-/// others write the address there), is no name, so Hyperbox never sends with the address as
+/// others write the address there), is no name, so Mailbox never sends with the address as
 /// the sender name.
 fn tidy(account: &mut FoundAccount) {
     account.address = account.address.trim().to_owned();

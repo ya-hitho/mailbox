@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A time in a form (.event-time, artboards EventCreate, EventTimeStart, EventTimeEnd): the time as
 // text, the date's look, that opens a TimeWheel over itself.

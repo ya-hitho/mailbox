@@ -1,7 +1,7 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // What the mail search field teaches and finishes (artboard Search popover). One popover under
 // the field, only while it has focus, and only for one of three reasons: the word under the caret

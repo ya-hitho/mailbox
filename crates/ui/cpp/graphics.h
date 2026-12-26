@@ -3,7 +3,7 @@
 #include <QtCore/QObject>
 #include <QtQml/qqmlregistration.h>
 
-// What the scene graph can draw. Without a working GPU, Hyperbox draws with the processor (Qt's
+// What the scene graph can draw. Without a working GPU, Mailbox draws with the processor (Qt's
 // software backend), which shows nothing for a ShaderEffect and for a layer that has one as its
 // effect. A part whose content goes through a shader draws it without the shader then:
 //     layer.enabled: Graphics.shaders

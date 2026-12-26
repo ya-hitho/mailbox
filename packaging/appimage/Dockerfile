@@ -4,7 +4,7 @@
 # Fedora 40 and later. Qt comes from Qt's own builds (aqtinstall): no Ubuntu release has Qt 6.12.
 # Qt 6.12.0, not 6.12.1: Qt has no 6.12.1 WebEngine build yet.
 # One image for each architecture (x86_64, aarch64), built on a machine of that architecture.
-# Build: docker build -t hyperbox-appimage packaging/appimage
+# Build: docker build -t mailbox-appimage packaging/appimage
 #        (aarch64: --build-arg BASE=ubuntu:24.04)
 ARG BASE=ubuntu:22.04
 FROM ${BASE}
@@ -41,7 +41,7 @@ RUN case "$TARGETARCH" in \
   && rm -rf /opt/qt/Docs /opt/qt/Examples /opt/aqt /root/.cache \
   # One path for both architectures (gcc_64, gcc_arm64).
   && ln -s /opt/qt/${QT_VERSION}/gcc_* /opt/qt/current \
-  # The GPS-over-serial position plugin needs QtSerialPort; nothing in Hyperbox uses it.
+  # The GPS-over-serial position plugin needs QtSerialPort; nothing in Mailbox uses it.
   && rm /opt/qt/current/plugins/position/libqtposition_nmea.so \
   # Qt's aarch64 build ships its ICU 73 with the link names (libicuuc.so), which come first on the
   # link line: the app then linked Qt's ICU 73 against the system's ICU headers (74 on Ubuntu 24.04)

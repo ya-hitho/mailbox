@@ -1,8 +1,8 @@
 // quarantine: on the CI runner's slower cores, Make a signature opens no window in 5 runs of 6, even in 10 s
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
@@ -128,13 +128,13 @@ Item {
                   main.requestActivate()
                   test.win.editor.sentFixture = "hold"
                   test.win.editor.uploadMode = "hold"
-                  test.sending.sentFixture = JSON.stringify([0, 1, 2].map(i => "Hi,\n\nNote " + i + ".\n\n-- \nSam Rivera\nHyperbox\n+1 555 0100"))
+                  test.sending.sentFixture = JSON.stringify([0, 1, 2].map(i => "Hi,\n\nNote " + i + ".\n\n-- \nSam Rivera\nMailbox\n+1 555 0100"))
                   test.click(test.sending.addressSelect.trigger)
               } },
             { what: "the address list opens", until: () => test.sending.addressSelect.list && test.sending.addressSelect.list.opened,
               then: () => { test.key(Qt.Key_End); test.key(Qt.Key_Return) } },
             { what: "the alias's sent mail has a signature", until: () => test.sending.current.address === "help@example.com"
-                    && test.sending.noSignatureRow.description === "Hyperbox found one in your sent mail. It can start from that.",
+                    && test.sending.noSignatureRow.description === "Mailbox found one in your sent mail. It can start from that.",
               then: () => test.click(test.sending.makeButton) },
             { what: "Make a signature opens the window for the alias", until: () => test.win.visible,
               then: () => {
@@ -147,15 +147,15 @@ Item {
             { what: "the address list opens again", until: () => test.sending.addressSelect.list.opened,
               then: () => { test.key(Qt.Key_Home); test.key(Qt.Key_Return) } },
             { what: "the account's address has nothing in its sent mail", until: () => test.sending.current.address === test.first.address
-                    && test.sending.noSignatureRow.description === "Hyperbox can start from your name and company.",
+                    && test.sending.noSignatureRow.description === "Mailbox can start from your name and company.",
               then: () => {
                   // A signature of the first form, as the composer's editor kept it.
-                  MailService.saveSignature(test.first.id, test.first.address, JSON.stringify({ html: "<p><b>Sam</b> at Hyperbox</p>", forNew: true, forReplies: true, aboveQuote: true }))
+                  MailService.saveSignature(test.first.id, test.first.address, JSON.stringify({ html: "<p><b>Sam</b> at Mailbox</p>", forNew: true, forReplies: true, aboveQuote: true }))
               } },
             { what: "the signature shows as mail shows it", until: () => test.sending.signaturePreview.visible && test.sending.signaturePreview.ready,
               then: () => {
                   check(test.addresses()[0].signature.design === "custom", "the first form reads as Custom")
-                  check((test.sending.signaturePreview.document.probe("Hyperbox").width ?? 0) > 0, "its text is on the paper")
+                  check((test.sending.signaturePreview.document.probe("Mailbox").width ?? 0) > 0, "its text is on the paper")
                   check(!test.sending.noSignatureRow.visible, "no empty row")
                   check(test.sending.repliesSwitch.checked && test.sending.aboveSwitch.checked, "on for replies, above the quote")
                   test.click(test.sending.aboveSwitch)
@@ -164,7 +164,7 @@ Item {
               then: () => test.click(test.sending.repliesSwitch) },
             { what: "Replies and forwards off", until: () => test.addresses()[0].signature?.forReplies === false,
               then: () => {
-                  check(test.addresses()[0].signature.stored.html === "<p><b>Sam</b> at Hyperbox</p>", "the switches leave the first form as it was")
+                  check(test.addresses()[0].signature.stored.html === "<p><b>Sam</b> at Mailbox</p>", "the switches leave the first form as it was")
                   test.click(test.sending.editButton)
               } },
             { what: "Edit opens the window", until: () => test.win.visible,

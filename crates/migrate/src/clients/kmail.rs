@@ -9,7 +9,7 @@ use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::ini::Ini;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server, SignIn};
 use crate::roots::Platform::Linux;
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 use std::collections::HashMap;
 use std::path::Path;
 

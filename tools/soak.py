@@ -12,7 +12,7 @@ What runs (Linux):
   each seeded over IMAP with `--messages` made-up messages (example.com addresses, a third of them
   HTML with inline images, some replies, some in Archive and Sent). Its mail is in a tmpfs: nothing
   stays on disk.
-- The release hyperbox-bench (tools/bench.py builds it) in a headless Weston on the GPU, on a private
+- The release mailbox-bench (tools/bench.py builds it) in a headless Weston on the GPU, on a private
   D-Bus with a GNOME keyring of its own, with an empty data folder: it adds the Accounts as the setup
   screen does (the certificate's fingerprint is trusted, as for a server on this computer) and syncs
   them from the server. The owner's profile, keyring and session bus are never used.
@@ -225,7 +225,7 @@ class Server:
         if not shutil.which('docker'):
             sys.exit('soak: needs docker (the local IMAP server)')
         self.work, self.port = work, free_port()
-        self.name = f'hyperbox-soak-{os.getpid()}'
+        self.name = f'mailbox-soak-{os.getpid()}'
         if maildir:
             self.users = sorted(d.name for d in pathlib.Path(maildir).iterdir() if d.is_dir())
             if not self.users:
@@ -413,7 +413,7 @@ def run_soak(args):
         if not shutil.which(tool):
             sys.exit(f'soak: needs {tool}')
     bench.build()
-    work = pathlib.Path(tempfile.mkdtemp(prefix='hyperbox-soak-'))
+    work = pathlib.Path(tempfile.mkdtemp(prefix='mailbox-soak-'))
     server = delivery = headless = None
     try:
         server = Server(work, args.accounts, args.maildir)
@@ -430,9 +430,9 @@ def run_soak(args):
             (work / d).mkdir()
         # The bench keeps its settings and home under TMPDIR; the keyring under XDG_DATA_HOME.
         env = dict(os.environ, TMPDIR=str(work), XDG_DATA_HOME=str(work / 'xdg-data'),
-                   HYPERBOX_DATA_DIR=str(work / 'data'), HYPERBOX_BENCH_SYNC='1')
+                   MAILBOX_DATA_DIR=str(work / 'data'), MAILBOX_BENCH_SYNC='1')
         # The app's own trims (crates/app/src/memory.rs) log their time at debug.
-        env.setdefault('RUST_LOG', 'info,velopack=warn,hyperbox::memory=debug')
+        env.setdefault('RUST_LOG', 'info,velopack=warn,mailbox::memory=debug')
         env.update(kv.split('=', 1) for kv in args.env)
         if not args.desktop:
             headless = bench.Headless().__enter__()
@@ -461,7 +461,7 @@ def run_soak(args):
             server.stop()
         shutil.rmtree(work, ignore_errors=True)
     if code != 0 or 'BENCH {' not in log:
-        sys.exit(f'soak: hyperbox-bench failed ({code}):\n{log[-3000:]}')
+        sys.exit(f'soak: mailbox-bench failed ({code}):\n{log[-3000:]}')
     if not rec.accounts or not all(a.get('ok') for a in rec.accounts):
         sys.exit(f'soak: the accounts were not added: {rec.accounts}\n{log[-3000:]}')
     syncs = [line for line in log.splitlines() if 'sync failed' in line.lower() or 'error' in line.lower()]

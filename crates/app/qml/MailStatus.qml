@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The mail sync status: each account's sync state, the problem the banner shows, the footer's
 // status and activities, and an account's health mark. AppShell makes one and keeps its inputs.

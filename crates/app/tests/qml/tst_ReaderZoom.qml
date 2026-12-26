@@ -1,8 +1,8 @@
 // motion: the list stretches past its top under the fingers: input that moves
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Overscroll and reader zoom on the Inbox, input through Qt's

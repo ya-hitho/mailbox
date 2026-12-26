@@ -1,4 +1,4 @@
-//! Hyperbox signatures (docs/adr/0025): designed HTML signatures, with AI. No Qt.
+//! Mailbox signatures (docs/adr/0025): designed HTML signatures, with AI. No Qt.
 //!
 //! - [`Signature`]: the model and its stored form, with the migration from the first form
 //!   ([`Signature::from_stored`]).
@@ -11,7 +11,7 @@
 //!   uploads them and the logo to the image host.
 //! - [`sent::find`]: the signature a person already uses, found in their sent mail.
 //! - [`site::look`]: the company name and logo of a work address's website.
-//! - [`ai`]: the "suggest" and "change" tasks for `hyperbox-ai`, and the check of an answer.
+//! - [`ai`]: the "suggest" and "change" tasks for `mailbox-ai`, and the check of an answer.
 
 pub mod ai;
 mod bind;

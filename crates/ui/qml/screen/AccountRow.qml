@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One account in Settings › Accounts: avatar with the account dot, name and address, sync health,
 // an optional action ("Sign in again") and the account's options menu. A click on the card, or

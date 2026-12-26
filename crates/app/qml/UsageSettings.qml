@@ -1,13 +1,13 @@
 import QtQuick
 import QtCore
-import Hyperbox
+import Mailbox
 
 // Every setting's value for the usage data (docs/adr/0026): read from the settings file and the
 // app's state once at start and then each minute, and given to Analytics, which sends a change
 // as `app.settings.changed` and all of them once a day as `app.settings.snapshot`. Only
 // choices, switches and counts go: a domain, a model id Settings does not list or a signature's
 // text never does
-// (`hyperbox_analytics::Setting` drops what its rules do not list).
+// (`mailbox_analytics::Setting` drops what its rules do not list).
 //
 // It reads the file, not the Settings objects of the pages: an agent or another window can change
 // a value, and each page keeps its own copy. QtCore Settings writes a change about 500 ms later,

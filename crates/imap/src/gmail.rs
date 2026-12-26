@@ -1,7 +1,7 @@
 //! Gmail's X-GM-EXT-1 identities and labels. A mailbox UID is only a locator.
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::source::{Change, RemoteFolder};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::source::{Change, RemoteFolder};
+use mailbox_core::contract::{Error, Result};
 
 use crate::session::{Budget, Command, Fetched, Session};
 

@@ -1,4 +1,4 @@
-//! The tray item waits for the desktop's tray host: a bar that starts after Hyperbox at login, or
+//! The tray item waits for the desktop's tray host: a bar that starts after Mailbox at login, or
 //! restarts, still gets the icon, and the app hears each change. A fake StatusNotifierWatcher on a
 //! private bus. Its own test binary: the item finds its bus through the environment.
 #![cfg(target_os = "linux")]
@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use hyperbox_desktop::linux::tray::{self, TrayIcon, TrayText};
+use mailbox_desktop::linux::tray::{self, TrayIcon, TrayText};
 use tokio::sync::mpsc;
 use zbus::connection::Builder;
 
@@ -95,7 +95,7 @@ fn the_item_registers_when_the_bar_starts_late_and_again_after_it_restarts() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(async {
         let text = TrayText {
-            title: "Hyperbox".into(),
+            title: "Mailbox".into(),
             open: "Open".into(),
             compose: "New message".into(),
             quit: "Quit".into(),

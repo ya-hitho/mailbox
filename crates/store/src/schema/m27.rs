@@ -4,7 +4,7 @@
 //! that no account has (the least used one past twelve accounts), in the order the accounts were
 //! added. Tones 1 … 4 keep their number and their color. One transaction with the version step:
 //! a cut step leaves schema 26 and every tone as it was.
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use rusqlite::Connection;
 
 use crate::Db;

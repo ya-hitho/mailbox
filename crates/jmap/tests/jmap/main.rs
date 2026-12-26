@@ -1,17 +1,17 @@
-//! `hyperbox-jmap` against the fake JMAP server (`hyperbox_conformance::jmap`). Nothing here
+//! `mailbox-jmap` against the fake JMAP server (`mailbox_conformance::jmap`). Nothing here
 //! contacts a real server.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::jmap::{
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::jmap::{
     self, ACCOUNT, FakeJmap, Fault, HOST, PASSWORD, SESSION, TOKEN, USER, mailbox,
 };
-use hyperbox_core::contract::model::FolderRole;
-use hyperbox_core::contract::source::PasswordSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_jmap::{Jmap, Limits, SignIn};
+use mailbox_core::contract::model::FolderRole;
+use mailbox_core::contract::source::PasswordSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_jmap::{Jmap, Limits, SignIn};
 use serde_json::{Value, json};
 
 mod actions;
@@ -303,7 +303,7 @@ async fn a_localized_name_gives_a_role_no_mailbox_has() {
     fake.state()
         .mailboxes
         .push(mailbox("mb-arkhiv", "Архив", None));
-    let role_of = |folders: &[hyperbox_core::contract::source::RemoteFolder], id: &str| {
+    let role_of = |folders: &[mailbox_core::contract::source::RemoteFolder], id: &str| {
         folders
             .iter()
             .find(|f| f.remote_id == id)

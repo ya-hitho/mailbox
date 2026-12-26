@@ -3,11 +3,11 @@
 
 use std::sync::Mutex as StdMutex;
 
-use hyperbox_auth::{SecretKind, grants};
-use hyperbox_booking::model::*;
-use hyperbox_booking::{Client, Failure};
-use hyperbox_core::contract::BoxFuture;
-use hyperbox_core::contract::model::AccountId;
+use mailbox_auth::{SecretKind, grants};
+use mailbox_booking::model::*;
+use mailbox_booking::{Client, Failure};
+use mailbox_core::contract::BoxFuture;
+use mailbox_core::contract::model::AccountId;
 use tokio::sync::oneshot;
 
 use super::defaults::calendar_kind;
@@ -25,7 +25,7 @@ impl Bookings {
     }
 
     /// Gives the service an account's access. A Google grant that the calendar refuses
-    /// (revoked, or issued for an earlier Google client of Hyperbox) is removed and asked for
+    /// (revoked, or issued for an earlier Google client of Mailbox) is removed and asked for
     /// once more in the browser. Each grant is renewed at most once: a second refusal of the
     /// same grant is the error, never a loop.
     pub(super) async fn connect(
@@ -159,7 +159,7 @@ impl Access for Keyring {
                 .ok_or_else(|| Refusal::text("Booking needs the system keyring."))?;
             grants::forget(secrets.as_ref(), id, grant)
                 .await
-                .map_err(|_| Refusal::text("Hyperbox could not change your keyring."))
+                .map_err(|_| Refusal::text("Mailbox could not change your keyring."))
         })
     }
 
@@ -207,7 +207,7 @@ impl Keyring {
                     .grant(id, SecretKind::CalendarWriteRefreshToken, client, consent)
                     .await?
                     .ok_or_else(|| {
-                        Refusal::text("Google did not give Hyperbox permission to add events.")
+                        Refusal::text("Google did not give Mailbox permission to add events.")
                     })?;
                 // Only a grant of its own: the mail grant never leaves this computer.
                 let read_refresh_token = if own_read_grant {
@@ -256,7 +256,7 @@ impl Keyring {
             .clone()
             .ok_or_else(|| Refusal::text("Booking needs the system keyring."))?;
         let load = || grants::load(secrets.as_ref(), id, kind, client);
-        let unread = |_| Refusal::text("Hyperbox could not read your keyring.");
+        let unread = |_| Refusal::text("Mailbox could not read your keyring.");
         if let Some(grant) = load().await.map_err(unread)? {
             return Ok(Some(grant));
         }

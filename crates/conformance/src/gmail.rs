@@ -2,9 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_gmail::GmailSource;
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_gmail::GmailSource;
 use wiremock::MockServer;
 
 pub const TOKEN: &str = "fake-token";

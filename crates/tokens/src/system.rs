@@ -3,13 +3,13 @@
 //! colors, keeping its OKLCH lightness steps, then checks every rule of [`crate::audit`] and moves
 //! lightness where a rule fails.
 //!
-//! - Accent only (the XDG portal or KDE): Hyperbox's Dark or Light neutrals, the desktop accent hue.
+//! - Accent only (the XDG portal or KDE): Mailbox's Dark or Light neutrals, the desktop accent hue.
 //! - A Material palette (matugen): also the neutral hue and chroma of the desktop's surfaces.
 //! - Nothing: exactly the Dark or Light theme.
 //!
 //! An Account dot or status color that would look like the accent, a dot or another status moves
 //! the least that keeps it apart: dots by hue, lightness and chroma; status colors by lightness
-//! first, so success stays green (the Hyperbox UI README, "How System works").
+//! first, so success stays green (the Mailbox UI README, "How System works").
 
 use std::collections::BTreeMap;
 
@@ -56,7 +56,7 @@ pub struct DesktopColors {
     /// The accent: the portal's `accent-color`, KDE's `AccentColor`, or Material `primary`.
     pub accent: Option<Oklch>,
     /// The hue and chroma of the desktop's neutral surfaces (Material `surface`). Without it,
-    /// the neutrals are Hyperbox's own.
+    /// the neutrals are Mailbox's own.
     pub neutral: Option<(f64, f64)>,
 }
 

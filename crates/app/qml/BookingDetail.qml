@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // One booking beside the bookings list (artboard BookAppBookings): the person, the facts, the
 // answers, the actions (with the same panels as the event card), the host's note and what

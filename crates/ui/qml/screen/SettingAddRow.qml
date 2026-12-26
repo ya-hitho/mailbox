@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The last row of a list card that adds an item ("Add account", "New event type"): a plus in the
 // card's 32 px leading slot and the label on the name edge, 44 px high, an inset line above.

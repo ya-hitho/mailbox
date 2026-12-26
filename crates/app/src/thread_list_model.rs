@@ -320,11 +320,11 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{
     QByteArray, QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QString, QVariant,
 };
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, FolderId, ThreadId, ThreadRow};
-use hyperbox_core::contract::query::{Query, Term};
-use hyperbox_core::contract::store::{Count, Page, Store};
-use hyperbox_sync::{AccountState, Event};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, FolderId, ThreadId, ThreadRow};
+use mailbox_core::contract::query::{Query, Term};
+use mailbox_core::contract::store::{Count, Page, Store};
+use mailbox_sync::{AccountState, Event};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::mailbox::{self, Mailbox};
@@ -462,8 +462,8 @@ impl View {
     fn folders(
         &self,
         store: &dyn Store,
-    ) -> hyperbox_core::contract::Result<Vec<(AccountId, Option<String>)>> {
-        use hyperbox_core::contract::model::{FolderRole as Role, MailBackend};
+    ) -> mailbox_core::contract::Result<Vec<(AccountId, Option<String>)>> {
+        use mailbox_core::contract::model::{FolderRole as Role, MailBackend};
         let mut result = Vec::new();
         if self.search.is_some() {
             return Ok(result);
@@ -502,7 +502,7 @@ impl View {
                         Mailbox::Starred => Some("STARRED"),
                         Mailbox::Sent => Some("SENT"),
                         Mailbox::Drafts => Some("DRAFT"),
-                        Mailbox::Archive => Some(hyperbox_gmail::ARCHIVE_VIEW),
+                        Mailbox::Archive => Some(mailbox_gmail::ARCHIVE_VIEW),
                         Mailbox::Spam => Some("SPAM"),
                         Mailbox::Trash => Some("TRASH"),
                         Mailbox::Folder(_) => None,
@@ -522,13 +522,13 @@ impl View {
     }
 
     /// The store query with the "Show only" filters.
-    fn query(&self, store: &dyn Store) -> hyperbox_core::contract::Result<Query> {
+    fn query(&self, store: &dyn Store) -> mailbox_core::contract::Result<Query> {
         Ok(self.only.apply(self.query_all(store)?))
     }
 
     /// The store query of the whole mailbox or search. A mailbox needs the Account's Folders
     /// and settings (its Archive), so it is made with the read.
-    fn query_all(&self, store: &dyn Store) -> hyperbox_core::contract::Result<Query> {
+    fn query_all(&self, store: &dyn Store) -> mailbox_core::contract::Result<Query> {
         match (&self.search, self.scope) {
             (Some(search), None) => Ok(search.clone()),
             (Some(search), Some(account)) => Ok(search.clone().and(Term::Account(account))),
@@ -578,10 +578,10 @@ async fn pinned(s: &Service, view: &View) -> HashMap<ThreadId, i64> {
 }
 
 /// A search as people mean it: Trash and Spam only when they ask for a Folder (`in:`).
-fn search(text: &str) -> hyperbox_core::contract::Result<Query> {
-    use hyperbox_core::contract::model::FolderRole;
-    use hyperbox_core::contract::query::{Clause, FolderRef, Term};
-    let mut query = hyperbox_core::contract::query::parse_search(text)?;
+fn search(text: &str) -> mailbox_core::contract::Result<Query> {
+    use mailbox_core::contract::model::FolderRole;
+    use mailbox_core::contract::query::{Clause, FolderRef, Term};
+    let mut query = mailbox_core::contract::query::parse_search(text)?;
     if !query.clauses.iter().any(|c| matches!(c.term, Term::In(_))) {
         for role in [FolderRole::Trash, FolderRole::Spam] {
             query.clauses.push(Clause {
@@ -605,7 +605,7 @@ fn read_sending(
     ids: &[ThreadId],
     page: &[ThreadRow],
     pinned: &HashMap<ThreadId, i64>,
-) -> hyperbox_core::contract::Result<SendingRead> {
+) -> mailbox_core::contract::Result<SendingRead> {
     let mut read = HashMap::new();
     if ids.is_empty() {
         return Ok(read);
@@ -1417,7 +1417,7 @@ impl qobject::ThreadListModel {
     fn act<F, Fut>(mut self: Pin<&mut Self>, thread: f64, action: F)
     where
         F: FnOnce(&'static Service, ThreadId) -> Fut + Send + 'static,
-        Fut: std::future::Future<Output = hyperbox_core::contract::Result<()>> + Send + 'static,
+        Fut: std::future::Future<Output = mailbox_core::contract::Result<()>> + Send + 'static,
     {
         if thread < 0.0 {
             return;
@@ -1481,7 +1481,7 @@ impl qobject::ThreadListModel {
                 Ok(mut query) => {
                     if let Mailbox::Folder(name) = &self.view.mailbox {
                         query = query.and(Term::In(
-                            hyperbox_core::contract::query::FolderRef::Name(name.clone()),
+                            mailbox_core::contract::query::FolderRef::Name(name.clone()),
                         ));
                     }
                     (Some(query), String::new())
@@ -1665,8 +1665,8 @@ mod tests {
 
     #[test]
     fn mixed_starred_view_uses_remote_and_local_sources_in_the_chosen_scope() {
-        let mut store = hyperbox_store::SqliteStore::in_memory().unwrap();
-        let mut accounts = hyperbox_demo::demo_accounts();
+        let mut store = mailbox_store::SqliteStore::in_memory().unwrap();
+        let mut accounts = mailbox_demo::demo_accounts();
         let other = &accounts[1];
         accounts[1] =
             crate::service::google_account(other.address.clone(), other.name.clone(), other.tone);
@@ -1691,9 +1691,9 @@ mod tests {
     /// reminder, as in the page.
     #[test]
     fn a_far_thread_of_a_send_is_read_with_its_row() {
-        use hyperbox_core::contract::model::FolderRole;
-        use hyperbox_core::contract::source::RemoteFolder;
-        let mut store = hyperbox_store::SqliteStore::in_memory().unwrap();
+        use mailbox_core::contract::model::FolderRole;
+        use mailbox_core::contract::source::RemoteFolder;
+        let mut store = mailbox_store::SqliteStore::in_memory().unwrap();
         let mut account = crate::service::gmail_api_account("omar@example.org", "Work", 1);
         account.id = store.add_account(&account).unwrap();
         let folder = |remote: &str, role| RemoteFolder {
@@ -1718,7 +1718,7 @@ mod tests {
                 n
             );
             let (mut meta, body) =
-                hyperbox_mime::parse(raw.as_bytes(), account.id, &format!("m{n}"), None).unwrap();
+                mailbox_mime::parse(raw.as_bytes(), account.id, &format!("m{n}"), None).unwrap();
             meta.folders = vec![folders[if n == 59 { 1 } else { 0 }].id];
             meta.provider_thread = Some(format!("t{n}"));
             store.upsert_message(&meta, &body).unwrap();

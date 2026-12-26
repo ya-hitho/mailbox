@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An account's mark (AccountMark README), in its color (tone 1 … 12, Theme.accountColor):
 // - a dot (the default), 8 px or `dotSize`;

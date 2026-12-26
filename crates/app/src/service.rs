@@ -1,14 +1,14 @@
 //! The mail service behind the QML bridge: one tokio runtime and one sync engine for the app.
 //!
 //! - Real mode (the app): the store and the engine's queue live in the profile's home folder
-//!   (`hyperbox_core::profile::home`).
+//!   (`mailbox_core::profile::home`).
 //!   The saved Accounts start syncing at launch; each source reads its password (IMAP) or its
 //!   refresh token (Gmail, module `gmail`) from the keyring when it signs in. With no Account,
 //!   the app shows first-run setup.
 //! - Demo mode (`--demo`, the capture and bench tools, tests): the demo Accounts sync from
-//!   `hyperbox-demo` into an in-memory store, so the demo never touches real data.
-//! - Dev switches, to test on a copy of real mail: `HYPERBOX_DATA_DIR=<folder>` uses that folder
-//!   in place of the home folder; `HYPERBOX_OFFLINE=1` starts no Account loop and reads
+//!   `mailbox-demo` into an in-memory store, so the demo never touches real data.
+//! - Dev switches, to test on a copy of real mail: `MAILBOX_DATA_DIR=<folder>` uses that folder
+//!   in place of the home folder; `MAILBOX_OFFLINE=1` starts no Account loop and reads
 //!   no keyring, so nothing reaches a server (actions stay in the copy's queue).
 //!
 //! The store opens off the GUI thread (`Startup`, [`start_in_background`]); the app makes the
@@ -26,20 +26,20 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, TryLockError};
 use std::time::Duration;
 
-use hyperbox_auth::{Endpoints, MemorySecrets, SecretKind, Secrets};
-use hyperbox_backends::Backends;
-use hyperbox_core::archive;
-use hyperbox_core::contract::model::{
+use mailbox_auth::{Endpoints, MemorySecrets, SecretKind, Secrets};
+use mailbox_backends::Backends;
+use mailbox_core::archive;
+use mailbox_core::contract::model::{
     Account, AccountId, CalendarBackend, CredentialRef, MailBackend, MailSemantics, ProfileId,
     ServiceConfig, SubmitBackend, Timestamp,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::store::Store;
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_demo::{DEMO_NOW, DemoSource, demo_accounts};
-use hyperbox_imap::ImapSettings;
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine};
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::store::Store;
+use mailbox_core::contract::{Error, Result};
+use mailbox_demo::{DEMO_NOW, DemoSource, demo_accounts};
+use mailbox_imap::ImapSettings;
+use mailbox_store::SqliteStore;
+use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine};
 use tokio::runtime::Runtime;
 
 mod adding;
@@ -62,8 +62,8 @@ pub(crate) use file::Joined;
 pub use gmail::{BROWSER_TEXT, WAITING_TEXT};
 #[cfg(test)]
 pub(crate) use gmail::{gmail_api_account, google_account};
-pub use hyperbox_backends::SyncWindow;
-pub(crate) use hyperbox_backends::signs_in_with_google;
+pub use mailbox_backends::SyncWindow;
+pub(crate) use mailbox_backends::signs_in_with_google;
 #[cfg(test)]
 pub(crate) use microsoft::microsoft_account;
 pub use microsoft::{MICROSOFT_BROWSER_TEXT, MICROSOFT_WAITING_TEXT, SignedInSummary};
@@ -92,19 +92,19 @@ pub fn data_home() -> PathBuf {
 }
 
 impl Mode {
-    /// `$HYPERBOX_DATA_DIR`: a folder in place of the data folder (a copy of real mail).
+    /// `$MAILBOX_DATA_DIR`: a folder in place of the data folder (a copy of real mail).
     pub fn chosen_data() -> Option<PathBuf> {
-        std::env::var_os("HYPERBOX_DATA_DIR")
+        std::env::var_os("MAILBOX_DATA_DIR")
             .filter(|d| !d.is_empty())
             .map(PathBuf::from)
     }
 
     /// Real mode in `data` (the profile's home folder), or in
-    /// [`Mode::chosen_data`]; offline when `HYPERBOX_OFFLINE=1`.
+    /// [`Mode::chosen_data`]; offline when `MAILBOX_OFFLINE=1`.
     pub fn real(data: PathBuf) -> Self {
         Mode::Real {
             data: Self::chosen_data().unwrap_or(data),
-            offline: std::env::var_os("HYPERBOX_OFFLINE").is_some_and(|v| v == "1"),
+            offline: std::env::var_os("MAILBOX_OFFLINE").is_some_and(|v| v == "1"),
         }
     }
 }
@@ -163,7 +163,7 @@ pub fn service() -> &'static Service {
     }
     start_once().unwrap_or_else(|failure| {
         panic!(
-            "hyperbox: the mail store in {} did not open: {}",
+            "mailbox: the mail store in {} did not open: {}",
             failure.folder.display(),
             failure.detail
         )
@@ -181,7 +181,7 @@ pub fn start_in_background(
     done: impl FnOnce(std::result::Result<(), OpenFailure>) + Send + 'static,
 ) {
     std::thread::Builder::new()
-        .name("hyperbox-open".into())
+        .name("mailbox-open".into())
         .spawn(move || done(start_once().map(drop)))
         .expect("a thread for the mail store starts");
 }
@@ -249,7 +249,7 @@ impl Service {
     fn start(mode: &Mode) -> Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
-            .thread_name("hyperbox-mail")
+            .thread_name("mailbox-mail")
             .enable_all()
             .build()
             .map_err(|e| Error::Storage(e.to_string()))?;
@@ -277,7 +277,7 @@ impl Service {
         let files = match mode {
             // The demo store lives in memory: its cache lives with this process.
             Mode::Demo => std::env::temp_dir()
-                .join(format!("hyperbox-demo-{}.attachments", std::process::id())),
+                .join(format!("mailbox-demo-{}.attachments", std::process::id())),
             Mode::Real { data, .. } => data.join("attachments"),
         };
         if let Err(e) = runtime.block_on(parts.engine.open_files(file_options(files))) {
@@ -285,7 +285,7 @@ impl Service {
         }
         if matches!(mode, Mode::Real { offline: false, .. }) {
             let engine = parts.engine.clone();
-            runtime.spawn(hyperbox_desktop::network::watch_network(
+            runtime.spawn(mailbox_desktop::network::watch_network(
                 move |metered, online| {
                     engine.set_metered(metered);
                     #[cfg(feature = "updater")]
@@ -296,7 +296,7 @@ impl Service {
                 },
             ));
             let engine = parts.engine.clone();
-            runtime.spawn(hyperbox_desktop::power::watch_power_saver(move |on| {
+            runtime.spawn(mailbox_desktop::power::watch_power_saver(move |on| {
                 engine.set_power_saver(on);
             }));
         }
@@ -319,18 +319,18 @@ impl Service {
     }
 
     /// The demo: the three demo Accounts, each synced from its `DemoSource`. With
-    /// `HYPERBOX_DEMO_COPIES=n` every Account serves its mail `n` times (speed checks); with
-    /// `HYPERBOX_DEMO_STATE` every Account syncs in that state (module `staged`).
+    /// `MAILBOX_DEMO_COPIES=n` every Account serves its mail `n` times (speed checks); with
+    /// `MAILBOX_DEMO_STATE` every Account syncs in that state (module `staged`).
     async fn demo() -> Result<Parts> {
         let stage = staged::Stage::from_env();
-        let copies = std::env::var("HYPERBOX_DEMO_COPIES")
+        let copies = std::env::var("MAILBOX_DEMO_COPIES")
             .ok()
             .and_then(|n| n.parse::<usize>().ok())
             .filter(|&n| n > 0);
         let store = SqliteStore::in_memory()?;
         // The queue is the engine's own file; the demo keeps it per process, in /tmp.
         let queue =
-            std::env::temp_dir().join(format!("hyperbox-demo-{}.queue", std::process::id()));
+            std::env::temp_dir().join(format!("mailbox-demo-{}.queue", std::process::id()));
         let engine = Engine::open(Box::new(store), queue, DEFAULT_UNDO_WINDOW).await?;
         // The demo's mail and its clock (`Format.now`) are at DEMO_NOW: what the person sends
         // there is dated then too, or it would show a month from now.
@@ -375,8 +375,8 @@ impl Service {
     async fn open_real_with(
         data: &Path,
         secrets: Arc<dyn Secrets>,
-        google: Option<hyperbox_backends::Google>,
-        microsoft: Option<hyperbox_backends::Microsoft>,
+        google: Option<mailbox_backends::Google>,
+        microsoft: Option<mailbox_backends::Microsoft>,
         sync: bool,
     ) -> Result<Parts> {
         let storage =
@@ -620,7 +620,7 @@ impl Service {
             SecretKind::CalendarRefreshToken,
             SecretKind::CalendarWriteRefreshToken,
         ];
-        if hyperbox_backends::signs_in_with_google(account) {
+        if mailbox_backends::signs_in_with_google(account) {
             kinds.insert(0, SecretKind::RefreshToken);
         }
         // The revocation endpoint needs no client: Google's from the profile when no client is
@@ -640,7 +640,7 @@ impl Service {
             };
             let endpoints = endpoints.clone();
             self.spawn(async move {
-                if let Err(e) = hyperbox_auth::revoke_token(&endpoints, "Google", &token).await {
+                if let Err(e) = mailbox_auth::revoke_token(&endpoints, "Google", &token).await {
                     log::warn!("Google did not revoke a removed account's grant: {e}");
                 }
             });
@@ -708,7 +708,7 @@ impl Service {
             crate::account_avatar::save_from_file(&save_dir, id, &path)
         })
         .await
-        .map_err(|_| Error::Invalid("Hyperbox could not process the selected image.".into()))??;
+        .map_err(|_| Error::Invalid("Mailbox could not process the selected image.".into()))??;
         let _changing = self.account_changes.lock().await;
         let mut account = self
             .account(id)
@@ -747,13 +747,13 @@ impl Service {
     ) -> Result<bool> {
         if self.is_demo() {
             return Err(Error::Invalid(
-                "Hyperbox cannot fetch photos in the demo. Choose an image from your computer."
+                "Mailbox cannot fetch photos in the demo. Choose an image from your computer."
                     .into(),
             ));
         }
         if matches!(MODE.get(), Some(Mode::Real { offline: true, .. })) {
             return Err(Error::Offline(
-                "Hyperbox is offline. Choose an image from your computer.".into(),
+                "Mailbox is offline. Choose an image from your computer.".into(),
             ));
         }
         let dir = self.avatar_dir();
@@ -822,7 +822,7 @@ impl Service {
     }
 
     /// The facts of the "Archive folder" choice, as JSON: `automatic` (the name of the Folder
-    /// Hyperbox finds, or empty), `chosen` (`{ id, name }`, or null for Automatic), `gone` (the
+    /// Mailbox finds, or empty), `chosen` (`{ id, name }`, or null for Automatic), `gone` (the
     /// chosen one is not on the server) and `folders` (`[{ id, name }]`, the ones a person may
     /// choose, A to Z).
     pub async fn archive_folders(&self, id: AccountId) -> Result<serde_json::Value> {
@@ -845,7 +845,7 @@ impl Service {
         }))
     }
 
-    /// Saves the sync window of every Account. A running loop keeps its window until Hyperbox
+    /// Saves the sync window of every Account. A running loop keeps its window until Mailbox
     /// starts again. Stops at the first error.
     pub async fn set_sync_window(&self, window: SyncWindow) -> Result<()> {
         let _changing = self.account_changes.lock().await;
@@ -1021,7 +1021,7 @@ impl Service {
             Some(Mode::Real { data, .. }) if !self.is_demo() => {
                 crate::account_avatar::cache_dir(data)
             }
-            _ => std::env::temp_dir().join(format!("hyperbox-demo-{}.avatars", std::process::id())),
+            _ => std::env::temp_dir().join(format!("mailbox-demo-{}.avatars", std::process::id())),
         }
     }
 
@@ -1070,8 +1070,8 @@ impl Service {
 /// Account marks: four dots, then four rings in the same colors.
 /// The attachment cache (owner decision, 2026-11-12): at most 1 GB; files of
 /// 5 MB or less download in the background, never a file that runs a program.
-fn file_options(dir: PathBuf) -> hyperbox_sync::FileOptions {
-    hyperbox_sync::FileOptions {
+fn file_options(dir: PathBuf) -> mailbox_sync::FileOptions {
+    mailbox_sync::FileOptions {
         dir,
         cap: 1 << 30,
         prefetch_max: 5 * 1024 * 1024,
@@ -1110,7 +1110,7 @@ struct Reads {
 
 /// The page cache of each shared read connection and of the calendar writer, in KiB. They read
 /// counts, one thread, calendar items: a few pages each, which the system's file cache holds too.
-/// The engine's writer and the list keep the store's default (`hyperbox_store::CACHE_KIB`,
+/// The engine's writer and the list keep the store's default (`mailbox_store::CACHE_KIB`,
 /// 8 MiB), so the store's page cache stays under 22 MiB (it was 40 MiB, and held 24 MB after a
 /// first sync of real mail, 2026-12-09). SQLite sizes one page cache for all the connections of
 /// the process by the sum of their budgets.
@@ -1262,9 +1262,9 @@ fn new_account(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use hyperbox_auth::MemorySecrets;
-    use hyperbox_core::contract::BoxFuture;
-    use hyperbox_imap::{Security, Server};
+    use mailbox_auth::MemorySecrets;
+    use mailbox_core::contract::BoxFuture;
+    use mailbox_imap::{Security, Server};
 
     pub(crate) fn imap_account() -> Account {
         let settings = ImapSettings {
@@ -1298,7 +1298,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let reads = Reads::open(&dir.path().join("mail.sqlite")).unwrap();
         let kib = |store: &Mutex<SqliteStore>| store.lock().unwrap().cache_kib().unwrap();
-        assert_eq!(kib(&reads.list), hyperbox_store::CACHE_KIB);
+        assert_eq!(kib(&reads.list), mailbox_store::CACHE_KIB);
         for connection in &reads.connections {
             assert_eq!(kib(connection), SMALL_READ_CACHE_KIB);
         }
@@ -1333,7 +1333,7 @@ pub(crate) mod tests {
     #[test]
     fn real_accounts_survive_a_restart() {
         let dir =
-            std::env::temp_dir().join(format!("hyperbox-service-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("mailbox-service-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let secrets: Arc<dyn Secrets> = Arc::new(MemorySecrets::new());
         let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -1590,7 +1590,7 @@ pub(crate) mod tests {
     /// keyring. Recovery removes only that row, even when another Account has the same address.
     #[test]
     fn a_stop_between_saving_and_the_keyring_is_undone_at_the_next_start() {
-        let dir = std::env::temp_dir().join(format!("hyperbox-stop-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mailbox-stop-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let secrets = Arc::new(MemorySecrets::new());
         let settings = ImapSettings::from_account(&imap_account()).unwrap();
@@ -1759,7 +1759,7 @@ pub(crate) mod tests {
     /// default one; the first Account keeps the default.
     #[test]
     fn a_new_account_takes_the_chosen_sync_window() {
-        let dir = std::env::temp_dir().join(format!("hyperbox-window-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mailbox-window-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let settings = ImapSettings::from_account(&imap_account()).unwrap();
         let service = real_service(&dir, Arc::new(MemorySecrets::new()));
@@ -1781,7 +1781,7 @@ pub(crate) mod tests {
         let first = add("one@example.com");
         assert_eq!(
             SyncWindow::of(&first),
-            SyncWindow::Days(hyperbox_backends::SYNC_DAYS)
+            SyncWindow::Days(mailbox_backends::SYNC_DAYS)
         );
         service
             .runtime
@@ -1807,7 +1807,7 @@ pub(crate) mod tests {
     #[test]
     fn a_new_account_takes_the_reordered_first_accounts_sync_window() {
         let dir = std::env::temp_dir().join(format!(
-            "hyperbox-window-reordered-test-{}",
+            "mailbox-window-reordered-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1833,7 +1833,7 @@ pub(crate) mod tests {
         assert!(first.tone < second.tone);
         assert_eq!(
             SyncWindow::of(&first),
-            SyncWindow::Days(hyperbox_backends::SYNC_DAYS)
+            SyncWindow::Days(mailbox_backends::SYNC_DAYS)
         );
         // Give the second account a distinct sync window, then reorder it to first.
         SyncWindow::Days(365).apply(&mut second.settings);
@@ -1866,7 +1866,7 @@ pub(crate) mod tests {
     /// the password, no Account is left behind. Without its last Account, the app needs setup.
     #[test]
     fn adding_an_account_needs_the_keyring() {
-        let dir = std::env::temp_dir().join(format!("hyperbox-add-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("mailbox-add-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let settings = ImapSettings::from_account(&imap_account()).unwrap();
 
@@ -1938,7 +1938,7 @@ pub(crate) mod tests {
     #[test]
     fn reorder_accounts_persists_across_restart_and_appends_new_accounts() {
         let dir =
-            std::env::temp_dir().join(format!("hyperbox-reorder-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("mailbox-reorder-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let settings = ImapSettings::from_account(&imap_account()).unwrap();
         let secrets = Arc::new(MemorySecrets::new());

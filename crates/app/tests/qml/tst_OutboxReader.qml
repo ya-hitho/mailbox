@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The Outbox reader's banners (compose.md C14, C15; artboards
@@ -116,7 +116,7 @@ Item {
               } },
             { what: "a failed message with no reason", until: () => test.reads === 1,
               then: () => {
-                  check(test.banner().text === "Hyperbox could not send this message. Edit the draft or try again.",
+                  check(test.banner().text === "Mailbox could not send this message. Edit the draft or try again.",
                       "a sentence with no empty reason, got " + test.banner().text)
                   reader.body = { to: ["Karim Mansour"], text: "Thanks Karim, both redlines look fine.",
                                   files: [{ name: "Contract-v3-signed.pdf", size: 19293798 }, { name: "scans.zip", size: 9542041 }] }
@@ -156,7 +156,7 @@ Item {
                   reader.message = Object.assign({}, reader.message, { cancelOnReply: true })
               } },
             { what: "a scheduled reply that cancels says so", until: () => test.scheduledBanner().text.includes("replies"),
-              then: () => check(test.scheduledBanner().text.endsWith("\nHyperbox cancels it if someone replies first."),
+              then: () => check(test.scheduledBanner().text.endsWith("\nMailbox cancels it if someone replies first."),
                                 "the line, got " + test.scheduledBanner().text) },
         ]
     }

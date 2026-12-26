@@ -1,6 +1,6 @@
 use super::images::{Budget, MAX_FETCHES, MAX_FILE_BYTES, MAX_IMAGES, fetch, web_image};
 use super::*;
-use hyperbox_core::contract::model::{AccountId, Address, MessageId};
+use mailbox_core::contract::model::{AccountId, Address, MessageId};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use wiremock::matchers::any;

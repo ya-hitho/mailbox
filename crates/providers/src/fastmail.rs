@@ -8,11 +8,11 @@
 //! - CalDAV and the scope of app passwords: the servers page above
 //! - Limits (8 connections): docs/adr/0016 D2, docs/providers/fastmail-caldav.md
 //! - OAuth (checked 2026-11-20): https://api.fastmail.com/.well-known/oauth-authorization-server
-//!   and https://www.fastmail.com/dev/. A native client registers itself (`hyperbox_auth::FASTMAIL`)
+//!   and https://www.fastmail.com/dev/. A native client registers itself (`mailbox_auth::FASTMAIL`)
 //!   and signs in to IMAP and SMTP with OAUTHBEARER. The app password stays the credential here
 //!   until the app offers the browser sign-in for Fastmail.
 
-use hyperbox_core::contract::model::{CredentialRef, MailSemantics, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, MailSemantics, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

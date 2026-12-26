@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An on/off setting that applies at once: Switch { text: qsTr("Quiet mode"); checked: settings.quiet }
 // The label names the feature, not the action. On is a mono primary track, never accent.

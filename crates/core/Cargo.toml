@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-core"
-description = "Hyperbox mail core: storage, sync and the domain model. No Qt."
+name = "mailbox-core"
+description = "Mailbox mail core: storage, sync and the domain model. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

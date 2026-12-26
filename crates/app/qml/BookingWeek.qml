@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // "Your week" (artboard BookAppSetupHours): the hours as blocks on a week, 6 AM to 10 PM. The
 // week is the editor too: drag the top or bottom of a block in 15-minute steps, click an empty

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One action in Settings › Keyboard: its label and note on the left; on the right one line per
 // key, as the keymap editors of VS Code and Zed show them: the caps, where the key comes from

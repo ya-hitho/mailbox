@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // The skeleton waits delay-skeleton, so a fast load never flashes; with skeletonDelay 0 (the

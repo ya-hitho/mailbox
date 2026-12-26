@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Send, and its other ways to send: the primary Send and, joined to its right, a chevron that
 // opens the send menu above it (Ctrl Shift L: `openMenu(true)`).
@@ -9,7 +9,7 @@ import Hyperbox.Ui
 // today" (3 hours from now, rounded up to the next full hour, while that is before 18:00: 02:29
 // gives 06:00), "This evening" (18:00, until
 // 17:30), "Tomorrow morning" (08:00), "Monday morning" (08:00, on Friday and Saturday: on Sunday
-// it is tomorrow morning), "Pick a date and time…" (DateTimePicker), and a note that Hyperbox must
+// it is tomorrow morning), "Pick a date and time…" (DateTimePicker), and a note that Mailbox must
 // be open at that time. `sendLaterChosen(date)` gives the time; the composer checks the
 // recipients first, as for Send.
 // Two choices go with the send, not instead of it. "Cancel if someone replies" (a reply,
@@ -356,7 +356,7 @@ RowLayout {
             MenuSeparator {}
             MenuText {
                 note: true
-                text: qsTr("Hyperbox must be open at that time.")
+                text: qsTr("Mailbox must be open at that time.")
             }
         }
     }

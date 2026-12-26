@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // A long link in the text wraps (html.rs: `overflow-wrap: break-word`), so the page fits and keeps

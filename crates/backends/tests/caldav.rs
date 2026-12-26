@@ -5,19 +5,19 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_auth::{MemorySecrets, SecretKind, Secrets};
-use hyperbox_backends::Backends;
-use hyperbox_conformance::caldav::{FakeCalDav, PASSWORD};
-use hyperbox_conformance::engine::{Setup, imap_account, setup_on, with_calendar};
-use hyperbox_conformance::mail::{Fake, imap_folders};
-use hyperbox_conformance::store::file_store;
-use hyperbox_core::contract::calendar::CalendarSource;
-use hyperbox_core::contract::model::{
+use mailbox_auth::{MemorySecrets, SecretKind, Secrets};
+use mailbox_backends::Backends;
+use mailbox_conformance::caldav::{FakeCalDav, PASSWORD};
+use mailbox_conformance::engine::{Setup, imap_account, setup_on, with_calendar};
+use mailbox_conformance::mail::{Fake, imap_folders};
+use mailbox_conformance::store::file_store;
+use mailbox_core::contract::calendar::CalendarSource;
+use mailbox_core::contract::model::{
     Account, CalendarBackend, CredentialRef, Endpoint, MailBackend, ProfileId, Security,
     ServiceConfig,
 };
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{AccountState, Event};
+use mailbox_store::SqliteStore;
+use mailbox_sync::{AccountState, Event};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -186,7 +186,7 @@ async fn a_refused_calendar_password_pauses_the_calendar_alone_and_mail_keeps_sy
 }
 
 fn stored(store: &SqliteStore) -> (Vec<String>, Vec<String>, Option<String>) {
-    use hyperbox_core::contract::store::Store;
+    use mailbox_core::contract::store::Store;
     let calendars = store.calendars().unwrap();
     let account = calendars.first().map(|c| c.account);
     let events = store

@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Quit the demo's production window during the compose exit transition. The
@@ -11,7 +11,7 @@ Item {
     property bool windowClosed: false
     property var shell
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Connections {
         target: mainWindow.item
         function onVisibleChanged() {

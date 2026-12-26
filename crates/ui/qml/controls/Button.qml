@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A text button: Button { variant: "primary"; text: qsTr("Send"); icon.name: "send"; kbd: "Ctrl Enter" }
 // primary: inverted mono, once per view. secondary: outlined (default). ghost: toolbars. danger: destructive.

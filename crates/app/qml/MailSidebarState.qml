@@ -1,6 +1,6 @@
 import QtCore
 import QtQuick
-import Hyperbox
+import Mailbox
 
 // The sidebar's accounts and counts: each account's entry with its open state, its health and its
 // new mail, and the marks of the mail the person already looked at (notifications.md C2). AppShell

@@ -22,9 +22,9 @@ pub enum OpenError {
     /// The file has a password, and none was given.
     Locked,
     WrongPassword,
-    /// A later Hyperbox made it.
+    /// A later Mailbox made it.
     Newer,
-    /// Not a Hyperbox file, or a changed or cut one.
+    /// Not a Mailbox file, or a changed or cut one.
     Damaged,
     /// The disk has no room to open it.
     NoRoom,
@@ -47,7 +47,7 @@ impl From<rusqlite::Error> for OpenError {
     }
 }
 
-/// The most rows of the small tables: more is not a file that Hyperbox made.
+/// The most rows of the small tables: more is not a file that Mailbox made.
 const MAX_ACCOUNTS: usize = 200;
 const MAX_SETTINGS: usize = 2_000;
 const MAX_THEMES: usize = 500;
@@ -285,7 +285,7 @@ fn about(conn: &Connection) -> Result<About> {
     Ok(About {
         exported_at: exported_at.parse().map_err(|_| missing())?,
         app_version: value(conn, "app_version")?.unwrap_or_default(),
-        // A part of a later version is not one this Hyperbox can show.
+        // A part of a later version is not one this Mailbox can show.
         parts: parts
             .into_iter()
             .filter_map(|p| serde_json::from_value(p).ok())

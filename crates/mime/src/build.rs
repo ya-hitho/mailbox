@@ -1,7 +1,7 @@
 //! A Draft into RFC 5322 bytes for the Outbox.
 
-use hyperbox_core::contract::model::{Address, Draft, DraftAttachment, Timestamp};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{Address, Draft, DraftAttachment, Timestamp};
+use mailbox_core::contract::{Error, Result};
 use mail_builder::MessageBuilder;
 use mail_builder::headers::content_type::ContentType;
 use mail_builder::headers::date::Date;
@@ -294,7 +294,7 @@ pub fn is_address(email: &str) -> bool {
 }
 
 /// ASCII `local@domain` with nothing that could end the header or the address. Non-ASCII
-/// addresses need SMTPUTF8, which Hyperbox does not send yet.
+/// addresses need SMTPUTF8, which Mailbox does not send yet.
 fn valid_email(email: &str) -> bool {
     let Some((local, domain)) = email.rsplit_once('@') else {
         return false;

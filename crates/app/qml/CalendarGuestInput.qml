@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The guests of an event (EventCreate artboard, the people row), for quick create and the
 // editor: one chip per guest with a remove button, then "Add guests" (a "+" once there are

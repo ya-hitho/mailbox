@@ -1,8 +1,8 @@
-//! Brings a person's setup into Hyperbox, from two places. No Qt, no store, no network.
+//! Brings a person's setup into Mailbox, from two places. No Qt, no store, no network.
 //!
 //! - The accounts of other mail apps on this computer (docs/adr/0027): the rest of this page.
-//!   The app shows what this crate finds, and the person signs in again in Hyperbox.
-//! - The Hyperbox file that another Hyperbox exported (docs/adr/0030): the module [`file`].
+//!   The app shows what this crate finds, and the person signs in again in Mailbox.
+//! - The Mailbox file that another Mailbox exported (docs/adr/0030): the module [`file`].
 //!
 //! ```text
 //! Roots ──scan──▶ for each client of CLIENTS, each Location of this platform:
@@ -23,9 +23,9 @@
 //! 2. Add the struct to `CLIENTS` in `src/clients/mod.rs`, and its `mod` line.
 //! 3. Add the files that the real app wrote, at their place in a home folder:
 //!    `tests/fixtures/real/<id>/native/` (Linux; `macos/` for an app only on macOS), with the
-//!    accounts the scan must find in `expected.txt` (`HYPERBOX_BLESS=<id> cargo test -p
-//!    hyperbox-migrate --test conformance` writes it; compare it with what the app shows).
-//! 4. Paste the table that `cargo test -p hyperbox-migrate --test conformance` prints into
+//!    accounts the scan must find in `expected.txt` (`MAILBOX_BLESS=<id> cargo test -p
+//!    mailbox-migrate --test conformance` writes it; compare it with what the app shows).
+//! 4. Paste the table that `cargo test -p mailbox-migrate --test conformance` prints into
 //!    docs/adr/0027.
 //!
 //! The scan itself, its limits and the conformance tests (every location, broken and cut files)

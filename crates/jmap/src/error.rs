@@ -20,9 +20,9 @@
 //! an id, a token or the server's `description` (it can name the account); only the HTTP
 //! status and the JMAP error type, when it is a plain name.
 
-use hyperbox_core::contract::Error;
-use hyperbox_net::Transport;
-use hyperbox_net::http::retry_after;
+use mailbox_core::contract::Error;
+use mailbox_net::Transport;
+use mailbox_net::http::retry_after;
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
 use serde_json::Value;

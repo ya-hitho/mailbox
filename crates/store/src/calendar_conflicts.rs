@@ -4,11 +4,11 @@
 //! writes over the provider's copy; "Use the provider's" writes the provider's copy as the rows
 //! at once. A sync keeps the provider's copy current (a change or a delete on another device),
 //! so the choice is shown against what the provider has.
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, CalendarRange, CalendarUpdate, Change, Conflict, EventAction,
     ItemKind, Recurrence, Scope,
 };
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::BTreeMap;
 
@@ -230,7 +230,7 @@ fn replace(
         calendar_items::save_object(
             db,
             calendar,
-            &hyperbox_core::contract::calendar::ObjectInfo {
+            &mailbox_core::contract::calendar::ObjectInfo {
                 uid: uid.to_owned(),
                 revision: object.revision.clone(),
                 handle: object.handle.clone(),

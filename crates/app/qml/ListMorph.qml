@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The thread list between two of its sizes: each part of the header, the rows' columns and the footer
 // go from their place in the old layout to their place in the new one, and the rows scroll as far as

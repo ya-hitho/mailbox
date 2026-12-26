@@ -2,7 +2,7 @@
 //! week reads the items.
 use super::*;
 use crate::calendar_queue::{ActionEnd, NextAction};
-use hyperbox_core::contract::calendar::{Occurrence, Written};
+use mailbox_core::contract::calendar::{Occurrence, Written};
 use rusqlite::Connection;
 use std::path::Path;
 use std::time::Instant;
@@ -510,8 +510,8 @@ fn action_queued_before_schema_2_is_sent_once_after_it() {
     );
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_DB";
-const KILL_AT: &str = "HYPERBOX_TEST_UPGRADE_CUT";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_DB";
+const KILL_AT: &str = "MAILBOX_TEST_UPGRADE_CUT";
 /// Events in the killed upgrade: enough that SQLite writes pages to the WAL before the commit.
 const KILLED_EVENTS: i64 = 2_000;
 
@@ -590,7 +590,7 @@ fn a_killed_upgrade_keeps_schema_13_and_the_next_start_upgrades() {
             .unwrap();
         let name = format!(
             "{}::a_killed_upgrade_keeps_schema_13_and_the_next_start_upgrades",
-            module_path!().trim_start_matches("hyperbox_store::")
+            module_path!().trim_start_matches("mailbox_store::")
         );
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &name, "--nocapture", "--test-threads=1"])

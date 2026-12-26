@@ -2,11 +2,11 @@
 //! the trusted delegate, the receiver check, the version a removed copy keeps, and the own
 //! answer.
 
-use hyperbox_ical::itip::{
+use mailbox_ical::itip::{
     Holder, Ignored, Receipt, Received, Version, attends, organizer_of_object, read, receive,
     set_own_answer, trust, version_of,
 };
-use hyperbox_ical::{Object, PartStat};
+use mailbox_ical::{Object, PartStat};
 
 const NOW: i64 = 1_795_132_800_000;
 
@@ -37,7 +37,7 @@ fn only_the_trusted_delegate_may_send_for_the_organizer() {
     );
     let first = receive(
         None,
-        hyperbox_ical::itip::Method::Request,
+        mailbox_ical::itip::Method::Request,
         &named,
         "alex@example.com",
         receipt(),
@@ -50,7 +50,7 @@ fn only_the_trusted_delegate_may_send_for_the_organizer() {
     let untrusted = trust(&object, None);
     let from_pa = receive(
         Some(&untrusted),
-        hyperbox_ical::itip::Method::Request,
+        mailbox_ical::itip::Method::Request,
         &update,
         "pa@example.com",
         receipt(),
@@ -60,7 +60,7 @@ fn only_the_trusted_delegate_may_send_for_the_organizer() {
     let trusted = trust(&object, Some("mailto:PA@example.com"));
     let ok = receive(
         Some(&trusted),
-        hyperbox_ical::itip::Method::Request,
+        mailbox_ical::itip::Method::Request,
         &update,
         "pa@example.com",
         receipt(),

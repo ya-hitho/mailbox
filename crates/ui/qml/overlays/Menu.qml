@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A context menu (right-click a thread, the More button): the toolbar's actions with their keys,
 // destructive items last after a separator.

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A thin overlay scroll bar, as the design's scrolling lists (bundle.css .hb-listbox:
 // scrollbar-width thin, a thumb on transparent). It shows while the view scrolls,

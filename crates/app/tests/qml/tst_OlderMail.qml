@@ -1,8 +1,8 @@
-// env: HYPERBOX_DEMO_STATE=older
+// env: MAILBOX_DEMO_STATE=older
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Older mail at the list's end (old-mail.md O2–O6),

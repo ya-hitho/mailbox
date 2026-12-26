@@ -43,9 +43,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hyperbox_core::contract;
-use hyperbox_core::contract::source::{Change, Changes, SyncCursor};
-use hyperbox_net::Lane;
+use mailbox_core::contract;
+use mailbox_core::contract::source::{Change, Changes, SyncCursor};
+use mailbox_net::Lane;
 use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -576,7 +576,7 @@ impl GraphMail {
         Err(self.folder_page_error(&answer).await)
     }
 
-    async fn folder_page_error(&self, answer: &hyperbox_net::Answer) -> error::Error {
+    async fn folder_page_error(&self, answer: &mailbox_net::Answer) -> error::Error {
         if answer.status == StatusCode::NOT_FOUND
             && !error::is_item_not_found(answer.status, &answer.body)
         {

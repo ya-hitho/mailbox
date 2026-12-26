@@ -1,4 +1,4 @@
-//! The local database (`hyperbox-store`: rusqlite with FTS5). Local-first: the UI reads only from
+//! The local database (`mailbox-store`: rusqlite with FTS5). Local-first: the UI reads only from
 //! here, and a user action changes the store first, then goes to the server as an [`Action`].
 //!
 //! [`Action`]: super::source::Action
@@ -279,7 +279,7 @@ pub trait Store: Send {
     /// How many Threads [`Store::threads`] would list for `query`, without reading the rows
     /// (contract v9): the mailbox counts and the list footer.
     fn count(&self, query: &Query) -> Result<Count>;
-    /// Server drafts per account, excluding proven Hyperbox copies. A proof contains
+    /// Server drafts per account, excluding proven Mailbox copies. A proof contains
     /// the Account, the complete RFC Message-ID and its immutable provider location.
     /// An empty Message-ID identifies the exact foreign location an editor imported.
     fn draft_counts(&self, copies: &[(AccountId, String, String)])

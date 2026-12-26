@@ -1,7 +1,7 @@
 //! Finds a MIME part in Gmail's `format=full` tree by its part path.
 //!
 //! A part path is the IMAP section number (RFC 3501 §6.4.5), as in
-//! [`AttachmentInfo::part`](hyperbox_core::contract::model::AttachmentInfo): numbers from 1,
+//! [`AttachmentInfo::part`](mailbox_core::contract::model::AttachmentInfo): numbers from 1,
 //! one per level of `multipart/*` (`"2.1"` is the first child of the second child). A message
 //! that is not multipart has one part, `"1"`. The children of a `message/rfc822` part are the
 //! parts of the message inside it.

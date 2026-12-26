@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Settings › General › Sender photos › Senders with no photo: one choice card per style
 // (ChoiceSurface, as AccountStyleChoice), each with three senders in that style. The samples are
@@ -10,7 +10,7 @@ import Hyperbox.Ui
 T.Control {
     id: root
 
-    // "initials", or a DiceBear style (hyperbox_avatars::FaceStyle).
+    // "initials", or a DiceBear style (mailbox_avatars::FaceStyle).
     property string value: "initials"
 
     signal activated(string value)
@@ -116,7 +116,7 @@ T.Control {
                                     name: modelData
                                     size: 28
                                     photoSource: card.modelData.value === "initials" ? ""
-                                        : "qrc:/qt/qml/Hyperbox/Ui/qml/images/face-" + card.modelData.value + "-" + (index + 1) + ".png"
+                                        : "qrc:/qt/qml/Mailbox/Ui/qml/images/face-" + card.modelData.value + "-" + (index + 1) + ".png"
                                 }
                             }
                         }

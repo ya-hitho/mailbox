@@ -3,7 +3,7 @@
 //! which the GNOME and GTK portal backends also serve.
 
 use futures_util::StreamExt;
-use hyperbox_tokens::system::Scheme;
+use mailbox_tokens::system::Scheme;
 use zbus::zvariant::{OwnedValue, Value};
 use zbus::{Connection, Proxy};
 

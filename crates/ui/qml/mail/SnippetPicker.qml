@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The person's snippets under the composer's caret (.hb-autocomplete): ";" typed at the start of
 // a word, or Ctrl ;, opens the list; what is typed after it filters the names. The focus stays in

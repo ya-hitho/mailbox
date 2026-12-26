@@ -1,10 +1,10 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. With no tray and no permission to run in the background, a close
-// of the main window ends Hyperbox with no quit flow. A selection that is archived just before
+// of the main window ends Mailbox with no quit flow. A selection that is archived just before
 // that goes to the store too, while its rows still fade.
 Item {
     id: test
@@ -13,7 +13,7 @@ Item {
     property var ids: []
     readonly property var main: mainWindow.item
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
 
     function shellOf(item) {
         if (item.compose && item.listPane) return item

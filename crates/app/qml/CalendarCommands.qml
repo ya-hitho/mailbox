@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // What Calendar gives the command palette (CommandCenter): the actions of the event that has the
 // keyboard focus, then Calendar's own actions. Also the Calendar shortcuts sheet, made on its

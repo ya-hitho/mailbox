@@ -1,8 +1,8 @@
 //! Colors for designed HTML mail. A mapper lives for one document.
 //! Role curves adapted from Dark Reader (Copyright (c) 2026 Dark Reader Ltd., MIT),
-//! with Hyperbox's OKLCH poles, sRGB gamut and WCAG contrast rules.
+//! with Mailbox's OKLCH poles, sRGB gamut and WCAG contrast rules.
 
-use hyperbox_tokens::color::{Oklch, contrast, over};
+use mailbox_tokens::color::{Oklch, contrast, over};
 use std::{borrow::Cow, collections::HashMap};
 
 /// Text is solved to this ratio, above AAA's 7:1, because a stylesheet class can give the
@@ -731,7 +731,7 @@ mod tests {
     use super::*;
 
     fn themes() -> Vec<MailTheme> {
-        let tokens: hyperbox_tokens::Tokens =
+        let tokens: mailbox_tokens::Tokens =
             serde_json::from_str(include_str!("../../tokens/data/tokens.json")).unwrap();
         tokens
             .theme_ids()

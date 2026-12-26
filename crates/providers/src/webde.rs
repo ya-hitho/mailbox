@@ -7,9 +7,9 @@
 //! - App passwords: https://hilfe.web.de/sicherheit/2fa/anwendungsspezifisches-passwort.html
 //! - CalDAV: https://hilfe.web.de/kalender/synchronisieren/thunderbird.html
 //!
-//! The SMTP server's own Sent copy is not documented: Hyperbox saves one.
+//! The SMTP server's own Sent copy is not documented: Mailbox saves one.
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId, Security};
+use mailbox_core::contract::model::{CredentialRef, ProfileId, Security};
 
 use crate::{Calendar, CalendarService, FOLDERS, Help, Login, NO_LIMITS, Profile, Server};
 

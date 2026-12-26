@@ -5,7 +5,7 @@ members = ["crates/avatars", "crates/core", "crates/store", "crates/tokens", "cr
 
 [workspace.package]
 # A placeholder, on purpose: the release version is the tag, and the release build passes it as
-# HYPERBOX_VERSION, which only crates/app/src/main.rs reads. A version here would be an input of
+# MAILBOX_VERSION, which only crates/app/src/main.rs reads. A version here would be an input of
 # every crate, and each release would compile the whole workspace again (docs/release.md).
 version = "0.0.0-dev"
 edition = "2024"
@@ -13,13 +13,13 @@ license = "GPL-3.0-or-later"
 rust-version = "1.89"
 
 [workspace.dependencies]
-hyperbox-core = { path = "crates/core" }
-hyperbox-desktop = { path = "crates/desktop" }
-hyperbox-providers = { path = "crates/providers" }
-hyperbox-tokens = { path = "crates/tokens" }
-hyperbox-ui = { path = "crates/ui" }
-hyperbox-render = { path = "crates/render" }
-hyperbox-mcp = { path = "crates/mcp" }
+mailbox-core = { path = "crates/core" }
+mailbox-desktop = { path = "crates/desktop" }
+mailbox-providers = { path = "crates/providers" }
+mailbox-tokens = { path = "crates/tokens" }
+mailbox-ui = { path = "crates/ui" }
+mailbox-render = { path = "crates/render" }
+mailbox-mcp = { path = "crates/mcp" }
 cxx = "1"
 cxx-qt = "0.10"
 cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
@@ -44,5 +44,5 @@ opt-level = 2
 
 # The theme engine makes and audits palettes at start and on every edit in the editor: about ten
 # times slower unoptimized, which a dev build and its QML tests feel.
-[profile.dev.package.hyperbox-tokens]
+[profile.dev.package.mailbox-tokens]
 opt-level = 2

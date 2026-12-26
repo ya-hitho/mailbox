@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The "Booking" group at the foot of the Calendar panel (artboards BookAppCalendar,
 // BookAppCalendarOff): "Copy booking link" and "Bookings" with the upcoming count while booking

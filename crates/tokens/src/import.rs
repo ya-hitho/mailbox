@@ -1,5 +1,5 @@
 //! Imports: other tools' color files become a [`Theme`] seed (docs/adr/0019). The engine makes the
-//! rest, so an imported theme keeps Hyperbox's lightness steps and passes the audit. Every parser
+//! rest, so an imported theme keeps Mailbox's lightness steps and passes the audit. Every parser
 //! takes untrusted text: a size limit, no panics, and an error that says what the file is not.
 
 use std::collections::BTreeMap;
@@ -13,7 +13,7 @@ use crate::theme::{self, MAX_FILE_BYTES, ReadNotes, Seed, Theme, clean_name};
 /// The kind of file an import read, for the import dialog ("A base16 scheme").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    Hyperbox,
+    Mailbox,
     Kde,
     Qt6ct,
     Base16,
@@ -26,7 +26,7 @@ pub enum Kind {
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Hyperbox => "A Hyperbox theme",
+            Kind::Mailbox => "A Mailbox theme",
             Kind::Kde => "A KDE color scheme",
             Kind::Qt6ct => "A qt6ct color scheme",
             Kind::Base16 => "A base16 scheme",
@@ -62,11 +62,11 @@ pub fn import(text: &str, fallback_name: &str, known: &[&str]) -> Result<Importe
     if trimmed.starts_with('{') {
         let json: Value =
             serde_json::from_str(trimmed).map_err(|_| Error::new("It is not a theme."))?;
-        if json.get("format").and_then(Value::as_str) == Some("hyperbox-theme") {
+        if json.get("format").and_then(Value::as_str) == Some("mailbox-theme") {
             let (theme, notes) = theme::read(trimmed, known)?;
             return Ok(Imported {
                 theme,
-                kind: Kind::Hyperbox,
+                kind: Kind::Mailbox,
                 notes,
                 source_colors: Vec::new(),
             });
@@ -533,7 +533,7 @@ mod tests {
             "[Colors:Window]\nBackgroundNormal=1,2",
             "base00: \"\"\nbase0D: \"zz\"",
             "@define-color ; @define-color x rgb(1,2);",
-            "\u{feff}{\"format\":\"hyperbox-theme\"}",
+            "\u{feff}{\"format\":\"mailbox-theme\"}",
         ] {
             let _ = import(text, "x", &k);
         }

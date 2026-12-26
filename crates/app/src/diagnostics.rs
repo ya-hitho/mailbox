@@ -1,5 +1,5 @@
 //! What a person attaches to a bug report: the log files, the crash reports and the hang
-//! reports with their stacks, in the profile's logs folder (`hyperbox_core::profile::logs`), without personal data.
+//! reports with their stacks, in the profile's logs folder (`mailbox_core::profile::logs`), without personal data.
 //! docs/adr/0018, docs/bug-report.md.
 
 mod crash;
@@ -14,8 +14,8 @@ pub use stacks::{native_stack, run_started};
 use std::ffi::{CStr, c_char};
 use std::path::Path;
 
-use hyperbox_core::profile;
-use hyperbox_desktop::info;
+use mailbox_core::profile;
+use mailbox_desktop::info;
 
 use crate::install::{self, Kind};
 use crate::platform;
@@ -47,7 +47,7 @@ pub fn ended() {
 /// Writes a hang report with the GUI thread's stack when the window stops answering. Call after
 /// the QGuiApplication exists, from the GUI thread.
 pub fn watch_hangs() {
-    if let Err(e) = hyperbox_crash::watch_thread() {
+    if let Err(e) = mailbox_crash::watch_thread() {
         log::warn!("hang reports without a stack: {e}");
     }
     hang::start(profile::logs(), system());
@@ -72,11 +72,11 @@ fn system() -> String {
     };
     let (desktop, session) = info::desktop_session();
     format!(
-        "version: Hyperbox {} ({profile} profile, {install})\n\
+        "version: Mailbox {} ({profile} profile, {install})\n\
          os: {}; {}\n\
          qt: {}\n\
          desktop: {desktop} ({session})\n",
-        hyperbox_core::version(),
+        mailbox_core::version(),
         info::os_name(),
         kernel(),
         qt_version(),
@@ -87,7 +87,7 @@ fn system() -> String {
 /// (`.github/ISSUE_TEMPLATE/bug_report.yml`: a field takes the query value of its id).
 pub fn report_url() -> String {
     let install = match install::kind() {
-        Kind::Package(_) => "AUR (hyperbox-bin)".to_owned(),
+        Kind::Package(_) => "AUR (mailbox-bin)".to_owned(),
         Kind::SelfUpdating => {
             format!(
                 "{} (install script or download)",
@@ -98,10 +98,10 @@ pub fn report_url() -> String {
     };
     let (desktop, session) = info::desktop_session();
     let mut url =
-        url::Url::parse("https://github.com/daedlock/hyperbox/issues/new").expect("a valid URL");
+        url::Url::parse("https://github.com/ya-hitho/mailbox/issues/new").expect("a valid URL");
     url.query_pairs_mut()
         .append_pair("template", "bug_report.yml")
-        .append_pair("version", hyperbox_core::version())
+        .append_pair("version", mailbox_core::version())
         .append_pair("install", &install)
         .append_pair(
             "system",
@@ -110,7 +110,7 @@ pub fn report_url() -> String {
     url.into()
 }
 
-/// The logs folder as a person types it (`~/.hyperbox/logs`).
+/// The logs folder as a person types it (`~/.mailbox/logs`).
 pub fn logs_folder() -> String {
     typed_path(&profile::logs())
 }
@@ -148,7 +148,7 @@ fn kernel() -> String {
 /// The kernel as `uname -srm` would name it: `Windows_NT 10.0.<build> x86_64`.
 #[cfg(windows)]
 fn kernel() -> String {
-    let version = hyperbox_desktop::info::os_version().unwrap_or_default();
+    let version = mailbox_desktop::info::os_version().unwrap_or_default();
     format!("Windows_NT {version} {}", std::env::consts::ARCH)
 }
 

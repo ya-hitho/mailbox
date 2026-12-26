@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A text that acts as a button inside a card line, such as the sender's name or the recipient
 // line of a message. A 4 px pad and a card hover fill show it is clickable.

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A recipient in the composer's To field: RecipientChip { name: "Lina Haddad"; onRemoveClicked: … }
 // Hover, or `selected` (Backspace in the empty field, or Send on an invalid address), shows the

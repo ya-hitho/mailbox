@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQml.Models
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The messages of the open thread as cards: plain text in QML, HTML mail in its own page
 // (docs/adr/0007) with its remote images (or, with `blockRemoteImages`, blocked until the user
@@ -14,7 +14,7 @@ ColumnLayout {
     // ThreadReader's messages (view::MessageView), oldest first.
     property var messages: []
     property real accountId: -1
-    // Who answers for the thread's server, in "Gmail asked Hyperbox to wait." (the account name
+    // Who answers for the thread's server, in "Gmail asked Mailbox to wait." (the account name
     // for IMAP).
     property string provider: "Gmail"
     property bool gravatar: false
@@ -365,7 +365,7 @@ ColumnLayout {
         shelfPages = shelfPages.filter(e => e.page !== page)
         page.destroy()
     }
-    // The reader's text zoom (Hyperbox UI "Reader zoom"): one of `zoomSteps`, for every page.
+    // The reader's text zoom (Mailbox UI "Reader zoom"): one of `zoomSteps`, for every page.
     property real textZoom: 1
     readonly property var zoomSteps: [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
     // The step nearest to `zoom`, by ratio.
@@ -593,7 +593,7 @@ ColumnLayout {
     }
     // A link or an opened file, for the desktop (Qt.openUrlExternally).
     signal openUrl(url link)
-    // A mailto: link in a mail: Hyperbox writes the message itself.
+    // A mailto: link in a mail: Mailbox writes the message itself.
     signal mailtoRequested(url link)
     // "Open in calendar" on an invitation card.
     signal calendarRequested()

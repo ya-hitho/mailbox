@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // .pp: the public page at phone width, as the editor's live preview (artboards BookAppEditor,
 // BookAppEditorDirty): it changes with the length, the start times, the limits, the color and

@@ -26,7 +26,7 @@ namespace litehtml
 		std::vector<std::tuple<string, string>> dump_get_attrs() override;
 		std::shared_ptr<render_item> create_render_item(const std::shared_ptr<render_item>& parent_ri) override;
 
-		// Hyperbox: the parts of a word that breaks inside (render_item_text). The text the element
+		// Mailbox: the parts of a word that breaks inside (render_item_text). The text the element
 		// shows (transformed when text-transform asks), a part of it as bytes, the width of a part,
 		// and how many bytes of a part fit a width: the longest run of whole letters (a letter keeps
 		// its combining marks) no wider than `width`, at least one letter when `at_least_one`, else

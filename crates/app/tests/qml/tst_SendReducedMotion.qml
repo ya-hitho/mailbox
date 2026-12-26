@@ -1,10 +1,10 @@
 // env: QSG_USE_SIMPLE_ANIMATION_DRIVER=1
-// env: HYPERBOX_DEMO_STATE=send-slow
+// env: MAILBOX_DEMO_STATE=send-slow
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. At reduced motion a send moves nothing: no SendShell shows in the

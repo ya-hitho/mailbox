@@ -1,7 +1,7 @@
 //! Any other provider: discovery finds its servers (ADR 0016 D8), and the person can enter
 //! them.
 
-use hyperbox_core::contract::model::{CredentialRef, ProfileId};
+use mailbox_core::contract::model::{CredentialRef, ProfileId};
 
 use crate::{FOLDERS, Help, Login, NO_LIMITS, Profile};
 

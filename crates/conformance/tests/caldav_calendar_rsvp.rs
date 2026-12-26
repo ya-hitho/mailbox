@@ -9,13 +9,13 @@
 //! not written again, is no conflict, and its REPLY goes once.
 use std::time::Duration;
 
-use hyperbox_conformance::caldav_calendar::{CalDavFixture, USER};
-use hyperbox_conformance::calendar_suite::{CalendarFixture, Run};
-use hyperbox_core::contract::calendar::{
+use mailbox_conformance::caldav_calendar::{CalDavFixture, USER};
+use mailbox_conformance::calendar_suite::{CalendarFixture, Run};
+use mailbox_core::contract::calendar::{
     CalendarEvent, Change, EventAction, LocalChange, Role, Rsvp, Scheduling, Scope,
 };
-use hyperbox_core::contract::store::{ObjectCopy, Store};
-use hyperbox_sync::{CalendarOutcome, Event};
+use mailbox_core::contract::store::{ObjectCopy, Store};
+use mailbox_sync::{CalendarOutcome, Event};
 
 const E1: &str = "00000000-0000-4000-8000-0000000000e1";
 const E2: &str = "00000000-0000-4000-8000-0000000000e2";
@@ -24,7 +24,7 @@ const HOUR_MS: i64 = 3_600_000;
 const WEEK_MS: i64 = 7 * DAY_MS;
 
 /// A change to the fake server that hides its principal, by the case it shows.
-type Breaks = fn(&mut hyperbox_conformance::caldav::DavState);
+type Breaks = fn(&mut mailbox_conformance::caldav::DavState);
 
 fn tomorrow() -> i64 {
     (jiff::Timestamp::now().as_millisecond() + DAY_MS) / HOUR_MS * HOUR_MS
@@ -147,9 +147,9 @@ fn etag(f: &CalDavFixture) -> String {
 }
 
 /// The PARTSTAT of `email` in the server's VEVENT `rid` (`None`: the master).
-fn partstat(f: &CalDavFixture, email: &str, rid: Option<&str>) -> Option<hyperbox_ical::PartStat> {
+fn partstat(f: &CalDavFixture, email: &str, rid: Option<&str>) -> Option<mailbox_ical::PartStat> {
     let text = server(f);
-    let parsed = hyperbox_ical::parse(text.as_bytes(), "UTC").unwrap();
+    let parsed = mailbox_ical::parse(text.as_bytes(), "UTC").unwrap();
     let object = parsed.objects.into_iter().next()?;
     let event = match rid {
         None => object.master,
@@ -167,7 +167,7 @@ fn partstat(f: &CalDavFixture, email: &str, rid: Option<&str>) -> Option<hyperbo
 /// new override; "Following" answers each later occurrence with no split; the other lines stay.
 #[tokio::test]
 async fn an_answer_goes_through_respond_on_each_layout() {
-    use hyperbox_ical::PartStat::*;
+    use mailbox_ical::PartStat::*;
     for (layout, f) in layouts().await {
         let start = tomorrow();
         invitation(&f, start);
@@ -299,7 +299,7 @@ async fn an_answer_cut_after_the_server_stored_it_is_written_once_and_is_no_conf
         let rid = utc(start + WEEK_MS);
         assert_eq!(
             partstat(&f, USER, Some(&rid)),
-            Some(hyperbox_ical::PartStat::Tentative),
+            Some(mailbox_ical::PartStat::Tentative),
             "{case}"
         );
         run.refresh().await;
@@ -330,7 +330,7 @@ async fn an_answer_goes_on_the_copy_another_device_changed() {
         Rsvp::Yes,
         E1,
     );
-    // The organizer renamed it after Hyperbox read it.
+    // The organizer renamed it after Mailbox read it.
     let renamed = server(&f).replace("SUMMARY:Review", "SUMMARY:Review (room 4)");
     f.personal(|c| c.put_at("inv.ics", &renamed, &utc(start), &utc(start + 5 * WEEK_MS)));
     run.open().await;
@@ -341,7 +341,7 @@ async fn an_answer_goes_on_the_copy_another_device_changed() {
     assert!(text.contains("SUMMARY:Review (room 4)"), "{text}");
     assert_eq!(
         partstat(&f, USER, None),
-        Some(hyperbox_ical::PartStat::Accepted)
+        Some(mailbox_ical::PartStat::Accepted)
     );
     assert_eq!(writes(&f).await.len(), 1);
     run.stop().await;
@@ -408,7 +408,7 @@ async fn imip_reply_is_sent_once_after_a_cut() {
         let rid = utc(start + WEEK_MS);
         assert_eq!(
             partstat(&f, USER, Some(&rid)),
-            Some(hyperbox_ical::PartStat::Accepted),
+            Some(mailbox_ical::PartStat::Accepted),
             "{case}"
         );
         let mails = mailed(&mut run, 1).await;

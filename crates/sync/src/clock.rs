@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub use hyperbox_net::Backoff;
+pub use mailbox_net::Backoff;
 
 /// Wall time in milliseconds since the Unix epoch.
 ///

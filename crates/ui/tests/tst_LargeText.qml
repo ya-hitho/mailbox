@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. At the text size Larger, the fixed design widths of popups grow
@@ -22,7 +22,7 @@ Item {
     }
     TestEvent { id: events }
 
-    readonly property string note: "Reads Hyperbox, KDE, qt6ct, base16, base24, pywal, matugen and GTK 4 colors"
+    readonly property string note: "Reads Mailbox, KDE, qt6ct, base16, base24, pywal, matugen and GTK 4 colors"
 
     Button { id: viewButton; x: 900; y: 20; text: "View" }
     ViewOptions { id: options; anchor: viewButton; scopeName: "Unified Inbox" }

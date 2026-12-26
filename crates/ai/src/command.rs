@@ -1,5 +1,5 @@
 //! The command a person sets for a backend, read as a terminal reads it: variables first, then
-//! the program, then arguments that go before Hyperbox's own (`API_URL=https://… ~/bin/claude`,
+//! the program, then arguments that go before Mailbox's own (`API_URL=https://… ~/bin/claude`,
 //! `mise x -- opencode`). Without a program it only sets variables. No shell runs it, so `$NAME`,
 //! `|` and `&&` have no meaning here.
 

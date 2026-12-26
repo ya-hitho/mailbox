@@ -36,7 +36,7 @@ pub mod qobject {
         #[cxx_name = "setDark"]
         fn set_dark(self: Pin<&mut SignatureView>, dark: bool);
         /// The bytes of an image the page asks for (`MailDocument.imageRequested`): only an
-        /// image on Hyperbox's image host is fetched.
+        /// image on Mailbox's image host is fetched.
         #[qinvokable]
         #[cxx_name = "fetchImage"]
         fn fetch_image(self: Pin<&mut SignatureView>, url: &QUrl);
@@ -56,8 +56,8 @@ use std::sync::{Mutex, OnceLock, mpsc};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QByteArray, QString, QUrl};
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_signature::Signature;
+use mailbox_core::contract::model::AccountId;
+use mailbox_signature::Signature;
 
 use crate::service::service;
 use crate::signature_editor::preview::{self, IconCache};
@@ -168,7 +168,7 @@ impl qobject::SignatureView {
 
     fn fetch_image(self: Pin<&mut Self>, url: &QUrl) {
         let target = url.to_string();
-        if !hyperbox_signature::is_hosted_image(&target) {
+        if !mailbox_signature::is_hosted_image(&target) {
             return;
         }
         let url = url.clone();
@@ -213,7 +213,7 @@ impl qobject::SignatureView {
                     }),
             };
             let refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
-            let found = hyperbox_signature::sent::find(&refs).is_some();
+            let found = mailbox_signature::sent::find(&refs).is_some();
             let _ = qt.queue(move |mut view| {
                 if view.rust().search == search {
                     view.as_mut()
@@ -244,7 +244,7 @@ mod tests {
                 page.contains("data:image/png;base64,"),
                 "the icons are data"
             );
-            assert!(!page.contains(hyperbox_signature::IMAGE_HOST), "{page}");
+            assert!(!page.contains(mailbox_signature::IMAGE_HOST), "{page}");
         }
         assert!(light.contains("color:#1f1f23") && dark.contains("color:#ececf1"));
         assert_ne!(light, dark);

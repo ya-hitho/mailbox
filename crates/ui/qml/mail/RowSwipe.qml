@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// Swipe actions for the rows of a thread list (Hyperbox UI RowSwipe README). A two-finger swipe
+// Swipe actions for the rows of a thread list (Mailbox UI RowSwipe README). A two-finger swipe
 // moves one row aside and shows its actions under it: to the left Delete and Archive (a full swipe
 // archives), to the right Mark read or Mark unread (a full swipe toggles it). The list wires its
 // Gestures to begin(), move() and end(); the owner runs what `actionRequested` names.

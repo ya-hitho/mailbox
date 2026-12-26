@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An AI run's log, for any AI feature (the app's `ai_run` fills it): what the agent did (each
 // tool call and how it ended), the feature's own lines (an image and why it was not used, the

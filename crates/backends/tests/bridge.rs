@@ -6,20 +6,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_auth::{MemorySecrets, SecretKind, Secrets};
-use hyperbox_backends::{Backends, CERTIFICATE, Pinned, record_certificate};
-use hyperbox_conformance::imap::{FakeImap, PASSWORD, USER};
-use hyperbox_conformance::servers::{Mode, message};
-use hyperbox_conformance::smtp::FakeSmtp;
-use hyperbox_conformance::tls::{Tls, localhost};
-use hyperbox_core::contract::Blocked;
-use hyperbox_core::contract::model::{
+use mailbox_auth::{MemorySecrets, SecretKind, Secrets};
+use mailbox_backends::{Backends, CERTIFICATE, Pinned, record_certificate};
+use mailbox_conformance::imap::{FakeImap, PASSWORD, USER};
+use mailbox_conformance::servers::{Mode, message};
+use mailbox_conformance::smtp::FakeSmtp;
+use mailbox_conformance::tls::{Tls, localhost};
+use mailbox_core::contract::Blocked;
+use mailbox_core::contract::model::{
     Account, AccountId, Address, CredentialRef, Draft, Endpoint, MailBackend, MailSemantics,
     ProfileId, Security, ServiceConfig, Smtp, SubmitBackend,
 };
-use hyperbox_imap::Fingerprint;
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{AccountState, DEFAULT_POLL, Engine, OutboxState, Service};
+use mailbox_imap::Fingerprint;
+use mailbox_store::SqliteStore;
+use mailbox_sync::{AccountState, DEFAULT_POLL, Engine, OutboxState, Service};
 use tempfile::TempDir;
 
 const WAIT: Duration = Duration::from_secs(20);

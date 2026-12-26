@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Text in one of the type styles: Label { style: Theme.text.body; text: qsTr("…") }.
 // The line height is fixed, as in CSS, so rows and controls keep their size with any font.

@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The accounts of the other mail apps on this computer, to choose from (artboard MoveIn, screen
 // choose; docs/adr/0027). One group per app profile, with the app's name as its caption; one row
-// per account: its check box, the address, what it is ("Work · IMAP", "Gmail") and how Hyperbox
-// signs in ("Password", "Google sign-in"); each is an ImportRow. An account that Hyperbox has already, or a POP account, is
+// per account: its check box, the address, what it is ("Work · IMAP", "Gmail") and how Mailbox
+// signs in ("Password", "Google sign-in"); each is an ImportRow. An account that Mailbox has already, or a POP account, is
 // off: its box is disabled and its text is subtle.
 //     ImportList { apps: Migrate's answer; checked: { "0/1": true }; onToggled: key => … }
 ColumnLayout {
@@ -17,19 +17,19 @@ ColumnLayout {
     property var checked: ({})
     signal toggled(string key)
 
-    // An account that Hyperbox cannot add: it has it already, or it is a POP account.
+    // An account that Mailbox cannot add: it has it already, or it is a POP account.
     function off(account) { return account.added || account.kind === "pop" }
     // What the account is: the other app's name for it and its kind, the provider, or why it is off.
     function detail(account) {
-        if (account.added) return qsTr("Already in Hyperbox")
+        if (account.added) return qsTr("Already in Mailbox")
         switch (account.kind) {
-        case "pop": return qsTr("POP: Hyperbox does not read POP")
+        case "pop": return qsTr("POP: Mailbox does not read POP")
         case "google": return qsTr("Gmail")
         case "microsoft": return qsTr("Outlook")
         }
         return account.label !== "" && account.label !== account.address ? qsTr("%1 · IMAP").arg(account.label) : qsTr("IMAP")
     }
-    // How Hyperbox signs in to it.
+    // How Mailbox signs in to it.
     function meta(account) {
         if (off(account)) return ""
         return account.kind === "google" ? qsTr("Google sign-in")

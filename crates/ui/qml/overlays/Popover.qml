@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A small surface anchored to a control, for choosers that are not menus (Send later's custom
 // time). It holds a small form: choose, then confirm. Never for a loss of data (that is a Dialog).

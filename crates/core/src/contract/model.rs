@@ -1,4 +1,4 @@
-//! The mail domain as Hyperbox stores and syncs it. Names follow CONTEXT.md. The UI's row and
+//! The mail domain as Mailbox stores and syncs it. Names follow CONTEXT.md. The UI's row and
 //! reader types (`crate::mail`) are made from these by the app bridge.
 
 use std::time::Duration;
@@ -18,7 +18,7 @@ id!(AccountId, FolderId, MessageId, ThreadId);
 pub type Timestamp = i64;
 
 /// One connection to a mail provider. Credentials are not here: they live in the keyring
-/// (`hyperbox-auth`), found by `id` and the [`CredentialRef`] of each service.
+/// (`mailbox-auth`), found by `id` and the [`CredentialRef`] of each service.
 ///
 /// Contract v13 (docs/adr/0016 D2): the typed services say where and how each service
 /// connects; `settings` holds only preferences.
@@ -71,7 +71,7 @@ impl ProfileId {
     }
 }
 
-/// An OAuth issuer. `hyperbox-auth` keeps the data of each one.
+/// An OAuth issuer. `mailbox-auth` keeps the data of each one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Issuer {
@@ -161,7 +161,7 @@ pub struct Smtp {
     #[serde(flatten)]
     pub endpoint: Endpoint,
     /// The server saves its own copy of each sent Message in Sent (Gmail, Microsoft 365), so
-    /// Hyperbox must not append a second one. It comes from the provider profile at setup; it
+    /// Mailbox must not append a second one. It comes from the provider profile at setup; it
     /// replaces the `"sent_copy"` setting (with the opposite meaning).
     pub saves_sent: bool,
 }
@@ -217,7 +217,7 @@ pub enum CredentialRef {
 }
 
 /// One OAuth refresh token of an Account, with its own keyring name (ADR 0011 keeps Google's
-/// three grants). `hyperbox-auth` maps it to its `SecretKind`: Mail = RefreshToken,
+/// three grants). `mailbox-auth` maps it to its `SecretKind`: Mail = RefreshToken,
 /// CalendarRead = CalendarRefreshToken, CalendarWrite = CalendarWriteRefreshToken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -437,7 +437,7 @@ pub struct ThreadRow {
     pub has_attachments: bool,
 }
 
-/// A Message being written (CONTEXT.md). `hyperbox-mime` turns it into RFC 5322 bytes for the
+/// A Message being written (CONTEXT.md). `mailbox-mime` turns it into RFC 5322 bytes for the
 /// Outbox.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {

@@ -1,4 +1,4 @@
-# Contributing to Hyperbox
+# Contributing to Mailbox
 
 Thank you for your help. This file tells you how the code is set up, how to build and test it, and what a good change looks like.
 
@@ -13,17 +13,17 @@ Thank you for your help. This file tells you how the code is set up, how to buil
 Every pull request starts from an **accepted issue**: an issue with the `accepted` label. Only a maintainer adds that label. A pull request from someone outside the team that does not name an accepted issue closes on its own, with a link to this section. A bug fix gets a week first (see below).
 
 - **A bug fix:** report the bug with the bug report form, with the steps that make it happen. A new report has the `triage` label until a maintainer looks at it. When a maintainer can make it happen too, the issue gets `accepted`, and a fix is welcome. A fix that comes before its report (its title starts with "Fix", or its description has "Steps to reproduce") stays open for 7 days with the `needs-issue` label while a maintainer checks the bug, and closes on its own if no accepted issue is named by then.
-- **A feature, a UI change or a change in behavior:** describe it in [Discussions › Ideas](https://github.com/daedlock/hyperbox/discussions/categories/ideas) first, not as an issue. The UI comes from a design that a maintainer makes and approves (every screen and state), so a UI change without that design cannot merge, even when its code is good. When the idea and the design are ready, it moves to an issue with the `accepted` label.
-- **Want to help, but have no idea yet?** Issues with the [`help wanted`](https://github.com/daedlock/hyperbox/labels/help%20wanted) label are accepted and have a plan. Say in the issue that you take it.
+- **A feature, a UI change or a change in behavior:** describe it in [Discussions › Ideas](https://github.com/ya-hitho/mailbox/discussions/categories/ideas) first, not as an issue. The UI comes from a design that a maintainer makes and approves (every screen and state), so a UI change without that design cannot merge, even when its code is good. When the idea and the design are ready, it moves to an issue with the `accepted` label.
+- **Want to help, but have no idea yet?** Issues with the [`help wanted`](https://github.com/ya-hitho/mailbox/labels/help%20wanted) label are accepted and have a plan. Say in the issue that you take it.
 - Name the issue in the pull request: `Closes #123`. A pull request that the bot closed opens again when you add the link to an accepted issue and reopen it.
-- Questions go to [Discussions › Q&A](https://github.com/daedlock/hyperbox/discussions/categories/q-a) or [Discord](https://discord.gg/SWndJDP7tn). [SUPPORT.md](SUPPORT.md) lists where each kind of request goes.
+- Questions go to [Discussions › Q&A](https://github.com/ya-hitho/mailbox/discussions/categories/q-a) or [Discord](https://discord.gg/SWndJDP7tn). [SUPPORT.md](SUPPORT.md) lists where each kind of request goes.
 - Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## The repository
 
 | Path | Content |
 | --- | --- |
-| `crates/core/` | `hyperbox-core`: the mail core and the contracts (`src/contract/`, [ADR 0006](docs/adr/0006-mail-core-architecture.md)). No Qt. |
+| `crates/core/` | `mailbox-core`: the mail core and the contracts (`src/contract/`, [ADR 0006](docs/adr/0006-mail-core-architecture.md)). No Qt. |
 | `crates/store/` | The local store: SQLite with FTS5 search. |
 | `crates/sync/` | The sync engine: cursors, paging, retry, backoff, the action queue. |
 | `crates/imap/`, `crates/gmail/`, `crates/graph/`, `crates/caldav/`, `crates/jmap/` | One backend per protocol: IMAP and SMTP, the Gmail API and Google Calendar, Microsoft Graph, CalDAV, JMAP. |
@@ -34,17 +34,17 @@ Every pull request starts from an **accepted issue**: an issue with the `accepte
 | `crates/mime/`, `crates/ical/` | Mail parsing and iCalendar (recurrence, time zones, invitations). |
 | `crates/avatars/` | Sender photos and their offline cache. |
 | `crates/booking/` | The client of the booking service, with a local copy and a queue of edits. |
-| `crates/mcp/` | Agent access over MCP: keys, the access table, Recent activity, the tools, and the `hyperbox mcp` relay (docs/adr/0023). No Qt. |
+| `crates/mcp/` | Agent access over MCP: keys, the access table, Recent activity, the tools, and the `mailbox mcp` relay (docs/adr/0023). No Qt. |
 | `crates/desktop/` | Reads the desktop's look (XDG portal, `kdeglobals`, matugen). Also the desktop entry, D-Bus service and icons (`data/`). |
 | `crates/tokens/` | Design tokens: reads `tokens.json`, converts OKLCH to sRGB, writes `Theme.qml` and `Icons.qml`, and checks color contrast. |
-| `crates/ui/` | `Hyperbox.Ui`, the QML component kit that screens are built from. See [`crates/ui/README.md`](crates/ui/README.md). |
-| `crates/app/` | The app: QML screens, the cxx-qt bridge, and the dev tools `hyperbox-capture` and `hyperbox-bench`. |
+| `crates/ui/` | `Mailbox.Ui`, the QML component kit that screens are built from. See [`crates/ui/README.md`](crates/ui/README.md). |
+| `crates/app/` | The app: QML screens, the cxx-qt bridge, and the dev tools `mailbox-capture` and `mailbox-bench`. |
 | `crates/demo/`, `crates/conformance/` | Demo data, and the test suite and fakes that every backend passes. |
 | `services/booking/` | The booking web service (Cloudflare Workers, D1). See `services/booking/API.md`. |
 | `docs/adr/` | Architecture decisions. |
 | `tools/` | Dev tools: `hb.py` (fast build, check, QML tests, captures), `bench.py` (frame times). |
 
-The web domain is set in two places only: `HYPERBOX_DOMAIN` in `.cargo/config.toml` for the app (an environment variable of the same name wins at build time), and the `vars` in `services/booking/wrangler.jsonc` for the booking service. DNS and mail routing are in [`docs/domain.md`](docs/domain.md).
+The web domain is set in two places only: `MAILBOX_DOMAIN` in `.cargo/config.toml` for the app (an environment variable of the same name wins at build time), and the `vars` in `services/booking/wrangler.jsonc` for the booking service. DNS and mail routing are in [`docs/domain.md`](docs/domain.md).
 
 ## Build and run
 
@@ -56,7 +56,7 @@ sudo pacman -S --needed base-devel git clang rustup sqlite \
 rustup default stable
 ```
 
-On other systems, install the same Qt 6 modules from your package manager. Optional: the `libebook-1.2` development files let Hyperbox show photos from your Evolution address books.
+On other systems, install the same Qt 6 modules from your package manager. Optional: the `libebook-1.2` development files let Mailbox show photos from your Evolution address books.
 
 The build uses [sccache](https://github.com/mozilla/sccache) to share compiled crates between builds. Install it with `cargo install sccache --locked`, or build without it: `export CARGO_BUILD_RUSTC_WRAPPER=""`.
 
@@ -79,13 +79,13 @@ python3 tools/hb.py run --fresh             # first-run setup, in a temp folder 
 | `hb.py gate` | The checks CI runs, on what your branch changed: fmt, clippy, tests and the QML tests ([docs/ci.md](docs/ci.md)). |
 | `hb.py capture driver.qml out.png [w h theme]` | Renders a QML driver offscreen to a PNG. |
 
-QML changes need no build: run the command again. Only Rust changes need a build. QML tests, captures and `hb.py run` use a private D-Bus session, so they never meet a Hyperbox that runs on your desktop.
+QML changes need no build: run the command again. Only Rust changes need a build. QML tests, captures and `hb.py run` use a private D-Bus session, so they never meet a Mailbox that runs on your desktop.
 
 The JMAP backend also has tests against a real server: Stalwart in Docker, with two test accounts and fixture mail. Without the server they do nothing.
 
 ```sh
 eval "$(python3 tools/jmap_server.py up)"   # a fresh server, about 2 s; prints the test environment
-python3 tools/hb.py test hyperbox-jmap stalwart
+python3 tools/hb.py test mailbox-jmap stalwart
 python3 tools/jmap_server.py down
 ```
 
@@ -95,23 +95,23 @@ The README film and screenshots come from capture drivers, so they stay true to 
 python3 tools/hb.py capture crates/app/tests/capture/Readme.qml $PWD/docs/images/x.png 1440 900 dark   # and light
 python3 tools/readme_film.py   # the film at the top: docs/images/dark-film.webp and light-film.webp
 python3 tools/hb.py capture crates/app/tests/capture/ReadmeBanner.qml $PWD/docs/images/banner-dark.png 2560 1440 dark   # after Readme.qml: it shows the inbox
-HYPERBOX_CAPTURE_TZ=Europe/Berlin python3 tools/hb.py capture crates/app/tests/capture/BookingApp.qml /tmp/BookAppHubDark.png 1440 900 dark
+MAILBOX_CAPTURE_TZ=Europe/Berlin python3 tools/hb.py capture crates/app/tests/capture/BookingApp.qml /tmp/BookAppHubDark.png 1440 900 dark
 ```
 
-### Develop beside an installed Hyperbox
+### Develop beside an installed Mailbox
 
-A debug build (`cargo run`, `tools/hb.py run`) is the **Devel profile**: a separate app that runs at the same time as an installed Hyperbox and never reads or changes its data.
+A debug build (`cargo run`, `tools/hb.py run`) is the **Devel profile**: a separate app that runs at the same time as an installed Mailbox and never reads or changes its data.
 
 | | Release build | Debug build (Devel profile) |
 | --- | --- | --- |
-| App ID, D-Bus name, Wayland app ID | `email.hyperbox.Hyperbox` | `email.hyperbox.Hyperbox.Devel` |
-| Home folder: settings, mail, caches, client files | `~/.hyperbox` | `~/.hyperbox-devel` |
-| Keyring items | `application=hyperbox` | `application=hyperbox-devel` |
+| App ID, D-Bus name, Wayland app ID | `email.mailbox.Mailbox` | `email.mailbox.Mailbox.Devel` |
+| Home folder: settings, mail, caches, client files | `~/.mailbox` | `~/.mailbox-devel` |
+| Keyring items | `application=mailbox` | `application=mailbox-devel` |
 
-Each profile keeps every file in its home folder, on every platform (`%USERPROFILE%\.hyperbox` on Windows):
+Each profile keeps every file in its home folder, on every platform (`%USERPROFILE%\.mailbox` on Windows):
 
 ```
-~/.hyperbox/
+~/.mailbox/
 ├── settings.conf       the app's settings (INI)
 ├── google.env          optional OAuth clients (mode 600)
 ├── microsoft.env
@@ -126,18 +126,18 @@ Each profile keeps every file in its home folder, on every platform (`%USERPROFI
 └── launcher.sock       the running app's launch socket
 ```
 
-Only the keyring items and the desktop's launcher files (the desktop entry, the D-Bus service and the icons in `~/.local/share`) are outside it. A build from before 2026-11-30 kept the files in `~/.local/share/Hyperbox`, `~/.config/Hyperbox` and `~/.config/hyperbox`; Hyperbox does not move them. `HYPERBOX_HOME=<folder>` (an absolute path) names another home folder.
+Only the keyring items and the desktop's launcher files (the desktop entry, the D-Bus service and the icons in `~/.local/share`) are outside it. A build from before 2026-11-30 kept the files in `~/.local/share/Mailbox`, `~/.config/Mailbox` and `~/.config/mailbox`; Mailbox does not move them. `MAILBOX_HOME=<folder>` (an absolute path) names another home folder.
 
-Set `HYPERBOX_PROFILE` in `.env` (or in the build environment) to choose another profile: a name (letters, digits, `_`) such as `HYPERBOX_PROFILE=Test2` gives a second separate copy, and `HYPERBOX_PROFILE=release` makes any build the release app. Rebuild after a change. Each profile has its own OAuth client files and Material palette. A dev profile installs its own launcher files at each start (the desktop entry "Hyperbox (Devel)", its D-Bus service file and the dev icon: the app icon with a "DEV" pill, `crates/desktop/data/icons/dev/`), so the launcher and the taskbar tell it from the release app; the entry runs the build that started last. Its window shows a "DEV" badge at the foot of the app rail. Notifications and the tray still show the release app's icon. `HYPERBOX_DATA_DIR=<folder>` still points any profile at another data folder (for example, a copy of real mail).
+Set `MAILBOX_PROFILE` in `.env` (or in the build environment) to choose another profile: a name (letters, digits, `_`) such as `MAILBOX_PROFILE=Test2` gives a second separate copy, and `MAILBOX_PROFILE=release` makes any build the release app. Rebuild after a change. Each profile has its own OAuth client files and Material palette. A dev profile installs its own launcher files at each start (the desktop entry "Mailbox (Devel)", its D-Bus service file and the dev icon: the app icon with a "DEV" pill, `crates/desktop/data/icons/dev/`), so the launcher and the taskbar tell it from the release app; the entry runs the build that started last. Its window shows a "DEV" badge at the foot of the app rail. Notifications and the tray still show the release app's icon. `MAILBOX_DATA_DIR=<folder>` still points any profile at another data folder (for example, a copy of real mail).
 
 ### Sign-in clients for source builds
 
-Google and Microsoft sign-in need an OAuth client. The release packages have one built in. For a source build, copy `.env.example` to `.env` and fill in your own client: the build reads it, and `tools/slot.py` copies it to each build slot. Rebuild after a change. Hyperbox also reads the same names from the environment, or from a private file (mode 600) in the profile's home folder (`~/.hyperbox/`, or `~/.hyperbox-devel/` for a debug build), at run time; these come before the built-in client:
+Google and Microsoft sign-in need an OAuth client. The release packages have one built in. For a source build, copy `.env.example` to `.env` and fill in your own client: the build reads it, and `tools/slot.py` copies it to each build slot. Rebuild after a change. Mailbox also reads the same names from the environment, or from a private file (mode 600) in the profile's home folder (`~/.mailbox/`, or `~/.mailbox-devel/` for a debug build), at run time; these come before the built-in client:
 
 | Provider | File | Keys |
 | --- | --- | --- |
-| Google | `google.env` | `HYPERBOX_GOOGLE_CLIENT_ID`, `HYPERBOX_GOOGLE_CLIENT_SECRET` |
-| Microsoft | `microsoft.env` | `HYPERBOX_MICROSOFT_CLIENT_ID` |
+| Google | `google.env` | `MAILBOX_GOOGLE_CLIENT_ID`, `MAILBOX_GOOGLE_CLIENT_SECRET` |
+| Microsoft | `microsoft.env` | `MAILBOX_MICROSOFT_CLIENT_ID` |
 
 Make a "Desktop app" client in your own Google Cloud project (enable the Gmail API and the Google Calendar API), or a public client in Microsoft Entra. Accounts with an app password need no client.
 
@@ -145,7 +145,7 @@ Make a "Desktop app" client in your own Google Cloud project (enable the Gmail A
 
 ```mermaid
 flowchart LR
-    UI["QML UI<br/><sub>Hyperbox.Ui kit · screens</sub>"] <-->|cxx-qt bridge| APP["App<br/><sub>Rust</sub>"]
+    UI["QML UI<br/><sub>Mailbox.Ui kit · screens</sub>"] <-->|cxx-qt bridge| APP["App<br/><sub>Rust</sub>"]
     APP --> STORE[("Local store<br/><sub>SQLite · FTS5</sub>")]
     APP --> SYNC["Sync engine<br/><sub>queue · retry · cursors</sub>"]
     SYNC --> STORE
@@ -176,7 +176,7 @@ The decisions behind the design are in [`docs/adr/`](docs/adr/), and the crate m
 
 - **Think Qt Quick, not web.** Use layouts (`RowLayout`, `ColumnLayout`, anchors), not computed `x`, `y`, `width`, `height` ([ADR 0003](docs/adr/0003-qml-component-rules.md)).
 - **Every frame fits the display refresh.** Rendering is on the GPU through RHI with the threaded render loop ([ADR 0002](docs/adr/0002-gpu-rendering-and-shader-shadows.md), [ADR 0004](docs/adr/0004-native-text-and-threaded-render-loop.md)). Blocking work (D-Bus, files, network, SQLite) never runs on the GUI thread ([ADR 0008](docs/adr/0008-threading-and-responsiveness.md)).
-- **Colors come from tokens**, authored in OKLCH. Text meets 7:1 contrast on every surface; `python3 tools/hb.py test hyperbox-tokens audit` checks it.
+- **Colors come from tokens**, authored in OKLCH. Text meets 7:1 contrast on every surface; `python3 tools/hb.py test mailbox-tokens audit` checks it.
 - **Design every state**: hover, pressed, focus, selected, disabled, loading, empty, error.
 - **Full keyboard support**, but shortcuts show only in tooltips, menus, the command palette and the <kbd>?</kbd> sheet.
 - **Copy**: short sentences, no contractions, lowercase glossary words (CLAUDE.md, "Design rules").

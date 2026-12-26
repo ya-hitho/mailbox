@@ -1,9 +1,9 @@
 //! `org.freedesktop.Application` on the session bus, for the `DBusActivatable` desktop entry.
 //! A launcher, a dock or a desktop action sends `Activate` or `ActivateAction` to
-//! `email.hyperbox.Hyperbox`, and a `mailto:` link that the desktop opens with Hyperbox comes in
-//! `Open` (`MimeType=x-scheme-handler/mailto`). When Hyperbox runs, the bus delivers it to the running process: no new
-//! process starts. When it does not run, the bus starts it from `email.hyperbox.Hyperbox.service`
-//! (`hyperbox --background`) and then delivers it. No Qt.
+//! `email.mailbox.Mailbox`, and a `mailto:` link that the desktop opens with Mailbox comes in
+//! `Open` (`MimeType=x-scheme-handler/mailto`). When Mailbox runs, the bus delivers it to the running process: no new
+//! process starts. When it does not run, the bus starts it from `email.mailbox.Mailbox.service`
+//! (`mailbox --background`) and then delivers it. No Qt.
 
 use std::collections::HashMap;
 
@@ -14,7 +14,7 @@ use crate::launch::{COMPOSE_ACTION, Launch, Request};
 use crate::notifications::APP_ID;
 
 /// The object path for [`APP_ID`], as the Desktop Entry specification derives it.
-const PATH: &str = hyperbox_core::profile::APP_PATH;
+const PATH: &str = mailbox_core::profile::APP_PATH;
 
 struct Application {
     on_request: Box<dyn Fn(Request) + Send + Sync>,
@@ -86,7 +86,7 @@ async fn reload_on(bus: zbus::connection::Builder<'_>) -> zbus::Result<()> {
 }
 
 /// Serves launches on the session bus. Returns the connection, which must stay alive, or `None`
-/// when another process already owns the name (another Hyperbox profile); that process then gets
+/// when another process already owns the name (another Mailbox profile); that process then gets
 /// the launches.
 pub async fn serve(
     on_request: impl Fn(Request) + Send + Sync + 'static,
@@ -140,12 +140,12 @@ mod tests {
         assert_eq!(request(Launch::Open, &HashMap::new()).token, "");
     }
 
-    /// The browser page's "Open Hyperbox" link: the desktop entry handles the app's scheme, and
+    /// The browser page's "Open Mailbox" link: the desktop entry handles the app's scheme, and
     /// the link's `Open` brings the window with the click's token, so Wayland lets it come to
     /// the front.
     #[test]
     fn a_link_to_the_app_opens_the_window_with_its_token() {
-        let launch = Launch::of_links(["hyperbox://return"]);
+        let launch = Launch::of_links(["mailbox://return"]);
         assert_eq!(launch, Launch::Open);
         assert_eq!(
             request(launch, &data("activation-token", "wayland-1")),
@@ -154,7 +154,7 @@ mod tests {
                 token: "wayland-1".into()
             }
         );
-        let entry = include_str!("../../data/email.hyperbox.Hyperbox.desktop");
+        let entry = include_str!("../../data/email.mailbox.Mailbox.desktop");
         let types = entry
             .lines()
             .filter_map(|l| l.strip_prefix("MimeType="))
@@ -163,7 +163,7 @@ mod tests {
         assert!(
             types[0]
                 .split(';')
-                .any(|t| t == "x-scheme-handler/hyperbox"),
+                .any(|t| t == "x-scheme-handler/mailbox"),
             "{entry}"
         );
         assert!(entry.lines().any(|l| l == "DBusActivatable=true"));
@@ -193,7 +193,7 @@ mod tests {
     }
 
     /// A private bus from `tools/dbus/session.conf` (as `hb.py qmltest` uses): the desktop's
-    /// own bus and a running Hyperbox are never asked.
+    /// own bus and a running Mailbox are never asked.
     struct Bus {
         daemon: std::process::Child,
         address: String,
@@ -240,7 +240,7 @@ mod tests {
     /// What a desktop sends: `Open` with a `mailto:` link and a token, `ActivateAction`
     /// compose, and `Open` with a file.
     #[tokio::test]
-    async fn a_mailto_link_on_the_bus_reaches_the_running_hyperbox() {
+    async fn a_mailto_link_on_the_bus_reaches_the_running_mailbox() {
         let bus = Bus::start();
         let (sent, mut got) = tokio::sync::mpsc::unbounded_channel();
         let _served = serve_on(bus.builder(), move |request| {

@@ -3,14 +3,14 @@
 //! the events and the fired marks from the store and shows the result.
 use std::collections::HashSet;
 
-use hyperbox_core::contract::calendar::{CalendarEvent, Rsvp, When};
+use mailbox_core::contract::calendar::{CalendarEvent, Rsvp, When};
 use jiff::civil::{Date, Time};
 use jiff::tz::TimeZone;
 
 const MINUTE: i64 = 60_000;
 /// The reminder before a timed event, when the event names none (CN4).
 const BEFORE: i64 = 10 * MINUTE;
-/// A reminder found later than this fired while the PC slept or Hyperbox was closed (CR6).
+/// A reminder found later than this fired while the PC slept or Mailbox was closed (CR6).
 const LATE: i64 = MINUTE;
 /// An all-day event's reminder: 9:00 on its first day.
 const ALL_DAY_AT: Time = Time::constant(9, 0, 0, 0);

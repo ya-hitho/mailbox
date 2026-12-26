@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The search box of a list: SearchField { placeholderText: qsTr("Search mail"); chips: ["from:stripe"] }
 // Parsed query operators show as chips before the free text, in plain words ("From Lina Haddad");

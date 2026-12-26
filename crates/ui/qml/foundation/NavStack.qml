@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The one navigation controller: a stack of pages with the motion of the design system
 // (README "Layout", push and pop). Every screen that moves between pages uses it.
@@ -329,7 +329,7 @@ Item {
         OpacityAnimator { id: scrimSettle; target: scrim; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easing.enter }
     }
 
-    // The Settings motion (Hyperbox Screens, page Settings). Show (a menu choice): the old page fades
+    // The Settings motion (Mailbox Screens, page Settings). Show (a menu choice): the old page fades
     // out over 64 ms (ease-exit); the new page comes in from 35% opacity and 4 px low over
     // duration-pop (ease-enter) from 64 ms, so no frame is empty and no two pages overlap. A page
     // with `enter(delay)` brings its own parts in, one after another (SettingsPage).

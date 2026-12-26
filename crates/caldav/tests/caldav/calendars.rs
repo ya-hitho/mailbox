@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use hyperbox_caldav::{CalDav, Calendar, Credentials, SyncSupport};
-use hyperbox_conformance::caldav::{FakeCalDav, PASSWORD};
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_caldav::{CalDav, Calendar, Credentials, SyncSupport};
+use mailbox_conformance::caldav::{FakeCalDav, PASSWORD};
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use tokio::sync::Barrier;
 
 use crate::{client, discover};

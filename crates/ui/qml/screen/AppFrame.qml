@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The window frame of a screen: its panes side by side, left to right, on the canvas. Each pane
 // states its own width rule (Rail: rail-width; ListPane: list-width; ReaderPane: fills the rest).

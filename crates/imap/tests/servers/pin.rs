@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::source::{MailSource, MailSubmission};
-use hyperbox_core::contract::{Blocked, Error};
-use hyperbox_imap::{CertPin, Fingerprint, ImapSettings, ImapSource, SmtpSubmission};
+use mailbox_core::contract::source::{MailSource, MailSubmission};
+use mailbox_core::contract::{Blocked, Error};
+use mailbox_imap::{CertPin, Fingerprint, ImapSettings, ImapSource, SmtpSubmission};
 
-use hyperbox_conformance::imap::{FakeImap, PASSWORD};
-use hyperbox_conformance::servers::{Mode, password, settings};
-use hyperbox_conformance::smtp::FakeSmtp;
-use hyperbox_conformance::tls::{Tls, localhost, localhost_tls12, without_its_key};
+use mailbox_conformance::imap::{FakeImap, PASSWORD};
+use mailbox_conformance::servers::{Mode, password, settings};
+use mailbox_conformance::smtp::FakeSmtp;
+use mailbox_conformance::tls::{Tls, localhost, localhost_tls12, without_its_key};
 
 const RAW: &[u8] = b"From: lina@example.com\r\nTo: omar@example.com\r\nSubject: Hi\r\n\r\nHi\r\n";
 
@@ -40,7 +40,7 @@ async fn bridge(tls: &Tls, mode: Mode) -> Bridge {
 }
 
 impl Bridge {
-    /// The source and the submission as `hyperbox-backends` makes them: Mozilla's roots, and
+    /// The source and the submission as `mailbox-backends` makes them: Mozilla's roots, and
     /// the Account's pins.
     fn clients(&self, mail: &Arc<CertPin>, submit: &Arc<CertPin>) -> (ImapSource, SmtpSubmission) {
         (

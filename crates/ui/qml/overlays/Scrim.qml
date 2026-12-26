@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The dimmer behind a modal overlay (.hb-scrim): T.Overlay.modal: Scrim {}
 // The popup sets its opacity to 1 when it opens and to 0 when it closes; it fades in over

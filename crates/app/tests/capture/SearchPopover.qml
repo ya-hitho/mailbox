@@ -1,12 +1,12 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The search popover in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/SearchPopover.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/SearchPopover.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: rest | focus | typing | picker | built | error | blurred
 Item {
     id: test
@@ -19,7 +19,7 @@ Item {
     Settings { id: search; location: AppInfo.settingsFile; category: "search" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         search.setValue("recent", JSON.stringify([
             { chips: ['from:lina@example.com', "is:unread"], text: "", names: { "lina@example.com": "Lina Haddad" } },
             { chips: [], text: "invoice march", names: {} },

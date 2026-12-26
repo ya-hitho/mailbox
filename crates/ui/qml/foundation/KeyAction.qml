@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A shortcut for a keymap action: every key the action has, built in and the person's own.
 //     KeyAction { action: "mail.archive"; enabled: shell.mailKeys; onActivated: shell.archive() }

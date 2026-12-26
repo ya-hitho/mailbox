@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The window's frame where the app draws it (Platform.appWindowFrame: Linux, with the title bar
 // hidden): the edges and corners that resize the window, a hairline outline, and round corners

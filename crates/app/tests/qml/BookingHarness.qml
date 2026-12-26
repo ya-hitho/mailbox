@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The booking QML tests' window: the real app (Main.qml) in the demo, islands layout, reduced
 // motion, with the demo booking service. Helpers find items in the window and its popups and

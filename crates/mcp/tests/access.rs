@@ -5,10 +5,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use hyperbox_mcp::access::{Access, Action};
-use hyperbox_mcp::agents::{Agents, Kind};
-use hyperbox_mcp::hub::Hub;
-use hyperbox_mcp::tools::NO_APPROVAL;
+use mailbox_mcp::access::{Access, Action};
+use mailbox_mcp::agents::{Agents, Kind};
+use mailbox_mcp::hub::Hub;
+use mailbox_mcp::tools::NO_APPROVAL;
 use serde_json::{Map, Value, json};
 
 mod common;
@@ -68,7 +68,7 @@ fn call_for(action: Action, n: i64) -> (&'static str, Value) {
             json!({"calendar": format!("cal_1{n}"), "title": "Sync", "start": START, "end": END, "guests": ["lina@example.com"]}),
         ),
         Action::Appearance | Action::Compose | Action::Privacy => {
-            unreachable!("the Hyperbox group is not per account")
+            unreachable!("the Mailbox group is not per account")
         }
     }
 }
@@ -102,12 +102,12 @@ async fn each_action_is_allowed_only_where_its_box_is_on() {
         if outward {
             assert_eq!(
                 result,
-                Err(hyperbox_mcp::hub::Refusal(NO_APPROVAL.into())),
+                Err(mailbox_mcp::hub::Refusal(NO_APPROVAL.into())),
                 "{action:?}"
             );
             assert!(
                 hub.host.calls().is_empty(),
-                "{action:?}: nothing reaches Hyperbox's mail or calendar: {:?}",
+                "{action:?}: nothing reaches Mailbox's mail or calendar: {:?}",
                 hub.host.calls()
             );
         } else {
@@ -141,7 +141,7 @@ async fn each_action_is_allowed_only_where_its_box_is_on() {
 
 #[tokio::test]
 async fn each_call_tells_the_host_how_it_ended() {
-    use hyperbox_mcp::CallOutcome as O;
+    use mailbox_mcp::CallOutcome as O;
     let (hub, agent) = setup(Action::Read);
     let calls = [
         ("read_thread", json!({"thread": "thr_11"})),

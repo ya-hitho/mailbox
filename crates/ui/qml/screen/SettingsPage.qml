@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One Settings page: a centered column (at most 720 px of content; 48 px sides, 24 px when the
 // page is narrower than 640 px), its title (24/32 at 600) and lede, then its groups 48 px apart

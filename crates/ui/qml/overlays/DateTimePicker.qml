@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Send later's "Pick a time": a month grid and a time field in a Popover (.hb-dtp, 296 px).
 //     DateTimePicker { anchor: sendLater; onAccepted: date => composer.sendAt(date) }

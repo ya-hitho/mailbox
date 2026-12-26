@@ -1,4 +1,4 @@
-//! `AiBackends`, the QML singleton of Settings › AI › AI in Hyperbox (docs/adr/0024): the AI backends
+//! `AiBackends`, the QML singleton of Settings › AI › AI in Mailbox (docs/adr/0024): the AI backends
 //! on this computer (Claude Code, Codex), whether each one is installed and signed in, and the
 //! models each one offers. A look starts the backends (`--version`, the sign-in check), so it runs on
 //! a worker thread, and only when Settings asks: when the page opens and when the switch turns on,
@@ -29,7 +29,7 @@ pub mod qobject {
         /// For tests and captures: the only folders searched, separated by `:`, so that only
         /// fake backends are found. Empty: `PATH` and the installers' folders.
         #[qproperty(QString, search_path, READ, WRITE, NOTIFY, cxx_name = "searchPath")]
-        /// The person's own commands, `{ "<id>": "<command>" }` (`hyperbox_ai::Command`); the
+        /// The person's own commands, `{ "<id>": "<command>" }` (`mailbox_ai::Command`); the
         /// next look uses them.
         #[qproperty(QString, commands, READ, WRITE, NOTIFY)]
         type AiBackends = super::AiBackendsRust;
@@ -53,7 +53,7 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_ai::{AiBackend, BackendStatus, Env, Missing, ModelOption, SignIn};
+use mailbox_ai::{AiBackend, BackendStatus, Env, Missing, ModelOption, SignIn};
 use serde_json::{Value, json};
 
 use crate::ai_run;
@@ -250,7 +250,7 @@ fn look(env: Env) -> Vec<BackendStatus> {
         let checks: Vec<_> = AiBackend::ALL
             .into_iter()
             .map(|backend| {
-                let backend = hyperbox_ai::driver(backend, env.clone());
+                let backend = mailbox_ai::driver(backend, env.clone());
                 tokio::spawn(async move { backend.status().await })
             })
             .collect();
@@ -266,7 +266,7 @@ fn look(env: Env) -> Vec<BackendStatus> {
 }
 
 /// Dynamic models for one backend, run off the GUI thread.
-fn look_models(driver: Box<dyn hyperbox_ai::Driver>) -> Vec<ModelOption> {
+fn look_models(driver: Box<dyn mailbox_ai::Driver>) -> Vec<ModelOption> {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -322,7 +322,7 @@ impl qobject::AiBackends {
         {
             return;
         }
-        let driver = hyperbox_ai::driver(backend, setup.env());
+        let driver = mailbox_ai::driver(backend, setup.env());
         if !driver.has_dynamic_models() {
             return;
         }
@@ -382,7 +382,7 @@ impl qobject::AiBackends {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_ai::Install;
+    use mailbox_ai::Install;
     use std::path::PathBuf;
 
     fn status(backend: AiBackend, installed: bool, signed_in: SignIn) -> BackendStatus {

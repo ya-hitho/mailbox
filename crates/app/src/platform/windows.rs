@@ -37,17 +37,17 @@ impl Platform for Windows {
         "Windows app"
     }
 
-    fn analytics_os(&self) -> hyperbox_analytics::Os {
-        hyperbox_analytics::Os::Windows
+    fn analytics_os(&self) -> mailbox_analytics::Os {
+        mailbox_analytics::Os::Windows
     }
 
-    fn mail_apps_platform(&self) -> Option<hyperbox_migrate::Platform> {
-        Some(hyperbox_migrate::Platform::Windows)
+    fn mail_apps_platform(&self) -> Option<mailbox_migrate::Platform> {
+        Some(mailbox_migrate::Platform::Windows)
     }
 
     /// Velopack's Setup.exe installs it for the person (`packaging/windows`).
-    fn analytics_install(&self) -> hyperbox_analytics::Install {
-        hyperbox_analytics::Install::Setup
+    fn analytics_install(&self) -> mailbox_analytics::Install {
+        mailbox_analytics::Install::Setup
     }
 
     /// The private working set: what Task Manager shows as the process's memory.
@@ -73,11 +73,11 @@ impl Platform for Windows {
     }
 
     /// The process's identity (the taskbar groups its windows and pins it by it, toasts carry
-    /// it), then the registrations of this executable (`hyperbox_desktop::windows::install`), at
+    /// it), then the registrations of this executable (`mailbox_desktop::windows::install`), at
     /// each start, so an updated or moved install points to its new path.
     fn integrate(&self, _data_home: &Path) {
         use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
-        let id: Vec<u16> = hyperbox_core::profile::APP_ID
+        let id: Vec<u16> = mailbox_core::profile::APP_ID
             .encode_utf16()
             .chain([0])
             .collect();
@@ -86,18 +86,18 @@ impl Platform for Windows {
         let registered = std::env::current_exe()
             .map_err(|e| e.to_string())
             .and_then(|exe| {
-                hyperbox_desktop::windows::install::register(
+                mailbox_desktop::windows::install::register(
                     &exe,
                     crate::install::manages_shortcut(),
                 )
             });
         if let Err(e) = registered {
-            log::warn!("Windows does not know this install of Hyperbox: {e}");
+            log::warn!("Windows does not know this install of Mailbox: {e}");
         }
     }
 
     fn uninstall(&self) {
-        if let Err(e) = hyperbox_desktop::windows::install::unregister() {
+        if let Err(e) = mailbox_desktop::windows::install::unregister() {
             log::warn!("the Windows registrations were not removed: {e}");
         }
     }
@@ -107,12 +107,12 @@ impl Platform for Windows {
     }
 
     fn start_notification_activator(&self) {
-        hyperbox_desktop::windows::toast_activator::start();
+        mailbox_desktop::windows::toast_activator::start();
     }
 
     fn watch_notification_activations(&self) {
-        hyperbox_desktop::windows::toast_activator::set_handler(|arguments| {
-            if !hyperbox_desktop::notifications::toast_activated(arguments) {
+        mailbox_desktop::windows::toast_activator::set_handler(|arguments| {
+            if !mailbox_desktop::notifications::toast_activated(arguments) {
                 crate::instance::notification_activated();
             }
         });
@@ -125,11 +125,11 @@ impl Platform for Windows {
     }
 
     fn place_maximize_button(&self, x: f64, y: f64, width: f64, height: f64) {
-        ffi::hyperbox_app_window_chrome_maximize_button(x, y, width, height);
+        ffi::mailbox_app_window_chrome_maximize_button(x, y, width, height);
     }
 
     fn show_window_menu(&self, x: f64, y: f64) {
-        ffi::hyperbox_app_window_chrome_menu(x, y);
+        ffi::mailbox_app_window_chrome_menu(x, y);
     }
 
     /// The taskbar button whose badge shows the new-mail count, and the window's frame while the
@@ -138,12 +138,12 @@ impl Platform for Windows {
         &self,
         mut engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>,
     ) {
-        ffi::hyperbox_app_taskbar_follow(engine.as_mut());
-        ffi::hyperbox_app_window_chrome_follow(engine);
+        ffi::mailbox_app_taskbar_follow(engine.as_mut());
+        ffi::mailbox_app_window_chrome_follow(engine);
     }
 
     fn title_bar_changed(&self) {
-        ffi::hyperbox_app_window_chrome_apply();
+        ffi::mailbox_app_window_chrome_apply();
     }
 
     /// Background mode: the lowest CPU, I/O and memory priority for this thread.

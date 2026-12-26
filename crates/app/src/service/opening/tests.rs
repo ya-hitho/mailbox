@@ -50,13 +50,13 @@ fn a_damaged_mail_file_is_corrupt_and_stays() {
     assert_eq!(std::fs::read(&mail).unwrap(), bytes);
 }
 
-/// A downgrade: a newer Hyperbox wrote the file.
+/// A downgrade: a newer Mailbox wrote the file.
 #[test]
 fn a_newer_schema_is_too_new() {
     let dir = tempfile::tempdir().unwrap();
     opened_once(dir.path());
     let mail = dir.path().join("mail.sqlite");
-    set_version(&mail, hyperbox_store::SCHEMA_VERSION + 1);
+    set_version(&mail, mailbox_store::SCHEMA_VERSION + 1);
 
     let failure = open(dir.path()).err().unwrap();
 
@@ -68,7 +68,7 @@ fn a_newer_queue_is_too_new() {
     let dir = tempfile::tempdir().unwrap();
     opened_once(dir.path());
     let queue = dir.path().join("queue.sqlite");
-    set_version(&queue, hyperbox_sync::QUEUE_SCHEMA_VERSION + 1);
+    set_version(&queue, mailbox_sync::QUEUE_SCHEMA_VERSION + 1);
 
     let failure = open(dir.path()).err().unwrap();
 

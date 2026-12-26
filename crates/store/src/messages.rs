@@ -2,10 +2,10 @@
 
 use std::sync::LazyLock;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, AttachmentInfo, Flags, FolderId, MessageBody, MessageId, MessageMeta, ThreadId,
 };
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 
 use crate::codec::{Json, json};
@@ -261,7 +261,7 @@ pub fn recent_messages(
     missing_only: bool,
 ) -> Result<Vec<(String, u64)>> {
     let scope = match folder {
-        Some(hyperbox_core::contract::source::GMAIL_ARCHIVE_VIEW) => {
+        Some(mailbox_core::contract::source::GMAIL_ARCHIVE_VIEW) => {
             "AND NOT EXISTS (
                SELECT 1 FROM message_folders mf JOIN folders f ON f.id = mf.folder
                WHERE mf.message = m.id AND f.role IN ('inbox','sent','drafts','trash','spam'))"
@@ -283,7 +283,7 @@ pub fn recent_messages(
     );
     let mut stmt = conn.prepare_cached(&sql).db()?;
     let mut rows = match folder {
-        Some(folder) if folder != hyperbox_core::contract::source::GMAIL_ARCHIVE_VIEW => {
+        Some(folder) if folder != mailbox_core::contract::source::GMAIL_ARCHIVE_VIEW => {
             stmt.query(params![account.0, limit, folder])
         }
         _ => stmt.query(params![account.0, limit]),

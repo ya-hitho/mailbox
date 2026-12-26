@@ -1,17 +1,17 @@
-# Hyperbox installer for Windows: irm https://hyperbox.email/install.ps1 | iex
+# Mailbox installer for Windows: irm https://mailbox.email/install.ps1 | iex
 #
 # It takes the release's Setup.exe for this PC's processor (x64, or ARM64: a beta), checks it
-# against the release's SHA256SUMS, and runs it with no dialogs. Setup.exe installs Hyperbox for
-# this user (%LocalAppData%\Hyperbox, no administrator), with the Microsoft C++ runtime when the
+# against the release's SHA256SUMS, and runs it with no dialogs. Setup.exe installs Mailbox for
+# this user (%LocalAppData%\Mailbox, no administrator), with the Microsoft C++ runtime when the
 # PC lacks it, a Start menu and a desktop shortcut; the app then updates itself. It looks only at
 # that install: an older one is updated, the same or a newer one left as it is. docs/install.md
 # has the same steps by hand. Everything runs from the last line, so a cut download runs nothing.
 #
 # `iex` passes no arguments, so the options are environment variables (all optional):
-#   $env:HYPERBOX_VERSION = 'X.Y.Z'    install this release, not the latest
-#   $env:HYPERBOX_UNINSTALL = '1'      remove Hyperbox; the mail, settings and secrets stay
-#   $env:HYPERBOX_FORCE = '1'          install also when the same or a newer version is installed
-#   $env:HYPERBOX_RELEASE_BASE_URL     a mirror of https://github.com/daedlock/hyperbox/releases,
+#   $env:MAILBOX_VERSION = 'X.Y.Z'    install this release, not the latest
+#   $env:MAILBOX_UNINSTALL = '1'      remove Mailbox; the mail, settings and secrets stay
+#   $env:MAILBOX_FORCE = '1'          install also when the same or a newer version is installed
+#   $env:MAILBOX_RELEASE_BASE_URL     a mirror of https://github.com/ya-hitho/mailbox/releases,
 #                                      with the same layout: latest/download/<file>,
 #                                      download/vX.Y.Z/<file>
 #   $env:NO_COLOR = '1'                no colors and no animation
@@ -22,15 +22,15 @@
 # it is ASCII only and makes every other sign from its code. The console's own font (Consolas)
 # has only some signs; Windows Terminal's has them all.
 param(
-    [string]$Version = $env:HYPERBOX_VERSION,
-    [switch]$Uninstall = ($env:HYPERBOX_UNINSTALL -eq '1'),
-    [switch]$Force = ($env:HYPERBOX_FORCE -eq '1')
+    [string]$Version = $env:MAILBOX_VERSION,
+    [switch]$Uninstall = ($env:MAILBOX_UNINSTALL -eq '1'),
+    [switch]$Force = ($env:MAILBOX_FORCE -eq '1')
 )
 
-$Repo = 'daedlock/hyperbox'
+$Repo = 'ya-hitho/mailbox'
 # Setup.exe's install: its folder and its entry in Settings > Apps (Velopack, packaging/windows).
-$InstallDir = Join-Path $env:LOCALAPPDATA 'Hyperbox'
-$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Hyperbox'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'Mailbox'
+$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mailbox'
 
 # --- output -------------------------------------------------------------------------------------
 
@@ -86,7 +86,7 @@ function Get-Mix([double]$A, [double]$B, [double]$T) { return $A + ($B - $A) * $
 function Show-Header {
     Write-Host ''
     if (-not $script:Fancy) {
-        Write-Host '  Hyperbox' -ForegroundColor Magenta -NoNewline
+        Write-Host '  Mailbox' -ForegroundColor Magenta -NoNewline
         Write-Host ' - hyper fast email client for the modern human, written in Rust'
         Write-Host ''
         return
@@ -96,13 +96,13 @@ function Show-Header {
     } else {
         $h = [string][char]0x2500
         Out-Raw "   $($script:Accent)$([char]0x250C)$($h * 7)$([char]0x2510)$Reset`n"
-        Out-Raw "   $($script:Accent)$([char]0x2502) $([char]0x250C)$($h * 3)$([char]0x2510) $([char]0x2502)$Reset  ${Bold}Hyperbox$Reset installer`n"
-        Out-Raw "   $($script:Accent)$([char]0x2514)$h$([char]0x2534)$($h * 3)$([char]0x2534)$h$([char]0x2518)$Reset  $($script:Dim)hyperbox.email$Reset`n"
+        Out-Raw "   $($script:Accent)$([char]0x2502) $([char]0x250C)$($h * 3)$([char]0x2510) $([char]0x2502)$Reset  ${Bold}Mailbox$Reset installer`n"
+        Out-Raw "   $($script:Accent)$([char]0x2514)$h$([char]0x2534)$($h * 3)$([char]0x2534)$h$([char]0x2518)$Reset  $($script:Dim)mailbox.email$Reset`n"
     }
     Write-Host ''
 }
 
-# The brand's icon (crates/desktop/data/icons/brand/hyperbox.svg) at 12x12 pixels builds up from
+# The brand's icon (crates/desktop/data/icons/brand/mailbox.svg) at 12x12 pixels builds up from
 # its base, then the floor of the box lights up; beside it the wordmark (10 pixels high) writes
 # itself in behind a bright edge. A cell holds two pixels (upper and lower half block). A console
 # under 80 columns gets the name in text. The same as install.sh's intro.
@@ -192,11 +192,11 @@ function Show-Intro {
     }
     function Get-TextRow([int]$R, [int]$F) {
         switch ($R) {
-            1 { return $Bold + (Get-Typed 'Hyperbox' $F 7) }
+            1 { return $Bold + (Get-Typed 'Mailbox' $F 7) }
             2 { return $script:Dim + (Get-Typed $tag1 $F 10) }
             3 { return $script:Dim + (Get-Typed $tag2 $F 12) }
             4 { return $script:Dim + (Get-Typed $tag3 $F 14) }
-            6 { return $script:Accent + (Get-Typed 'hyperbox.email' $F 16) }
+            6 { return $script:Accent + (Get-Typed 'mailbox.email' $F 16) }
         }
         return ''
     }
@@ -245,7 +245,7 @@ function Warn([string]$Text) {
 function Fail([string]$What, [string]$Next) {
     if ($script:Fancy) { Out-Raw "  $($script:Red)$($script:Signs.err)$Reset $What`n" } else { Write-Host "  $What" -ForegroundColor Red }
     if ($Next) { Note $Next }
-    throw 'Hyperbox was not installed.'
+    throw 'Mailbox was not installed.'
 }
 
 # A spinner and LABEL with a light that runs over it, until DONE says the work is over. The work
@@ -421,7 +421,7 @@ function Show-Card([string]$Title, [string[]]$Lines) {
 
 # The processor of Windows itself. An x64 PowerShell on an ARM PC runs under emulation and says
 # AMD64 in its own environment; the system's environment in the registry has the real one.
-function Get-HyperboxArch {
+function Get-MailboxArch {
     $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
     $arch = (Get-ItemProperty -Path $key -Name PROCESSOR_ARCHITECTURE -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
     if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
@@ -442,7 +442,7 @@ function Get-InstalledVersion {
     return $null
 }
 
-function Install-Hyperbox {
+function Install-Mailbox {
     Initialize-Output
     try {
         Install-Steps
@@ -461,29 +461,29 @@ function Install-Steps {
     $script:Http = New-Object Net.Http.HttpClient
 
     if ($env:OS -ne 'Windows_NT') {
-        Fail 'This installer is for Windows.' 'On Linux and macOS: curl -fsSL https://hyperbox.email/install.sh | sh'
+        Fail 'This installer is for Windows.' 'On Linux and macOS: curl -fsSL https://mailbox.email/install.sh | sh'
     }
 
     if ($Uninstall) {
         $update = Join-Path $InstallDir 'Update.exe'
-        if (-not (Test-Path $update)) { Say 'Hyperbox is not installed; nothing to remove.'; return }
+        if (-not (Test-Path $update)) { Say 'Mailbox is not installed; nothing to remove.'; return }
         $p = Start-Process -FilePath $update -ArgumentList 'uninstall', '--silent' -PassThru
         # The exit code reads only with a handle taken before the process ends.
         $null = $p.Handle
-        Wait-Work 'Removing Hyperbox' { $p.HasExited }
+        Wait-Work 'Removing Mailbox' { $p.HasExited }
         $p.WaitForExit()
         if ($p.ExitCode -ne 0) {
-            Fail "Hyperbox's uninstaller stopped with code $($p.ExitCode)." 'Remove it in Settings > Apps > Installed apps > Hyperbox.'
+            Fail "Mailbox's uninstaller stopped with code $($p.ExitCode)." 'Remove it in Settings > Apps > Installed apps > Mailbox.'
         }
-        Ok 'Hyperbox is removed.'
-        Note "Your mail and settings stay in $env:USERPROFILE\.hyperbox; the secrets stay in the Credential Manager."
+        Ok 'Mailbox is removed.'
+        Note "Your mail and settings stay in $env:USERPROFILE\.mailbox; the secrets stay in the Credential Manager."
         Write-Host ''
         return
     }
 
-    $arch = Get-HyperboxArch
+    $arch = Get-MailboxArch
     if (-not $arch) {
-        Fail "Hyperbox has no build for this processor ($env:PROCESSOR_ARCHITECTURE)." "It runs on x64 and ARM64 PCs. Tell us what you use: https://github.com/$Repo/issues"
+        Fail "Mailbox has no build for this processor ($env:PROCESSOR_ARCHITECTURE)." "It runs on x64 and ARM64 PCs. Tell us what you use: https://github.com/$Repo/issues"
     }
     # The system's ICU (icu.dll) came in Windows 10 1903 (build 18362); the ARM64 build needs
     # Windows 11 (build 22000).
@@ -491,31 +491,31 @@ function Install-Steps {
     $needs = 18362
     if ($arch -eq 'arm64') { $needs = 22000 }
     if ($build -lt $needs) {
-        if ($arch -eq 'arm64') { Fail 'Hyperbox for ARM64 needs Windows 11.' 'Update Windows, then run this again.' }
-        Fail 'Hyperbox needs Windows 10 version 1903 or later.' 'Update Windows, then run this again.'
+        if ($arch -eq 'arm64') { Fail 'Mailbox for ARM64 needs Windows 11.' 'Update Windows, then run this again.' }
+        Fail 'Mailbox needs Windows 10 version 1903 or later.' 'Update Windows, then run this again.'
     }
 
-    $releases = $env:HYPERBOX_RELEASE_BASE_URL
+    $releases = $env:MAILBOX_RELEASE_BASE_URL
     if (-not $releases) { $releases = "https://github.com/$Repo/releases" }
     $releases = $releases.TrimEnd('/')
     $wanted = $Version
     if ($wanted) {
         $wanted = $wanted.TrimStart('v')
-        if ($wanted -notmatch '^\d+\.\d+\.\d+$') { Fail "Version `"$Version`" is not X.Y.Z." 'For example: $env:HYPERBOX_VERSION = ''0.1.0''' }
+        if ($wanted -notmatch '^\d+\.\d+\.\d+$') { Fail "Version `"$Version`" is not X.Y.Z." 'For example: $env:MAILBOX_VERSION = ''0.1.0''' }
         $base = "$releases/download/v$wanted"
-        $label = "Hyperbox $wanted"
+        $label = "Mailbox $wanted"
     } else {
         $base = "$releases/latest/download"
-        $label = 'the latest Hyperbox'
+        $label = 'the latest Mailbox'
     }
 
     try {
         $sums = Get-Text "$base/SHA256SUMS" "Finding $label"
     } catch {
-        if ($wanted) { Fail "Hyperbox could not download release $wanted." "Check the version on https://github.com/$Repo/releases and your network, then run this again." }
-        Fail "Hyperbox could not download the list of files from $releases." 'Check your network, then run this again.'
+        if ($wanted) { Fail "Mailbox could not download release $wanted." "Check the version on https://github.com/$Repo/releases and your network, then run this again." }
+        Fail "Mailbox could not download the list of files from $releases." 'Check your network, then run this again.'
     }
-    $pattern = '^([0-9a-fA-F]{64}) +\*?(Hyperbox-(\d+\.\d+\.\d+)-windows-' + $arch + '-Setup\.exe)$'
+    $pattern = '^([0-9a-fA-F]{64}) +\*?(Mailbox-(\d+\.\d+\.\d+)-windows-' + $arch + '-Setup\.exe)$'
     $line = Find-Line $sums $pattern
     # Releases before 0.1.63 kept the Windows sums only in SHA256SUMS-windows-<arch>.
     if (-not $line) {
@@ -528,7 +528,7 @@ function Install-Steps {
     $expected = $Matches[1].ToLower()
     $file = $Matches[2]
     $release = $Matches[3]
-    $name = "Hyperbox $release"
+    $name = "Mailbox $release"
     if ($arch -eq 'arm64') { $name += ' (ARM64)' }
     Ok "Found $name."
 
@@ -536,21 +536,21 @@ function Install-Steps {
     if ($installed -and -not $Force) {
         try { $newer = [version]$release -gt [version]$installed } catch { $newer = $true }
         if (-not $newer) {
-            if ($installed -eq $release) { Say "Hyperbox $installed is installed: the latest. Nothing to do." } else { Say "Hyperbox $installed is installed, newer than ${release}. Nothing to do." }
-            Note 'It updates itself. To install again: $env:HYPERBOX_FORCE = ''1'''
+            if ($installed -eq $release) { Say "Mailbox $installed is installed: the latest. Nothing to do." } else { Say "Mailbox $installed is installed, newer than ${release}. Nothing to do." }
+            Note 'It updates itself. To install again: $env:MAILBOX_FORCE = ''1'''
             Write-Host ''
             return
         }
     }
 
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('hyperbox-install-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('mailbox-install-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         $setup = Join-Path $tmp $file
         try {
             $got, $took = Get-File "$base/$file" $setup $name
         } catch {
-            Fail "Hyperbox could not download $file." 'Check your network, then run this again.'
+            Fail "Mailbox could not download $file." 'Check your network, then run this again.'
         }
         Ok ('Downloaded {0} ({1} in {2:0.0} s).' -f $name, (Get-Mb $got), $took)
         $hash = (Get-FileHash -Algorithm SHA256 -Path $setup).Hash.ToLower()
@@ -562,13 +562,13 @@ function Install-Steps {
         $log = Join-Path $tmp 'setup.log'
         $p = Start-Process -FilePath $setup -ArgumentList '--silent', '--log', "`"$log`"" -PassThru
         $null = $p.Handle
-        if ($installed) { $doing = "Updating Hyperbox $installed to $release" } else { $doing = "Installing $name" }
+        if ($installed) { $doing = "Updating Mailbox $installed to $release" } else { $doing = "Installing $name" }
         Wait-Work $doing { $p.HasExited }
         $p.WaitForExit()
         if ($p.ExitCode -ne 0) {
-            $kept = Join-Path ([IO.Path]::GetTempPath()) 'hyperbox-setup.log'
+            $kept = Join-Path ([IO.Path]::GetTempPath()) 'mailbox-setup.log'
             if (Test-Path $log) { Copy-Item $log $kept -Force }
-            Fail "Setup.exe stopped with code $($p.ExitCode)." "Its log is $kept. Download the installer by hand from https://hyperbox.email/download"
+            Fail "Setup.exe stopped with code $($p.ExitCode)." "Its log is $kept. Download the installer by hand from https://mailbox.email/download"
         }
         Ok "Installed $name in $InstallDir"
     } finally {
@@ -579,7 +579,7 @@ function Install-Steps {
     Show-Card "$name is ready." @(
         'Start it from the Start menu or the desktop.',
         'It updates itself.',
-        'To remove it: Settings > Apps > Installed apps > Hyperbox.')
+        'To remove it: Settings > Apps > Installed apps > Mailbox.')
     if ($arch -eq 'arm64') {
         Write-Host ''
         Warn "The ARM64 build is a beta: tell us what does not work: https://github.com/$Repo/issues"
@@ -587,4 +587,4 @@ function Install-Steps {
     Write-Host ''
 }
 
-Install-Hyperbox
+Install-Mailbox

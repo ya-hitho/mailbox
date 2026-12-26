@@ -1,14 +1,14 @@
 //! The account's answer to its copy of an invitation: the path the parent module text names,
 //! and the REPLY it sends by mail.
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     Change, EventAction, ItipMethod, LocalChange, Rsvp, Scope,
 };
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::store::{ObjectCopy, Store};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_ical::itip::{self, Method, Target};
-use hyperbox_ical::{Object, PartStat};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::store::{ObjectCopy, Store};
+use mailbox_core::contract::{Error, Result};
+use mailbox_ical::itip::{self, Method, Target};
+use mailbox_ical::{Object, PartStat};
 
 use super::{FLOATING, copy, holder};
 use crate::OutboxId;
@@ -111,7 +111,7 @@ pub(crate) fn answer(
             object: object.clone(),
         };
         let ics = itip::message(&request_target, stamp).ok_or_else(|| {
-            Error::Rejected("Hyperbox cannot write an answer to this invitation.".into())
+            Error::Rejected("Mailbox cannot write an answer to this invitation.".into())
         })?;
         let stored = s
             .store

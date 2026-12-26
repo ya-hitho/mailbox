@@ -168,7 +168,7 @@ public:
     static void ensure(QQuickWindow *window, QQmlEngine *engine)
     {
         // One filter per window; the mark is a dynamic property of the window.
-        static constexpr char installed[] = "_hyperboxGestureFilter";
+        static constexpr char installed[] = "_mailboxGestureFilter";
         if (!window || !engine || window->property(installed).toBool())
             return;
         window->setProperty(installed, true);
@@ -193,7 +193,7 @@ private:
 
     qreal axisLock() const
     {
-        QObject *theme = m_engine->singletonInstance<QObject *>(QStringLiteral("Hyperbox.Ui"),
+        QObject *theme = m_engine->singletonInstance<QObject *>(QStringLiteral("Mailbox.Ui"),
                                                                 QStringLiteral("Theme"));
         QObject *gesture = theme ? theme->property("gesture").value<QObject *>() : nullptr;
         return gesture ? gesture->property("axisLock").toReal() : 0;

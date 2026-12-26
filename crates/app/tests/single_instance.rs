@@ -100,7 +100,7 @@ fn simultaneous_launches_activate_one_engine_and_allow_restart() {
     let output = |name: &str| fs::read_to_string(log(name)).unwrap_or_default();
     let launch = |folder: &Path, platform: &str, name: &str| {
         Process(
-            Command::new(env!("CARGO_BIN_EXE_hyperbox"))
+            Command::new(env!("CARGO_BIN_EXE_mailbox"))
                 .env("DISPLAY", &display)
                 .env("QT_QPA_PLATFORM", platform)
                 .env("QT_QUICK_BACKEND", "software")
@@ -113,8 +113,8 @@ fn simultaneous_launches_activate_one_engine_and_allow_restart() {
                 .env("XDG_CONFIG_HOME", temp.path().join("config"))
                 .env("XDG_DATA_HOME", temp.path().join("data"))
                 .env("XDG_CACHE_HOME", temp.path().join("cache"))
-                .env("HYPERBOX_DATA_DIR", folder)
-                .env("HYPERBOX_OFFLINE", "1")
+                .env("MAILBOX_DATA_DIR", folder)
+                .env("MAILBOX_OFFLINE", "1")
                 .env_remove("XDG_ACTIVATION_TOKEN")
                 .stderr(fs::File::create(log(name)).unwrap())
                 .spawn()

@@ -1,9 +1,9 @@
-// env: HYPERBOX_IMPORT_HOME=crates/app/tests/fixtures/import-home
-// env: HYPERBOX_IMPORT_PLATFORM=linux
+// env: MAILBOX_IMPORT_HOME=crates/app/tests/fixtures/import-home
+// env: MAILBOX_IMPORT_PLATFORM=linux
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Accounts from other mail apps (artboard MoveIn) on the real
@@ -217,8 +217,8 @@ Item {
                   check(flow.primaryButton.text === "Continue with Microsoft" && flow.primaryButton.icon.name === "microsoft", "Continue with Microsoft")
                   click(flow.primaryButton)
               } },
-            { what: "Microsoft says the account is in Hyperbox already", until: () => flow.step === "microsoft",
-              then: () => MailService.microsoftSignIn(-1, "duplicate", JSON.stringify({ text: "This account is already in Hyperbox.", details: "" })) },
+            { what: "Microsoft says the account is in Mailbox already", until: () => flow.step === "microsoft",
+              then: () => MailService.microsoftSignIn(-1, "duplicate", JSON.stringify({ text: "This account is already in Mailbox.", details: "" })) },
             { what: "the summary: what came in, and what was skipped",
               until: () => flow.settled && flow.step === "importSummary" && flow.primaryButton.activeFocus,
               then: () => {
@@ -231,7 +231,7 @@ Item {
                   check(steps[1].state === "done" && steps[1].label === "ana.lima@example.net" && steps[1].meta === "Gmail",
                         "done, got " + JSON.stringify(steps[1]))
                   check(steps[2].state === "info" && steps[2].label === "ana.lima@example.org"
-                        && steps[2].detail === "The account you signed in to is already in Hyperbox.", "the duplicate, got " + JSON.stringify(steps[2]))
+                        && steps[2].detail === "The account you signed in to is already in Mailbox.", "the duplicate, got " + JSON.stringify(steps[2]))
                   check(!flow.backButton.visible && flow.keepOpen, "no Back; the page stays")
                   click(flow.primaryButton)
               } },
@@ -282,11 +282,11 @@ Item {
                         "the queue in the list's order, got " + JSON.stringify(flow.importQueue))
                   click(flow.primaryButton)
               } },
-            // The person does not allow Hyperbox in Google's page, and takes an app password.
+            // The person does not allow Mailbox in Google's page, and takes an app password.
             // The demo's own refusal comes from another thread: this answer waits for it, else it
             // would replace the page.
             { what: "Google: not allowed", until: () => flow.step === "google" && flow.googleError !== null,
-              then: () => MailService.googleSignIn(-1, "denied", "You did not allow Hyperbox to read your mail.", "", "") },
+              then: () => MailService.googleSignIn(-1, "denied", "You did not allow Mailbox to read your mail.", "", "") },
             { what: "the refusal page offers an app password, and Skip",
               until: () => flow.settled && flow.googleError !== null && flow.appPasswordButton && flow.appPasswordButton.visible,
               then: () => {
@@ -309,12 +309,12 @@ Item {
                         "account 1 of 3, got " + flow.sceneBody.text)
                   click(flow.primaryButton)
               } },
-            { what: "Google says the account is in Hyperbox already", until: () => flow.step === "google",
-              then: () => MailService.googleSignIn(-1, "duplicate", "This account is already in Hyperbox.", "", "") },
+            { what: "Google says the account is in Mailbox already", until: () => flow.step === "google",
+              then: () => MailService.googleSignIn(-1, "duplicate", "This account is already in Mailbox.", "", "") },
             { what: "skipped with its reason: account 2", until: () => flow.settled && flow.step === "importSignIn" && flow.importIndex === 1,
               then: () => {
                   check(flow.importResults.length === 1 && !flow.importResults[0].done
-                        && flow.importResults[0].reason === "The account you signed in to is already in Hyperbox.",
+                        && flow.importResults[0].reason === "The account you signed in to is already in Mailbox.",
                         "the reason, got " + JSON.stringify(flow.importResults))
                   click(flow.primaryButton)
               } },

@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The onboarding scene (artboards CalendarOnboard, MailOnboard): the Hyperbox box as dashed line
+// The onboarding scene (artboards CalendarOnboard, MailOnboard): the Mailbox box as dashed line
 // art, with three cards that fall into it, for a page that has nothing to show yet.
 //     OnboardScene { mode: "idle" }
 //     OnboardScene { kind: "mail"; mode: "rest"; size: 132 }
@@ -318,7 +318,7 @@ Item {
         }
     }
 
-    // The brand mark (Hyperbox Brand hand-off): the empty box from the brand assets, and its bright
+    // The brand mark (Mailbox Brand hand-off): the empty box from the brand assets, and its bright
     // inner card, which rises into the opening.
     Loader {
         anchors.fill: parent
@@ -332,7 +332,7 @@ Item {
             Image {
                 x: root.ox; y: root.oy
                 width: 128 * root.u; height: 128 * root.u
-                source: "../images/hyperbox-empty@2x.png"
+                source: "../images/mailbox-empty@2x.png"
                 mipmap: true
                 smooth: true
             }

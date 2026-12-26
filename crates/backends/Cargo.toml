@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-backends"
-description = "Hyperbox composition root: makes an Account's mail, submit and calendar backends from its record (docs/adr/0016 D1). No Qt."
+name = "mailbox-backends"
+description = "Mailbox composition root: makes an Account's mail, submit and calendar backends from its record (docs/adr/0016 D1). No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,28 +8,28 @@ rust-version.workspace = true
 
 [features]
 # Graph requests to a test fake (`Backends::with_graph_origin`); tests only.
-fake = ["hyperbox-graph/fake"]
+fake = ["mailbox-graph/fake"]
 
 [dependencies]
 log = "0.4"
-hyperbox-auth = { path = "../auth" }
-hyperbox-caldav = { path = "../caldav" }
-hyperbox-core.workspace = true
-hyperbox-gmail = { path = "../gmail" }
-hyperbox-graph = { path = "../graph" }
-hyperbox-imap = { path = "../imap" }
-hyperbox-jmap = { path = "../jmap" }
-hyperbox-providers.workspace = true
+mailbox-auth = { path = "../auth" }
+mailbox-caldav = { path = "../caldav" }
+mailbox-core.workspace = true
+mailbox-gmail = { path = "../gmail" }
+mailbox-graph = { path = "../graph" }
+mailbox-imap = { path = "../imap" }
+mailbox-jmap = { path = "../jmap" }
+mailbox-providers.workspace = true
 serde_json = "1"
 tokio = { version = "1", features = ["sync"] }
 url = "2"
 
 [dev-dependencies]
 base64 = "0.22"
-hyperbox-conformance = { path = "../conformance" }
-hyperbox-graph = { path = "../graph", features = ["fake"] }
-hyperbox-store = { path = "../store" }
-hyperbox-sync = { path = "../sync" }
+mailbox-conformance = { path = "../conformance" }
+mailbox-graph = { path = "../graph", features = ["fake"] }
+mailbox-store = { path = "../store" }
+mailbox-sync = { path = "../sync" }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time"] }

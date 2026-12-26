@@ -2,7 +2,7 @@
 # Qt, the pinned Rust and the test tools installed once. CI tags it with this file's hash and
 # builds it on the runner when the hash is new; every other run starts at once.
 # The Rust version is pinned so a new stable release cannot turn main red with new lints.
-# Build: docker build -t hyperbox-ci packaging/ci
+# Build: docker build -t mailbox-ci packaging/ci
 FROM archlinux:latest
 ARG RUST_VERSION=1.95.0
 # Every package from one day of the Arch archive: the image does not change under us, and its Qt
@@ -27,7 +27,7 @@ RUN rustup toolchain install "$RUST_VERSION" --profile minimal -c clippy -c rust
 # No debug info: tests do not need it, and the C++ of Qt with it took over 15 GB at 10 jobs.
 # lld: qt-build-utils links the Qt crates with the system's lld when ld is GNU bfd, as on the dev
 # machines; without it, it takes gold, which needs another archive order (litehtml in
-# hyperbox-render). No mold: with it the crash reporter found no module for the test binary.
+# mailbox-render). No mold: with it the crash reporter found no module for the test binary.
 ENV PATH=/cache/cargo/bin:/opt/rustup/toolchains/$RUST_VERSION-x86_64-unknown-linux-gnu/bin:$PATH \
     RUSTC_WRAPPER=sccache SCCACHE_DIR=/cache/sccache SCCACHE_CACHE_SIZE=20G \
     CARGO_TARGET_DIR=/cache/target CARGO_INCREMENTAL=0 \

@@ -1,4 +1,4 @@
-//! The settings that go in a Hyperbox file, and how the ones in a file join the ones here.
+//! The settings that go in a Mailbox file, and how the ones in a file join the ones here.
 //!
 //! [`KEYS`] is the whole list: a setting that is not in it neither leaves this computer nor
 //! comes in. What belongs to one computer is not in it (window places, a login start), nor is
@@ -6,8 +6,8 @@
 
 use std::collections::HashMap;
 
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_mcp::settings::account_key;
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_mcp::settings::account_key;
 use serde_json::{Map, Value, json};
 
 use super::Remap;
@@ -177,7 +177,7 @@ fn snippets(value: &Value) -> Option<Vec<Value>> {
 }
 
 /// `value` as the settings file here keeps it, or `None` when it is not a value of `kind`: a
-/// setting that a newer Hyperbox knows, or a damaged one, stays out.
+/// setting that a newer Mailbox knows, or a damaged one, stays out.
 fn valid(kind: Kind, value: &Value) -> Option<Value> {
     match kind {
         Bool => match value {
@@ -203,11 +203,11 @@ fn valid(kind: Kind, value: &Value) -> Option<Value> {
             let id = v.as_str().unwrap_or_default();
             let name =
                 |n: &str| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-            ["", "hyperbox", "desktop"].contains(&id)
+            ["", "mailbox", "desktop"].contains(&id)
                 || id.strip_prefix("stock:").is_some_and(name)
                 || id.strip_prefix("custom:").is_some_and(name)
         }),
-        Domains => hyperbox_mcp::settings::domains(text(value)?)
+        Domains => mailbox_mcp::settings::domains(text(value)?)
             .ok()
             .map(|d| json!(d)),
         Snippets => snippets(value).map(|s| json!(Value::Array(s).to_string())),
@@ -291,7 +291,7 @@ fn join_domains(old: Option<&Value>, new: &Value) -> Value {
         .collect::<Vec<_>>()
         .join(",");
     // More domains than the setting takes: the ones here stay.
-    hyperbox_mcp::settings::domains(&both).map_or_else(|_| json!(list(old)), |d| json!(d))
+    mailbox_mcp::settings::domains(&both).map_or_else(|_| json!(list(old)), |d| json!(d))
 }
 
 fn join_words(old: Option<&Value>, new: &Value) -> Value {
@@ -383,7 +383,7 @@ mod tests {
     }
 
     fn join(name: &str, here: Value, file: Value) -> Option<Value> {
-        let mut accounts = hyperbox_demo::demo_accounts();
+        let mut accounts = mailbox_demo::demo_accounts();
         accounts[0].id = AccountId(7);
         accounts[0].address = "ana@example.com".into();
         let here = [(name.to_owned(), here)].into_iter().collect();

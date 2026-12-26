@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. DesktopTheme reads the desktop on a thread and gives both System
 // palettes in the shape of Theme's own; Theme uses them for the System themes only.

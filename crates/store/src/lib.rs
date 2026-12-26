@@ -1,4 +1,4 @@
-//! The Hyperbox local database. [`SqliteStore`] implements the [`Store`] contract with SQLite:
+//! The Mailbox local database. [`SqliteStore`] implements the [`Store`] contract with SQLite:
 //! versioned migrations, threading (docs/adr/0006) and full-text search with FTS5.
 
 mod accounts;
@@ -24,7 +24,7 @@ pub use text::html_to_plain;
 #[cfg(test)]
 mod tests;
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     ActionEnd, CalendarCheckpoint, CalendarCursor, CalendarInfo, CalendarItem, CalendarRange,
     CalendarSync, CalendarUpdate, Conflict, EventAction, FailedCalendar, LocalChange, NextAction,
     ObjectInfo,
@@ -33,17 +33,17 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, AccountId, AttachmentInfo, Flags, Folder, FolderId, MailBackend, MessageBody,
     MessageId, MessageMeta, ServiceConfig, ThreadId, ThreadRow, Timestamp,
 };
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::{RemoteFolder, SyncCursor};
-use hyperbox_core::contract::store::{
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::{RemoteFolder, SyncCursor};
+use mailbox_core::contract::store::{
     CachedFile, CachedKind, CachedSearch, Count, DraftHeader, NoticeMessage, ObjectCopy, Page,
     Store,
 };
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, TransactionBehavior, params};
 
 use codec::{Column, Json};
@@ -120,7 +120,7 @@ impl SqliteStore {
         let version = schema::version(&conn).db()?;
         if version > schema::VERSION {
             return Err(Error::Storage(format!(
-                "the database has schema {version}, newer than this Hyperbox ({})",
+                "the database has schema {version}, newer than this Mailbox ({})",
                 schema::VERSION
             )));
         }

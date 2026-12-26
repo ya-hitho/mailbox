@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtQuick.Dialogs
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Thread actions address the row that opened the menu. Reading its metadata never opens it
 // in the reader. Message actions keep their own message ID, including on collapsed cards.
@@ -338,9 +338,9 @@ Item {
                 actions.stack.toast({ message: qsTr("Saved as PDF"), action: qsTr("Show in folder") },
                                     () => actions.stack.folderRequested(detail))
             } else if (detail === "notDownloaded") {
-                actions.stack.toast({ message: qsTr("Hyperbox has not downloaded every message yet, try again in a moment"), tone: "error" }, null)
+                actions.stack.toast({ message: qsTr("Mailbox has not downloaded every message yet, try again in a moment"), tone: "error" }, null)
             } else {
-                actions.stack.toast({ message: qsTr("Hyperbox could not save the PDF"), tone: "error" }, null)
+                actions.stack.toast({ message: qsTr("Mailbox could not save the PDF"), tone: "error" }, null)
             }
         }
     }

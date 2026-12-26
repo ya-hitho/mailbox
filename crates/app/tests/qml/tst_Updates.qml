@@ -3,8 +3,8 @@ import QtCore
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Runs the Updates UI journey on Main.qml with a fake Updates bridge:

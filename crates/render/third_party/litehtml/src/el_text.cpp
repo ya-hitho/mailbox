@@ -35,11 +35,11 @@ void litehtml::el_text::compute_styles(bool /*recursive*/)
 		css_w().set_font(el_parent->css().get_font());
 		css_w().set_font_metrics(el_parent->css().get_font_metrics());
 		css_w().set_white_space(el_parent->css().get_white_space());
-		// Hyperbox: where a word wider than its line may break.
+		// Mailbox: where a word wider than its line may break.
 		css_w().set_overflow_wrap(el_parent->css().get_overflow_wrap());
 		css_w().set_word_break(el_parent->css().get_word_break());
 		css_w().set_text_transform(el_parent->css().get_text_transform());
-		// Hyperbox: the text reads in its block's direction (the host shapes and orders it so).
+		// Mailbox: the text reads in its block's direction (the host shapes and orders it so).
 		css_w().set_direction(el_parent->css().get_direction());
 	}
 	css_w().set_display(display_inline_text);
@@ -131,7 +131,7 @@ void litehtml::el_text::draw(uint_ptr hdc, pixel_t x, pixel_t y, const position 
 			if(font)
 			{
 				web_color color = el_parent->css().get_color();
-				// Hyperbox: an item that holds one part of a broken word draws that part.
+				// Mailbox: an item that holds one part of a broken word draws that part.
 				const auto part_ri = std::dynamic_pointer_cast<render_item_text>(ri);
 				if (part_ri && part_ri->is_part())
 				{
@@ -159,7 +159,7 @@ std::vector<std::tuple<litehtml::string, litehtml::string>> litehtml::el_text::d
 
 std::shared_ptr<litehtml::render_item> litehtml::el_text::create_render_item(const std::shared_ptr<render_item>& parent_ri)
 {
-	// Hyperbox: a text's item can hold one part of its word (render_item_text).
+	// Mailbox: a text's item can hold one part of its word (render_item_text).
 	auto ret = std::make_shared<render_item_text>(shared_from_this());
 	ret->parent(parent_ri);
 	return ret;

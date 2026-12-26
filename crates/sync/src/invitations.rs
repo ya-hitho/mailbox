@@ -1,7 +1,7 @@
 //! Invitations from mail (iMIP in, RFC 6047). The `text/calendar` part of each
-//! received mail goes through `hyperbox_ical::itip::receive` into the account's copy of the
+//! received mail goes through `mailbox_ical::itip::receive` into the account's copy of the
 //! event, in the queue file, once per mail (by its Message-ID). The sender is the address
-//! that the account's receiving server vouches for (`hyperbox_mime::Authentication`), never the
+//! that the account's receiving server vouches for (`mailbox_mime::Authentication`), never the
 //! ORGANIZER text.
 //!
 //! - A copy is kept by (account, UID, organizer address): a stranger's REQUEST with the UID of
@@ -17,7 +17,7 @@
 //! - A REPLY is recorded with its answers for the reader.
 //!
 //! The account's receiving server: only the topmost Authentication-Results
-//! header whose authserv-id is exactly the server's counts (`hyperbox_mime::Authentication`).
+//! header whose authserv-id is exactly the server's counts (`mailbox_mime::Authentication`).
 //! The id comes only from the provider profile, when the provider documents it (an id learned from the mails, which senders write, can be taught by a burst
 //! of mails). Without it the engine fails closed: the From address names the sender of the
 //! copy for the reader (`Invitation::verified` is false), and no mail changes the account's
@@ -29,7 +29,7 @@
 //! once per mail. The drain applies it only on a server without scheduling (`received.rs`).
 //!
 //! The answer ([`Engine::answer_invitation`](crate::Engine::answer_invitation)) picks its path:
-//! an event that Hyperbox wrote to a calendar on an earlier Yes takes the copy with the new
+//! an event that Mailbox wrote to a calendar on an earlier Yes takes the copy with the new
 //! PARTSTAT there (No removes it); an event that a calendar holds otherwise is answered there
 //! (`Change::Answer`); else Yes and Maybe write the copy to the account's primary writable
 //! calendar. Except on the `Change::Answer` path, the iMIP REPLY goes through the Outbox, once
@@ -37,14 +37,14 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     Change, EventAction, GuestStatus, ItemKind, ItipMethod, LocalChange, Scope,
 };
-use hyperbox_core::contract::model::{AccountId, Draft};
-use hyperbox_core::contract::store::{ObjectCopy, Store};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_ical::itip::{self, Holder, Ignored, Method, Receipt, Received, Version};
-use hyperbox_ical::{Object, PartStat};
+use mailbox_core::contract::model::{AccountId, Draft};
+use mailbox_core::contract::store::{ObjectCopy, Store};
+use mailbox_core::contract::{Error, Result};
+use mailbox_ical::itip::{self, Holder, Ignored, Method, Receipt, Received, Version};
+use mailbox_ical::{Object, PartStat};
 use rusqlite::{OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 
@@ -72,7 +72,7 @@ CREATE TABLE invitations (
     sequence INTEGER,
     stamp INTEGER,
     removed_at INTEGER,
-    -- The remote id of the account's calendar that Hyperbox wrote the copy to on a Yes.
+    -- The remote id of the account's calendar that Mailbox wrote the copy to on a Yes.
     calendar TEXT,
     UNIQUE (account, uid, organizer)
 );
@@ -99,7 +99,7 @@ pub(crate) const SCHEMA_11: &str = "
 -- The mail's own event as iCalendar text (a CANCEL, a REPLY): the card's title and time.
 ALTER TABLE invitation_mails ADD COLUMN event TEXT;
 -- The Outbox ids of the account's last answer by mail, as JSON; '[]' when the calendar answered.
--- NULL: Hyperbox never answered.
+-- NULL: Mailbox never answered.
 ALTER TABLE invitations ADD COLUMN replies TEXT;
 ";
 
@@ -124,7 +124,7 @@ pub enum Outcome {
     NotVouched,
     /// The account is not a guest of the event.
     NotInvited,
-    /// Hyperbox cannot use it: unreadable, too large, an occurrence the copy does not have.
+    /// Mailbox cannot use it: unreadable, too large, an occurrence the copy does not have.
     Unusable,
     /// A guest's answer (a REPLY) to the account's own event: see [`Invitation::answers`].
     Answer,
@@ -143,12 +143,12 @@ pub struct Invitation {
     /// The delegate who sent it for the organizer: "sent by … on behalf of …".
     pub sent_by: Option<String>,
     /// The account's receiving server vouched for the sender, or did not (`NotVouched`).
-    /// `false`: Hyperbox does not know the account's receiving server yet; the From address
+    /// `false`: Mailbox does not know the account's receiving server yet; the From address
     /// names the sender, and the reader says it is not verified.
     pub verified: bool,
     /// The copy as it is now. `None`: cancelled, or the mail named no copy.
     pub copy: Option<Object>,
-    /// The remote id of the account's calendar that Hyperbox writes the copy to after a Yes.
+    /// The remote id of the account's calendar that Mailbox writes the copy to after a Yes.
     /// `None` again when that calendar's server schedules itself (it writes nothing there), or
     /// the calendar refused the copy.
     pub calendar: Option<String>,
@@ -158,8 +158,8 @@ pub struct Invitation {
     /// calendar (the guests' answers); else the mail's own event (a CANCEL, a REPLY). Its UID
     /// names the event.
     pub event: Option<Object>,
-    /// The account's last answer from Hyperbox: the Outbox ids of its REPLY mails (empty: the
-    /// calendar took it). `None`: Hyperbox never answered this copy.
+    /// The account's last answer from Mailbox: the Outbox ids of its REPLY mails (empty: the
+    /// calendar took it). `None`: Mailbox never answered this copy.
     pub replies: Option<Vec<OutboxId>>,
 }
 
@@ -168,8 +168,8 @@ pub(crate) struct Mail {
     key: String,
     /// The From address, in lowercase: the account's own mail is not an invitation to it.
     from: String,
-    auth: hyperbox_mime::Authentication,
-    invitation: hyperbox_mime::Invitation,
+    auth: mailbox_mime::Authentication,
+    invitation: mailbox_mime::Invitation,
 }
 
 impl Mail {
@@ -181,8 +181,8 @@ impl Mail {
         remote_id: &str,
     ) -> Option<Self> {
         Some(Self {
-            invitation: hyperbox_mime::invitation(raw)?,
-            auth: hyperbox_mime::authentication(raw),
+            invitation: mailbox_mime::invitation(raw)?,
+            auth: mailbox_mime::authentication(raw),
             from: from.trim().to_lowercase(),
             key: key(message_id, remote_id),
         })
@@ -202,9 +202,9 @@ impl Mail {
 /// profile id only: a generic account's mail can reach it through any server, so no provider's
 /// authserv-id is trusted for it by its address or host.
 pub(crate) fn trusted_server(
-    account: &hyperbox_core::contract::model::Account,
+    account: &mailbox_core::contract::model::Account,
 ) -> Option<&'static str> {
-    hyperbox_providers::by_id(account.profile).authserv_id
+    mailbox_providers::by_id(account.profile).authserv_id
 }
 
 /// How the queue file names a mail: by its Message-ID, so one mail in two folders is one.
@@ -396,7 +396,7 @@ impl Queue {
         }))
     }
 
-    /// The calendar `calendar` holds nothing that Hyperbox wrote of the copy (`uid`,
+    /// The calendar `calendar` holds nothing that Mailbox wrote of the copy (`uid`,
     /// `organizer`) after a Yes: its server schedules itself, or it took nothing of the copy.
     pub(crate) fn invitation_not_written(
         &mut self,
@@ -501,7 +501,7 @@ impl Queue {
             let mails = build(&object)?;
             if mails.is_empty() {
                 return Err(Error::Rejected(
-                    "Hyperbox cannot write an answer to this invitation.".into(),
+                    "Mailbox cannot write an answer to this invitation.".into(),
                 ));
             }
             dropped = drop_held(&tx, account, earlier.as_deref(), now_ms)?;
@@ -510,7 +510,7 @@ impl Queue {
                 ids.push(insert_outbox(&tx, mail)?);
             }
             let text = object.to_ics().ok_or_else(|| {
-                Error::Rejected("Hyperbox cannot write an answer to this invitation.".into())
+                Error::Rejected("Mailbox cannot write an answer to this invitation.".into())
             })?;
             let replies: Vec<i64> = ids.iter().map(|i| i.0).collect();
             tx.execute(
@@ -535,7 +535,7 @@ impl Queue {
         now_ms: i64,
     ) -> Result<Vec<OutboxId>> {
         let text = copy.to_ics().ok_or_else(|| {
-            Error::Rejected("Hyperbox cannot write an answer to this invitation.".into())
+            Error::Rejected("Mailbox cannot write an answer to this invitation.".into())
         })?;
         let tx = self.conn.transaction().db()?;
         let earlier: Option<String> = tx
@@ -610,7 +610,7 @@ struct Stored {
     organizer: String,
     /// `None`: cancelled (a tombstone), or text that no longer parses.
     object: Option<Object>,
-    /// The remote id of the calendar Hyperbox wrote it to on a Yes.
+    /// The remote id of the calendar Mailbox wrote it to on a Yes.
     calendar: Option<String>,
 }
 
@@ -655,7 +655,7 @@ fn calendar_action(
     account: AccountId,
     own: &str,
     mail: &Mail,
-    invitation: &hyperbox_mime::Invitation,
+    invitation: &mailbox_mime::Invitation,
     sender: &str,
 ) -> Option<(i64, EventAction)> {
     if mail.from == own.trim().to_lowercase() {
@@ -744,7 +744,7 @@ fn holder(store: &dyn Store, account: AccountId, uid: &str) -> Option<Holding> {
 }
 
 fn copy(ics: &str) -> Option<Object> {
-    let mut parsed = hyperbox_ical::parse(ics.as_bytes(), FLOATING).ok()?;
+    let mut parsed = mailbox_ical::parse(ics.as_bytes(), FLOATING).ok()?;
     (!parsed.objects.is_empty()).then(|| parsed.objects.remove(0))
 }
 
@@ -753,7 +753,7 @@ fn take(
     tx: &Transaction<'_>,
     account: AccountId,
     own: &str,
-    invitation: &hyperbox_mime::Invitation,
+    invitation: &mailbox_mime::Invitation,
     sender: &str,
     now_ms: i64,
 ) -> Result<Record> {

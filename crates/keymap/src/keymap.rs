@@ -1337,7 +1337,7 @@ mod tests {
 
     #[test]
     fn a_preset_change_applies_at_once_and_keeps_ones_own_keys() {
-        let mut map = Keymap::load(LINUX, "hyperbox", OWN);
+        let mut map = Keymap::load(LINUX, "mailbox", OWN);
         assert_eq!(keys(&map, "compose.popOut"), ["Ctrl+Shift+Return"]);
         assert!(map.set_preset("superhuman"));
         assert_eq!(map.preset().id, "superhuman");
@@ -1357,8 +1357,8 @@ mod tests {
         assert_eq!(again.preset().id, "superhuman");
         assert_eq!(again.saved(), map.saved());
         assert_eq!(again.problems(), map.problems());
-        // Back in Hyperbox every key works again.
-        assert!(map.set_preset("hyperbox"));
+        // Back in Mailbox every key works again.
+        assert!(map.set_preset("mailbox"));
         assert!(map.problems().is_empty());
         assert_eq!(keys(&map, "app.commandPalette"), ["Ctrl+K", "Ctrl+Shift+P"]);
         assert_eq!(keys(&map, "mail.goArchive"), ["G,A", "G,E"]);
@@ -1367,7 +1367,7 @@ mod tests {
 
     #[test]
     fn the_keys_a_preset_would_set_aside_are_known_before() {
-        let map = Keymap::load(LINUX, "hyperbox", OWN);
+        let map = Keymap::load(LINUX, "mailbox", OWN);
         let clashes = map.preset_clashes("superhuman");
         // A key the action gets built in keeps working: no loss to ask about.
         assert_eq!(clashes.len(), 1);
@@ -1376,15 +1376,15 @@ mod tests {
         let by = clashes[0].clash.as_ref().unwrap();
         assert_eq!((by.action, by.built_in), ("compose.popOut", true));
         // Asking changes nothing.
-        assert_eq!(map.preset().id, "hyperbox");
+        assert_eq!(map.preset().id, "mailbox");
         assert_eq!(map.saved(), Keymap::load(LINUX, "", OWN).saved());
         // The current preset sets nothing aside, nor does one this version does not have.
-        assert!(map.preset_clashes("hyperbox").is_empty());
+        assert!(map.preset_clashes("mailbox").is_empty());
         assert!(map.preset_clashes("later").is_empty());
         // A key that did not work before the change is no new loss.
         let map = Keymap::load(
             LINUX,
-            "hyperbox",
+            "mailbox",
             r#"[{"action":"mail.star","keys":"E"},{"action":"mail.gone","keys":"Q"}]"#,
         );
         assert!(map.preset_clashes("superhuman").is_empty());
@@ -1393,7 +1393,7 @@ mod tests {
     #[test]
     fn a_key_the_preset_has_for_the_action_is_no_problem_and_stays_saved() {
         let saved = r#"[{"action":"mail.goArchive","keys":"G,E"}]"#;
-        let mut map = Keymap::load(LINUX, "hyperbox", saved);
+        let mut map = Keymap::load(LINUX, "mailbox", saved);
         map.set_preset("superhuman");
         assert_eq!(keys(&map, "mail.goArchive"), ["G,E", "G,A"], "shown once");
         assert!(map.problems().is_empty());
@@ -1403,7 +1403,7 @@ mod tests {
         assert!(again.problems().is_empty());
         again.add("mail.star", "Q", false).unwrap();
         assert!(again.saved().contains("G,E"));
-        again.set_preset("hyperbox");
+        again.set_preset("mailbox");
         assert_eq!(keys(&again, "mail.goArchive"), ["G,A", "G,E"]);
         // A reset takes it with the action's other keys.
         map.reset("mail.goArchive");
@@ -1434,9 +1434,9 @@ mod tests {
             map.problems()[0].aside
         };
         assert!(aside("superhuman", "app.commandPalette", "Ctrl+Shift+P"));
-        assert!(aside("hyperbox", "calendar.today", "N"));
+        assert!(aside("mailbox", "calendar.today", "N"));
         // Every preset has S for Star.
-        assert!(!aside("hyperbox", "mail.move", "S"));
+        assert!(!aside("mailbox", "mail.move", "S"));
         assert!(!aside("superhuman", "mail.move", "S"));
         // Another key of the person's own has it: no preset frees it.
         let map = Keymap::load(
@@ -1466,10 +1466,10 @@ mod tests {
 
     #[test]
     fn a_working_key_never_loses_to_one_that_was_set_aside() {
-        // Hyperbox's New event has N, so only the mail's N works. Superhuman frees N for both.
+        // Mailbox's New event has N, so only the mail's N works. Superhuman frees N for both.
         let mut map = Keymap::load(
             LINUX,
-            "hyperbox",
+            "mailbox",
             r#"[{"action":"workspace.search","keys":"N"},{"action":"mail.star","keys":"N"}]"#,
         );
         assert_eq!(keys(&map, "mail.star"), ["S", "N"]);
@@ -1504,7 +1504,7 @@ mod tests {
         assert_eq!(keys(&map, "app.commandPalette"), ["Ctrl+K", "Ctrl+Shift+P"]);
         assert_eq!(keys(&map, "compose.popOut"), ["Ctrl+Shift+Return"]);
         // Back where the person started, every key works.
-        assert!(map.set_preset("hyperbox"));
+        assert!(map.set_preset("mailbox"));
         assert!(map.problems().is_empty());
         assert_eq!(keys(&map, "mail.star"), ["S", "A"]);
         assert_eq!(keys(&map, "mail.move"), ["V", "*"]);
@@ -1558,14 +1558,14 @@ mod tests {
         assert!(!map.set_preset("latest"));
         assert_eq!(map.saved_preset(), "later");
         // The person's own choice takes its place, the default's too.
-        assert!(map.set_preset("hyperbox"));
-        assert_eq!(map.saved_preset(), "hyperbox");
-        assert!(!map.set_preset("hyperbox"), "nothing changed");
+        assert!(map.set_preset("mailbox"));
+        assert_eq!(map.saved_preset(), "mailbox");
+        assert!(!map.set_preset("mailbox"), "nothing changed");
     }
 
     #[test]
     fn a_text_that_does_not_read_stays_whole_through_a_preset_change() {
-        let mut map = Keymap::load(LINUX, "hyperbox", "[{ not json");
+        let mut map = Keymap::load(LINUX, "mailbox", "[{ not json");
         map.set_preset("superhuman");
         assert_eq!(map.problems().len(), 1);
         assert_eq!(map.problems()[0].reason, "saved_unreadable");

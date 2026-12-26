@@ -2,7 +2,7 @@
 //! read of the primary calendar through `calendarView/delta`, one engine page per Graph page.
 //! The writes are in `put.rs`.
 //!
-//! - Keys: an event is keyed by its own immutable id, except an event that Hyperbox made: its
+//! - Keys: an event is keyed by its own immutable id, except an event that Mailbox made: its
 //!   `transactionId` (`hb1.<request>.<uid>`, `put.rs`) holds the client id the engine stored the
 //!   create under, and the event is keyed by that id, so the next read names the same item. The
 //!   source keeps, in memory, the Graph id of each such key it read or made (a removal names
@@ -59,13 +59,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, MutexGuard};
 use std::time::Duration;
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarCapabilities, CalendarCursor, CalendarInfo, CalendarItem, CalendarObject, CalendarPage,
     CalendarRange, CalendarSource, ConferenceKind, ConferenceState, Coverage, Details,
     Event as Values, Guest, GuestStatus, ItemKey, ItemKind, ObjectInfo, Occurrence, Role,
     RoomState, Rsvp, Scheduling, When, WriteResult,
 };
-use hyperbox_core::contract::{self, BoxFuture};
+use mailbox_core::contract::{self, BoxFuture};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use reqwest::{StatusCode, Url};
@@ -123,7 +123,7 @@ impl CalendarSource for Graph {
         Box::pin(async move {
             if calendar != self.primary_id().await.map_err(|e| self.contract(e))? {
                 return Err(contract::Error::Rejected(
-                    "Hyperbox reads only the primary Outlook calendar".into(),
+                    "Mailbox reads only the primary Outlook calendar".into(),
                 ));
             }
             self.read(window, cursor)
@@ -439,7 +439,7 @@ impl Graph {
         let _ = self.primary_id.set(primary.id.clone());
         if primary.id != calendar {
             return Err(Error::Rejected(
-                "Hyperbox changes only the primary Outlook calendar".into(),
+                "Mailbox changes only the primary Outlook calendar".into(),
             ));
         }
         if !primary.can_edit {
@@ -633,7 +633,7 @@ pub(crate) struct Memo {
     /// The series whose instances this process read as the server's (their master did not
     /// convert): `members` does not hold them, so when one converts the memory is not complete.
     unconverted: HashSet<String>,
-    /// The key of each event that Hyperbox made (its client id), by Graph id.
+    /// The key of each event that Mailbox made (its client id), by Graph id.
     keys: HashMap<String, String>,
     /// The Graph id of each such key.
     ids: HashMap<String, String>,
@@ -698,7 +698,7 @@ impl Memo {
             })
     }
 
-    /// The key of the event `id`: the client id Hyperbox made it with, else `id`.
+    /// The key of the event `id`: the client id Mailbox made it with, else `id`.
     pub(crate) fn key_of(&self, id: &str) -> String {
         self.keys.get(id).cloned().unwrap_or_else(|| id.to_owned())
     }
@@ -793,7 +793,7 @@ pub(crate) fn master(event: Event) -> Master {
     let zone = event
         .original_start_time_zone
         .as_deref()
-        .and_then(|name| hyperbox_ical::tz::to_iana(name, None));
+        .and_then(|name| mailbox_ical::tz::to_iana(name, None));
     let (Some(when), Some(pattern)) = (when(&event), event.recurrence.as_ref()) else {
         return Master::Hidden;
     };
@@ -1060,18 +1060,18 @@ pub(crate) fn item(event: Event) -> Option<(CalendarItem, ObjectInfo)> {
     }
 }
 
-/// The prefix of the `transactionId` of an event Hyperbox made: `hb1.<request>.<uid>`.
+/// The prefix of the `transactionId` of an event Mailbox made: `hb1.<request>.<uid>`.
 pub(crate) const TRANSACTION: &str = "hb1.";
 
-/// The client id an event that Hyperbox made carries in its `transactionId`. Any other app can
-/// set a `transactionId`: only Hyperbox's exact form, with two client ids, names a key, so a
+/// The client id an event that Mailbox made carries in its `transactionId`. Any other app can
+/// set a `transactionId`: only Mailbox's exact form, with two client ids, names a key, so a
 /// forged one can never take the key of another event.
 pub(crate) fn own_uid(transaction: Option<&str>) -> Option<&str> {
     let (request, uid) = transaction?.strip_prefix(TRANSACTION)?.split_once('.')?;
     (put::client_id(request) && put::client_id(uid)).then_some(uid)
 }
 
-/// A single event or a series master that Hyperbox made, keyed by its client id.
+/// A single event or a series master that Mailbox made, keyed by its client id.
 fn keyed(
     built: Option<(CalendarItem, ObjectInfo, Option<String>)>,
 ) -> Option<(CalendarItem, ObjectInfo)> {
@@ -1084,7 +1084,7 @@ fn keyed(
 }
 
 /// The item of `event` as `kind`, keyed by its own id, its object, and the client id it
-/// carries when Hyperbox made it.
+/// carries when Mailbox made it.
 fn build(
     event: Event,
     kind: ItemKind,
@@ -1202,7 +1202,7 @@ fn when(event: &Event) -> Option<When> {
     let timezone = event
         .original_start_time_zone
         .as_deref()
-        .and_then(|name| hyperbox_ical::tz::to_iana(name, None))
+        .and_then(|name| mailbox_ical::tz::to_iana(name, None))
         .unwrap_or_else(|| "UTC".into());
     Some(When::Timed {
         start,
@@ -1474,10 +1474,10 @@ mod tests {
         assert_eq!(page.objects[0].revision.as_deref(), Some("W/\"ck1\""));
     }
 
-    /// An event that Hyperbox made is keyed by the client id in its `transactionId`, and a
+    /// An event that Mailbox made is keyed by the client id in its `transactionId`, and a
     /// removal of its Graph id names that key too; any other event keeps its own id.
     #[test]
-    fn an_event_hyperbox_made_is_keyed_by_its_client_id() {
+    fn an_event_mailbox_made_is_keyed_by_its_client_id() {
         const UID: &str = "6f1c2b9a-5d1e-4c3b-9a7f-2e8d4c1b0a9e";
         let mut made = event("AAMk1");
         made["transactionId"] = format!("hb1.00000000-0000-4000-8000-0000000000e1.{UID}").into();
@@ -1513,7 +1513,7 @@ mod tests {
         }));
     }
 
-    /// Any app can set a `transactionId`: one in Hyperbox's form that does not hold two client
+    /// Any app can set a `transactionId`: one in Mailbox's form that does not hold two client
     /// ids (here another event's Graph id) keys nothing, and its removal removes only itself.
     #[test]
     fn a_forged_transaction_id_never_takes_another_events_key() {
@@ -1546,7 +1546,7 @@ mod tests {
         );
     }
 
-    /// Two events with one Hyperbox `transactionId` (a create Graph made twice): the first
+    /// Two events with one Mailbox `transactionId` (a create Graph made twice): the first
     /// keeps the client id, the other is keyed by its Graph id, so both show; also when the
     /// other comes in a later page.
     #[test]
@@ -1815,7 +1815,7 @@ mod tests {
         };
         assert_eq!(
             recurrence,
-            &hyperbox_core::contract::calendar::Recurrence::Rule {
+            &mailbox_core::contract::calendar::Recurrence::Rule {
                 rrule: vec!["FREQ=WEEKLY;BYDAY=FR;WKST=MO;COUNT=10".into()],
                 rdate: vec![],
                 exdate: vec!["20261204T090000Z".into()],

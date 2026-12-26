@@ -1,5 +1,5 @@
 //! The tray icon: a StatusNotifierItem with a menu, over D-Bus. The desktop draws it (a panel, a
-//! bar, the system tray). Hyperbox gets the user's choices as [`TrayAction`]s. No Qt.
+//! bar, the system tray). Mailbox gets the user's choices as [`TrayAction`]s. No Qt.
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -31,7 +31,7 @@ pub struct TrayText {
 }
 
 /// What the icon shows. The glyph is the status: paper inside the box while mail waits, an empty
-/// opening when the inbox is clear (Hyperbox Brand hand-off, "Glyphs for top bars, trays
+/// opening when the inbox is clear (Mailbox Brand hand-off, "Glyphs for top bars, trays
 /// and panels").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TrayIcon {
@@ -64,7 +64,7 @@ impl Tray {
 }
 
 /// Shows the tray icon. The item waits for the desktop's tray host (a StatusNotifierWatcher):
-/// at login the bar can start after Hyperbox, and a bar can restart. The item registers each time
+/// at login the bar can start after Mailbox, and a bar can restart. The item registers each time
 /// a watcher appears, and `on_shown` hears whether one holds it now: once here, then at each
 /// change. Fails only when the session has no bus; the app then keeps its window behavior
 /// without a tray.
@@ -282,10 +282,10 @@ mod tests {
             mail_waits,
             dark: true,
         };
-        assert_eq!(icon_name(icon(true)), "email.hyperbox.Hyperbox-symbolic");
+        assert_eq!(icon_name(icon(true)), "email.mailbox.Mailbox-symbolic");
         assert_eq!(
             icon_name(icon(false)),
-            "email.hyperbox.Hyperbox-clear-symbolic"
+            "email.mailbox.Mailbox-clear-symbolic"
         );
         assert_ne!(pixmaps(icon(true))[0].data, pixmaps(icon(false))[0].data);
     }
@@ -295,10 +295,10 @@ mod tests {
         // Qt's SVG reader draws the shapes inside a clipPath, so a Qt bar showed a black square.
         let glyphs = [
             include_str!(
-                "../../data/icons/hicolor/symbolic/apps/email.hyperbox.Hyperbox-symbolic.svg"
+                "../../data/icons/hicolor/symbolic/apps/email.mailbox.Mailbox-symbolic.svg"
             ),
             include_str!(
-                "../../data/icons/hicolor/symbolic/apps/email.hyperbox.Hyperbox-clear-symbolic.svg"
+                "../../data/icons/hicolor/symbolic/apps/email.mailbox.Mailbox-clear-symbolic.svg"
             ),
         ];
         for svg in glyphs {
@@ -314,10 +314,10 @@ mod tests {
         assert!(!installed(&dirs));
         let apps = system.path().join("icons/hicolor/symbolic/apps");
         std::fs::create_dir_all(&apps).unwrap();
-        std::fs::write(apps.join("email.hyperbox.Hyperbox-symbolic.svg"), "<svg/>").unwrap();
+        std::fs::write(apps.join("email.mailbox.Mailbox-symbolic.svg"), "<svg/>").unwrap();
         assert!(!installed(&dirs), "one glyph is not enough");
         std::fs::write(
-            apps.join("email.hyperbox.Hyperbox-clear-symbolic.svg"),
+            apps.join("email.mailbox.Mailbox-clear-symbolic.svg"),
             "<svg/>",
         )
         .unwrap();

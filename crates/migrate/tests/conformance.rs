@@ -18,8 +18,8 @@
 //! `snap…`, `tarball…`, `macos…`, `windows…`, `windows-store…`) finds its own `expected.txt`, in
 //! a location of that install.
 //!
-//! `HYPERBOX_BLESS=<id>/<install>` writes that home's `expected.txt` from the scan
-//! (`HYPERBOX_BLESS=<id>`: each home of the client; `all`: every home), and the other homes are
+//! `MAILBOX_BLESS=<id>/<install>` writes that home's `expected.txt` from the scan
+//! (`MAILBOX_BLESS=<id>`: each home of the client; `all`: every home), and the other homes are
 //! still checked. Compare a written file with what the app shows before you commit it. The support matrix in docs/adr/0027 is made from `CLIENTS`: a
 //! failing `the_support_matrix_is_in_the_adr` prints the table to paste.
 //!
@@ -27,7 +27,7 @@
 //! Windows folders and registry exports.
 #![cfg(unix)]
 
-use hyperbox_migrate::{
+use mailbox_migrate::{
     CLIENTS, FoundAccount, FoundApp, Install, Location, MailClient, Platform, Registry, Roots,
     ScanProblem, scan,
 };
@@ -211,11 +211,11 @@ fn scan_within(roots: &Roots, what: &str) -> Vec<FoundApp> {
         .unwrap_or_else(|_| panic!("{what}: the scan panicked or did not end"))
 }
 
-/// Whether `HYPERBOX_BLESS` asks to write the `expected.txt` of a home ("thunderbird/snap"):
+/// Whether `MAILBOX_BLESS` asks to write the `expected.txt` of a home ("thunderbird/snap"):
 /// `all`, the client's id, or the home's own name. Only the named homes are written; the others
 /// are still checked, so a change in another app's result cannot be written over by mistake.
 fn bless(home: &str) -> bool {
-    std::env::var("HYPERBOX_BLESS").is_ok_and(|asked| {
+    std::env::var("MAILBOX_BLESS").is_ok_and(|asked| {
         asked == "all" || asked == home || home.starts_with(&format!("{asked}/"))
     })
 }
@@ -248,7 +248,7 @@ fn expected(client: &dyn MailClient) -> Option<String> {
     }
     Some(std::fs::read_to_string(&path).unwrap_or_else(|_| {
         panic!(
-            "{}: no {}; HYPERBOX_BLESS={} writes it",
+            "{}: no {}; MAILBOX_BLESS={} writes it",
             client.app().id,
             path.display(),
             client.app().id
@@ -390,7 +390,7 @@ fn every_real_home_finds_its_expected_accounts() {
             let bless = bless(&what);
             assert!(
                 bless || expected.is_file(),
-                "{what}: no expected.txt; HYPERBOX_BLESS={what} writes it"
+                "{what}: no expected.txt; MAILBOX_BLESS={what} writes it"
             );
             let platform = platform_of(&name);
             let kind = kind_of(&name);
@@ -432,10 +432,10 @@ fn every_real_home_finds_its_expected_accounts() {
             );
         }
     }
-    let asked = std::env::var("HYPERBOX_BLESS").ok();
+    let asked = std::env::var("MAILBOX_BLESS").ok();
     assert!(
         asked.is_none() || blessed > 0,
-        "HYPERBOX_BLESS={asked:?} names no home: give <id>, <id>/<install> or all"
+        "MAILBOX_BLESS={asked:?} names no home: give <id>, <id>/<install> or all"
     );
     assert!(
         checked + blessed == homes && homes >= CLIENTS.len(),

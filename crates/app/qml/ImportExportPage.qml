@@ -2,12 +2,12 @@ import QtCore
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Settings › Import and export (artboard SettingsLayout, views io-*; docs/adr/0030). Export: the
-// parts that go into one Hyperbox file, its password, and under them what the export does or did.
-// Import: a Hyperbox file (FileImport) or the accounts of other mail apps (AddAccount).
+// parts that go into one Mailbox file, its password, and under them what the export does or did.
+// Import: a Mailbox file (FileImport) or the accounts of other mail apps (AddAccount).
 //     ImportExportPage { accounts: …; settings: () => moved.all(); onFileRequested: …;
 //                        onAccountsRequested: …; onNotice: (text, action, run) => … }
 SettingsPage {
@@ -20,7 +20,7 @@ SettingsPage {
     // Migrate's answer (AddAccount.mailApps), or null until it comes.
     property var mailApps: null
     // Seams for tests: the bridge, and the system's file dialog.
-    property QtObject file: HyperboxFile
+    property QtObject file: MailboxFile
     property var openDialog: d => d.open()
 
     signal fileRequested()
@@ -28,7 +28,7 @@ SettingsPage {
     signal notice(string text, string action, var run)
 
     title: qsTr("Import and export")
-    lede: qsTr("Move your Hyperbox to another computer, or keep a copy of it.")
+    lede: qsTr("Move your Mailbox to another computer, or keep a copy of it.")
 
     readonly property var exporting: JSON.parse(file.exportState)
     readonly property bool importing: ["running", "done"].includes(JSON.parse(file.importState).state)
@@ -68,16 +68,16 @@ SettingsPage {
 
     FileDialog {
         id: dialog
-        title: qsTr("Export your Hyperbox")
+        title: qsTr("Export your Mailbox")
         fileMode: FileDialog.SaveFile
-        defaultSuffix: "hyperbox"
-        nameFilters: [qsTr("Hyperbox file (*.hyperbox)")]
+        defaultSuffix: "mailbox"
+        nameFilters: [qsTr("Mailbox file (*.mailbox)")]
         currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
         onAccepted: root.exportTo(selectedFile)
     }
     function chooseTarget() {
         const folder = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        dialog.selectedFile = folder + "/" + encodeURIComponent("Hyperbox " + Qt.formatDate(new Date(), "yyyy-MM-dd") + ".hyperbox")
+        dialog.selectedFile = folder + "/" + encodeURIComponent("Mailbox " + Qt.formatDate(new Date(), "yyyy-MM-dd") + ".mailbox")
         openDialog(dialog)
     }
 
@@ -95,7 +95,7 @@ SettingsPage {
             return { tone: "ok", text: qsTr("Exported %1 at %2 to %3").arg(day).arg(time).arg(e.folder) }
         }
         case "full": return { tone: "danger", text: qsTr("The disk is full. Free some space, then export again.") }
-        case "failed": return { tone: "danger", text: qsTr("Hyperbox could not write the file. Choose another folder, then export again.") }
+        case "failed": return { tone: "danger", text: qsTr("Mailbox could not write the file. Choose another folder, then export again.") }
         }
         if (!anything) return { tone: "", text: qsTr("Choose at least one part") }
         return { tone: "", text: qsTr("About 60 KB") }
@@ -243,8 +243,8 @@ SettingsPage {
             SettingRow {
                 title: qsTr("Lock the file with a password")
                 description: root.withSignIns
-                    ? qsTr("Always on for a file with passwords and sign-ins. Hyperbox cannot recover a lost password.")
-                    : qsTr("Nobody can open the file without it. Hyperbox cannot recover a lost password.")
+                    ? qsTr("Always on for a file with passwords and sign-ins. Mailbox cannot recover a lost password.")
+                    : qsTr("Nobody can open the file without it. Mailbox cannot recover a lost password.")
                 Switch {
                     id: lockSwitch
                     text: qsTr("Lock the file with a password")
@@ -356,8 +356,8 @@ SettingsPage {
         title: qsTr("Import")
         SettingCard {
             SettingRow {
-                title: qsTr("Hyperbox file")
-                description: qsTr("A file that Hyperbox exported on this or another computer")
+                title: qsTr("Mailbox file")
+                description: qsTr("A file that Mailbox exported on this or another computer")
                 Button {
                     id: fileButton
                     text: root.importing ? qsTr("Show the import") : qsTr("Choose file…")

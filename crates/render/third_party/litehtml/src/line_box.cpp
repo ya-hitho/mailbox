@@ -294,7 +294,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
     {
         m_height = m_default_line_height.computed_value;
 		m_baseline = m_font_metrics.base_line();
-		// Hyperbox: a line that holds only a <br> is at least as tall as the break's own
+		// Mailbox: a line that holds only a <br> is at least as tall as the break's own
 		// line-height (the font and line-height of the inline it is in, as in browsers): a <br>
 		// inside <font size="4"> in a 14 px block made a line of the block's height only.
 		for (const auto& lbi : m_items)
@@ -310,7 +310,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
     pixel_t spacing_x = 0;	// Number of pixels to distribute between elements
     pixel_t shift_x = 0;	// Shift elements by X to apply the text-align
 
-	// Hyperbox: a right-to-left line is laid out as its mirror image and mirrored at the end, so
+	// Mailbox: a right-to-left line is laid out as its mirror image and mirrored at the end, so
 	// left and right swap here; the block's last line is not justified (CSS 2.1 16.2: it keeps
 	// the start alignment), nor is a line that a <br> ends.
 	text_align align = m_text_align;
@@ -387,7 +387,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
 	};
 
 	items_dimensions line_max_height;
-	// Hyperbox: each text's leading box (its font with half its line-height's leading above and
+	// Mailbox: each text's leading box (its font with half its line-height's leading above and
 	// below, CSS 2.1 10.8.1), starting from the line's strut. The line spans all of them: a
 	// smaller or a larger font on the line moves its baseline and grows it, as in a browser.
 	pixel_t leading_top = 0;
@@ -577,7 +577,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
 		}
 	}
 
-	// Hyperbox: the strut, the block's font with half its leading around the baseline. In quirks
+	// Mailbox: the strut, the block's font with half its leading around the baseline. In quirks
 	// and almost-standards mode (a mail's XHTML Transitional doctype) a line with no text has a
 	// strut of line-height 0 (the line height quirk): an image alone in a cell leaves no gap
 	// under it there, while a standards page keeps one.
@@ -598,7 +598,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
 		if(line_max_height.count != 0)
 		{
 			// We have inline items: the line spans every leading box and inline box around the
-			// baseline (Hyperbox: litehtml centered the tallest text in the largest line-height).
+			// baseline (Mailbox: litehtml centered the tallest text in the largest line-height).
 			pixel_t top = leading_top;
 			pixel_t bottom = leading_bottom;
 			if(inline_boxes_dims.count)
@@ -612,7 +612,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
 		} else if(inline_boxes_dims.count != 0)
 		{
 			// We have inline boxes only
-			// Hyperbox: the line keeps its strut (CSS 2.1 10.8.1). Mail columns are inline-blocks
+			// Mailbox: the line keeps its strut (CSS 2.1 10.8.1). Mail columns are inline-blocks
 			// in a cell of `font-size: 0` and an inherited line-height, and a browser starts them
 			// half that line-height down.
 			inline_boxes_dims.top = std::min(inline_boxes_dims.top, leading_top);
@@ -635,7 +635,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
 				top_shift += bottom_aligned_max_height.height() - m_height;
 			} else
 			{
-				// Hyperbox: a top-aligned box grows the line downward; the baseline stays where
+				// Mailbox: a top-aligned box grows the line downward; the baseline stays where
 				// the line's own content put it, under the top (m_baseline counts from the bottom).
 				m_baseline += top_down_height - m_height;
 			}
@@ -671,7 +671,7 @@ std::list< std::unique_ptr<litehtml::line_box_item> > litehtml::line_box::finish
 	current_context.start_lbi = nullptr;
 	//int va_top_bottom = 0;
 
-	// Hyperbox: a right-to-left line is the mirror image of its left-to-right layout within the
+	// Mailbox: a right-to-left line is the mirror image of its left-to-right layout within the
 	// line box: the first item (the first word, the first inline-block) sits at the right, and a
 	// justified or shifted line keeps its alignment. A merged run of words then reads right to
 	// left through the host.

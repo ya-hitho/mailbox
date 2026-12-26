@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Exercise the screen with two mail accounts and no browser, keyring or network. While Google's

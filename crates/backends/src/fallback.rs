@@ -11,8 +11,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use hyperbox_core::contract::source::{MailSubmission, SentCopy};
-use hyperbox_core::contract::{Blocked, BoxFuture, Error, Result};
+use mailbox_core::contract::source::{MailSubmission, SentCopy};
+use mailbox_core::contract::{Blocked, BoxFuture, Error, Result};
 
 use crate::consent::Consent;
 

@@ -1,13 +1,13 @@
 //! Per-message actions are journaled before the corresponding mail-store write.
 
-use hyperbox_core::archive;
-use hyperbox_core::contract::model::{
+use mailbox_core::archive;
+use mailbox_core::contract::model::{
     Account, AccountId, ArchiveMode, FlagChanges, Folder, FolderId, FolderRole, MailBackend,
     MessageId, MessageMeta, ThreadId,
 };
-use hyperbox_core::contract::source::Action;
-use hyperbox_core::contract::store::Store;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::source::Action;
+use mailbox_core::contract::store::Store;
+use mailbox_core::contract::{Error, Result};
 
 use crate::db::State;
 use crate::delta;
@@ -298,7 +298,7 @@ impl ThreadFacts {
     }
 
     /// Where archive moves to: the Folder the person chose, else the Archive role, else a
-    /// Folder named "Archive", else `All` (`hyperbox_core::archive`).
+    /// Folder named "Archive", else `All` (`mailbox_core::archive`).
     fn archive_target(&self) -> archive::Target<'_> {
         archive::target(&self.account.settings, &self.folders)
     }

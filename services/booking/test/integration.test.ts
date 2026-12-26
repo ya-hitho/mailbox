@@ -102,7 +102,7 @@ before(async () => {
     delivered.push({ headers: req.headers, body: req.body });
     return { status: 200 };
   });
-  dir = mkdtempSync(join(tmpdir(), "hyperbox-booking-test-"));
+  dir = mkdtempSync(join(tmpdir(), "mailbox-booking-test-"));
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   const envFile = join(dir, "test.env");
@@ -329,7 +329,7 @@ test("booking writes the Google event with Meet and the marker, then emails the 
   assert.equal(insert.query.get("conferenceDataVersion"), "1");
   assert.equal(insert.query.get("sendUpdates"), "all");
   assert.equal(insert.body.conferenceData.createRequest.conferenceSolutionKey.type, "hangoutsMeet");
-  assert.equal(insert.body.extendedProperties.private.hyperboxBookingId, bookingId);
+  assert.equal(insert.body.extendedProperties.private.mailboxBookingId, bookingId);
   assert.deepEqual(insert.body.attendees.map((a: any) => a.email), ["lina@example.com", "guest@example.com"]);
 
   const taken = await call("POST", "/api/public/bookings", { ...request, email: "late@example.com" });
@@ -337,7 +337,7 @@ test("booking writes the Google event with Meet and the marker, then emails the 
   assert.equal(taken.body.error, "taken");
 
   const confirmation = await mail("lina@example.com", "Confirmed:");
-  assert.equal(confirmation.fromName, "Hossam via Hyperbox");
+  assert.equal(confirmation.fromName, "Hossam via Mailbox");
   assert.equal(confirmation.replyTo, "host@example.com");
   assert.match(confirmation.text, /America\/New_York/);
   assert.match(confirmation.text, /Europe\/Berlin/, "both time zones");
@@ -351,8 +351,8 @@ test("booking writes the Google event with Meet and the marker, then emails the 
 
   const hook = await waitFor("webhook", async () => delivered[0]);
   const expected = createHmac("sha256", WEBHOOK_SECRET).update(hook.body).digest("hex");
-  assert.equal(hook.headers["x-hyperbox-signature"], expected);
-  assert.equal(hook.headers["x-hyperbox-event"], "created");
+  assert.equal(hook.headers["x-mailbox-signature"], expected);
+  assert.equal(hook.headers["x-mailbox-event"], "created");
   assert.equal(JSON.parse(hook.body).type, "created");
 
   const changes = await desk("GET", "/api/v1/changes?since=0");

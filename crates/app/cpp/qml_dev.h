@@ -8,11 +8,11 @@
 
 // Lets Qt start the QML debug services that `-qmljsdebugger` names. Call before the
 // QGuiApplication exists.
-void hyperbox_app_enable_qml_debugging();
+void mailbox_app_enable_qml_debugging();
 
-// Makes the engine read the QML files of the modules `Hyperbox` and `Hyperbox.Ui` from the crates'
+// Makes the engine read the QML files of the modules `Mailbox` and `Mailbox.Ui` from the crates'
 // source folders, so `qmlpreview` sees and watches the files you edit. Files that are only in the
 // compiled resources (shaders, images) still load from there. Call before the engine loads
 // anything.
-void hyperbox_app_load_qml_from_source(QQmlApplicationEngine &engine, const QString &appDir,
+void mailbox_app_load_qml_from_source(QQmlApplicationEngine &engine, const QString &appDir,
                                       const QString &uiDir);

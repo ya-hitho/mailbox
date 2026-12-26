@@ -22,7 +22,7 @@
 //! never goes in `If-Match`, where it always fails (RFC 7232 2.3.2): a replace or a delete
 //! that has only a weak etag writes nothing and gives the server's copy as a conflict.
 
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use reqwest::header::{ETAG, LOCATION};
 use reqwest::{Method, StatusCode, Url};
 use sha2::{Digest, Sha256};
@@ -138,7 +138,7 @@ impl CalDav {
     async fn stored(
         &self,
         collection: &Url,
-        answer: &hyperbox_net::Answer,
+        answer: &mailbox_net::Answer,
         url: Url,
         create: bool,
     ) -> Result<Written> {
@@ -305,7 +305,7 @@ fn changed() -> Error {
 }
 
 /// The error for a refused write that is not a 412.
-fn refused(answer: &hyperbox_net::Answer) -> Error {
+fn refused(answer: &mailbox_net::Answer) -> Error {
     if answer.status == StatusCode::INSUFFICIENT_STORAGE {
         return error::full();
     }

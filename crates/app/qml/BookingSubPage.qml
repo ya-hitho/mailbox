@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // A page under Settings › Booking (hours, calendars, your page): "‹ Booking" (Esc), the title,
 // the form, and the unsaved bar of the event type editor while there are changes.

@@ -12,7 +12,7 @@ pub mod qobject {
         include!("cxx-qt-lib/qurl.h");
         type QUrl = cxx_qt_lib::QUrl;
         include!("clipboard_file.h");
-        fn hyperbox_app_copy_text(text: &QString);
+        fn mailbox_app_copy_text(text: &QString);
     }
 
     extern "RustQt" {
@@ -75,9 +75,9 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::{QString, QUrl};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::MessageId;
-use hyperbox_mime::Original;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::MessageId;
+use mailbox_mime::Original;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -147,7 +147,7 @@ impl qobject::OriginalMessage {
                     "email": meta.from.email,
                     "date": meta.date,
                     "size": meta.size,
-                    "provider": hyperbox_providers::of_account(&account).name,
+                    "provider": mailbox_providers::of_account(&account).name,
                     "address": account.address,
                     "account": account.id.0,
                     "file": crate::composer::eml_name(&meta.subject),
@@ -156,7 +156,7 @@ impl qobject::OriginalMessage {
                     this.as_mut().set_head_json(&head);
                 });
                 let raw = s.engine.raw_message(meta.account, &meta.remote_id).await?;
-                let authserv = hyperbox_providers::by_id(account.profile).authserv_id;
+                let authserv = mailbox_providers::by_id(account.profile).authserv_id;
                 tokio::task::spawn_blocking(move || {
                     let original = Arc::new(Original::read(raw, authserv));
                     let info = info::info(&original, meta.date);
@@ -221,7 +221,7 @@ impl qobject::OriginalMessage {
         self.work(
             |o| QString::from(&String::from_utf8_lossy(&o.raw).replace("\r\n", "\n")),
             |this, text| {
-                qobject::hyperbox_app_copy_text(&text);
+                qobject::mailbox_app_copy_text(&text);
                 this.copied();
             },
         );

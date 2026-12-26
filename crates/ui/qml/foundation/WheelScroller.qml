@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Native wheel and touchpad scrolling for a Flickable (docs/adr/0008):
 // - a touchpad moves the content with the fingers (`touchpadFactor`). On macOS the system supplies

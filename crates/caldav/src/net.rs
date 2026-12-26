@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use hickory_resolver::TokioResolver;
 use hickory_resolver::proto::rr::{Name, RData};
-use hyperbox_core::contract::BoxFuture;
+use mailbox_core::contract::BoxFuture;
 use reqwest::Url;
 
 /// A DNS answer gives up after this; discovery then tries its next step.

@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use cxx_qt_lib::{QString, QVariant};
-use hyperbox_core::contract::model::{AccountId, ThreadId, ThreadRow};
+use mailbox_core::contract::model::{AccountId, ThreadId, ThreadRow};
 
 use super::selection;
 use crate::service::Service;

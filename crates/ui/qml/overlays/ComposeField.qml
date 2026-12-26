@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One header line of the ComposeSheet: a 64 px label, the value, an optional trailing part, and an
 // error line under the value.

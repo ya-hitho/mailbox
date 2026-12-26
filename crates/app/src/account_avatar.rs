@@ -6,8 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{Account, AccountId};
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -106,7 +106,7 @@ pub fn remove_cached_file(dir: &Path, file: &str) {
 
 fn write_png(dir: &Path, account_id: AccountId, png: &[u8]) -> Result<String, Error> {
     fs::create_dir_all(dir)
-        .map_err(|_| Error::Invalid("Hyperbox could not save the account photo.".into()))?;
+        .map_err(|_| Error::Invalid("Mailbox could not save the account photo.".into()))?;
     let digest = Sha256::digest(png);
     let tag: String = digest.iter().take(4).map(|b| format!("{b:02x}")).collect();
     let filename = format!("account-{}-{tag}.png", account_id.0);
@@ -116,7 +116,7 @@ fn write_png(dir: &Path, account_id: AccountId, png: &[u8]) -> Result<String, Er
         .and_then(|()| fs::rename(&tmp, &target))
         .map_err(|_| {
             let _ = fs::remove_file(&tmp);
-            Error::Invalid("Hyperbox could not save the account photo.".into())
+            Error::Invalid("Mailbox could not save the account photo.".into())
         })?;
     Ok(filename)
 }
@@ -125,14 +125,14 @@ fn write_png(dir: &Path, account_id: AccountId, png: &[u8]) -> Result<String, Er
 /// returns the filename.
 pub fn save_from_file(dir: &Path, account_id: AccountId, path: &Path) -> Result<String, Error> {
     let meta = fs::metadata(path)
-        .map_err(|_| Error::Invalid("Hyperbox could not read the selected image.".into()))?;
+        .map_err(|_| Error::Invalid("Mailbox could not read the selected image.".into()))?;
     if meta.len() == 0 || meta.len() > MAX_FILE_BYTES {
         return Err(Error::Invalid("Choose an image smaller than 10 MB.".into()));
     }
     let bytes = fs::read(path)
-        .map_err(|_| Error::Invalid("Hyperbox could not read the selected image.".into()))?;
-    let png = hyperbox_avatars::account_thumbnail(&bytes)
-        .ok_or_else(|| Error::Invalid("Hyperbox supports PNG, JPEG and WebP images.".into()))?;
+        .map_err(|_| Error::Invalid("Mailbox could not read the selected image.".into()))?;
+    let png = mailbox_avatars::account_thumbnail(&bytes)
+        .ok_or_else(|| Error::Invalid("Mailbox supports PNG, JPEG and WebP images.".into()))?;
     write_png(dir, account_id, &png)
 }
 
@@ -141,7 +141,7 @@ fn http_client() -> Result<Client, Error> {
         .timeout(Duration::from_secs(8))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|_| Error::Invalid("Hyperbox could not start the network client.".into()))
+        .map_err(|_| Error::Invalid("Mailbox could not start the network client.".into()))
 }
 
 async fn download_gravatar(client: &Client, url: Url) -> Result<Option<Vec<u8>>, Error> {
@@ -149,7 +149,7 @@ async fn download_gravatar(client: &Client, url: Url) -> Result<Option<Vec<u8>>,
         .get(url)
         .send()
         .await
-        .map_err(|_| Error::Offline("Hyperbox could not reach Gravatar.".into()))?;
+        .map_err(|_| Error::Offline("Mailbox could not reach Gravatar.".into()))?;
     if response.status() != StatusCode::OK {
         return Ok(None);
     }
@@ -163,7 +163,7 @@ async fn download_gravatar(client: &Client, url: Url) -> Result<Option<Vec<u8>>,
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|_| Error::Offline("Hyperbox could not read the photo from Gravatar.".into()))?
+        .map_err(|_| Error::Offline("Mailbox could not read the photo from Gravatar.".into()))?
     {
         if chunk.len() > MAX_REMOTE_BYTES - body.len() {
             return Ok(None);
@@ -191,13 +191,13 @@ async fn fetch_gravatar_from_base(
     let Some(bytes) = download_gravatar(&client, url).await? else {
         return Ok(None);
     };
-    let Some(png) = hyperbox_avatars::account_thumbnail(&bytes) else {
+    let Some(png) = mailbox_avatars::account_thumbnail(&bytes) else {
         return Ok(None);
     };
     let dir = dir.to_path_buf();
     let filename = tokio::task::spawn_blocking(move || write_png(&dir, account_id, &png))
         .await
-        .map_err(|_| Error::Invalid("Hyperbox could not save the account photo.".into()))??;
+        .map_err(|_| Error::Invalid("Mailbox could not save the account photo.".into()))??;
     Ok(Some(filename))
 }
 

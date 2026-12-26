@@ -9,9 +9,9 @@ pub mod ffi {
         include!("cxx-qt-lib/qqmlapplicationengine.h");
         type QQmlApplicationEngine = cxx_qt_lib::QQmlApplicationEngine;
         include!("window_chrome.h");
-        fn hyperbox_app_window_on_desktop() -> bool;
-        fn hyperbox_app_window_chrome_follow(engine: Pin<&mut QQmlApplicationEngine>);
-        fn hyperbox_app_window_chrome_apply();
-        fn hyperbox_app_window_chrome_menu(x: f64, y: f64);
+        fn mailbox_app_window_on_desktop() -> bool;
+        fn mailbox_app_window_chrome_follow(engine: Pin<&mut QQmlApplicationEngine>);
+        fn mailbox_app_window_chrome_apply();
+        fn mailbox_app_window_chrome_menu(x: f64, y: f64);
     }
 }

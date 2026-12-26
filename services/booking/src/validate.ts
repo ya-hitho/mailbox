@@ -103,7 +103,7 @@ export function url(v: unknown, field: string, allowHttp = false): string {
 
 const RESERVED = new Set([
   "api", "s", "booking", "bookings", "embed", "admin", "www", "app", "assets", "static", "help", "about",
-  "privacy", "terms", "hyperbox", "login", "signup", "settings", "dashboard", "support", "status", "blog", "docs", "team", "teams",
+  "privacy", "terms", "mailbox", "login", "signup", "settings", "dashboard", "support", "status", "blog", "docs", "team", "teams",
 ]);
 
 /** A host's link name: 3–40 lowercase letters, digits and inner hyphens. */

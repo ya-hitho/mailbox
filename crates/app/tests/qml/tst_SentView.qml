@@ -1,10 +1,10 @@
-// env: HYPERBOX_DEMO_STATE=send-copy-late
+// env: MAILBOX_DEMO_STATE=send-copy-late
 // env: QSG_USE_SIMPLE_ANIMATION_DRIVER=1
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. View on the Sent pill (AppShell.viewSent), with the demo engine

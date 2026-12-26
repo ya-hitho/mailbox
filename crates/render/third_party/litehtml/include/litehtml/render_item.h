@@ -435,12 +435,12 @@ namespace litehtml
 		pixel_t render(pixel_t x, pixel_t y, const containing_block_context& containing_block_size, formatting_context* fmt_ctx, bool second_pass = false);
         void apply_relative_shift(const containing_block_context &containing_block_size);
         void calc_outlines( pixel_t parent_width );
-        // Hyperbox: `legacy_center` is the containing block's text-align: -webkit-center (align=center,
+        // Mailbox: `legacy_center` is the containing block's text-align: -webkit-center (align=center,
         // <center>), which centers a block whose margins are not auto, as browsers do.
         pixel_t calc_auto_margins(pixel_t parent_width, bool legacy_center, bool rtl);	// returns the shift to the right
 
         virtual std::shared_ptr<render_item> init();
-        // Hyperbox: `own_height` is the cell's height from its own layout, its floats included
+        // Mailbox: `own_height` is the cell's height from its own layout, its floats included
         // (a table cell holds its floats), before the row stretched it.
         virtual void apply_vertical_align(pixel_t /*own_height*/) {}
 		/**

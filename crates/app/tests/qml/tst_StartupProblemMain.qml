@@ -1,11 +1,11 @@
-// env: HYPERBOX_DATA_DIR=.
+// env: MAILBOX_DATA_DIR=.
 // env: QML_XHR_ALLOW_FILE_WRITE=1
 // env: QML_XHR_ALLOW_FILE_READ=1
-// env: RUST_LOG=error,hyperbox::service=off
+// env: RUST_LOG=error,mailbox::service=off
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. A mail store that does not open shows why, never a blank
@@ -16,7 +16,7 @@ Item {
     id: test
     readonly property bool busy: driver.busy
     readonly property url store: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/mail.sqlite"
-    readonly property string junk: "This is not a database. Hyperbox must not open it, and must not change it.\n"
+    readonly property string junk: "This is not a database. Mailbox must not open it, and must not change it.\n"
     readonly property var main: mainWindow.item
     property bool written: false
     property string readBack: ""
@@ -60,7 +60,7 @@ Item {
     })
 
     TestEvent { id: events }
-    Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
 
     StepDriver {
         id: driver

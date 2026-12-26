@@ -79,7 +79,7 @@ jobs:
     if: >-
       !cancelled() && (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository && needs.plan.outputs.qt == 'true'))
-    runs-on: [self-hosted, Linux, X64, hyperbox-ci]
+    runs-on: [self-hosted, Linux, X64, mailbox-ci]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,7 @@ jobs:
       - name: Image
         run: |
           hash=$(sha256sum packaging/ci/Dockerfile | cut -c1-12)
-          image="hyperbox-ci:$hash"
+          image="mailbox-ci:$hash"
           podman image exists "$image" || podman build -q -t "$image" packaging/ci
           echo "IMAGE=$image" >> "$GITHUB_ENV"
           # target/ per image: a build script's choices (qt-build-utils picks the linker it
@@ -107,8 +107,8 @@ jobs:
           # whose limits (15 GB, 10 CPUs) keep it from the memory of the other services there.
           # 6 jobs: each C++ compile of Qt's headers takes over 1 GB.
           # The volume keeps the cargo registry, sccache and target/ warm between runs.
-          podman run --rm --init -v "$PWD:/src" -v hyperbox-ci-cache:/cache \
-            -e CARGO_TERM_COLOR -e HYPERBOX_QML_JOBS=6 -e CARGO_BUILD_JOBS=6 -e CARGO_TARGET_DIR="$TARGET" \
+          podman run --rm --init -v "$PWD:/src" -v mailbox-ci-cache:/cache \
+            -e CARGO_TERM_COLOR -e MAILBOX_QML_JOBS=6 -e CARGO_BUILD_JOBS=6 -e CARGO_TARGET_DIR="$TARGET" \
             "$IMAGE" bash -c "git config --global --add safe.directory /src \
               && find /cache -maxdepth 1 -name 'target*' ! -path '$TARGET' -exec rm -rf {} + \
               && python3 tools/ci.py ${BASE:+--base $BASE} $FULL"

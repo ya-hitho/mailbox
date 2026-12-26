@@ -21,8 +21,8 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use hyperbox_core::contract::source::{MailSubmission, SentCopy};
-use hyperbox_core::contract::{self, BoxFuture};
+use mailbox_core::contract::source::{MailSubmission, SentCopy};
+use mailbox_core::contract::{self, BoxFuture};
 use reqwest::Method;
 
 use crate::api::{Api, Body, Request};
@@ -77,7 +77,7 @@ impl Graph {
 }
 
 /// The account's submission through Graph when its mail is on IMAP (docs/adr/0016 D3):
-/// `hyperbox-backends` uses it for a Microsoft account whose tenant turned SMTP AUTH off.
+/// `mailbox-backends` uses it for a Microsoft account whose tenant turned SMTP AUTH off.
 impl MailSubmission for Graph {
     fn send<'a>(
         &'a self,

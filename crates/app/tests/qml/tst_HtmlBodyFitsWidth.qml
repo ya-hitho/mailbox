@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // A page wider than the reader (a 900 px newsletter in a 600 px card) is scaled

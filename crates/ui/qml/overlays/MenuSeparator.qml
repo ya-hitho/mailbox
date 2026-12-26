@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A line between groups of a Menu, before its destructive items: MenuSeparator {}
 T.MenuSeparator {

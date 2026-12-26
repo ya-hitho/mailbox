@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A settings group: its heading (17/24 at 500), an optional sub line, then its card 12 px below.
 //     SettingGroup { title: qsTr("Mail list"); SettingCard { … } }

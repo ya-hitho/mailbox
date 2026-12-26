@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A letter centered on its parent by its ink (an account's first letter on its disc):
 //     Rectangle { width: 16; height: 16; radius: 8; DiscLetter { font.pixelSize: 9; text: "G" } }

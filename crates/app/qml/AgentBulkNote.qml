@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The note under the access table after a change of many boxes (.ag-note): "Delete is now on
 // for 2 more accounts" and Undo, for 10 s or until the next change. It sits 20 px under the card

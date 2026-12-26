@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Free disk space from Hyperbox worktrees. Every agent may run it without asking (owner, 2026-11-20).
+"""Free disk space from Mailbox worktrees. Every agent may run it without asking (owner, 2026-11-20).
 
 It deletes only what git or cargo can make again:
   1. A worktree that is idle, clean, and has all its commits in origin/main: `git worktree remove`.

@@ -67,7 +67,7 @@ fn failed_graphics_start_again_in_software() {
 
     let log = temp.path().join("log");
     let mut app = Process(
-        Command::new(env!("CARGO_BIN_EXE_hyperbox"))
+        Command::new(env!("CARGO_BIN_EXE_mailbox"))
             .env_clear()
             .env("DISPLAY", &display)
             .env("LANG", "C.UTF-8")
@@ -80,8 +80,8 @@ fn failed_graphics_start_again_in_software() {
                 "DBUS_SESSION_BUS_ADDRESS",
                 format!("unix:path={}/no-bus", temp.path().display()),
             )
-            .env("HYPERBOX_DATA_DIR", &data)
-            .env("HYPERBOX_OFFLINE", "1")
+            .env("MAILBOX_DATA_DIR", &data)
+            .env("MAILBOX_OFFLINE", "1")
             .stderr(fs::File::create(&log).unwrap())
             .spawn()
             .unwrap(),
@@ -96,7 +96,7 @@ fn failed_graphics_start_again_in_software() {
         || !data.join("launcher.sock").exists()
     {
         if let Some(status) = app.0.try_wait().unwrap() {
-            panic!("Hyperbox ended: {status}\n{}", output());
+            panic!("Mailbox ended: {status}\n{}", output());
         }
         assert!(Instant::now() < deadline, "no new start\n{}", output());
         sleep(Duration::from_millis(20));
@@ -105,6 +105,6 @@ fn failed_graphics_start_again_in_software() {
     // It keeps running: a second failure would end it or start it again.
     sleep(Duration::from_secs(2));
     let status = app.0.try_wait().unwrap();
-    assert!(status.is_none(), "Hyperbox ended: {status:?}\n{}", output());
+    assert!(status.is_none(), "Mailbox ended: {status:?}\n{}", output());
     assert_eq!(output().matches("starts again").count(), 1, "{}", output());
 }

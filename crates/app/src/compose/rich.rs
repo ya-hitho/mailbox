@@ -1554,26 +1554,26 @@ mod tests {
 
     #[test]
     fn only_the_compositions_own_images_stay_with_their_size() {
-        let html = "<p>a<img src=\"cid:one@hyperbox.email\" style=\"max-width:240px\">\
-            <img src=\"cid:two@hyperbox.email\" style=\"max-width:100%\">\
-            <img src=\"CID:three@hyperbox.email\"><img src=\"cid:other@example.com\">\
+        let html = "<p>a<img src=\"cid:one@mailbox.email\" style=\"max-width:240px\">\
+            <img src=\"cid:two@mailbox.email\" style=\"max-width:100%\">\
+            <img src=\"CID:three@mailbox.email\"><img src=\"cid:other@example.com\">\
             <img src=\"https://tracker.example.com/p.gif\"><img src=\"data:image/png;base64,AAAA\"></p>";
         let own: Vec<String> = ["one", "two", "three"]
             .iter()
-            .map(|id| format!("{id}@hyperbox.email"))
+            .map(|id| format!("{id}@mailbox.email"))
             .collect();
         let rich = Rich::parse_with_images(html, &own);
         assert_eq!(
             rich.editor_html(),
-            "<p>a<img src=\"cid:one@hyperbox.email\" alt=\"\" style=\"max-width:240px\">\
-             <img src=\"cid:two@hyperbox.email\" alt=\"\" style=\"max-width:100%\">\
-             <img src=\"cid:three@hyperbox.email\" alt=\"\"></p>"
+            "<p>a<img src=\"cid:one@mailbox.email\" alt=\"\" style=\"max-width:240px\">\
+             <img src=\"cid:two@mailbox.email\" alt=\"\" style=\"max-width:100%\">\
+             <img src=\"cid:three@mailbox.email\" alt=\"\"></p>"
         );
         assert_eq!(
             rich.mail_html(),
-            "<div dir=\"auto\">a<img src=\"cid:one@hyperbox.email\" alt=\"\" \
-             style=\"max-width:240px;height:auto\"><img src=\"cid:two@hyperbox.email\" alt=\"\" \
-             style=\"max-width:100%;height:auto\"><img src=\"cid:three@hyperbox.email\" alt=\"\"></div>"
+            "<div dir=\"auto\">a<img src=\"cid:one@mailbox.email\" alt=\"\" \
+             style=\"max-width:240px;height:auto\"><img src=\"cid:two@mailbox.email\" alt=\"\" \
+             style=\"max-width:100%;height:auto\"><img src=\"cid:three@mailbox.email\" alt=\"\"></div>"
         );
         // The editor's form reads back as the same model.
         assert_eq!(Rich::parse_with_images(&rich.editor_html(), &own), rich);

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use hyperbox_core::contract::model::{AccountId, FlagChanges, Flags, FolderRole, Timestamp};
-use hyperbox_core::contract::source::{Action, SentCopy};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{AccountId, FlagChanges, Flags, FolderRole, Timestamp};
+use mailbox_core::contract::source::{Action, SentCopy};
+use mailbox_core::contract::{Error, Result};
 
 use crate::account::Worker;
 use crate::db::{Db, State};
@@ -140,7 +140,7 @@ impl Worker {
             self.outbox_event(claimed.id, OutboxState::Sending);
             let (draft, message_id) = (claimed.draft.clone(), claimed.message_id.clone());
             let built = tokio::task::spawn_blocking(move || {
-                hyperbox_mime::build(&draft, date, &message_id)
+                mailbox_mime::build(&draft, date, &message_id)
             })
             .await
             .map_err(|e| Error::Storage(format!("a build task stopped: {e}")))?;
@@ -253,7 +253,7 @@ impl Worker {
         // On a thread of its own: a parse that panics (a forward brings HTML and file names
         // from other mail) costs the parts, never the send.
         let parsed =
-            tokio::task::spawn_blocking(move || hyperbox_mime::parse(&bytes, account, "", None))
+            tokio::task::spawn_blocking(move || mailbox_mime::parse(&bytes, account, "", None))
                 .await
                 .unwrap_or_else(|e| Err(Error::Parse(format!("the parse stopped: {e}"))));
         let parts = match parsed {
@@ -397,8 +397,8 @@ fn sent_folder(s: &State, account: AccountId) -> Option<String> {
 mod tests {
     use std::time::Duration;
 
-    use hyperbox_core::contract::model::{AccountId, Draft};
-    use hyperbox_store::SqliteStore;
+    use mailbox_core::contract::model::{AccountId, Draft};
+    use mailbox_store::SqliteStore;
 
     use super::*;
     use crate::queue::{NewOutbox, Queue};

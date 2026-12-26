@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A time of day on a drum (.event-wheel, artboards EventTimeStart, EventTimeEnd): every quarter hour
 // from `first` to `last` on a cylinder that turns about its x axis. The chosen time sits in the

@@ -8,8 +8,8 @@
 
 use std::collections::HashMap;
 
-use hyperbox_avatars::BookAddress;
-use hyperbox_store::Correspondent;
+use mailbox_avatars::BookAddress;
+use mailbox_store::Correspondent;
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use serde::Serialize;
 

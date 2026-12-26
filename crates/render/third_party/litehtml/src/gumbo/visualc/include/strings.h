@@ -1,4 +1,4 @@
-// Hyperbox: upstream gumbo's MSVC shim (src/gumbo/visualc/include/strings.h): the POSIX
+// Mailbox: upstream gumbo's MSVC shim (src/gumbo/visualc/include/strings.h): the POSIX
 // case-insensitive compares under their MSVC names, for the Windows build.
 #ifndef GUMBO_STRINGS_H_
 #define GUMBO_STRINGS_H_

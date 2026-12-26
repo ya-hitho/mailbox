@@ -139,7 +139,7 @@ namespace litehtml
         text_align				m_text_align;
 		pixel_t 				m_min_width;
 		std::list< std::unique_ptr<line_box_item> > m_items;
-		// Hyperbox: a right-to-left line: its items mirror within their span (see finish).
+		// Mailbox: a right-to-left line: its items mirror within their span (see finish).
 		bool					m_rtl;
     public:
         line_box(pixel_t top, pixel_t left, pixel_t right, const css_line_height_t& line_height, const font_metrics& fm, text_align align, bool rtl = false) :
@@ -165,7 +165,7 @@ namespace litehtml
         pixel_t	 	width() const	{ return m_width;				}
 		pixel_t	 	line_right() const	{ return m_right;			}
 		pixel_t	 	min_width() const	{ return m_min_width;		}
-		// Hyperbox: the width left at the end of the line for the next item.
+		// Mailbox: the width left at the end of the line for the next item.
 		pixel_t	 	free_width() const	{ return m_right - (m_left + m_width); }
 
         void				add_item(std::unique_ptr<line_box_item> item);

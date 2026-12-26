@@ -24,7 +24,7 @@ pub mod qobject {
         /// Starts `op` with `args` (JSON); the request id that `answered` names.
         #[qinvokable]
         fn call(self: Pin<&mut Booking>, op: &QString, args: &QString) -> QString;
-        /// A local edit (`{ "op": "putEventType", "eventType": … }`, see `hyperbox_booking::Edit`):
+        /// A local edit (`{ "op": "putEventType", "eventType": … }`, see `mailbox_booking::Edit`):
         /// the copy shows it at once and the loop sends it. False when it does not read.
         #[qinvokable]
         fn edit(self: Pin<&mut Booking>, json: &QString) -> bool;
@@ -88,9 +88,9 @@ use std::sync::Mutex;
 
 use cxx_qt::{CxxQtThread, CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_booking::Edit;
-use hyperbox_booking::model::{BookingQuery, OneOff, SlotQuery, View, Webhook};
-use hyperbox_core::contract::model::AccountId;
+use mailbox_booking::Edit;
+use mailbox_booking::model::{BookingQuery, OneOff, SlotQuery, View, Webhook};
+use mailbox_core::contract::model::AccountId;
 use serde_json::{Value, json};
 
 use crate::service::booking::{Answer, Consent, Refusal, bookings, link_base, new_id, system_zone};
@@ -283,11 +283,11 @@ fn text(args: &Value, key: &str) -> String {
 
 fn parse<T: serde::de::DeserializeOwned>(value: &Value) -> Answer<T> {
     serde_json::from_value(value.clone())
-        .map_err(|_| Refusal::text("Hyperbox could not read this request."))
+        .map_err(|_| Refusal::text("Mailbox could not read this request."))
 }
 
 fn to_json(value: impl serde::Serialize) -> Answer<Value> {
-    serde_json::to_value(value).map_err(|_| Refusal::text("Hyperbox could not read the answer."))
+    serde_json::to_value(value).map_err(|_| Refusal::text("Mailbox could not read the answer."))
 }
 
 /// One call of the screens. `args` is the JSON the QML sent.
@@ -305,8 +305,8 @@ async fn dispatch(op: &str, args: &Value, consent: &dyn Consent) -> Answer<Value
         "turnOn" => {
             let on = to_json(b.turn_on(consent).await?);
             crate::analytics::used(
-                hyperbox_analytics::Feature::BookingSetup,
-                hyperbox_analytics::Via::Settings,
+                mailbox_analytics::Feature::BookingSetup,
+                mailbox_analytics::Via::Settings,
             );
             on
         }

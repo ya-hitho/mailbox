@@ -1,6 +1,6 @@
-//! The Start menu shortcut that gives the unpackaged Hyperbox its Windows notification identity:
+//! The Start menu shortcut that gives the unpackaged Mailbox its Windows notification identity:
 //! the same AUMID the toaster uses, and the toast activator class. Written at each start so a
-//! moved or updated install keeps its identity; without it Windows Settings does not list Hyperbox
+//! moved or updated install keeps its identity; without it Windows Settings does not list Mailbox
 //! as a notification sender.
 
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{GUID, HSTRING, IUnknown, Interface, PWSTR};
 
-use hyperbox_core::profile::{APP_ID, FOLDER};
+use mailbox_core::profile::{APP_ID, FOLDER};
 
 use super::toast_activator::activator_clsid;
 
@@ -143,12 +143,12 @@ fn shortcut_matches(path: &Path, exe: &Path) -> Result<bool, String> {
     unsafe {
         let link: IShellLinkW =
             CoCreateInstance(&SHELL_LINK_CLSID, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
-                .map_err(|e| format!("opening the Hyperbox shortcut: {e}"))?;
+                .map_err(|e| format!("opening the Mailbox shortcut: {e}"))?;
         let file: IPersistFile = link
             .cast()
             .map_err(|e| format!("the shortcut file interface: {e}"))?;
         file.Load(&path_wide, STGM_READ)
-            .map_err(|e| format!("loading the Hyperbox shortcut: {e}"))?;
+            .map_err(|e| format!("loading the Mailbox shortcut: {e}"))?;
         let mut target = [0u16; 32768];
         link.GetPath(&mut target, std::ptr::null_mut(), 0)
             .map_err(|e| format!("reading the shortcut target: {e}"))?;
@@ -162,7 +162,7 @@ fn shortcut_matches(path: &Path, exe: &Path) -> Result<bool, String> {
             None::<&windows::Win32::System::Com::IBindCtx>,
             GPS_DEFAULT,
         )
-        .map_err(|e| format!("opening the Hyperbox shortcut properties: {e}"))?;
+        .map_err(|e| format!("opening the Mailbox shortcut properties: {e}"))?;
         if property_string(&store, &PKEY_APP_USER_MODEL_ID)? != APP_ID {
             return Ok(false);
         }
@@ -193,7 +193,7 @@ pub fn write_shortcut(path: &Path, exe: &Path) -> Result<(), String> {
     unsafe {
         let link: IShellLinkW =
             CoCreateInstance(&SHELL_LINK_CLSID, None::<&IUnknown>, CLSCTX_INPROC_SERVER)
-                .map_err(|e| format!("creating the Hyperbox shortcut: {e}"))?;
+                .map_err(|e| format!("creating the Mailbox shortcut: {e}"))?;
         link.SetPath(&exe_wide)
             .map_err(|e| format!("the shortcut target: {e}"))?;
         link.SetWorkingDirectory(&directory_wide)
@@ -215,13 +215,13 @@ pub fn write_shortcut(path: &Path, exe: &Path) -> Result<(), String> {
         })();
         let _ = PropVariantClear(&mut app_id);
         let _ = PropVariantClear(&mut toast_id);
-        result.map_err(|e| format!("writing the Hyperbox shortcut properties: {e}"))?;
+        result.map_err(|e| format!("writing the Mailbox shortcut properties: {e}"))?;
 
         let file: IPersistFile = link
             .cast()
             .map_err(|e| format!("the shortcut file interface: {e}"))?;
         file.Save(&path_wide, true)
-            .map_err(|e| format!("saving the Hyperbox shortcut: {e}"))?;
+            .map_err(|e| format!("saving the Mailbox shortcut: {e}"))?;
     }
     Ok(())
 }
@@ -255,8 +255,8 @@ mod tests {
     #[test]
     fn a_start_menu_shortcut_carries_the_notification_identity() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("Hyperbox.lnk");
-        let exe = Path::new(r"C:\Program Files\Hyperbox\hyperbox.exe");
+        let path = dir.path().join("Mailbox.lnk");
+        let exe = Path::new(r"C:\Program Files\Mailbox\mailbox.exe");
         write_shortcut(&path, exe).unwrap();
         let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(30));
@@ -265,7 +265,7 @@ mod tests {
             std::fs::metadata(&path).unwrap().modified().unwrap(),
             modified
         );
-        let moved = Path::new(r"C:\Program Files\Hyperbox\moved\hyperbox.exe");
+        let moved = Path::new(r"C:\Program Files\Mailbox\moved\mailbox.exe");
         assert!(update_shortcut(&path, moved).unwrap());
         assert!(shortcut_matches(&path, moved).unwrap());
 

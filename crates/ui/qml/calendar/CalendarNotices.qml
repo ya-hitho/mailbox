@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The notices above the calendar grid: a draft to restore or resume, an account that cannot sync
 // or needs consent, a Meet link that failed, a browser that did not open.
@@ -30,7 +30,7 @@ ColumnLayout {
         visible: active
         sourceComponent: Banner {
             objectName: "calendarRestoreDraftFailure"
-            tone: "warning"; text: notices.readFailed ? qsTr("Hyperbox could not restore your event draft.") : qsTr("Hyperbox could not update the saved event draft.")
+            tone: "warning"; text: notices.readFailed ? qsTr("Mailbox could not restore your event draft.") : qsTr("Mailbox could not update the saved event draft.")
             action: qsTr("Retry"); onActionClicked: notices.retryRecovery()
         }
     }

@@ -11,8 +11,8 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{AccountId, MessageId, ThreadId, Timestamp};
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{AccountId, MessageId, ThreadId, Timestamp};
 
 use crate::OutboxId;
 use crate::clock::Clock;
@@ -40,7 +40,7 @@ pub struct OutboxOutcome {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutboxEnd {
-    /// It left Hyperbox at `at_ms` (Unix milliseconds) with the Date header `date` (Unix
+    /// It left Mailbox at `at_ms` (Unix milliseconds) with the Date header `date` (Unix
     /// seconds).
     Sent { at_ms: i64, date: Timestamp },
     /// It left the Outbox unsent at `at_ms`: taken back, replaced by a newer answer to an
@@ -157,7 +157,7 @@ impl Outcomes {
         self.claims.get(&id).copied()
     }
 
-    /// The Message of `row` left Hyperbox with the Date header `date`. Recorded before its row
+    /// The Message of `row` left Mailbox with the Date header `date`. Recorded before its row
     /// goes, so it holds also when the store fails to drop the row.
     pub(crate) fn sent(&mut self, row: Ending, date: Timestamp) {
         let at_ms = self.clock.now_ms();
@@ -319,7 +319,7 @@ impl Outcomes {
                     copy.thread = thread;
                     copy.body_missing = missing;
                 }
-                Err(hyperbox_core::contract::Error::NotFound(_)) => {}
+                Err(mailbox_core::contract::Error::NotFound(_)) => {}
                 Err(error) => log::warn!(
                     "account {}: the sent copy did not read: {error}",
                     e.outcome.account.0
@@ -696,7 +696,7 @@ mod tests {
 
         let mut outcomes = sent(&[(1, "c1@example.org", None)]);
         outcomes.note_copies(ACCOUNT, &[missing(40, "c1@example.org")], own);
-        outcomes.refresh_copies(|_| Err(hyperbox_core::contract::Error::NotFound("gone".into())));
+        outcomes.refresh_copies(|_| Err(mailbox_core::contract::Error::NotFound("gone".into())));
         assert!(
             outcomes
                 .get(OutboxId(1))

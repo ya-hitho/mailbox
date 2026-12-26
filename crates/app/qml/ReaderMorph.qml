@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The thread pane between two of its sizes (Full view): each button of the toolbar, each card and
 // what stands at a card's end (its time, its buttons) go from their place in the old layout to

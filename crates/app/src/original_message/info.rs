@@ -1,8 +1,8 @@
 //! What the View original window says about a message, as JSON for QML. The words are made in QML.
 
-use hyperbox_mime::original::Original;
-use hyperbox_mime::original::checks::{Checked, Outcome, ReplyTo, Verdict};
-use hyperbox_mime::original::path::Link;
+use mailbox_mime::original::Original;
+use mailbox_mime::original::checks::{Checked, Outcome, ReplyTo, Verdict};
+use mailbox_mime::original::path::Link;
 use serde::Serialize;
 use serde_json::{Value, json};
 

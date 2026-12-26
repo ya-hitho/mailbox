@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // An image in the previewer (attachments.md P1): fit to the space (never above 100%), centered,
 // with shadow-card. Zoom: zoomIn(), zoomOut(), fit(), actualSize(), setZoom() around a point (the

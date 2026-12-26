@@ -3,8 +3,8 @@
 //! Unix only: The scan reads Linux and macOS homes only (docs/adr/0027); its fixtures use Unix links and modes.
 #![cfg(unix)]
 
-use hyperbox_core::contract::model::Security;
-use hyperbox_migrate::{
+use mailbox_core::contract::model::Security;
+use mailbox_migrate::{
     AccountKind, Check, FoundAccount, FoundApp, Install, Platform, Roots, ScanProblem, Server,
     SignIn, scan,
 };
@@ -742,7 +742,7 @@ fn a_prefs_file_with_long_lists_scans_fast() {
 
 #[test]
 fn a_name_that_is_the_address_is_no_name() {
-    // Evolution and other apps often hold the address as the person's name. Hyperbox must never
+    // Evolution and other apps often hold the address as the person's name. Mailbox must never
     // send with the address as the sender name, for any app: the scan drops it.
     for name in ["alex@example.com", "  ALEX@Example.COM ", "", "   "] {
         let home = copy_home("evolution");

@@ -1,6 +1,6 @@
 use super::answer::reply;
 use super::*;
-use hyperbox_core::contract::calendar::{NextAction, Rsvp};
+use mailbox_core::contract::calendar::{NextAction, Rsvp};
 
 const A: AccountId = AccountId(1);
 const OWN: &str = "omar@example.org";
@@ -23,7 +23,7 @@ fn open() -> (tempfile::TempDir, Queue) {
 }
 
 fn mail(raw: &[u8]) -> Mail {
-    let (meta, _) = hyperbox_mime::parse(raw, A, "r1", None).unwrap();
+    let (meta, _) = mailbox_mime::parse(raw, A, "r1", None).unwrap();
     Mail::of(raw, meta.message_id.as_deref(), &meta.from.email, "r1").unwrap()
 }
 
@@ -518,12 +518,12 @@ fn a_part_method_that_is_not_the_objects_is_unusable() {
 /// A store whose primary calendar holds Boss's event `plan@example.com` as Google keeps
 /// it: no iCalendar text, the organizer is a guest of the item.
 fn google_calendar() -> Box<dyn Store> {
-    use hyperbox_core::contract::calendar::{
+    use mailbox_core::contract::calendar::{
         CalendarInfo, CalendarItem, CalendarRange, CalendarUpdate, Coverage, Details, Event, Guest,
         ItemKey, ObjectInfo, When,
     };
-    let mut store = hyperbox_store::SqliteStore::in_memory().unwrap();
-    let account = (store.add_account(&hyperbox_conformance::engine::gmail_account())).unwrap();
+    let mut store = mailbox_store::SqliteStore::in_memory().unwrap();
+    let account = (store.add_account(&mailbox_conformance::engine::gmail_account())).unwrap();
     assert_eq!(account, A);
     let range = CalendarRange {
         start_ms: NOW,
@@ -813,7 +813,7 @@ fn untrusted_invitations_never_panic_and_never_reach_sql() {
                 noisy[at] = bytes[(seed >> 8) as usize % bytes.len()];
             }
             n += 1;
-            let (meta_id, from) = match hyperbox_mime::parse(&noisy, A, "r", None) {
+            let (meta_id, from) = match mailbox_mime::parse(&noisy, A, "r", None) {
                 Ok((meta, _)) => (meta.message_id, meta.from.email),
                 Err(_) => continue,
             };

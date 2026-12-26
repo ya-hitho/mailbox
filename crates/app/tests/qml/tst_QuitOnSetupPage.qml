@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Ctrl Q quits while the setup page covers the mail: Add
@@ -16,7 +16,7 @@ Item {
     readonly property var main: mainWindow.item
     property bool quitAsked: false
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     TestEvent { id: events }
 
     function check(ok, what) { if (!ok) driver.fail(what) }

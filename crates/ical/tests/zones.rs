@@ -1,9 +1,9 @@
-//! One time-zone database: the expansion in `hyperbox-ical` and the app read
+//! One time-zone database: the expansion in `mailbox-ical` and the app read
 //! zone offsets from the same tzdb, through one jiff: the system zoneinfo, or on Windows,
 //! which has none, the copy that jiff bundles.
 
-use hyperbox_core::contract::calendar::{CalendarRange, When};
-use hyperbox_ical::{expand, parse};
+use mailbox_core::contract::calendar::{CalendarRange, When};
+use mailbox_ical::{expand, parse};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
@@ -63,7 +63,7 @@ fn an_offset_computed_in_both_places_agrees() {
     }
 }
 
-/// Both crates use one jiff, so one tzdb: every Hyperbox crate in the lock file names the same
+/// Both crates use one jiff, so one tzdb: every Mailbox crate in the lock file names the same
 /// jiff. Each crate that reads zones takes the system zoneinfo and, where the platform has none
 /// (Windows), jiff's copy. `tzdb-bundle-always` would put that copy in every build. A dependency
 /// may bring another jiff (rmcp takes jiff 1 for timestamps only, with no time zone database).
@@ -74,7 +74,7 @@ fn every_crate_uses_one_jiff_and_one_time_zone_database() {
     let mut ours = std::collections::BTreeSet::new();
     for package in lock
         .split("[[package]]")
-        .filter(|p| p.contains("\nname = \"hyperbox"))
+        .filter(|p| p.contains("\nname = \"mailbox"))
     {
         ours.extend(
             package
@@ -83,7 +83,7 @@ fn every_crate_uses_one_jiff_and_one_time_zone_database() {
                 .filter(|l| *l == "jiff" || l.starts_with("jiff ")),
         );
     }
-    assert_eq!(ours.len(), 1, "one jiff for the Hyperbox crates: {ours:?}");
+    assert_eq!(ours.len(), 1, "one jiff for the Mailbox crates: {ours:?}");
     let mut readers = 0;
     for folder in std::fs::read_dir(format!("{root}/crates")).unwrap() {
         let manifest = folder.unwrap().path().join("Cargo.toml");

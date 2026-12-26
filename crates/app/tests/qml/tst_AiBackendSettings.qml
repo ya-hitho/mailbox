@@ -1,11 +1,11 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Run by crates/app/tests/qml.rs. Settings › AI › AI in Hyperbox on the real window in the demo,
+// Run by crates/app/tests/qml.rs. Settings › AI › AI in Mailbox on the real window in the demo,
 // each control clicked as a person does, with fake backends only (AiBackends.searchPath is a folder of
 // fake `claude` and `codex` scripts, so a real backend is never found or started). Off at start and
 // no look at app start; the switch turns it on and the look shows "Looking for AI tools…"; Claude
@@ -51,11 +51,11 @@ Item {
                   AiBackends.searchPath = test.folder("mixed")
                   app.main.openSettingsSection(qsTr("AI"))
               } },
-            { what: "AI in Hyperbox is off", until: () => !!app.named("useAiSwitch") && app.settled(app.named("useAiSwitch")),
+            { what: "AI in Mailbox is off", until: () => !!app.named("useAiSwitch") && app.settled(app.named("useAiSwitch")),
               then: () => {
                   pages().openUrl = url => test.opened = url
                   check(!pages().ai.enabled && !app.named("useAiSwitch").checked, "off by default")
-                  check(text(qsTr("Off: Hyperbox sends nothing to an AI tool.")), "the off line")
+                  check(text(qsTr("Off: Mailbox sends nothing to an AI tool.")), "the off line")
                   check(!app.named("aiBackendRow") && !app.named("aiMissingRow"), "no backend rows while off")
                   check(!AiBackends.looking && !AiBackends.looked, "no look while off")
                   app.click(app.named("useAiSwitch"))
@@ -71,7 +71,7 @@ Item {
                   const backend = app.named("aiBackendSelect")
                   check(backend.value === "claude", "the signed-in backend shows: " + backend.value)
                   check(backend.items.map(o => o.hint).join(",") === "Signed in,Not signed in,Not found,Not found", "the hints: " + backend.items.map(o => o.hint))
-                  check(app.named("aiBackendRow").description === qsTr("It uses your own sign-in. Hyperbox has no AI account of its own."), "the ready line")
+                  check(app.named("aiBackendRow").description === qsTr("It uses your own sign-in. Mailbox has no AI account of its own."), "the ready line")
                   const model = app.named("aiModelSelect")
                   check(model.value === "" && model.items[0].label === "Default" && model.items.length === 4, "Claude Code's models, Default first")
                   app.click(backend)
@@ -112,24 +112,24 @@ Item {
               then: () => {
                   type("FAKE_SIGN_IN=yes " + test.folder("custom/my-codex") + " run")
                   check(pages().ai.commands === "", "a command is not saved while the person types")
-                  check(status() === qsTr("Hyperbox checks this command when you leave the field."), "typing: " + status())
+                  check(status() === qsTr("Mailbox checks this command when you leave the field."), "typing: " + status())
                   app.key(Qt.Key_Return)
                   check(JSON.parse(pages().ai.commands).codex.startsWith("FAKE_SIGN_IN=yes "), "Enter saves it: " + pages().ai.commands)
               } },
             { what: "the command works", until: () => status().startsWith(qsTr("%1 %2 works with this command.").arg("Codex").arg("0.151.0")),
               then: () => {
-                  check(status().endsWith(qsTr("Hyperbox saves it as plain text in its settings file.")), "a variable is plain text: " + status())
+                  check(status().endsWith(qsTr("Mailbox saves it as plain text in its settings file.")), "a variable is plain text: " + status())
                   check(app.named("aiBackendSelect").items.find(o => o.value === "codex").hint === "Signed in", "its variable and argument reach the tool")
                   type(test.folder("custom/other"))
                   app.key(Qt.Key_Return)
               } },
             { what: "another program", until: () => status() === qsTr("This command does not answer as %1. Correct it, or clear the field.").arg("Codex"),
               then: () => {
-                  check(app.named("aiBackendRow").description === qsTr("Hyperbox cannot start %1 with your command. Correct it under Advanced.").arg("Codex"), "the tool row says it")
+                  check(app.named("aiBackendRow").description === qsTr("Mailbox cannot start %1 with your command. Correct it under Advanced.").arg("Codex"), "the tool row says it")
                   type("'codex")
                   app.key(Qt.Key_Return)
               } },
-            { what: "an open quote", until: () => status() === qsTr("Hyperbox could not read this command. Check its quotes."),
+            { what: "an open quote", until: () => status() === qsTr("Mailbox could not read this command. Check its quotes."),
               then: () => {
                   type("~/no/such/codex")
                   app.click(app.named("aiAdvancedToggle"))
@@ -156,7 +156,7 @@ Item {
               then: () => {
                   check(!!app.named("aiBackendSelect") && !!app.named("aiAdvancedToggle"), "a tool can still be chosen and its command set")
                   check(!app.named("aiModelSelect") && !app.named("aiCommandField"), "no model; Advanced stays closed")
-                  check(text(qsTr("Install Claude Code, Codex, OpenCode or Antigravity and sign in to it. Hyperbox finds it on its own.")), "what to do")
+                  check(text(qsTr("Install Claude Code, Codex, OpenCode or Antigravity and sign in to it. Mailbox finds it on its own.")), "what to do")
                   app.click(app.named("aiInstallButton"))
               } },
             { what: "the install page opens", until: () => test.opened !== "",

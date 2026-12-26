@@ -1,11 +1,11 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Multi-select on the demo engine with real keys and clicks
-// (Hyperbox UI ActionBar README): X checks the cursor's row, Shift J and Shift K
+// (Mailbox UI ActionBar README): X checks the cursor's row, Shift J and Shift K
 // set a range from the anchor, Ctrl click toggles one row, the reader shows the summary and
 // the floating bar archives the checked threads together; Enter and Esc follow the Esc order.
 Item {

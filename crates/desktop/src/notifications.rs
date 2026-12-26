@@ -38,15 +38,15 @@ pub use windows::{
 };
 
 /// The app ID: the desktop entry, the D-Bus name and the Wayland app ID. A dev profile has its
-/// own (`hyperbox_core::profile`), so it runs beside an installed Hyperbox.
-pub const APP_ID: &str = hyperbox_core::profile::APP_ID;
+/// own (`mailbox_core::profile`), so it runs beside an installed Mailbox.
+pub const APP_ID: &str = mailbox_core::profile::APP_ID;
 /// The installed icon's name: the release app ID, also in a dev profile, which installs no icon.
-pub const ICON_NAME: &str = "email.hyperbox.Hyperbox";
+pub const ICON_NAME: &str = "email.mailbox.Mailbox";
 /// The command-line flag for a start without a window, as start at login uses it.
 pub const BACKGROUND_FLAG: &str = "--background";
 #[cfg(target_os = "linux")]
 pub(crate) static ICON: LazyLock<image::RgbaImage> = LazyLock::new(|| {
-    image::load_from_memory(include_bytes!("../../ui/images/hyperbox-icon@2x.png"))
+    image::load_from_memory(include_bytes!("../../ui/images/mailbox-icon@2x.png"))
         .expect("bundled app icon is a PNG")
         .to_rgba8()
 });
@@ -93,7 +93,7 @@ impl Category {
         match self {
             Category::MailArrived => "email.arrived",
             Category::Mail => "email",
-            Category::Calendar => "x-hyperbox.calendar",
+            Category::Calendar => "x-mailbox.calendar",
         }
     }
 }
@@ -109,7 +109,7 @@ pub struct Notice<'a> {
     pub buttons: &'a [(&'a str, &'a str)],
 }
 
-/// What the service can do. Hyperbox needs none of it to notify.
+/// What the service can do. Mailbox needs none of it to notify.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
     /// A click is reported back (else a click only dismisses).
@@ -149,14 +149,14 @@ impl std::error::Error for Error {}
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Whether the system allows Hyperbox to show notifications, as far as Hyperbox can tell.
+/// Whether the system allows Mailbox to show notifications, as far as Mailbox can tell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permission {
-    /// The system reports that Hyperbox may show notifications.
+    /// The system reports that Mailbox may show notifications.
     Allowed,
-    /// The system reports that Hyperbox may not show notifications.
+    /// The system reports that Mailbox may not show notifications.
     Denied,
-    /// Hyperbox could not get an answer from the system.
+    /// Mailbox could not get an answer from the system.
     Unknown,
 }
 
@@ -166,11 +166,11 @@ impl Permission {
         match self {
             Permission::Allowed => None,
             Permission::Denied => Some(
-                "the system does not show Hyperbox's notifications: allow them for Hyperbox in the \
+                "the system does not show Mailbox's notifications: allow them for Mailbox in the \
                  system's notification settings",
             ),
             Permission::Unknown => {
-                Some("Hyperbox could not read the notification setting: check System Settings")
+                Some("Mailbox could not read the notification setting: check System Settings")
             }
         }
     }
@@ -202,11 +202,11 @@ pub trait Notifier: Send {
     fn next_event(&mut self) -> impl Future<Output = Option<NoticeEvent>> + Send;
 }
 
-/// `HYPERBOX_DEBUG_NOTIFY=1` prints each notification decision on stderr: why one was not
+/// `MAILBOX_DEBUG_NOTIFY=1` prints each notification decision on stderr: why one was not
 /// sent, or the id it got. Never mail content (no names, addresses or subjects).
 pub fn debug_enabled() -> bool {
     static ON: LazyLock<bool> =
-        LazyLock::new(|| std::env::var_os("HYPERBOX_DEBUG_NOTIFY").is_some_and(|v| v == "1"));
+        LazyLock::new(|| std::env::var_os("MAILBOX_DEBUG_NOTIFY").is_some_and(|v| v == "1"));
     *ON
 }
 

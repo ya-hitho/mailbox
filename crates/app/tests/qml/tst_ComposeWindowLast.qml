@@ -1,9 +1,9 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. With no tray and no permission to run in the background,
-// closing the main window while a compose window is open keeps Hyperbox open, as other mail apps
+// closing the main window while a compose window is open keeps Mailbox open, as other mail apps
 // do; closing that last window then runs the quit flow, and its draft is saved first.
 Item {
     id: test
@@ -15,7 +15,7 @@ Item {
     readonly property var compose: shell?.compose ?? null
     readonly property var drafts: JSON.parse(Composer.draftsJson || "[]")
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
 
     function shellOf(item) {
         if (item.compose && item.listPane) return item
@@ -49,7 +49,7 @@ Item {
                 main.close()
             } },
             { what: "the main window hides and the compose window stays", until: () => !main.visible, then: () => {
-                check(compose.windows.length === 1 && compose.windows[0].visible && !compose.quitting, "Hyperbox stays open")
+                check(compose.windows.length === 1 && compose.windows[0].visible && !compose.quitting, "Mailbox stays open")
                 check(!compose.quitDialog.visible, "no question about the Outbox yet")
                 compose.outbox = []
                 compose.windows[0].form.bodyEditor.insert(compose.windows[0].form.bodyEditor.length, "-last")

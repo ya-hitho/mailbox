@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQuick.Templates as T
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Captures of the mail window in each layout (Settings › Appearance › Layout) on the real window
@@ -26,7 +26,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", parts[3])
         look.setValue("readingPane", parts[4].endsWith("bottom") ? "bottom" : "right")
         look.sync()

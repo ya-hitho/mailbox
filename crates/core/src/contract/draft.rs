@@ -2,8 +2,8 @@ use super::Result;
 use sha2::{Digest, Sha256};
 
 /// The Message-ID of a server copy of a local draft: the prefix, the key, the suffix.
-const PREFIX: &str = "hyperbox-draft-";
-const SUFFIX: &str = "@hyperbox.invalid";
+const PREFIX: &str = "mailbox-draft-";
+const SUFFIX: &str = "@mailbox.invalid";
 
 /// Identity of a local draft in its owner's Drafts folder. Mailbox UIDs and provider
 /// draft IDs must be resolved in the live folder before changing an earlier copy.
@@ -56,8 +56,8 @@ impl DraftMirror {
     pub fn revision(&self) -> i64 {
         self.revision
     }
-    pub const REVISION_HEADER: &'static str = "X-Hyperbox-Draft-Revision";
-    pub const PROOF_HEADER: &'static str = "X-Hyperbox-Draft-Proof";
+    pub const REVISION_HEADER: &'static str = "X-Mailbox-Draft-Revision";
+    pub const PROOF_HEADER: &'static str = "X-Mailbox-Draft-Proof";
 
     /// HEADER searches can match substrings. Only an exact, unique header pair identifies
     /// a revision we wrote. Ambiguous or externally rewritten drafts remain untouched.
@@ -213,11 +213,11 @@ mod tests {
         let draft = DraftMirror::new(KEY, 2, [5; 32]).unwrap();
         assert_eq!(
             draft.message_id(),
-            format!("hyperbox-draft-{KEY}@hyperbox.invalid")
+            format!("mailbox-draft-{KEY}@mailbox.invalid")
         );
         assert_eq!(DraftMirror::key_in(draft.message_id()), Some(KEY));
         let bytes = copy(&draft);
-        assert!(bytes.starts_with(b"X-Hyperbox-Draft-Proof: "));
+        assert!(bytes.starts_with(b"X-Mailbox-Draft-Proof: "));
         assert!(draft.matches_bytes(2, &bytes));
         // Another draft's signing key proves nothing.
         let other = DraftMirror::new(KEY, 2, [6; 32]).unwrap();

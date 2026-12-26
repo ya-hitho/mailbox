@@ -6,8 +6,8 @@
 //!
 //! Each transaction that writes takes the write lock first (`IMMEDIATE`). A deferred one that
 //! has read cannot wait for another writer: SQLite fails it at once, with no busy timeout.
-pub use hyperbox_core::contract::calendar::{ActionEnd, LocalChange, NextAction, QueuedAction};
-use hyperbox_core::contract::{
+pub use mailbox_core::contract::calendar::{ActionEnd, LocalChange, NextAction, QueuedAction};
+use mailbox_core::contract::{
     Error, Result,
     calendar::{CalendarObject, Change, EventAction, ItemKey, Scope, Written},
     model::AccountId,

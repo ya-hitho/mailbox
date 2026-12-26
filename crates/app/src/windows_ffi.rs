@@ -12,19 +12,19 @@ pub mod ffi {
         include!("cxx-qt-lib/qqmlapplicationengine.h");
         type QQmlApplicationEngine = cxx_qt_lib::QQmlApplicationEngine;
         include!("taskbar.h");
-        fn hyperbox_app_tray_start(
+        fn mailbox_app_tray_start(
             open: &QString,
             compose: &QString,
             quit: &QString,
             action: fn(u8),
         ) -> bool;
-        fn hyperbox_app_tray_show(glyph: &[u8], tip: &QString);
-        fn hyperbox_app_taskbar_follow(engine: Pin<&mut QQmlApplicationEngine>);
-        fn hyperbox_app_taskbar_badge(count: u32, label: &QString);
+        fn mailbox_app_tray_show(glyph: &[u8], tip: &QString);
+        fn mailbox_app_taskbar_follow(engine: Pin<&mut QQmlApplicationEngine>);
+        fn mailbox_app_taskbar_badge(count: u32, label: &QString);
         include!("window_chrome.h");
-        fn hyperbox_app_window_chrome_follow(engine: Pin<&mut QQmlApplicationEngine>);
-        fn hyperbox_app_window_chrome_apply();
-        fn hyperbox_app_window_chrome_maximize_button(x: f64, y: f64, width: f64, height: f64);
-        fn hyperbox_app_window_chrome_menu(x: f64, y: f64);
+        fn mailbox_app_window_chrome_follow(engine: Pin<&mut QQmlApplicationEngine>);
+        fn mailbox_app_window_chrome_apply();
+        fn mailbox_app_window_chrome_maximize_button(x: f64, y: f64, width: f64, height: f64);
+        fn mailbox_app_window_chrome_menu(x: f64, y: f64);
     }
 }

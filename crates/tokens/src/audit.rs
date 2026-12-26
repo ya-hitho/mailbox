@@ -212,13 +212,13 @@ pub const CARDS: [&str; 3] = ["surface-card", "island-card", "inverted-island-ca
 /// The grounds of a send edge: every card, and surface-raised, the ground of the pill that shows
 /// the send when its card does not.
 pub const EDGE_GROUNDS: [&str; 4] = [CARDS[0], CARDS[1], CARDS[2], "surface-raised"];
-/// The edges of a message that waits to send or that Hyperbox could not send, each with the color
+/// The edges of a message that waits to send or that Mailbox could not send, each with the color
 /// it shows at an alpha of its own: non-text marks that must show on the card and on the pill.
 pub const SEND_EDGES: [(&str, &str); 2] = [
     ("send-edge-still", "accent-solid"),
     ("send-edge-failed", "danger"),
 ];
-/// The fill of the banner in a message that Hyperbox could not send.
+/// The fill of the banner in a message that Mailbox could not send.
 pub const SEND_TINT: &str = "send-failed-tint";
 /// The text of that banner: its label and buttons.
 pub const TINT_TEXT: [&str; 2] = ["fg", "fg-muted"];

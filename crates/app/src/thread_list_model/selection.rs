@@ -1,10 +1,10 @@
-//! The checked Threads of a list (multi-select, Hyperbox UI ActionBar README):
+//! The checked Threads of a list (multi-select, Mailbox UI ActionBar README):
 //! the Threads in the order they were checked, the anchor of a Shift range, and a drag over the
 //! checkboxes.
 
 use std::collections::HashSet;
 
-use hyperbox_core::contract::model::ThreadId;
+use mailbox_core::contract::model::ThreadId;
 
 #[derive(Default)]
 pub(super) struct Selection {

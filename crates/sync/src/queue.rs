@@ -5,8 +5,8 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use hyperbox_core::contract::model::{AccountId, Draft, DraftAttachment, MessageId};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{AccountId, Draft, DraftAttachment, MessageId};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
@@ -15,7 +15,7 @@ use crate::jobs::{self, Job};
 use crate::outcomes::{Ending, Outcomes};
 use crate::replies::NewWatch;
 use crate::{OutboxId, OutboxItem, OutboxState};
-use hyperbox_core::contract::source::SyncCursor;
+use mailbox_core::contract::source::SyncCursor;
 
 /// The newest schema of the queue file that this build reads and writes.
 pub const VERSION: u32 = 16;
@@ -128,7 +128,7 @@ CREATE TABLE imip_sent (
 pub(crate) const IMIP_MARK_DAYS: i64 = 30;
 
 /// Version 8: the items of a calendar conflict whose own answer the person gave in
-/// Hyperbox (`recurrence_id` '' for the master or single event). "Keep mine" writes the own
+/// Mailbox (`recurrence_id` '' for the master or single event). "Keep mine" writes the own
 /// answer of these items only; every other own answer is the provider's. A mark is set when a
 /// change ends in a conflict, and goes when "Keep mine" ends.
 const SCHEMA_8: &str = "
@@ -224,7 +224,7 @@ pub struct Queue {
 
 impl Queue {
     /// Opens the file at `path` (made when it is not there). Work that was in progress when
-    /// Hyperbox stopped is recovered. An interrupted delivery needs review before retry.
+    /// Mailbox stopped is recovered. An interrupted delivery needs review before retry.
     pub fn open(path: &Path) -> Result<Self> {
         let mut conn = Connection::open(path).db()?;
         conn.busy_timeout(std::time::Duration::from_secs(5)).db()?;
@@ -237,7 +237,7 @@ impl Queue {
         let version: u32 = tx.query_row("PRAGMA user_version", [], |r| r.get(0)).db()?;
         if version > VERSION {
             return Err(Error::Storage(format!(
-                "the queue file has schema {version}, newer than this Hyperbox ({VERSION})"
+                "the queue file has schema {version}, newer than this Mailbox ({VERSION})"
             )));
         }
         if version < VERSION {
@@ -303,7 +303,7 @@ impl Queue {
             }
             tx.pragma_update(None, "user_version", VERSION).db()?;
         }
-        // A cache that any version may lack or ignore: no version, so an older Hyperbox still
+        // A cache that any version may lack or ignore: no version, so an older Mailbox still
         // opens the file.
         tx.execute_batch(crate::sent_bodies::SCHEMA).db()?;
         tx.execute(
@@ -555,7 +555,7 @@ impl Queue {
     }
 
     /// Marks the items `answered` (by RECURRENCE-ID, `None` for the master) of the object
-    /// `uid` as answered in Hyperbox. `replace` first removes the object's older marks: they
+    /// `uid` as answered in Mailbox. `replace` first removes the object's older marks: they
     /// belong to a conflict that ended.
     pub(crate) fn mark_own_answers(
         &mut self,
@@ -584,7 +584,7 @@ impl Queue {
         tx.commit().db()
     }
 
-    /// The items of the object `uid` whose own answer the person gave in Hyperbox.
+    /// The items of the object `uid` whose own answer the person gave in Mailbox.
     pub(crate) fn own_answers(
         &self,
         account: AccountId,
@@ -1582,9 +1582,9 @@ mod tests {
     #[test]
     fn upgrading_a_sending_v3_job_preserves_progress_and_reconciles_unknown_flags() {
         use crate::edits::Resolution;
-        use hyperbox_core::contract::model::FlagChanges;
-        use hyperbox_core::contract::source::Action;
-        use hyperbox_store::SqliteStore;
+        use mailbox_core::contract::model::FlagChanges;
+        use mailbox_core::contract::source::Action;
+        use mailbox_store::SqliteStore;
 
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("queue");

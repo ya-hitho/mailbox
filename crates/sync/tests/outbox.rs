@@ -3,22 +3,22 @@
 use std::collections::HashSet;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::Rsvp;
-use hyperbox_core::contract::model::{
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::Rsvp;
+use mailbox_core::contract::model::{
     Account, AccountId, Address, CredentialRef, Draft, DraftAttachment, Flags, FolderRole, GrantId,
     Identity, MailBackend, MessageBody, MessageId, MessageMeta, ProfileId, ServiceConfig,
     SubmitBackend, ThreadId, ThreadRow,
 };
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{
     Action, Change, RemoteMessage, RemoteSummary, SentCopy, SyncCursor,
 };
-use hyperbox_sync::{
+use mailbox_sync::{
     DEFAULT_POLL, DEFAULT_UNDO_WINDOW, EditorDraft, Engine, Event, OutboxEnd, OutboxId, OutboxItem,
     OutboxOutcome, OutboxState, SyncedCopy, Watch,
 };
@@ -396,7 +396,7 @@ async fn a_scheduled_message_leaves_at_its_time() {
     assert_eq!(t.fake.script().sent.len(), 1);
 }
 
-/// Send later with Hyperbox closed at the time: the Message leaves as soon as it opens again.
+/// Send later with Mailbox closed at the time: the Message leaves as soon as it opens again.
 #[tokio::test(start_paused = true)]
 async fn a_scheduled_message_whose_time_passed_while_closed_leaves_at_start() {
     let fake = Fake::new(gmail_folders());
@@ -615,7 +615,7 @@ async fn imap_appends_the_sent_copy_and_a_failed_append_never_sends_again() {
 #[tokio::test(start_paused = true)]
 async fn imap_without_sent_copy_appends_nothing() {
     let fake = Fake::new(imap_folders());
-    let store = Box::new(hyperbox_store::SqliteStore::in_memory().unwrap());
+    let store = Box::new(mailbox_store::SqliteStore::in_memory().unwrap());
     let t = setup_on(imap_account(), fake.clone(), store).await;
     t.start();
     run_for(1).await;
@@ -711,7 +711,7 @@ async fn the_undo_window_ends_on_time_during_a_long_first_sync() {
     assert_eq!(fake.calls("sync").len(), 3, "the sync is not done yet");
     run_for(10).await;
     assert_eq!(
-        t.threads(hyperbox_core::contract::query::Query::default())
+        t.threads(mailbox_core::contract::query::Query::default())
             .await
             .len(),
         4
@@ -868,7 +868,7 @@ async fn the_sent_copy_has_the_body_of_the_bytes_that_left() {
     t.fake.page(changes, "c2", false);
     run_for(120).await;
 
-    let (_, want) = hyperbox_mime::parse(&text_raw, t.account, "sent-1", None).unwrap();
+    let (_, want) = mailbox_mime::parse(&text_raw, t.account, "sent-1", None).unwrap();
     let (_, body) = stored_body(&t, "sent-1").await;
     assert!(!body.missing, "the Sent copy has its body");
     assert_eq!((&body.text, &body.html), (&want.text, &want.html));
@@ -882,7 +882,7 @@ async fn the_sent_copy_has_the_body_of_the_bytes_that_left() {
     assert!(back.missing, "a Message outside Sent keeps its own body");
     let (meta, files) = stored_body(&t, "sent-2").await;
     assert!(files.missing, "a sent Message with files downloads");
-    let (sent, _) = hyperbox_mime::parse(&files_raw, t.account, "sent-2", None).unwrap();
+    let (sent, _) = mailbox_mime::parse(&files_raw, t.account, "sent-2", None).unwrap();
     assert_eq!(meta.attachments, sent.attachments, "the files that left");
     assert!(t.fake.script().body_ids.is_empty());
 }
@@ -914,7 +914,7 @@ fn reader_only(fake: &Fake) {
 }
 
 /// The server's copy of a Message you sent comes with the server's preview (Gmail's keeps the
-/// quote that Hyperbox's leaves out). It gets the preview of the bytes that left, with or
+/// quote that Mailbox's leaves out). It gets the preview of the bytes that left, with or
 /// without files, so its thread's list row keeps the preview it had while the Message left. A
 /// Message in another Folder with the same Message-ID (one sent back to you) keeps its own
 /// preview and lists no files before its body comes.
@@ -942,7 +942,7 @@ async fn the_sent_copy_gets_the_sent_snippet() {
     ];
     t.fake.page(changes, "c2", false);
     run_for(120).await;
-    let (ours, _) = hyperbox_mime::parse(&text_raw, t.account, "sent-1", None).unwrap();
+    let (ours, _) = mailbox_mime::parse(&text_raw, t.account, "sent-1", None).unwrap();
     assert_eq!(ours.snippet, "Push it to 10:30, please.");
     for remote in ["sent-1", "sent-2"] {
         let (row, meta) = row_of(&t, remote).await;
@@ -983,7 +983,7 @@ async fn the_sent_copy_keeps_the_attachment_list() {
             .unwrap();
         run_for(11).await;
         let raw = t.fake.script().sent[0].0.clone();
-        let (sent, _) = hyperbox_mime::parse(&raw, t.account, "copy", None).unwrap();
+        let (sent, _) = mailbox_mime::parse(&raw, t.account, "copy", None).unwrap();
         assert_eq!(sent.attachments.len(), 1);
         let copy = copy_without_body(&t.fake, "copy", &raw, sent_folder);
         t.fake.page(vec![copy], "c2", false);
@@ -1031,7 +1031,7 @@ async fn the_sent_copy_keeps_its_parts_when_its_page_is_read_again() {
         .unwrap();
     run_for(11).await;
     let raw = fake.script().sent[0].0.clone();
-    let (sent, _) = hyperbox_mime::parse(&raw, t.account, "copy", None).unwrap();
+    let (sent, _) = mailbox_mime::parse(&raw, t.account, "copy", None).unwrap();
     let want = (sent.snippet, sent.attachments);
     assert_eq!(want.1.len(), 1);
     let parts = async || {
@@ -1088,7 +1088,7 @@ async fn a_send_without_its_preview_keeps_the_parts_of_its_bytes() {
     t.engine.forget_preview(id);
     run_for(11).await;
     let raw = t.fake.script().sent[0].0.clone();
-    let (sent, _) = hyperbox_mime::parse(&raw, t.account, "copy", None).unwrap();
+    let (sent, _) = mailbox_mime::parse(&raw, t.account, "copy", None).unwrap();
     let copy = copy_without_body(&t.fake, "copy", &raw, "SENT");
     t.fake.page(vec![copy], "c2", false);
     run_for(120).await;
@@ -1173,7 +1173,7 @@ async fn a_graph_copy_keeps_only_the_snippet() {
             .unwrap();
         run_for(11).await;
         let raw = t.fake.script().sent[0].0.clone();
-        let (sent, _) = hyperbox_mime::parse(&raw, t.account, "copy", None).unwrap();
+        let (sent, _) = mailbox_mime::parse(&raw, t.account, "copy", None).unwrap();
         t.fake.page(
             vec![copy_without_body(&t.fake, "copy", &raw, "Sent")],
             "c2",
@@ -1225,7 +1225,7 @@ fn ends(outcomes: &[OutboxOutcome]) -> Vec<(OutboxId, &'static str)> {
 /// The headers of the `n`th Message the server took.
 fn left(fake: &Fake, n: usize) -> MessageMeta {
     let raw = fake.script().sent[n].0.clone();
-    hyperbox_mime::parse(&raw, AccountId(1), "sent", None)
+    mailbox_mime::parse(&raw, AccountId(1), "sent", None)
         .unwrap()
         .0
 }
@@ -1647,7 +1647,7 @@ async fn the_preview_survives_a_fast_delivery() {
         .unwrap()
         .unwrap();
     let raw = t.fake.script().sent[0].0.clone();
-    let (sent, body) = hyperbox_mime::parse(&raw, t.account, "", None).unwrap();
+    let (sent, body) = mailbox_mime::parse(&raw, t.account, "", None).unwrap();
     assert_eq!(
         (preview.reply, preview.thread),
         (Some(original.id), Some(thread))

@@ -1,9 +1,9 @@
 //! What a scan finds: the apps and their accounts.
 
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 use std::path::PathBuf;
 
-/// A mail app that Hyperbox can find accounts in. Each [`MailClient`](crate::MailClient) names
+/// A mail app that Mailbox can find accounts in. Each [`MailClient`](crate::MailClient) names
 /// its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct App {
@@ -64,7 +64,7 @@ pub struct FoundAccount {
 }
 
 impl FoundAccount {
-    /// Why the person must check the server settings before Hyperbox adds the account, or
+    /// Why the person must check the server settings before Mailbox adds the account, or
     /// `None`. A missing value comes first: with it, no security can be checked.
     pub fn check(&self) -> Option<Check> {
         let AccountKind::Imap { imap, smtp } = &self.kind else {
@@ -91,7 +91,7 @@ impl FoundAccount {
 pub enum Check {
     /// A server has no host or no port, or there is no SMTP server.
     Missing,
-    /// A server has no encryption, and Hyperbox has no plain-text option.
+    /// A server has no encryption, and Mailbox has no plain-text option.
     Security,
 }
 
@@ -101,11 +101,11 @@ pub enum AccountKind {
         imap: Server,
         smtp: Option<Server>,
     },
-    /// Gmail: Hyperbox signs in with Google.
+    /// Gmail: Mailbox signs in with Google.
     Google,
-    /// Outlook and Microsoft 365: Hyperbox signs in with Microsoft.
+    /// Outlook and Microsoft 365: Mailbox signs in with Microsoft.
     Microsoft,
-    /// A POP account. Hyperbox does not read POP, so the account is shown but not added.
+    /// A POP account. Mailbox does not read POP, so the account is shown but not added.
     Pop,
 }
 
@@ -114,7 +114,7 @@ pub enum AccountKind {
 pub struct Server {
     pub host: String,
     pub port: u16,
-    /// `None`: the other app connects without encryption, which Hyperbox does not offer.
+    /// `None`: the other app connects without encryption, which Mailbox does not offer.
     pub security: Option<Security>,
     pub user: String,
 }
@@ -125,7 +125,7 @@ impl Server {
     }
 }
 
-/// How the other app signs in. Hyperbox asks again in every case.
+/// How the other app signs in. Mailbox asks again in every case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignIn {
     Password,

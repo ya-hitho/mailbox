@@ -1,10 +1,10 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for account setup on one page (artboard MailOnboard): the out file's name picks
 // the state.
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/AddAccount.qml /tmp/setup/<state>-dark.png 1280 800 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/AddAccount.qml /tmp/setup/<state>-dark.png 1280 800 dark
 // The artboard's screens: welcome, address, checking, password, wrong, manual, proton, confirm,
 // calendar. The states with no screen of their own: adding (another account), invalid, looking,
 // typed, icloud, gmail, google, microsoft, unverified, notFound, settings, failed, done, limits,
@@ -17,7 +17,7 @@ import Hyperbox.Ui
 // workspace-off, workspace-off-admin, gmail-calendar (the board's calendar),
 // gmail-calendar-refused, gmail-calendar-refused-admin, gmail-calendar-connected, ownapp,
 // ownapp-read, ownapp-read-steps, ownapp-bad, ownapp-web, ownapp-testing.
-// A state that ends in "-off" runs with Hyperbox's own Google sign-in off, as the app ships until
+// A state that ends in "-off" runs with Mailbox's own Google sign-in off, as the app ships until
 // Google's security review ends: welcome-off, welcome-tip-off (the Gmail button's tooltip),
 // google-off (the chooser's Gmail), google-typed-off, no-2sv-off, gmail-calendar-off.
 Item {
@@ -157,7 +157,7 @@ Item {
         case "google-typed": googleTyped("you@gmail.com"); break
         case "google-workspace": googleTyped("sam@studio.example"); break
         case "another-ownapp":
-            flow.ownProject = "hyperbox-me-48213"
+            flow.ownProject = "mailbox-me-48213"
             flow.pick("google")
             break
         case "refused": refusal("refused", "", ""); break
@@ -165,10 +165,10 @@ Item {
             googleTyped("you@north.example")
             refusal("refusedAdmin", "The admin of your Google Workspace blocks apps that Google has not verified.", "481209537716-hb4kq0v2n8c5ld3e7r1m9t6s.apps.googleusercontent.com")
             break
-        case "denied": refusal("denied", "Google did not give Hyperbox access to Gmail. Sign in again, and allow access to Gmail and your email address.", ""); break
+        case "denied": refusal("denied", "Google did not give Mailbox access to Gmail. Sign in again, and allow access to Gmail and your email address.", ""); break
         case "partial":
             googleTyped("you@gmail.com")
-            refusal("partial", "Google did not give Hyperbox access to mail. Sign in again, and check “Select all”.", "")
+            refusal("partial", "Google did not give Mailbox access to mail. Sign in again, and check “Select all”.", "")
             break
         case "app-password":
             flow.pick("google")
@@ -199,7 +199,7 @@ Item {
         case "ownapp": ownApp(null); break
         case "ownapp-read":
         case "ownapp-read-steps":
-            ownApp({ ok: true, file: test.clientFile, project: "hyperbox-me-48213" })
+            ownApp({ ok: true, file: test.clientFile, project: "mailbox-me-48213" })
             flow.ownSteps = scenario === "ownapp-read-steps"
             break
         case "ownapp-bad": ownApp({ ok: false, file: "notes.json", kind: "notClient" }); break

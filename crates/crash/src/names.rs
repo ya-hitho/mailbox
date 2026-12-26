@@ -153,8 +153,8 @@ mod tests {
     #[test]
     fn a_rust_hash_and_odd_bytes_go() {
         assert_eq!(
-            tidy("hyperbox::service::start::h0123456789abcdef"),
-            "hyperbox::service::start"
+            tidy("mailbox::service::start::h0123456789abcdef"),
+            "mailbox::service::start"
         );
         assert_eq!(tidy("a\nb"), "a?b");
         assert_eq!(tidy(&"x".repeat(500)).len(), LONGEST);

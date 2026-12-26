@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One setting in a SettingCard: its name and a one-line description on the left, its control on
 // the right, a 16 px inset line above (none on the card's first row). The control goes under the
@@ -13,7 +13,7 @@ import Hyperbox.Ui
 // that column narrower for a plain icon (a warning). A row with
 // `clickable` opens something: it shows a chevron and the card hover, inset 4 px.
 // `status` puts an icon before the title: "warning" or "danger". `paused` draws the row as
-// waiting for something outside Hyperbox: its text in the secondary colors (the control dims itself).
+// waiting for something outside Mailbox: its text in the secondary colors (the control dims itself).
 // `note` opens a full-width line under the row (an info icon and the text): its height over
 // duration-push (ease-standard), its text from 60 ms; the control does not move.
 // `details` takes content under the description (a list of release notes); the control then

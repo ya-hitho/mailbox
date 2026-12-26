@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. View original, with real clicks and keys. The message's menu, its
@@ -137,14 +137,14 @@ Item {
             } },
             { what: "Copy source says so", until: () => frame.toast.visible && frame.toast.message === "Source copied", then: () => {
                 check(clipboard.read().split("\n").length > 1500, "all of it is on the clipboard")
-                frame.message.save(test.folder + "/hyperbox-tst-original.eml")
+                frame.message.save(test.folder + "/mailbox-tst-original.eml")
             } },
-            { what: "a save says so", until: () => frame.toast.message === "Saved hyperbox-tst-original.eml", then: () => {
+            { what: "a save says so", until: () => frame.toast.message === "Saved mailbox-tst-original.eml", then: () => {
                 check(frame.toast.action === "Show in folder", "with its folder")
-                frame.message.savePart(99, test.folder + "/hyperbox-tst-part.txt")
+                frame.message.savePart(99, test.folder + "/mailbox-tst-part.txt")
             } },
             { what: "a part that is not there is an error", until: () => frame.toast.tone === "error", then: () => {
-                check(frame.toast.message.includes("hyperbox-tst-part.txt"), frame.toast.message)
+                check(frame.toast.message.includes("mailbox-tst-part.txt"), frame.toast.message)
                 click(tab("Parts"))
             } },
             { what: "the parts", until: () => parts?.part && named(parts, "partText").lines.rowCount() > 0, then: () => {

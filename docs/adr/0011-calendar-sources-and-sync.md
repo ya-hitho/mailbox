@@ -6,14 +6,14 @@ Date: 2026-11-13. Status: proposed. Spec: `product/journeys/calendar.md`.
 The owner wants a Calendar for each Account and a Unified Calendar, after the mail MVP. Gmail Accounts use the Google API; IMAP Accounts have no calendar protocol of their own. Mail is local-first (ADR 0006), and the calendar must work the same way offline.
 
 ## Decision
-- **Two sources behind one trait**, `CalendarSource` in `hyperbox-core::contract`, in the style of `MailSource`: list Calendars, changes since a cursor (Google `syncToken`, CalDAV `sync-collection` / ctag+etag), apply an `EventAction`, answer an Invitation. Google Calendar API in `hyperbox-gmail`; CalDAV in a new crate `hyperbox-caldav`.
+- **Two sources behind one trait**, `CalendarSource` in `mailbox-core::contract`, in the style of `MailSource`: list Calendars, changes since a cursor (Google `syncToken`, CalDAV `sync-collection` / ctag+etag), apply an `EventAction`, answer an Invitation. Google Calendar API in `mailbox-gmail`; CalDAV in a new crate `mailbox-caldav`.
 - **Google Calendar has a separate desktop grant.** Connecting a calendar requests read-only calendar access and a verified email address. Store its refresh token under the calendar secret for the matching Account. On the first event write, request the calendar events permission and keep its grant under a separate account secret. Google does not support incremental authorization for installed apps. [Google desktop OAuth guide](https://developers.google.com/identity/protocols/oauth2/native-app#identify-access-scopes)
 - **CalDAV discovery** from the mail domain (RFC 6764: `_caldavs._tcp` SRV, `/.well-known/caldav`), with the IMAP login. A manual URL is the fallback.
 - **Local-first.** The store keeps Calendars, Events (the raw iCalendar or Google JSON plus parsed fields) and an Event action queue. The engine sends queued actions with retry; `Rejected` is not retried. A 412 (etag) or Google 412 conflict: the server version wins and the user gets a toast.
 - **Recurrence is expanded locally** (RRULE, EXDATE, RDATE, exceptions by RECURRENCE-ID) into Occurrences for the visible range only. The store keeps the Event, never every Occurrence.
 - **Sync window**: 1 year back, 2 years ahead; other ranges load on demand. A recurring Event that touches the window is kept whole.
 - **Invitations out**: Google sends them. CalDAV: server scheduling when the server advertises `calendar-auto-schedule` (RFC 6638); else an iMIP Message (RFC 6047) through the Account's Outbox.
-- **Invitations in**: `hyperbox-mime` reads `text/calendar` parts (METHOD REQUEST, CANCEL, REPLY); the answer goes through the Account's `CalendarSource`.
+- **Invitations in**: `mailbox-mime` reads `text/calendar` parts (METHOD REQUEST, CANCEL, REPLY); the answer goes through the Account's `CalendarSource`.
 - **Reminders** run in the background process (ADR 0009) from the store, through the Notifier (ADR 0010). The scheduler fires each Reminder once and keeps a "fired" mark in the store, so a restart never fires one twice.
 
 ## Alternatives

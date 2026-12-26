@@ -16,13 +16,13 @@ import subprocess
 import sys
 import urllib.request
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "daedlock/hyperbox")
-SITE = "https://hyperbox.email"
+REPO = os.environ.get("GITHUB_REPOSITORY", "ya-hitho/mailbox")
+SITE = "https://mailbox.email"
 INSTALL = f"curl -fsSL {SITE}/install.sh | sh"
 # Each post names its sender, so an edit of the webhook's profile in Discord changes nothing.
-AVATAR = f"https://raw.githubusercontent.com/{REPO}/main/crates/desktop/data/icons/hicolor/256x256/apps/email.hyperbox.Hyperbox.png"
-# Server emoji of the Hyperbox Discord (Server Settings → Emoji).
-HYPERBOX = "<:hyperbox:1583200313953755298>"
+AVATAR = f"https://raw.githubusercontent.com/{REPO}/main/crates/desktop/data/icons/hicolor/256x256/apps/email.mailbox.Mailbox.png"
+# Server emoji of the Mailbox Discord (Server Settings → Emoji).
+MAILBOX = "<:mailbox:1583200313953755298>"
 GITHUB = "<:github:1583202579305734275>"
 MERGED = "<:pr_merged:1583201559347601600>"
 # Discord limits a message to 2000 characters; keep room for the last line.
@@ -60,10 +60,10 @@ def changes(body: str) -> list[str]:
 def message(rel: dict) -> dict:
     version = rel["tagName"].removeprefix("v")
     head = (
-        f"{HYPERBOX} **Hyperbox {version}**\n"
-        f"-# [{GITHUB} Release notes](<{rel['url']}>) · Linux, macOS and Windows · an installed Hyperbox updates itself\n"
+        f"{MAILBOX} **Mailbox {version}**\n"
+        f"-# [{GITHUB} Release notes](<{rel['url']}>) · Linux, macOS and Windows · an installed Mailbox updates itself\n"
     )
-    tail = f"\n-# Install: `{INSTALL}` · [hyperbox.email](<{SITE}>)"
+    tail = f"\n-# Install: `{INSTALL}` · [mailbox.email](<{SITE}>)"
 
     items = changes(rel.get("body") or "")
     body = ""
@@ -73,7 +73,7 @@ def message(rel: dict) -> dict:
             break
         body += item + "\n"
     return {
-        "username": "Hyperbox",
+        "username": "Mailbox",
         "avatar_url": AVATAR,
         "content": (head + body).rstrip() + tail,
         "flags": SUPPRESS_EMBEDS,
@@ -89,7 +89,7 @@ def post(webhook: str, payload: dict) -> None:
         headers={
             "Content-Type": "application/json",
             # Cloudflare in front of Discord refuses urllib's default user agent.
-            "User-Agent": f"HyperboxRelease (https://github.com/{REPO}, 1)",
+            "User-Agent": f"MailboxRelease (https://github.com/{REPO}, 1)",
         },
         method="POST",
     )

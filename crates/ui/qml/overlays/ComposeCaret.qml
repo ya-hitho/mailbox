@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A 1 px fg caret (.hb-reply__caret) that blinks with motion and stays still at motion scale 0.
 Rectangle {

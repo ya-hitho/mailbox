@@ -197,10 +197,10 @@ use std::time::{Duration, Instant};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QByteArray, QString, QUrl};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, MessageBody, MessageId, ThreadId};
-use hyperbox_core::debug_fetch;
-use hyperbox_sync::Event;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, MessageBody, MessageId, ThreadId};
+use mailbox_core::debug_fetch;
+use mailbox_sync::Event;
 use serde_json::json;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
@@ -269,7 +269,7 @@ use crate::{html, view};
 
 /// Threads read ahead and kept, at most this many.
 const READ_AHEAD: usize = 8;
-/// How long the open thread's read may take before the reader says Hyperbox is busy (R8).
+/// How long the open thread's read may take before the reader says Mailbox is busy (R8).
 const READ_PATIENCE: Duration = Duration::from_secs(10);
 const SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
 /// How long `hold` keeps a new read of the shown thread at most: no send motion lasts longer, and

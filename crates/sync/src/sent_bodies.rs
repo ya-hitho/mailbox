@@ -1,6 +1,6 @@
 //! A Message you sent, as the bytes that left show it, for its server copy. The copy reaches the
 //! store as headers and the server's preview (`Change::Summary`): Gmail's preview keeps the
-//! quote that Hyperbox's own leaves out, and the copy lists no files until its body downloads.
+//! quote that Mailbox's own leaves out, and the copy lists no files until its body downloads.
 //! So the thread's list row changed its preview and lost its paperclip at the sync, and the
 //! reader showed that preview, with its line breaks gone, until the body came.
 //!
@@ -14,8 +14,8 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{
     Account, AccountId, AttachmentInfo, Draft, FolderId, MessageBody, MessageMeta, ProfileId,
     SubmitBackend,
 };
@@ -173,7 +173,7 @@ pub(crate) fn fill(
     let Some(raw) = raw else {
         return Ok(body);
     };
-    match hyperbox_mime::parse(&raw, account, &meta.remote_id, None) {
+    match mailbox_mime::parse(&raw, account, &meta.remote_id, None) {
         Ok((parsed, sent)) => {
             meta.attachments = parsed.attachments;
             Ok(sent)
@@ -236,7 +236,7 @@ fn sent_copy(meta: &MessageMeta, sent: Option<FolderId>) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use hyperbox_core::contract::model::{
+    use mailbox_core::contract::model::{
         Address, CredentialRef, Flags, GrantId, MailBackend, MessageId, ServiceConfig,
     };
 
@@ -251,7 +251,7 @@ mod tests {
     }
 
     fn account() -> Account {
-        hyperbox_conformance::engine::gmail_account()
+        mailbox_conformance::engine::gmail_account()
     }
 
     fn file(name: &str, part: &str) -> AttachmentInfo {
@@ -372,7 +372,7 @@ mod tests {
         let oauth = || CredentialRef::OAuth {
             grant: GrantId::Mail,
         };
-        let smtp = hyperbox_conformance::engine::imap_account();
+        let smtp = mailbox_conformance::engine::imap_account();
         let jmap = Account {
             profile: ProfileId::Fastmail,
             mail: ServiceConfig::new(

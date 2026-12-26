@@ -4,7 +4,7 @@
 //! for fields it has no value for, and one odd event must not fail a whole page. Times are in
 //! UTC (the transport asks for `outlook.timezone="UTC"`); the zone the organizer chose is in
 //! `original_start_time_zone`, a Windows name that the adapter maps to IANA
-//! (`hyperbox-ical::tz`, docs/adr/0016 D5).
+//! (`mailbox-ical::tz`, docs/adr/0016 D5).
 
 use jiff::Timestamp;
 use jiff::civil::DateTime;

@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Each kind of store problem (Startup.problem) shows its own words
@@ -15,11 +15,11 @@ Item {
     readonly property bool busy: driver.busy
 
     readonly property var expected: ({
-        corrupt: { title: "The mail store is damaged", text: "Hyperbox could not read the mail store", tone: "danger" },
-        tooNew: { title: "A newer Hyperbox made this mail store", text: "Install the newer version", tone: "danger" },
-        migrationFailed: { title: "Hyperbox could not update the mail store", text: "the update stopped", tone: "danger" },
+        corrupt: { title: "The mail store is damaged", text: "Mailbox could not read the mail store", tone: "danger" },
+        tooNew: { title: "A newer Mailbox made this mail store", text: "Install the newer version", tone: "danger" },
+        migrationFailed: { title: "Mailbox could not update the mail store", text: "the update stopped", tone: "danger" },
         locked: { title: "Another program is using the mail store", text: "another program holds a lock", tone: "warning" },
-        other: { title: "Hyperbox could not open the mail store", text: "free space", tone: "danger" }
+        other: { title: "Mailbox could not open the mail store", text: "free space", tone: "danger" }
     })
     property int retries: 0
     property var opened: []
@@ -35,8 +35,8 @@ Item {
         opened = []
         copied = ""
         screen.busy = false
-        screen.file = "/home/example/.local/share/hyperbox/" + kind + "/mail.sqlite"
-        screen.folder = "file:///home/example/.local/share/hyperbox/" + kind
+        screen.file = "/home/example/.local/share/mailbox/" + kind + "/mail.sqlite"
+        screen.folder = "file:///home/example/.local/share/mailbox/" + kind
         screen.detail = "the " + kind + " error"
         screen.problem = kind
     }
@@ -68,7 +68,7 @@ Item {
                 click(screen.folderButton())
             } },
             { what: kind + ": the data folder opens", until: () => test.opened.length === 1, then: () => {
-                check(String(test.opened[0]) === "file:///home/example/.local/share/hyperbox/" + kind, kind + ": the folder: " + test.opened[0])
+                check(String(test.opened[0]) === "file:///home/example/.local/share/mailbox/" + kind, kind + ": the folder: " + test.opened[0])
                 click(screen.copyButton())
             } },
             { what: kind + ": the details are copied", until: () => test.copied !== "", then: () => {

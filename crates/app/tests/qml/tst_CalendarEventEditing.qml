@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The event editor through its real controls: the date line moves the event and keeps its times,

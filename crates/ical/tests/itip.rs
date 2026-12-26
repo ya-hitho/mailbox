@@ -1,10 +1,10 @@
 //! iTIP REQUEST, REPLY and CANCEL (RFC 5546): built in the engine's order (the scope edit,
 //! then the message about its target), read back.
 
-use hyperbox_core::contract::calendar::{Change, EventEdit, Scope};
-use hyperbox_ical::itip::{self, Answer, ItipError, Method, Target, read, reply};
-use hyperbox_ical::scope::{Action, ObjectEdit, Outcome, apply};
-use hyperbox_ical::{Object, PartStat, Status, parse};
+use mailbox_core::contract::calendar::{Change, EventEdit, Scope};
+use mailbox_ical::itip::{self, Answer, ItipError, Method, Target, read, reply};
+use mailbox_ical::scope::{Action, ObjectEdit, Outcome, apply};
+use mailbox_ical::{Object, PartStat, Status, parse};
 
 const STAMP: i64 = 1_795_082_400_000; // 2026-11-19T10:00:00Z
 
@@ -382,29 +382,29 @@ fn the_engine_cancels_a_deleted_occurrence_at_the_time_guests_saw_with_a_higher_
     );
 }
 
-/// No message that Hyperbox makes carries its own state: no `X-HYPERBOX-` line or parameter,
+/// No message that Mailbox makes carries its own state: no `X-MAILBOX-` line or parameter,
 /// no `X-CALENDARSERVER-DTSTAMP` of a stored answer.
 #[test]
-fn no_message_carries_hyperbox_state() {
+fn no_message_carries_mailbox_state() {
     let event = |lines: &str| {
         format!(
             "BEGIN:VEVENT\r\nUID:own@example.com\r\nDTSTAMP:20261110T000000Z\r\nSEQUENCE:1\r\n\
-             SUMMARY:Run\r\nORGANIZER;X-HYPERBOX-A=1:mailto:alex@example.com\r\n\
+             SUMMARY:Run\r\nORGANIZER;X-MAILBOX-A=1:mailto:alex@example.com\r\n\
              ATTENDEE;PARTSTAT=ACCEPTED;X-CALENDARSERVER-DTSTAMP=20261111T000000Z;\
-             X-HYPERBOX-B=2:mailto:sam@example.org\r\n\
-             X-HYPERBOX-UNCONFIRMED:TRUE\r\nx-hyperbox-note:mine\r\n{lines}END:VEVENT\r\n"
+             X-MAILBOX-B=2:mailto:sam@example.org\r\n\
+             X-MAILBOX-UNCONFIRMED:TRUE\r\nx-mailbox-note:mine\r\n{lines}END:VEVENT\r\n"
         )
     };
     let text = format!(
-        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-HYPERBOX-STATE:1\r\n{}{}{}END:VCALENDAR\r\n",
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-MAILBOX-STATE:1\r\n{}{}{}END:VCALENDAR\r\n",
         event(
             "DTSTART:20261101T090000Z\r\nDTEND:20261101T100000Z\r\nRRULE:FREQ=DAILY;COUNT=10\r\n\
              EXDATE:20261102T090000Z\r\n\
-             X-HYPERBOX-CANCELLED;SEQUENCE=1;DTSTAMP=20261110T000000Z:20261102T090000Z\r\n"
+             X-MAILBOX-CANCELLED;SEQUENCE=1;DTSTAMP=20261110T000000Z:20261102T090000Z\r\n"
         ),
         event(
             "RECURRENCE-ID;RANGE=THISANDFUTURE:20261104T090000Z\r\nDTSTART:20261104T120000Z\r\n\
-             DTEND:20261104T130000Z\r\nX-HYPERBOX-CARRIER:TRUE\r\n"
+             DTEND:20261104T130000Z\r\nX-MAILBOX-CARRIER:TRUE\r\n"
         ),
         event(
             "RECURRENCE-ID:20261103T090000Z\r\nDTSTART:20261103T150000Z\r\n\
@@ -436,7 +436,7 @@ fn no_message_carries_hyperbox_state() {
         let action = Action {
             occurrence: id.map(str::to_owned),
             scope,
-            change: Change::Answer(hyperbox_core::contract::calendar::Rsvp::Yes),
+            change: Change::Answer(mailbox_core::contract::calendar::Rsvp::Yes),
             request: String::new(),
             account: "sam@example.org".into(),
         };
@@ -452,7 +452,7 @@ fn no_message_carries_hyperbox_state() {
     }
     for message in &messages {
         let upper = message.to_ascii_uppercase();
-        assert!(!upper.contains("X-HYPERBOX"), "{message}");
+        assert!(!upper.contains("X-MAILBOX"), "{message}");
         assert!(!upper.contains("X-CALENDARSERVER-DTSTAMP"), "{message}");
     }
 }

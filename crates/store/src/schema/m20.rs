@@ -11,7 +11,7 @@
 //! action on a whole object (a single event, a master) is the version the person saw of it; of
 //! an action on an occurrence, the object's stored revision. One transaction with the version
 //! step: a stop leaves schema 19 with every row as it was.
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::Db;

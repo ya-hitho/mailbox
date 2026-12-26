@@ -2,16 +2,16 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{
     Account, Address, Draft, Flags, Identity, MessageId, ThreadId,
 };
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::{Change, RemoteMessage};
-use hyperbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event, Watch};
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::{Change, RemoteMessage};
+use mailbox_sync::{DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event, Watch};
 
 const HOUR: i64 = 3600;
 
@@ -319,7 +319,7 @@ async fn undo_takes_the_reminder_with_it() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_reminder_due_while_hyperbox_was_closed_fires_after_the_first_sync() {
+async fn a_reminder_due_while_mailbox_was_closed_fires_after_the_first_sync() {
     let fake = Fake::new(gmail_folders());
     fake.script().send_keeps_copy = true;
     let dir = tempfile::tempdir().unwrap();
@@ -377,7 +377,7 @@ async fn a_reminder_due_while_hyperbox_was_closed_fires_after_the_first_sync() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_reply_that_came_while_hyperbox_was_closed_wins_over_the_reminder() {
+async fn a_reply_that_came_while_mailbox_was_closed_wins_over_the_reminder() {
     let fake = Fake::new(gmail_folders());
     fake.script().send_keeps_copy = true;
     let dir = tempfile::tempdir().unwrap();
@@ -446,7 +446,7 @@ async fn offline_at_its_time_it_waits_for_a_sync() {
 
 /// Message 1 is Lina's in thread t-1; a reply to it is scheduled in 10 minutes and cancels
 /// when someone replies first.
-async fn scheduled_reply(t: &Setup) -> (i64, hyperbox_sync::OutboxId) {
+async fn scheduled_reply(t: &Setup) -> (i64, mailbox_sync::OutboxId) {
     let start = unix_now();
     let original: MessageId = t.message_id(1).await;
     let watch = Watch {
@@ -587,8 +587,8 @@ async fn a_reply_found_at_the_send_time_holds_it_before_it_leaves() {
         let original = engine
             .read(|s| {
                 s.threads(
-                    &hyperbox_core::contract::query::Query::default(),
-                    hyperbox_core::contract::store::Page {
+                    &mailbox_core::contract::query::Query::default(),
+                    mailbox_core::contract::store::Page {
                         before: None,
                         limit: 10,
                     },

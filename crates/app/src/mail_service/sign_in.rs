@@ -7,8 +7,8 @@ use std::time::UNIX_EPOCH;
 
 use cxx_qt::Threading;
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::model::{Account, AccountId, Issuer};
-use hyperbox_core::contract::{Blocked, Error};
+use mailbox_core::contract::model::{Account, AccountId, Issuer};
+use mailbox_core::contract::{Blocked, Error};
 use serde_json::json;
 
 use super::account_state::{engine_now, imap_may_be_off};

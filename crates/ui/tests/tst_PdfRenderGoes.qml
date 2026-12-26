@@ -1,6 +1,6 @@
 // env: MALLOC_PERTURB_=165
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A PDF tile that goes at once must not crash the app. Qt PDF's PdfPageImage hands its document's

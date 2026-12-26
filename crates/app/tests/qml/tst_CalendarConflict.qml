@@ -1,7 +1,7 @@
-// env: HYPERBOX_DEMO_CONFLICT=edit
+// env: MAILBOX_DEMO_CONFLICT=edit
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Calendar conflicts through the real controls: a conflict that the store keeps (both copies, made by the

@@ -1,6 +1,6 @@
 //! A query owns its in-flight account requests and its ordered result groups.
 use super::*;
-use hyperbox_sync::CachedMatches;
+use mailbox_sync::CachedMatches;
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::watch;
@@ -58,7 +58,7 @@ impl ServerSearch {
 
 // Use the user query here. Implicit scope and Trash/Spam clauses do not qualify a one-letter search.
 pub(super) fn eligible(text: &str) -> bool {
-    hyperbox_core::contract::query::parse(text).is_ok_and(|query| {
+    mailbox_core::contract::query::parse(text).is_ok_and(|query| {
         query.clauses.iter().any(|c| match &c.term {
             Term::Text(word) => word.chars().count() >= 2,
             _ => true,
@@ -68,8 +68,8 @@ pub(super) fn eligible(text: &str) -> bool {
 
 // Recheck flags and real folder membership so actions take effect on an open search.
 // The provider alone can check body text, virtual folders and hidden labels on these hits.
-fn remote_filters(query: &Query, folders: &[hyperbox_core::contract::model::Folder]) -> Query {
-    use hyperbox_core::contract::query::{FolderRef, State};
+fn remote_filters(query: &Query, folders: &[mailbox_core::contract::model::Folder]) -> Query {
+    use mailbox_core::contract::query::{FolderRef, State};
     let available = |term: &Term| match term {
         Term::In(FolderRef::Role(role)) => folders.iter().any(|f| f.role == Some(*role)),
         Term::In(FolderRef::Name(name)) => {
@@ -522,8 +522,8 @@ impl qobject::ThreadListModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{Folder, FolderId, FolderRole};
-    use hyperbox_core::contract::query::parse;
+    use mailbox_core::contract::model::{Folder, FolderId, FolderRole};
+    use mailbox_core::contract::query::parse;
 
     #[test]
     fn changing_search_mode_cancels_paging_only_once() {

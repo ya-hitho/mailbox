@@ -2,10 +2,10 @@
 
 use std::borrow::Cow;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, Address, AttachmentInfo, Flags, MessageBody, MessageId, MessageMeta, Timestamp,
 };
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use mail_parser::{
     Addr, DateTime, HeaderValue, Message, MessageParser, MessagePart, MimeHeaders, PartType,
 };
@@ -14,8 +14,8 @@ use crate::automated::{automated, list_post};
 use crate::snippet::snippet;
 
 /// Read a server draft for editing, including private recipients and decoded attachment bytes.
-pub fn parse_draft(raw: &[u8]) -> Result<hyperbox_core::contract::model::Draft> {
-    use hyperbox_core::contract::model::{Draft, DraftAttachment};
+pub fn parse_draft(raw: &[u8]) -> Result<mailbox_core::contract::model::Draft> {
+    use mailbox_core::contract::model::{Draft, DraftAttachment};
     let m = MessageParser::default()
         .parse(raw)
         .filter(|m| !m.parts.is_empty())

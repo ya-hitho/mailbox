@@ -1,8 +1,8 @@
 //! `recurrence_from_lines`: a Google `recurrence[]` read against the series' start, and
 //! hostile lines that never panic.
 
-use hyperbox_core::contract::calendar::When;
-use hyperbox_ical::recurrence_from_lines;
+use mailbox_core::contract::calendar::When;
+use mailbox_ical::recurrence_from_lines;
 use jiff::{civil::date, tz::TimeZone};
 
 fn berlin(y: i16, m: i8, d: i8, h: i8) -> When {

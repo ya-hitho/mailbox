@@ -1,11 +1,11 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. View options on the demo engine with real clicks and keys
-// (Hyperbox UI ViewOptions README, reading.md V1-V10): the button opens the
+// (Mailbox UI ViewOptions README, reading.md V1-V10): the button opens the
 // popover, Show only Unread filters the list (the dot, the chip, "1 of 16 threads", the end
 // line), the thread you read stays (V6), the chip's x shows all again, Shift V and the keyboard
 // group by date (headers with counts, J skips them), and Reset gives back the default view.

@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A crossfade between two states of one part of the signature window (the AI row, the AI bar's
 // middle, the tip, the Ideas list). `view` is the state, an object with a `key`: a new key makes

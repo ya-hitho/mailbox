@@ -1,13 +1,13 @@
 //! The engine sends queued calendar changes after each window refresh (contract v12b), with the
 //! mail error table, and a change survives snapshots, lost responses and restarts.
-use hyperbox_conformance::{
+use mailbox_conformance::{
     engine::{gmail_account, run_for, with_calendar},
     mail::{Fake, gmail_folders},
     store::file_store,
 };
-use hyperbox_core::contract::{BoxFuture, Error, Result, calendar::*, model::AccountId};
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{
+use mailbox_core::contract::{BoxFuture, Error, Result, calendar::*, model::AccountId};
+use mailbox_store::SqliteStore;
+use mailbox_sync::{
     AccountState, CalendarOutcome, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event,
 };
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -47,7 +47,7 @@ struct Server {
     sending: AtomicBool,
     /// A window read came while a stuck send had not stopped.
     overlapped: AtomicBool,
-    /// The source cannot write yet (as CalDAV and Graph were before Hyperbox wrote to them).
+    /// The source cannot write yet (as CalDAV and Graph were before Mailbox wrote to them).
     read_only: AtomicBool,
     /// Items have no `instance`, as CalDAV reads them.
     caldav: AtomicBool,
@@ -189,7 +189,7 @@ fn copy(event: &RemoteEvent) -> CalendarObject {
             },
             kind: ItemKind::Single,
             instance: Some(event.uid.clone()),
-            event: hyperbox_core::contract::calendar::Event {
+            event: mailbox_core::contract::calendar::Event {
                 title: event.title.clone(),
                 when: event.when.clone(),
                 details: event.details.clone(),
@@ -266,7 +266,7 @@ impl CalendarSource for Google {
                     },
                     kind: ItemKind::Single,
                     instance: (!self.0.caldav.load(Ordering::SeqCst)).then(|| e.uid.clone()),
-                    event: hyperbox_core::contract::calendar::Event {
+                    event: mailbox_core::contract::calendar::Event {
                         title: e.title.clone(),
                         when: e.when.clone(),
                         details: e.details.clone(),
@@ -1138,7 +1138,7 @@ async fn action_queued_before_schema_2_is_sent_once_after_it() {
     );
 }
 
-/// The items that the engine marked as answered in Hyperbox, from its queue file.
+/// The items that the engine marked as answered in Mailbox, from its queue file.
 fn own_answers(profile: &Profile) -> Vec<(String, String)> {
     let db = rusqlite::Connection::open(profile.dir.path().join("queue.db")).unwrap();
     let mut rows = db

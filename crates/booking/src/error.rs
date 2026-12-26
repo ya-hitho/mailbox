@@ -1,7 +1,7 @@
 //! The service's answers as the core contract's error kinds (docs/adr/0016 D4): what the app
 //! does about each. The text is for people; it never holds a URL, a key or a token.
 
-use hyperbox_core::contract::Error;
+use mailbox_core::contract::Error;
 use reqwest::StatusCode;
 
 use crate::model::ErrorBody;
@@ -10,7 +10,7 @@ use crate::model::ErrorBody;
 /// app (the spec's "Service unreachable" state).
 pub const UNREACHABLE: &str = "Booking cannot reach the service. Your links still work.";
 const AUTH: &str = "Booking needs you to sign in again.";
-const BUSY: &str = "The booking service is busy. Hyperbox tries again soon.";
+const BUSY: &str = "The booking service is busy. Mailbox tries again soon.";
 const REFUSED: &str = "The booking service refused this change.";
 
 /// A failed call: what the app does (`error`), and the service's own code and field, so a

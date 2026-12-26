@@ -5,7 +5,7 @@
 
 use std::sync::OnceLock;
 
-use hyperbox_core::contract::model::Account;
+use mailbox_core::contract::model::Account;
 use serde_json::{Value, json};
 
 /// The library as `tools/lucide_icons.py` writes it: `[name, tags, path]` per icon.

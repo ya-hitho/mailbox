@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The account's icon (AccountIconPicker README, Settings › Accounts › account › Icon): a trigger in
 // the Select field's look with the account's glyph (first letter, library icon, or photo), and a

@@ -243,7 +243,7 @@ public:
 
 } // namespace
 
-bool hyperbox_app_tray_start(const QString &open, const QString &compose, const QString &quit,
+bool mailbox_app_tray_start(const QString &open, const QString &compose, const QString &quit,
                              rust::Fn<void(std::uint8_t)> action)
 {
     auto &t = tray();
@@ -258,7 +258,7 @@ bool hyperbox_app_tray_start(const QString &open, const QString &compose, const 
     windowClass.cbSize = sizeof(windowClass);
     windowClass.lpfnWndProc = trayProc;
     windowClass.hInstance = GetModuleHandleW(nullptr);
-    windowClass.lpszClassName = L"HyperboxTray";
+    windowClass.lpszClassName = L"MailboxTray";
     RegisterClassExW(&windowClass);
     // A hidden top-level window, not a message-only one: only top-level windows get the
     // broadcasts (TaskbarCreated, the theme change).
@@ -272,7 +272,7 @@ bool hyperbox_app_tray_start(const QString &open, const QString &compose, const 
     return true;
 }
 
-void hyperbox_app_tray_show(rust::Slice<const std::uint8_t> glyph, const QString &tip)
+void mailbox_app_tray_show(rust::Slice<const std::uint8_t> glyph, const QString &tip)
 {
     auto &t = tray();
     t.glyph = QByteArray(reinterpret_cast<const char *>(glyph.data()), qsizetype(glyph.size()));
@@ -282,7 +282,7 @@ void hyperbox_app_tray_show(rust::Slice<const std::uint8_t> glyph, const QString
         updateIcon();
 }
 
-void hyperbox_app_taskbar_follow(QQmlApplicationEngine &engine)
+void mailbox_app_taskbar_follow(QQmlApplicationEngine &engine)
 {
     auto &b = badge();
     b.window = qobject_cast<QWindow *>(engine.rootObjects().value(0));
@@ -290,7 +290,7 @@ void hyperbox_app_taskbar_follow(QQmlApplicationEngine &engine)
     QCoreApplication::instance()->installNativeEventFilter(new ButtonWatch);
 }
 
-void hyperbox_app_taskbar_badge(std::uint32_t count, const QString &label)
+void mailbox_app_taskbar_badge(std::uint32_t count, const QString &label)
 {
     auto &b = badge();
     b.count = count;

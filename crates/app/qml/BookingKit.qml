@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // What the booking screens share: the local copy from `Booking.snapshotJson`, the accounts whose
 // calendars booking can use, times and lengths as the Booking app artboards write them, the event

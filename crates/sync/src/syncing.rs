@@ -2,13 +2,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, Flags, FolderId, FolderRole, MailBackend, MessageBody, MessageId, MessageMeta,
     Timestamp,
 };
-use hyperbox_core::contract::source::{Action, Change, SyncCursor};
-use hyperbox_core::contract::store::Store;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::source::{Action, Change, SyncCursor};
+use mailbox_core::contract::store::Store;
+use mailbox_core::contract::{Error, Result};
 
 use crate::account::Worker;
 use crate::{Event, OutboxId, SyncedCopy};
@@ -27,11 +27,11 @@ const DAY: i64 = 24 * 60 * 60;
 /// Messages deleted per store call at the end of a full sync.
 const SWEEP_CHUNK: usize = 500;
 
-impl hyperbox_core::contract::source::StoredMessages for Worker {
+impl mailbox_core::contract::source::StoredMessages for Worker {
     fn existing<'a>(
         &'a self,
         ids: &'a [String],
-    ) -> hyperbox_core::contract::BoxFuture<'a, Result<HashSet<String>>> {
+    ) -> mailbox_core::contract::BoxFuture<'a, Result<HashSet<String>>> {
         Box::pin(async move {
             if ids.is_empty() {
                 return Ok(HashSet::new());
@@ -231,7 +231,7 @@ impl Worker {
     ///
     /// A full sync of a window of days (contract v8) did not list older mail, so only Messages
     /// dated a day inside the window can go: a Date header can be up to a day after the
-    /// server's time (`hyperbox-mime`), and older mail from `older` pages stays.
+    /// server's time (`mailbox-mime`), and older mail from `older` pages stays.
     async fn sweep(&self) -> Result<()> {
         let account = self.account;
         let since = self
@@ -332,7 +332,7 @@ impl Worker {
             self.emit(Event::ActionFailed {
                 account,
                 error: Error::Rejected(
-                    "Hyperbox could not apply your changes to a message that the server moved. \
+                    "Mailbox could not apply your changes to a message that the server moved. \
                      The message shows the server's state again after the next sync."
                         .into(),
                 ),
@@ -580,9 +580,9 @@ impl Worker {
 
     pub(crate) async fn search_page(
         &self,
-        query: &hyperbox_core::contract::query::Query,
+        query: &mailbox_core::contract::query::Query,
         limit: usize,
-    ) -> Result<(Vec<hyperbox_core::contract::model::ThreadId>, bool)> {
+    ) -> Result<(Vec<mailbox_core::contract::model::ThreadId>, bool)> {
         let account = self.account;
         // Join the foreground queue before asking a background network read to yield.
         let acquire = self.signals.page_gate.clone().lock_owned();
@@ -653,7 +653,7 @@ impl Worker {
         };
         let key = query.clone();
         let more = page.more;
-        let result = hyperbox_core::contract::store::CachedSearch {
+        let result = mailbox_core::contract::store::CachedSearch {
             remote_ids: page.remote_ids,
             fetched_at: self.clock.now_ms() / 1000,
             limit,
@@ -834,7 +834,7 @@ fn parse_page(
                 if matches!(read, Read::Changes) {
                     arrivals.insert(m.remote_id.clone(), m.received);
                 }
-                match hyperbox_mime::parse(&m.raw, account, &m.remote_id, m.received) {
+                match mailbox_mime::parse(&m.raw, account, &m.remote_id, m.received) {
                     Ok((mut meta, body)) => {
                         let id = meta.message_id.as_deref();
                         invitations.extend(crate::invitations::Mail::of(
@@ -859,7 +859,7 @@ fn parse_page(
                 if m.arrived && !matches!(read, Read::History) {
                     arrivals.insert(m.remote_id.clone(), m.received);
                 }
-                match hyperbox_mime::parse(&m.headers, account, &m.remote_id, m.received) {
+                match mailbox_mime::parse(&m.headers, account, &m.remote_id, m.received) {
                     Ok((mut meta, _)) => {
                         meta.flags = m.flags;
                         meta.provider_thread = m.provider_thread;

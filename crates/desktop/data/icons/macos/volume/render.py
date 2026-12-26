@@ -4,7 +4,7 @@ or later, and python3 with numpy and Pillow (build.py makes the colours):
     blender -b --factory-startup -P crates/desktop/data/icons/macos/volume/render.py
 
 It writes, next to itself, drive.blend (the scene) and drive.png (1024 x 1024, transparent, without the
-brand box: build.py puts the box on the face and makes hyperbox-volume.icns from it).
+brand box: build.py puts the box on the face and makes mailbox-volume.icns from it).
 
 The drive is a tall slab whose outline has continuous corners. Its front edge turns away like a
 cylinder on the left and right sides (a wide bevel) and with a narrow bevel on the top and bottom, as

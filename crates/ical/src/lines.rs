@@ -4,9 +4,9 @@
 //! the same keys as a CalDAV object's (docs/adr/0016 D5).
 use crate::calendar::{Object, parse};
 use crate::event::{Event, Recurrence};
-use hyperbox_core::contract::calendar::When;
+use mailbox_core::contract::calendar::When;
 
-/// At most this many lines are read; a longer list is not a series Hyperbox expands.
+/// At most this many lines are read; a longer list is not a series Mailbox expands.
 const MAX_LINES: usize = 100;
 
 /// The rules of a series that starts at `start`. `None` when a line is not an RRULE, RDATE,
@@ -23,7 +23,7 @@ pub fn recurrence_from_lines(start: &When, lines: &[String]) -> Option<Recurrenc
         static SAID: std::sync::Once = std::sync::Once::new();
         SAID.call_once(|| log::warn!("an EXRULE line of a repeating event was not read"));
     }
-    let ics = Object::new(Event::new("hyperbox-series", start.clone())).to_ics()?;
+    let ics = Object::new(Event::new("mailbox-series", start.clone())).to_ics()?;
     let end = ics.find("END:VEVENT")?;
     let mut text = String::with_capacity(ics.len() + lines.iter().map(String::len).sum::<usize>());
     text.push_str(&ics[..end]);

@@ -1,4 +1,4 @@
-//! Gmail labels as Hyperbox Folders and Flags.
+//! Gmail labels as Mailbox Folders and Flags.
 //!
 //! - System labels with a role are Folders: INBOX, SENT, DRAFT, TRASH, SPAM, STARRED, IMPORTANT.
 //! - Promotions, Social, Updates and Forums are Folders with no role.
@@ -8,8 +8,8 @@
 //!
 //! Gmail has no "answered" state, so `Flags::answered` is always false from Gmail.
 
-use hyperbox_core::contract::model::{Flags, FolderRole};
-use hyperbox_core::contract::source::RemoteFolder;
+use mailbox_core::contract::model::{Flags, FolderRole};
+use mailbox_core::contract::source::RemoteFolder;
 
 use crate::wire::Label;
 

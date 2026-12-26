@@ -45,7 +45,7 @@ test("free, canceled and declined events do not block; the booking marker is kep
     ["UID:a", "DTSTART:20261125T140000Z", "DTEND:20261125T150000Z", "TRANSP:TRANSPARENT"],
     ["UID:b", "DTSTART:20261125T140000Z", "DTEND:20261125T150000Z", "STATUS:CANCELLED"],
     ["UID:c", "DTSTART:20261125T140000Z", "DTEND:20261125T150000Z", "ATTENDEE;PARTSTAT=DECLINED:mailto:Host@Example.com"],
-    ["UID:d", "DTSTART:20261125T160000Z", "DTEND:20261125T163000Z", "X-HYPERBOX-BOOKING-ID:bk1"],
+    ["UID:d", "DTSTART:20261125T160000Z", "DTEND:20261125T163000Z", "X-MAILBOX-BOOKING-ID:bk1"],
   );
   const blocks = busyFromIcs(text, range, { zone: "UTC", self: "host@example.com" });
   assert.deepEqual(blocks, [{ start: at("2026-11-25T16:00:00Z"), end: at("2026-11-25T16:30:00Z"), bookingId: "bk1" }]);
@@ -135,7 +135,7 @@ test("durations", () => {
 test("writer: escaping, folding at 75 octets, and a round trip with the marker", () => {
   const text = icsCalendar(
     {
-      uid: "bk1@hyperbox", sequence: 0, start: at("2026-11-25T14:00:00Z"), end: at("2026-11-25T14:30:00Z"),
+      uid: "bk1@mailbox", sequence: 0, start: at("2026-11-25T14:00:00Z"), end: at("2026-11-25T14:30:00Z"),
       summary: "Intro; call, with Lina", description: "Line one\nLine two — ".repeat(5), location: "Room 1",
       organizer: { name: "Host \"Q\"", email: "host@example.com" }, attendees: [{ name: "Haddad, Lina", email: "lina@example.com" }],
       bookingId: "bk1", url: null, status: "CONFIRMED", stamp: at("2026-11-20T00:00:00Z"),

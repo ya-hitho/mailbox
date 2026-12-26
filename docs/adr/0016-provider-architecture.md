@@ -16,15 +16,15 @@ This ADR was made from three proposals, two judge verdicts, one critic round (re
 
 | Layer | Crate | Reference we follow |
 |---|---|---|
-| Contracts (traits, values, errors) | `hyperbox-core::contract` | Thunderbird `IExchangeClient` (cursor in, cursor out; the client never stores) |
-| Engine: cursors, paging, retry, backoff, queue, push supervision, conflict state | `hyperbox-sync` | EDS `ECalMetaBackend` (the base class owns the loop; a backend is thin) |
-| Backends: one crate per protocol | `hyperbox-imap` (IMAP + SMTP), `hyperbox-gmail` (legacy REST + Google Calendar), `hyperbox-caldav`, `hyperbox-graph`, later `hyperbox-jmap` | Thunderbird `ews_xpcom` / `graph_xpcom` |
-| Provider data and discovery | `hyperbox-providers` | Thunderbird ISPDB + `OAuth2Providers`; EDS collection modules |
-| Composition root | `hyperbox-backends` (`build(account, secrets) -> Session`) | Thunderbird `protocol_client_service` |
-| Shared transport | `hyperbox-net` (`Http`, `Limiter`, `Backoff`, `Gate`) | EDS `ESoupSession` back-off; Thunderbird "line" |
-| Calendar data | `hyperbox-ical` (calcard; RRULE expansion; time zones; scope edits; iTIP) | Thunderbird `calIItemBase` + `recurrenceInfo` + its time-zone service |
-| Desktop signals | `hyperbox-desktop` (metered today; power-saver in P-25) | GNOME portal, power-profiles-daemon |
-| Test fakes and the suite every backend passes | `hyperbox-conformance` (dev-dependency) | ours |
+| Contracts (traits, values, errors) | `mailbox-core::contract` | Thunderbird `IExchangeClient` (cursor in, cursor out; the client never stores) |
+| Engine: cursors, paging, retry, backoff, queue, push supervision, conflict state | `mailbox-sync` | EDS `ECalMetaBackend` (the base class owns the loop; a backend is thin) |
+| Backends: one crate per protocol | `mailbox-imap` (IMAP + SMTP), `mailbox-gmail` (legacy REST + Google Calendar), `mailbox-caldav`, `mailbox-graph`, later `mailbox-jmap` | Thunderbird `ews_xpcom` / `graph_xpcom` |
+| Provider data and discovery | `mailbox-providers` | Thunderbird ISPDB + `OAuth2Providers`; EDS collection modules |
+| Composition root | `mailbox-backends` (`build(account, secrets) -> Session`) | Thunderbird `protocol_client_service` |
+| Shared transport | `mailbox-net` (`Http`, `Limiter`, `Backoff`, `Gate`) | EDS `ESoupSession` back-off; Thunderbird "line" |
+| Calendar data | `mailbox-ical` (calcard; RRULE expansion; time zones; scope edits; iTIP) | Thunderbird `calIItemBase` + `recurrenceInfo` + its time-zone service |
+| Desktop signals | `mailbox-desktop` (metered today; power-saver in P-25) | GNOME portal, power-profiles-daemon |
+| Test fakes and the suite every backend passes | `mailbox-conformance` (dev-dependency) | ours |
 
 Rules: a backend never sleeps, never retries, never stores, never branches on a provider name. The engine owns every policy. A contract changes only with the owner's approval. **No speculative variants**: an enum variant enters the contract in the slice that implements it (the plan names the slice for each). **One contract slice per wave**: in each wave only one builder lane (lane 1) touches `crates/core`; the plan orders the waves for this.
 
@@ -61,7 +61,7 @@ pub struct Endpoint { pub host: String, pub port: u16, pub security: Security, p
 /// Which keyring secret opens this service. One `GrantId` is one refresh token with its own
 /// keyring name (ADR 0011 keeps Google's three grants); `oauth_grants` is keyed by (account, grant).
 pub enum CredentialRef { Password, CalendarPassword, OAuth { grant: GrantId }, SameAsMail }
-/// A contract type. `hyperbox-auth` depends on `hyperbox-core`, so `auth` keeps its own
+/// A contract type. `mailbox-auth` depends on `mailbox-core`, so `auth` keeps its own
 /// `SecretKind` and maps `GrantId` to it in one function (`SecretKind::from(GrantId)`):
 /// Mail = RefreshToken, CalendarRead = CalendarRefreshToken, CalendarWrite = CalendarWriteRefreshToken.
 pub enum GrantId { Mail, CalendarRead, CalendarWrite }
@@ -117,7 +117,7 @@ pub trait MailSubmission: Send + Sync {
 pub enum SentCopy { ServerKept(Option<String>), AppendNeeded }   // replaces settings["sent_copy"]
 ```
 
-The v10/v11 method families (`folder_page*`, `recheck_*`, `body*`) stay: they are capability-layered defaults, not provider checks. The 5 provider reads in `crates/sync` go in P-05b: `account.rs:288` (a `NotFound` on a move: the IMAP backend answers `Applied::Unknown` itself when its ids are mailbox UIDs, and the engine holds on `Unknown`); `account.rs:360` reads `Applied`; `local.rs:39,138` read `semantics.archive` and `semantics.labels`; `syncing.rs:1023` (the partial-sweep guard for Gmail over IMAP) reads `semantics.labels`; `GMAIL_ARCHIVE_VIEW` moves into `hyperbox-gmail`. The 24 reads in `crates/app`, `crates/imap`, `crates/store` and `crates/demo` read `profile`, `semantics` or `account.mail` (plan P-05c lists each with its line).
+The v10/v11 method families (`folder_page*`, `recheck_*`, `body*`) stay: they are capability-layered defaults, not provider checks. The 5 provider reads in `crates/sync` go in P-05b: `account.rs:288` (a `NotFound` on a move: the IMAP backend answers `Applied::Unknown` itself when its ids are mailbox UIDs, and the engine holds on `Unknown`); `account.rs:360` reads `Applied`; `local.rs:39,138` read `semantics.archive` and `semantics.labels`; `syncing.rs:1023` (the partial-sweep guard for Gmail over IMAP) reads `semantics.labels`; `GMAIL_ARCHIVE_VIEW` moves into `mailbox-gmail`. The 24 reads in `crates/app`, `crates/imap`, `crates/store` and `crates/demo` read `profile`, `semantics` or `account.mail` (plan P-05c lists each with its line).
 
 ### D4. Errors (v13, v14d, v16)
 
@@ -137,7 +137,7 @@ pub enum Error {
 pub enum Blocked { AdminConsent }
 ```
 
-Mapping is per backend, tested against fakes, and only from a spec signal. `CursorExpired`: IMAP UIDVALIDITY change; Gmail REST 404 on `startHistoryId` (today's "400 on a paged request" stays until the fake proves which code Gmail sends; the slice tests both); Google Calendar 410; CalDAV `DAV:valid-sync-token` in a 403 or 409 body, or 412; Graph `syncStateNotFound` or 410 with `Location`; JMAP `cannotCalculateChanges`. Never "any 4xx". `Blocked`: Microsoft `AADSTS65001`/`consent_required` → `AdminConsent` with the `adminconsent` URL; SMTP `535 5.7.139` → `SmtpAuthOff`. Two candidates have no spec signal yet and get none: Outlook.com "IMAP off" (`[UNAVAILABLE]` is a busy code, `session.rs:1008`; `LOGINDISABLED` is the plain-login capability) and Fastmail's Basic plan (text only). For them an `Auth` on the `microsoft` or `fastmail` profile shows a card that names the provider's switch as one cause next to "Sign in again"; a `ServiceOff` variant is added only after the owner's test account gives the real reply (plan P-09b). Throttling: IMAP `[THROTTLED]`, HTTP 429/503 `Retry-After`, busy codes inside a 2xx body → `Server { retry_after }` through a per-backend `ResponseHook` in `hyperbox-net`.
+Mapping is per backend, tested against fakes, and only from a spec signal. `CursorExpired`: IMAP UIDVALIDITY change; Gmail REST 404 on `startHistoryId` (today's "400 on a paged request" stays until the fake proves which code Gmail sends; the slice tests both); Google Calendar 410; CalDAV `DAV:valid-sync-token` in a 403 or 409 body, or 412; Graph `syncStateNotFound` or 410 with `Location`; JMAP `cannotCalculateChanges`. Never "any 4xx". `Blocked`: Microsoft `AADSTS65001`/`consent_required` → `AdminConsent` with the `adminconsent` URL; SMTP `535 5.7.139` → `SmtpAuthOff`. Two candidates have no spec signal yet and get none: Outlook.com "IMAP off" (`[UNAVAILABLE]` is a busy code, `session.rs:1008`; `LOGINDISABLED` is the plain-login capability) and Fastmail's Basic plan (text only). For them an `Auth` on the `microsoft` or `fastmail` profile shows a card that names the provider's switch as one cause next to "Sign in again"; a `ServiceOff` variant is added only after the owner's test account gives the real reply (plan P-09b). Throttling: IMAP `[THROTTLED]`, HTTP 429/503 `Retry-After`, busy codes inside a 2xx body → `Server { retry_after }` through a per-backend `ResponseHook` in `mailbox-net`.
 
 Engine states per service: `Ok`, `Offline`, `SignInNeeded`, `Blocked`, `Failed`. **One rule for `Auth`: it pauses every service whose `CredentialRef` resolves to the failed keyring secret, and no other service.** What that gives per provider: a new Google account has one grant, so one `Auth` pauses mail, submit and calendar; an old Google account that still has its calendar grants pauses mail and submit on `GrantId::Mail` and the calendar only on `CalendarRead` or `CalendarWrite`; Microsoft has one refresh token (`OAuth{Mail}` plus `SameAsMail`), so one `Auth` pauses mail, submit and calendar; `Password` pauses mail and submit; `CalendarPassword` pauses the calendar alone. `Blocked` pauses that service alone; a Blocked mail service with a working Graph calendar is a normal state. A `Gate` per account holds every runner while one refreshes a token or sleeps on a throttle (Thunderbird's line).
 
@@ -151,7 +151,7 @@ pub struct ItemKey { pub uid: String, pub recurrence_id: Option<String> }   // R
 pub enum Recurrence { Rule { rrule: Vec<String>, rdate: Vec<String>, exdate: Vec<String> } }
 pub enum ItemKind {
     Single,
-    Master { recurrence: Recurrence },          // expanded locally by hyperbox-ical
+    Master { recurrence: Recurrence },          // expanded locally by mailbox-ical
     Exception,                                  // RECURRENCE-ID override of a Master
     /// An occurrence the server expanded. Kept only for a uid that has no Master row (Google
     /// before P-15; Graph patterns the converter does not map). Never expanded locally.
@@ -194,13 +194,13 @@ pub trait CalendarSource: Send + Sync {
 }
 ```
 
-Saving rules (the engine, one transaction per page): a `Delta` page saves its rows and its cursor together. A snapshot (`Window`, `Collection`) saves its rows with the current *generation* (`accounts.calendar_requested`, today's `begin_calendar_sync`), and only the last page (`more: false`) commits the cursor and sweeps: it removes SYNCED rows of the covered set that were not seen in this generation. A snapshot cut between pages leaves no cursor, so the next run starts the snapshot again from page 1 and the sweep still happens (EDS saves the ctag only after the second pass for the same reason). A `more` page whose cursor repeats is `Server`. If a uid has a `Master` row, the engine expands it locally and ignores `ServerInstance` rows for it. Note (P-15, HB-192): the expansion runs in the store (`calendar_series`, with `hyperbox-ical`), in the same transaction as the page's items, the sweep and the cursor, because the `Store` contract has no field to pass occurrences; a week read never sweeps a master, and a removed master takes its synced exceptions with it. EXRULE lines are not read.
+Saving rules (the engine, one transaction per page): a `Delta` page saves its rows and its cursor together. A snapshot (`Window`, `Collection`) saves its rows with the current *generation* (`accounts.calendar_requested`, today's `begin_calendar_sync`), and only the last page (`more: false`) commits the cursor and sweeps: it removes SYNCED rows of the covered set that were not seen in this generation. A snapshot cut between pages leaves no cursor, so the next run starts the snapshot again from page 1 and the sweep still happens (EDS saves the ctag only after the second pass for the same reason). A `more` page whose cursor repeats is `Server`. If a uid has a `Master` row, the engine expands it locally and ignores `ServerInstance` rows for it. Note (P-15, HB-192): the expansion runs in the store (`calendar_series`, with `mailbox-ical`), in the same transaction as the page's items, the sweep and the cursor, because the `Store` contract has no field to pass occurrences; a week read never sweeps a master, and a removed master takes its synced exceptions with it. EXRULE lines are not read.
 
 Known limits (HB-192 re-review 1; follow-up HB-239): the week query reads the end index from the week's start to the week's end plus the longest series length in the store, so its cost grows with the number of rows of each kind (series, exceptions, single events) and with the longest series span: one 200-day master widens the scan of every series. A series with more than 5,000 occurrences in the window (an hourly one) shows only from one week before now to about 208 days ahead; a delta of its master expands it again from the week before now.
 
 Backends. **Google is a windowed backend**: a `syncToken` keeps the `timeMin/timeMax` of the request that made it and refuses new bounds (today's `calendar_sync_tokens`, keyed by calendar and the exact range bounds, exists for this), so the cursor encodes its window; a window beyond it gives a new `Window` snapshot. A delta has no bounds: every live changed event is an item, also one outside the window (a week read may have saved it there), and only a cancelled event is in `removed`. Every 4xx except 401, 403 and 429 on a request that carries a sync token is `CursorExpired` once; the snapshot that follows has no token. Since P-14c the cursor holds the window, and `calendar_cursors` (schema 15) replaced the per-range `calendar_sync_tokens`. Reads use `showDeleted=true`; since P-15 every read uses `singleEvents=false` (series masters and exceptions). **CalDAV**: `sync-collection` with an empty token gives hrefs and the token; a `calendar-query` time-range gives the bodies of objects that touch the window; later deltas fetch every changed href with `calendar-multiget` (100 per batch). The fallback chain is sync-collection → ctag → listing, and only the last two set `Collection`. **Graph**: `calendarView/delta` with `odata.maxpagesize=50`, `Prefer: IdType=ImmutableId`; instances come as `ServerInstance` with their `instance` id; for each `seriesMasterId` in a page set (the pages of one read, up to its last page) the backend GETs the master once and converts `patternedRecurrence` to RRULE; an unknown pattern leaves the uid without a Master row (no lossy master is written back).
 
-Time zones: `Event.when` carries an IANA zone. `hyperbox-ical::tz` maps Windows names (Graph `originalStartTimeZone`, CLDR `windowsZones`) and a CalDAV `TZID` (exact IANA name; else the VTIMEZONE's rules matched to a zone; else its fixed offset) to IANA once, at parse. Neutral fields replace Google ones: `google_event_url` → `web_url`; `meet_*`/`add_meet` → `conference: ConferenceState { kind, state: Pending | Ready(url) | Failed }`; `RepeatRule.draft` → an RRULE string built in `hyperbox-ical`. Serde names keep old rows loading.
+Time zones: `Event.when` carries an IANA zone. `mailbox-ical::tz` maps Windows names (Graph `originalStartTimeZone`, CLDR `windowsZones`) and a CalDAV `TZID` (exact IANA name; else the VTIMEZONE's rules matched to a zone; else its fixed offset) to IANA once, at parse. Neutral fields replace Google ones: `google_event_url` → `web_url`; `meet_*`/`add_meet` → `conference: ConferenceState { kind, state: Pending | Ready(url) | Failed }`; `RepeatRule.draft` → an RRULE string built in `mailbox-ical`. Serde names keep old rows loading.
 
 ### D6. Calendar writes (contract v16)
 
@@ -226,13 +226,13 @@ pub trait CalendarSource {
 }
 ```
 
-Scope (`This`/`Following`/`All`) leaves the backends: `hyperbox-ical::scope` turns an `EventAction` into object edits once, for every backend (an override; an `UNTIL` on the old master plus a new uid; a master edit). This is what `crates/gmail/src/calendar/actions/series.rs` does today for Google only. For a uid with no Master row, `This` patches the instance by its `instance` id and `All` patches the series by `handle`; `Following` is `Rejected` with a message that names the provider's own app. The store writes `revision` on the object row only. A conflict becomes a stored state the UI resolves: never EDS's silent `KEEP_SERVER`, never Thunderbird's modal from sync code.
+Scope (`This`/`Following`/`All`) leaves the backends: `mailbox-ical::scope` turns an `EventAction` into object edits once, for every backend (an override; an `UNTIL` on the old master plus a new uid; a master edit). This is what `crates/gmail/src/calendar/actions/series.rs` does today for Google only. For a uid with no Master row, `This` patches the instance by its `instance` id and `All` patches the series by `handle`; `Following` is `Rejected` with a message that names the provider's own app. The store writes `revision` on the object row only. A conflict becomes a stored state the UI resolves: never EDS's silent `KEEP_SERVER`, never Thunderbird's modal from sync code.
 
 Queue upgrade: today's `calendar_actions` are keyed by Google instance id and `etag`, and `calendar_action_rows.before` holds `calendar_events` rows. Schema +2 (P-14a, P-14b) migrates `before` rows with the events and keeps `uid` valid because the Google instance id becomes the item's `instance`. P-15 turns the rows of a series into one `Master` plus `Exception` rows: a queued action that names an instance of a series by its `instance` id must still resolve to exactly one `(uid, recurrence_id)` (the Exception row with that `instance`, or the Master's occurrence at that `recurrence_id`); test `action_queued_before_p15_on_a_series_instance_is_sent_once`. The v16 slice (P-16c) converts each queued action to `ItemKey` form (`uid` → the item whose `instance` matches, or the client id of a create; `etag` → the object's revision) in the same migration, and its test sends an edit queued offline before the upgrade exactly once after it.
 
 ### D7. Credentials and OAuth
 
-`TokenSource` (v4) stays unchanged, so `hyperbox-imap` needs no change.
+`TokenSource` (v4) stays unchanged, so `mailbox-imap` needs no change.
 
 ```rust
 pub struct Resource { pub audience: &'static str, pub scopes: &'static [&'static str] }
@@ -242,7 +242,7 @@ pub trait Grant: Send + Sync {
     fn token_source(&self, resource: &Resource) -> Arc<dyn TokenSource>;
     fn scopes(&self) -> &[String];                     // superset check before a second consent
 }
-pub struct OAuthProfile {                              // data in hyperbox-auth::issuers, one per issuer
+pub struct OAuthProfile {                              // data in mailbox-auth::issuers, one per issuer
     pub issuer: IssuerId, pub authorize: &'static str, pub token: &'static str,
     pub issuer_identifier: Option<&'static str>,       // RFC 9207 `iss`
     pub client: ClientKind,                            // Static { id, secret: Option }; DynamicRegistration { url } in P-22
@@ -253,7 +253,7 @@ pub struct OAuthProfile {                              // data in hyperbox-auth:
 }
 ```
 
-`hyperbox-auth` keys a `Grant` by its `SecretKind` (the keyring name that exists today: `RefreshToken`, `CalendarRefreshToken`, `CalendarWriteRefreshToken`, and `CalendarPassword` from v13). `GrantId` is the contract's name for the same three OAuth secrets; `auth` maps one to the other in `SecretKind::from(GrantId)`, added in P-05a (the slice that adds `GrantId`). So P-07a (the OAuth table and refresh) depends on nothing in group B and runs in wave 2 next to P-05a.
+`mailbox-auth` keys a `Grant` by its `SecretKind` (the keyring name that exists today: `RefreshToken`, `CalendarRefreshToken`, `CalendarWriteRefreshToken`, and `CalendarPassword` from v13). `GrantId` is the contract's name for the same three OAuth secrets; `auth` maps one to the other in `SecretKind::from(GrantId)`, added in P-05a (the slice that adds `GrantId`). So P-07a (the OAuth table and refresh) depends on nothing in group B and runs in wave 2 next to P-05a.
 
 Refresh is single-flight per refresh token, 30 s before expiry; a rotated refresh token is saved before the lock opens (Microsoft rotates on every use). Interrupted case: the process dies between the token answer and the keyring write; the next refresh sends the old token, gets `invalid_grant`, and the user signs in once (one interactive retry, then `Auth`). Google's installed-app client keeps its secret (Google requires it); Microsoft is a public PKCE client. Google asks for one consent (owner, 2026-11-17): a new Google account signs in once with the mail and calendar scopes and keeps one secret (`RefreshToken`); its calendar uses `SameAsMail`. This replaces the separate calendar read and write grants of ADR 0011 for new sign-ins. An existing account keeps its old calendar secrets (`CalendarRefreshToken`, `CalendarWriteRefreshToken`) until its next sign-in, which replaces them with the one grant and deletes the old secrets. `GrantId::CalendarRead` and `CalendarWrite` exist only to read these old secrets. Credentials are loaded before every connect or send (Geary).
 
@@ -265,7 +265,7 @@ pub trait Discovery: Send + Sync {
 }
 pub struct Found { pub profile: Option<ProfileId>, pub mail: Vec<Candidate<Endpoint>>, pub submit: Vec<Candidate<Endpoint>>,
     pub calendar: Vec<Candidate<String>>, pub auth: Vec<CredentialRef>, pub from: Step, pub verified: bool }
-// In hyperbox-providers, not in the contract (P-06b): Profile, DomainAutoconfig, WellKnownAutoconfig,
+// In mailbox-providers, not in the contract (P-06b): Profile, DomainAutoconfig, WellKnownAutoconfig,
 // Ispdb, MxProfile, MxIspdb, MicrosoftTenant, Srv, Probe. P-17a adds WellKnownCalDav.
 pub enum Step { /* as listed */ }
 ```
@@ -304,10 +304,10 @@ Ranked, parallel, cancelled by a winner (Thunderbird `parallelAutoDiscovery`): p
 ## Owner decisions (2026-11-18)
 
 - Account setup (HB-182): buttons for Google and Microsoft (one-color Microsoft mark), a list for password providers; no calendar pick step: setup connects every calendar it finds, and the person hides any in the sidebar.
-- Calendar colors: each calendar shows the color its server gives (CalDAV `calendar-color`, Google `backgroundColor`, Graph `hexColor`). `CalendarInfo.color` carries it as the provider's string; the app maps it into the OKLCH palette at the nearest hue that keeps AAA text contrast. A calendar without a color falls back to the account shades of ADR 0012. A color the person picks in Hyperbox wins over the server's.
-- CalDAV (CTO, after HB-179/180): `hyperbox-caldav` reports removals explicitly in every mode (sync-collection 404s, multiget omissions, and a full listing compared with the caller's known set); only the server's own answers remove an object, and the cursor comes only with the last page. The adapter (P-14c/P-17d) sends every CalDAV page as `Delta` with these removals, not as a `Collection` snapshot with a generation sweep. CalDAV syncs the whole collection with no time window, like Evolution and Thunderbird; the time-range `calendar-query` is only a fallback for a very large calendar. iCalendar text may use LF line ends; `hyperbox-ical` accepts both.
+- Calendar colors: each calendar shows the color its server gives (CalDAV `calendar-color`, Google `backgroundColor`, Graph `hexColor`). `CalendarInfo.color` carries it as the provider's string; the app maps it into the OKLCH palette at the nearest hue that keeps AAA text contrast. A calendar without a color falls back to the account shades of ADR 0012. A color the person picks in Mailbox wins over the server's.
+- CalDAV (CTO, after HB-179/180): `mailbox-caldav` reports removals explicitly in every mode (sync-collection 404s, multiget omissions, and a full listing compared with the caller's known set); only the server's own answers remove an object, and the cursor comes only with the last page. The adapter (P-14c/P-17d) sends every CalDAV page as `Delta` with these removals, not as a `Collection` snapshot with a generation sweep. CalDAV syncs the whole collection with no time window, like Evolution and Thunderbird; the time-range `calendar-query` is only a fallback for a very large calendar. iCalendar text may use LF line ends; `mailbox-ical` accepts both.
 - Calendar colors (HB-201 design, approved): the calendar keeps its server hue; the fill uses the palette's fixed lightness; the edge bar shows the server color at 3:1 on the grid; text is 7:1 on the fill; grays become neutral; no or bad color falls back to the account shades. Two near-identical colors: the later calendar turns its hue by the smallest step (up to 30°), earlier calendars and picked colors never move. A picked color stays on this computer only (not written to the server). In Unified Calendar the account shows in the tooltip, the event card and the sidebar, not as a dot on every event.
-- Microsoft Entra app registered (client id in `~/.hyperbox/microsoft.env`). Publisher verification (MPN ID) is needed before people in other organizations can approve Hyperbox themselves.
+- Microsoft Entra app registered (client id in `~/.mailbox/microsoft.env`). Publisher verification (MPN ID) is needed before people in other organizations can approve Mailbox themselves.
 
 ## Owner decisions (2026-11-19)
 
@@ -322,9 +322,9 @@ Ranked, parallel, cancelled by a winner (Thunderbird `parallelAutoDiscovery`): p
 - Graph mail instead of IMAP for Microsoft: first rejected (IMAP+XOAUTH2 reuses the engine Fastmail, iCloud and Yahoo need anyway); reversed by the owner on 2026-11-19, see "Owner decisions (2026-11-19)".
 - Google through CalDAV: rejected (ADR 0011: no Meet, no `sendUpdates`).
 - Microsoft Autodiscover (EWS): rejected (EWS is off). The tenant lookup is an OIDC document, not Autodiscover.
-- One `Authenticator` trait in place of `TokenSource` (layered): rejected; it would change `hyperbox-imap` for no gain.
+- One `Authenticator` trait in place of `TokenSource` (layered): rejected; it would change `mailbox-imap` for no gain.
 - Google `syncToken` as a whole-calendar cursor: rejected; Google binds the token to the first request's time bounds.
-- `GrantId` defined in `hyperbox-auth`: rejected; `auth` depends on `core` (`crates/auth/Cargo.toml:10`), so the contract type lives in `core` and `auth` maps it to `SecretKind`.
+- `GrantId` defined in `mailbox-auth`: rejected; `auth` depends on `core` (`crates/auth/Cargo.toml:10`), so the contract type lives in `core` and `auth` maps it to `SecretKind`.
 
 ## Reference designs
 
@@ -341,14 +341,14 @@ Ranked, parallel, cancelled by a winner (Thunderbird `parallelAutoDiscovery`): p
 | Discovery | Thunderbird ranked parallel ladder + MX→ISPDB; calendar SRV guard | No Autodiscover; a tenant lookup for filtered MX; OAuth-only entries accepted |
 | Push | Camel IMAPX (`NOTIFY SET`, IDLE state machine) | A push slot in every trait; the references idle on the open folder only; Thunderbird calendar has no push |
 | Errors | Geary status machine; gdata typed errors | `Blocked` as a kind of its own, only from spec signals; exact `CursorExpired` signals |
-| Time zones | Thunderbird's zone service | A mapping at parse in `hyperbox-ical::tz`; the store holds IANA names only |
+| Time zones | Thunderbird's zone service | A mapping at parse in `mailbox-ical::tz`; the store holds IANA names only |
 | Transport | EDS per-connection back-off with `Retry-After`; Thunderbird line | Same-host redirects only (EDS follows any host) |
 
 ## Where we do better than the references
 
 1. **One sign-in, mail and calendar from one address.** Discovery returns mail, submission and CalDAV in one `Found`; the account holds all three.
 2. **Typed capabilities and semantics.** `MailSemantics` (profile) and `MailCapabilities` (wire) replace per-server prefs, `GmailAccount` subclasses and `is_google` booleans.
-3. **One conformance suite for every backend, interrupted cases included** (`hyperbox-conformance`): a page cut mid-way, a restart with an old cursor, a 401 on page 3, a UIDVALIDITY change that keeps rows, a snapshot cut between pages that still removes a deleted event, a moved window that fetches the new months, a send cut between AUTH and DATA.
+3. **One conformance suite for every backend, interrupted cases included** (`mailbox-conformance`): a page cut mid-way, a restart with an old cursor, a 401 on page 3, a UIDVALIDITY change that keeps rows, a snapshot cut between pages that still removes a deleted event, a moved window that fetches the new months, a send cut between AUTH and DATA.
 4. **A durable, undoable queue for calendar writes** that survives the schema upgrade and turns a 412 into a visible conflict.
 5. **Headers-first first sync, with a budget per provider.** Every source sends `Change::Summary` rows first (Gmail REST and IMAP, `imap/src/sync.rs:520`) inside a window; the Gmail REST client has had a `Limiter` since v8 and IMAP gets the same `net::Limiter` in P-09a. Geary backfills with no limiter; Thunderbird downloads whole folders.
 6. **Human error states.** `Blocked { AdminConsent, SmtpAuthOff }` with the provider's help link, "Try again" after the admin consents, and an automatic switch to Graph `sendMail`.
@@ -356,13 +356,13 @@ Ranked, parallel, cancelled by a winner (Thunderbird `parallelAutoDiscovery`): p
 8. **The cursor is saved with its page**, and a snapshot's cursor only with its last page, so a cut-off listing still removes deleted events.
 9. **A UIDVALIDITY change keeps mail.** Mark-and-sweep with Message-ID re-match.
 10. **Push on INBOX always, one IDLE per folder up to the connection cap**, NOTIFY where offered.
-11. **Scope resolved once** in `hyperbox-ical` for Google, CalDAV and Graph.
+11. **Scope resolved once** in `mailbox-ical` for Google, CalDAV and Graph.
 12. **Transport safety.** rustls only, same-host redirects, no secrets or ids in error text, a `Limiter` in every client.
 
 ## Consequences
 
 - Contract bumps, one slice each, in order: v12 (`Store` calendar sync methods, P-02a), v12b (`Store` calendar queue methods, P-02b), v13 (typed `Account`, `GrantId`, `MailSemantics`, `Applied`, P-05a; the `apply` signature follows in P-05b and `Provider` leaves in P-05c under the same version), v14b (`connect`, `MailCapabilities`, P-07b), v14a (`MailSubmission`, `SentCopy`, P-08a), v14d (`Blocked`, P-08b), v14c (`watch(folders)`, P-13), v15 (calendar read model, P-14c), v16 (calendar writes, `Conflict` removed, P-16b), v17 (JMAP, P-23). Variant-only additions (P-10b, P-17b, P-18b, P-20c, P-20d, P-21, P-24) are notes under the version they extend. Each bump gets a note under ADR 0006 or 0011 and a slice that merges alone; `Store` method additions are bumps, as v8, v9 and v11 were.
-- New crates: `hyperbox-net`, `hyperbox-providers`, `hyperbox-backends`, `hyperbox-ical`, `hyperbox-caldav`, `hyperbox-graph`, `hyperbox-conformance` (dev). Later `hyperbox-jmap`.
+- New crates: `mailbox-net`, `mailbox-providers`, `mailbox-backends`, `mailbox-ical`, `mailbox-caldav`, `mailbox-graph`, `mailbox-conformance` (dev). Later `mailbox-jmap`.
 - New keyring name: `calendar-password`. Old names unchanged.
 - Artboards before build: provider chooser; Microsoft sign-in, its `Auth` card (IMAP switch + sign in again) and its Blocked cards with "Try again"; app-password help (Fastmail, iCloud, Yahoo); calendar connection K1–K3 and K6; the conflict state; the Proton trust card.
 - Owner actions: an Entra app registration (publisher verification); Google app verification for the calendar scopes in the one consent;  one capture each of the real Outlook.com "IMAP off" and Fastmail "Basic plan" replies.
@@ -382,7 +382,7 @@ Ranked, parallel, cancelled by a winner (Thunderbird `parallelAutoDiscovery`): p
 10. `Step::MicrosoftTenant` (OIDC tenant document) and a chooser path that needs no discovery (D8, P-06b).
 11. `MailCapabilities.object_ids`; `stable_ids` left `MailSemantics` (D2, D3).
 12. `CalendarPage.objects: Vec<ObjectInfo>` holds `revision`, `handle`, `raw` once; items keep `key`, `kind`, `event` and an optional provider `instance` id (D5).
-13. `hyperbox-ical::tz`: Windows names and TZIDs to IANA at parse; fixtures from Outlook and Nextcloud (D5, P-12a).
+13. `mailbox-ical::tz`: Windows names and TZIDs to IANA at parse; fixtures from Outlook and Nextcloud (D5, P-12a).
 14. Every slice over one hour is split and renumbered (plan).
 15. Claim 5 re-scoped: headers-first is true for both sources; the budget is a `Limiter` that IMAP gets in P-09a.
 16. Every unimplemented variant removed from the first versions; each is named with the slice that adds it (D2, D3, D4, D5, D7, D8).
@@ -391,7 +391,7 @@ Ranked, parallel, cancelled by a winner (Thunderbird `parallelAutoDiscovery`): p
 ## Revision 3 (verification round, checked against the code)
 
 1. **Per-range Google cursor stays until the adapter moves.** `calendar_sync_tokens` is keyed by `(calendar, start_ms, end_ms, start_date, end_date)` (`store/src/schema.rs:176`) and the Google adapter asks for one token per range (`gmail/src/calendar.rs:232`, `store/src/calendar.rs:352,427`). Schema +2 (P-14a) keeps that table; `calendar_cursors` replaces it only in P-14c, when the window lives inside the cursor. Test `two_ranges_of_one_calendar_keep_two_token_rows` in P-14a (D5, D10).
-2. **`GrantId` is a `core` type; P-07a does not wait for P-05a.** `hyperbox-auth` depends on `hyperbox-core` (`crates/auth/Cargo.toml:10`), so `auth` cannot define the contract type first. `auth` keys its `Grant` by the existing `SecretKind` (`crates/auth/src/secrets.rs:12`); P-05a adds `GrantId` and `SecretKind::from(GrantId)`; P-07a builds on `SecretKind` and has no group-B dependency (D2, D7, Alternatives).
+2. **`GrantId` is a `core` type; P-07a does not wait for P-05a.** `mailbox-auth` depends on `mailbox-core` (`crates/auth/Cargo.toml:10`), so `auth` cannot define the contract type first. `auth` keys its `Grant` by the existing `SecretKind` (`crates/auth/src/secrets.rs:12`); P-05a adds `GrantId` and `SecretKind::from(GrantId)`; P-07a builds on `SecretKind` and has no group-B dependency (D2, D7, Alternatives).
 3. **One version per slice.** `Store` method additions are contract bumps (ADR 0006 v8, v9, v11 list them), so P-02a is v12 and P-02b is v12b; the typed `Account` is v13; the mail trait bumps are v14a–d; the calendar read model is v15; the writes are v16; JMAP is v17. The bump table in Consequences and the slice plan name the same slice for every version (D2–D6, D10, Consequences).
 4. **One rule for `Auth`.** It pauses every service whose `CredentialRef` resolves to the failed keyring secret, and no other. Google's three grants (`SecretKind::RefreshToken`, `CalendarRefreshToken`, `CalendarWriteRefreshToken`, `crates/auth/src/secrets.rs:14-18`) give: `GrantId::Mail` pauses mail and submit; a calendar grant pauses the calendar only. Microsoft (one token, `SameAsMail`) pauses all three. P-02a's text now says the same (D4, P-02a).
 5. **Core collisions.** Every wave has one core lane (lane 1); no other lane touches `crates/core` in that wave. Wave 7 (`P-17a`/`P-16c`) and wave 9 (`P-18b`/`P-20b`) of revision 2 are reordered; the Graph read (P-20a, P-20b) and the CalDAV transport (P-17a) carry no core change so they run next to a core slice; the variants enter in P-20c and P-17b in the core lane (D1, plan).

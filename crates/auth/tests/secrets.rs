@@ -1,7 +1,7 @@
 //! The in-memory secrets backend through the `Secrets` trait. The real keyring is never used.
 
-use hyperbox_auth::{MemorySecrets, SecretKind, Secrets};
-use hyperbox_core::contract::model::AccountId;
+use mailbox_auth::{MemorySecrets, SecretKind, Secrets};
+use mailbox_core::contract::model::AccountId;
 
 #[tokio::test]
 async fn store_load_replace_and_delete() {

@@ -2,7 +2,7 @@
 //! store of schema 16 keeps every calendar with its server color and has no pick.
 use super::*;
 use crate::calendar::CalendarPick;
-use hyperbox_core::contract::{Error, calendar::NextAction};
+use mailbox_core::contract::{Error, calendar::NextAction};
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -80,7 +80,7 @@ fn a_schema_16_store_keeps_its_calendars_with_no_pick() {
 fn a_pick_stays_when_the_server_list_changes() {
     let mut store = SqliteStore::in_memory().unwrap();
     let account = store
-        .add_account(&hyperbox_core::contract::model::Account {
+        .add_account(&mailbox_core::contract::model::Account {
             address: "me@example.com".into(),
             name: "Personal".into(),
             ..gmail_account(1)
@@ -155,7 +155,7 @@ fn a_pick_stays_when_the_server_list_changes() {
     ));
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_17_DB";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_17_DB";
 
 /// The app is killed while it upgrades (from 16, and from 15 with step 16 in the same
 /// transaction): the store keeps its old schema and every calendar, and the next start upgrades.
@@ -184,7 +184,7 @@ fn a_killed_step_17_keeps_the_old_schema_and_the_next_start_upgrades() {
         schema(&path, from);
         let name = format!(
             "{}::a_killed_step_17_keeps_the_old_schema_and_the_next_start_upgrades",
-            module_path!().trim_start_matches("hyperbox_store::")
+            module_path!().trim_start_matches("mailbox_store::")
         );
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &name, "--nocapture", "--test-threads=1"])

@@ -32,7 +32,7 @@ const EVENT_TYPES = [
   {
     slug: "intro-call",
     title: "Intro call",
-    description: "A quick conversation about your project, goals, and how we might work together.\nLearn more at https://hyperbox.email before we meet.",
+    description: "A quick conversation about your project, goals, and how we might work together.\nLearn more at https://mailbox.email before we meet.",
     durations: [15, 30, 60],
     defaultDuration: 30,
     color: 1,
@@ -507,15 +507,15 @@ function makeIcs(b) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Hyperbox//Booking//EN",
+    "PRODID:-//Mailbox//Booking//EN",
     "BEGIN:VEVENT",
-    `UID:${b.token}@book.hyperbox.email`,
+    `UID:${b.token}@book.mailbox.email`,
     `DTSTAMP:${icsStamp(new Date().toISOString())}`,
     `DTSTART:${icsStamp(b.start)}`,
     `DTEND:${icsStamp(b.end)}`,
     `SUMMARY:${b.eventType.title} (${b.host.name})`,
     b.place ? `LOCATION:${b.place}` : "",
-    `X-HYPERBOX-BOOKING-ID:${b.token}`,
+    `X-MAILBOX-BOOKING-ID:${b.token}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean).join("\r\n") + "\r\n";
@@ -627,7 +627,7 @@ const server = http.createServer(async (req, res) => {
       let place = "";
       if (status === "confirmed" && chosenLoc) {
         if (chosenLoc.kind === "meet") place = `https://meet.google.com/${token.slice(0, 3)}-${token.slice(3, 7)}-${token.slice(7, 10)}`;
-        else if (chosenLoc.kind === "jitsi") place = `https://meet.jit.si/hyperbox-${token}`;
+        else if (chosenLoc.kind === "jitsi") place = `https://meet.jit.si/mailbox-${token}`;
         else if (chosenLoc.kind === "phone_invitee" || chosenLoc.kind === "ask") place = body.location?.value || "";
         else place = chosenLoc.label;
       }
@@ -735,10 +735,10 @@ const server = http.createServer(async (req, res) => {
   if (parts[0] === "s" && parts[1]) {
     const tok = singleTokens.get(parts[1]);
     if (!tok) {
-      page = renderShell({ title: "Not found · Hyperbox", boot: { route: "single", status: 404, data: { error: "not_found" } }, status: 404, noboot });
+      page = renderShell({ title: "Not found · Mailbox", boot: { route: "single", status: 404, data: { error: "not_found" } }, status: 404, noboot });
     } else if (tok.used) {
       page = renderShell({
-        title: "Link used · Hyperbox",
+        title: "Link used · Mailbox",
         boot: { route: "single", status: 410, data: { error: "gone", message: `This link was used. Ask ${HOST.name} for a new one.`, host: HOST } },
         status: 410,
         noboot,
@@ -755,27 +755,27 @@ const server = http.createServer(async (req, res) => {
   } else if (parts[0] === "booking" && parts[1]) {
     const b = bookings.get(parts[1]);
     page = b
-      ? renderShell({ title: `${b.eventType.title} · Hyperbox`, boot: { route: "booking", data: { booking: b } }, noboot })
-      : renderShell({ title: "Not found · Hyperbox", boot: { route: "booking", status: 404, data: { error: "not_found" } }, status: 404, noboot });
+      ? renderShell({ title: `${b.eventType.title} · Mailbox`, boot: { route: "booking", data: { booking: b } }, noboot })
+      : renderShell({ title: "Not found · Mailbox", boot: { route: "booking", status: 404, data: { error: "not_found" } }, status: 404, noboot });
   } else if (parts.length === 1) {
     const slug = parts[0];
     if (slug === "off") {
-      page = renderShell({ title: "Link off · Hyperbox", boot: { route: "profile", status: 410, data: { error: "gone", host: HOST } }, status: 410, noboot });
+      page = renderShell({ title: "Link off · Mailbox", boot: { route: "profile", status: 410, data: { error: "gone", host: HOST } }, status: 410, noboot });
     } else if (slug === HOST.slug) {
       page = renderShell({
-        title: `${HOST.name} · Hyperbox`,
+        title: `${HOST.name} · Mailbox`,
         description: HOST.welcome,
         boot: { route: "profile", data: { host: HOST, eventTypes: EVENT_TYPES.filter((e) => !e.secret).map(publicEvent) } },
         noboot,
       });
     } else {
-      page = renderShell({ title: "Not found · Hyperbox", boot: { route: "profile", status: 404, data: { error: "not_found" } }, status: 404, noboot });
+      page = renderShell({ title: "Not found · Mailbox", boot: { route: "profile", status: 404, data: { error: "not_found" } }, status: 404, noboot });
     }
   } else if (parts.length === 2) {
     const [slug, eventSlug] = parts;
     const et = slug === HOST.slug ? EVENT_TYPES.find((e) => e.slug === eventSlug) : null;
     if (slug === "off" || (et && et.kind === "one_off" && oneOffBooked)) {
-      page = renderShell({ title: "Link off · Hyperbox", boot: { route: "event", status: 410, data: { error: "gone", host: HOST } }, status: 410, noboot });
+      page = renderShell({ title: "Link off · Mailbox", boot: { route: "event", status: 410, data: { error: "gone", host: HOST } }, status: 410, noboot });
     } else if (et) {
       page = renderShell({
         title: `${et.title} · ${HOST.name}`,
@@ -784,10 +784,10 @@ const server = http.createServer(async (req, res) => {
         noboot,
       });
     } else {
-      page = renderShell({ title: "Not found · Hyperbox", boot: { route: "event", status: 404, data: { error: "not_found" } }, status: 404, noboot });
+      page = renderShell({ title: "Not found · Mailbox", boot: { route: "event", status: 404, data: { error: "not_found" } }, status: 404, noboot });
     }
   } else {
-    page = renderShell({ title: "Not found · Hyperbox", boot: { route: "not_found", status: 404, data: { error: "not_found" } }, status: 404, noboot });
+    page = renderShell({ title: "Not found · Mailbox", boot: { route: "not_found", status: 404, data: { error: "not_found" } }, status: 404, noboot });
   }
 
   res.writeHead(page.status, { "content-type": "text/html; charset=utf-8" });
@@ -795,7 +795,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Hyperbox Booking mock server running at http://127.0.0.1:${PORT}`);
+  console.log(`Mailbox Booking mock server running at http://127.0.0.1:${PORT}`);
   console.log(`  Profile:        http://127.0.0.1:${PORT}/sam`);
   console.log(`  Event:          http://127.0.0.1:${PORT}/sam/intro-call`);
   console.log(`  Group event:    http://127.0.0.1:${PORT}/sam/office-hours`);

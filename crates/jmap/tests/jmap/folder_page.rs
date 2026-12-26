@@ -1,8 +1,8 @@
 //! A page of the open folder and a recheck of single Emails, against the fake.
 
-use hyperbox_conformance::jmap::{FakeJmap, email};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::source::{Change, MailSource, SyncCursor};
+use mailbox_conformance::jmap::{FakeJmap, email};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::source::{Change, MailSource, SyncCursor};
 use serde_json::json;
 
 use super::client;

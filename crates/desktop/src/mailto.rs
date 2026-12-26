@@ -1,5 +1,5 @@
-//! A `mailto:` link that the desktop opens with Hyperbox (RFC 6068): the addresses of the new
-//! message and its Cc, Bcc, subject and body. Hyperbox is the desktop's handler for
+//! A `mailto:` link that the desktop opens with Mailbox (RFC 6068): the addresses of the new
+//! message and its Cc, Bcc, subject and body. Mailbox is the desktop's handler for
 //! `x-scheme-handler/mailto`: a link comes on the command line or in `Open` on D-Bus
 //! (`application.rs`).
 //!
@@ -11,7 +11,7 @@
 
 use serde_json::json;
 
-/// The longest link that Hyperbox reads: a page, not a file. A longer one opens no message.
+/// The longest link that Mailbox reads: a page, not a file. A longer one opens no message.
 pub const MAX_LINK: usize = 16 * 1024;
 
 /// The fields of a new message from a `mailto:` link. Address lists are joined with ", ", as the

@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A SendShell on a bouncy spring passes its end before it settles: its quad holds the surface

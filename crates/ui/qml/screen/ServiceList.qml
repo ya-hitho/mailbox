@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // What an account syncs and the state of each part (design system ServiceList; artboards
 // AccountProvider, Fix*): Mail, Sending, Calendar, in the Services row of the account page.

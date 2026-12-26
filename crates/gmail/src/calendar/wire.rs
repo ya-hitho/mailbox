@@ -1,6 +1,6 @@
 //! The subset of the Google Calendar wire format needed for the week and event details.
 use super::{RemoteCalendar, invalid_response};
-use hyperbox_core::{
+use mailbox_core::{
     contract::Result,
     contract::calendar::{
         ConferenceKind, ConferenceState, Details, Guest, GuestStatus, ItemKey, Occurrence,

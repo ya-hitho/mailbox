@@ -1,6 +1,6 @@
 // motion: it checks Theme.fade at full motion, a token function
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. Each failed check prints an error, which fails the test.
 Item {

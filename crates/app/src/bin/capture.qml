@@ -1,12 +1,12 @@
-// Driver for hyperbox-capture: renders one item offscreen, saves it as a PNG, then quits.
+// Driver for mailbox-capture: renders one item offscreen, saves it as a PNG, then quits.
 // Arguments: <source-url> <out.png> <width> <height> [theme]
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 Window {
     id: root
 
-    // A flag (`--background`, `-qmljsdebugger=…`) is the app's (hyperbox-capture.rs).
+    // A flag (`--background`, `-qmljsdebugger=…`) is the app's (mailbox-capture.rs).
     readonly property var args: Qt.application.arguments.filter(a => !a.startsWith("-"))
     property bool saved: false
 
@@ -20,7 +20,7 @@ Window {
     color: "transparent"
 
     function fail(message) {
-        console.error("hyperbox-capture: " + message)
+        console.error("mailbox-capture: " + message)
         Qt.exit(2)
     }
 
@@ -28,7 +28,7 @@ Window {
     // (scale 0), as a still capture does, and cannot turn motion on (owner, 2026-12-21). Only a
     // test marked `// motion: <why>` may: one of input that moves (a glide, a stretch, a page
     // that follows the fingers), of the motion setting itself, or that a hidden part runs no
-    // animation. hyperbox-capture.rs sets this.
+    // animation. mailbox-capture.rs sets this.
     readonly property bool motionLocked: false
     Connections {
         target: Theme
@@ -68,7 +68,7 @@ Window {
                 waited += interval
                 restart()
             } else if (target.item && target.item.busy === true) {
-                console.warn("hyperbox-capture: the driver was still busy at its time limit: ended without a grab")
+                console.warn("mailbox-capture: the driver was still busy at its time limit: ended without a grab")
                 root.finish()
             } else {
                 root.grab()

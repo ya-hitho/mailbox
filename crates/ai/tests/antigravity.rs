@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Fake, events, result, task};
-use hyperbox_ai::{AiBackend, AiError, Event, FailKind, Limits, ModelOption, SignIn, driver};
+use mailbox_ai::{AiBackend, AiError, Event, FailKind, Limits, ModelOption, SignIn, driver};
 use serde_json::{Value, json};
 
 fn fake_agy_acp(cases: &str) -> String {
@@ -31,8 +31,8 @@ if [ "$1" = "conversations" ] && [ "$2" = "clean" ]; then
 fi
 printf '%s\n' "$@" > "$FAKE_LOG/args"
 pwd > "$FAKE_LOG/cwd"
-if [ -f .agents/agents/hyperbox-text.md ]; then
-  cp .agents/agents/hyperbox-text.md "$FAKE_LOG/agent_md"
+if [ -f .agents/agents/mailbox-text.md ]; then
+  cp .agents/agents/mailbox-text.md "$FAKE_LOG/agent_md"
 fi
 while IFS= read -r line; do
   printf '%s\n' "$line" >> "$FAKE_LOG/rpc"
@@ -83,11 +83,11 @@ async fn status_uses_initialize_and_models_cli_without_writing_home() {
             "--disable-telemetry",
             "--include-default-customizations=false",
             "--cli_dir_name",
-            "hyperbox-isolated",
+            "mailbox-isolated",
         ]
     );
     // `status()` must never write into the person's home folder.
-    let settings_path = home.join(".gemini/antigravity-cli/hyperbox-isolated/settings.json");
+    let settings_path = home.join(".gemini/antigravity-cli/mailbox-isolated/settings.json");
     assert!(!settings_path.exists(), "status() should not write profile");
 
     assert!(drv.has_dynamic_models());
@@ -270,9 +270,9 @@ async fn run_without_workspace_writes_isolated_profile_agent_and_refuses_permiss
             "--disable-telemetry",
             "--include-default-customizations=false",
             "--cli_dir_name",
-            "hyperbox-isolated",
+            "mailbox-isolated",
             "--agent",
-            "hyperbox-text",
+            "mailbox-text",
         ]
     );
     let cwd = fake.read("cwd");
@@ -292,7 +292,7 @@ async fn run_without_workspace_writes_isolated_profile_agent_and_refuses_permiss
             .exists()
     );
 
-    let settings_path = home.join(".gemini/antigravity-cli/hyperbox-isolated/settings.json");
+    let settings_path = home.join(".gemini/antigravity-cli/mailbox-isolated/settings.json");
     let settings: Value =
         serde_json::from_str(&std::fs::read_to_string(&settings_path).unwrap()).unwrap();
     assert_eq!(settings["allowNonWorkspaceAccess"], json!(false));
@@ -445,10 +445,10 @@ async fn run_with_workspace_uses_workspace_profile_blocking_mcp_only() {
             "--disable-telemetry",
             "--include-default-customizations=false",
             "--cli_dir_name",
-            "hyperbox-workspace",
+            "mailbox-workspace",
         ]
     );
-    let settings_path = home.join(".gemini/antigravity-cli/hyperbox-workspace/settings.json");
+    let settings_path = home.join(".gemini/antigravity-cli/mailbox-workspace/settings.json");
     let settings: Value =
         serde_json::from_str(&std::fs::read_to_string(&settings_path).unwrap()).unwrap();
     assert_eq!(settings["permissions"]["deny"], json!(["mcp(*)"]));
@@ -551,8 +551,8 @@ while IFS= read -r line; do
         while [ ! -f '{}' ]; do
           sleep 0.02
         done
-        if [ -f .agents/agents/hyperbox-text.md ]; then
-          cp .agents/agents/hyperbox-text.md "$FAKE_LOG/run_agent_md"
+        if [ -f .agents/agents/mailbox-text.md ]; then
+          cp .agents/agents/mailbox-text.md "$FAKE_LOG/run_agent_md"
         fi
         pwd > "$FAKE_LOG/run_cwd"
       fi

@@ -1,10 +1,10 @@
-//! An account as a row of a Hyperbox file, and a row as an account here. The accounts that are
+//! An account as a row of a Mailbox file, and a row as an account here. The accounts that are
 //! here win: a file adds what is missing, and changes nothing the person has.
 
-use hyperbox_auth::SecretKind;
-use hyperbox_backends::{CERTIFICATE, SyncWindow};
-use hyperbox_core::contract::model::{Account, AccountId, ProfileId};
-use hyperbox_migrate::file::AccountRow;
+use mailbox_auth::SecretKind;
+use mailbox_backends::{CERTIFICATE, SyncWindow};
+use mailbox_core::contract::model::{Account, AccountId, ProfileId};
+use mailbox_migrate::file::AccountRow;
 use serde_json::{Map, Value, json};
 
 use crate::compose::{sender, valid_address};
@@ -144,9 +144,9 @@ fn choices(account: &mut Account, choices: &Map<String, Value>) {
     if choices.get(UNIFIED) == Some(&json!(false)) {
         account.settings = mailbox::with_unified(&account.settings, false);
     }
-    let folder = hyperbox_core::archive::choice(&Value::Object(choices.clone()));
+    let folder = mailbox_core::archive::choice(&Value::Object(choices.clone()));
     if folder.is_some() {
-        account.settings = hyperbox_core::archive::with_choice(&account.settings, folder.as_ref());
+        account.settings = mailbox_core::archive::with_choice(&account.settings, folder.as_ref());
     }
 }
 
@@ -194,10 +194,10 @@ pub fn secret_kind(name: &str) -> Option<SecretKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{Address, Identity};
+    use mailbox_core::contract::model::{Address, Identity};
 
     fn account(id: i64, address: &str) -> Account {
-        let mut account = hyperbox_demo::demo_accounts().remove(0);
+        let mut account = mailbox_demo::demo_accounts().remove(0);
         account.id = AccountId(id);
         account.address = address.into();
         account.name = "Work".into();

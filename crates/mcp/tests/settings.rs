@@ -1,25 +1,25 @@
-//! The Hyperbox group's boxes and the signature box, through the tools: each tool works only
+//! The Mailbox group's boxes and the signature box, through the tools: each tool works only
 //! with its box on, a refusal names the box and changes nothing, and each write is logged with
 //! its undo.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use hyperbox_mcp::access::{Access, Action};
-use hyperbox_mcp::agents::{Agents, Kind};
-use hyperbox_mcp::hub::Hub;
+use mailbox_mcp::access::{Access, Action};
+use mailbox_mcp::agents::{Agents, Kind};
+use mailbox_mcp::hub::Hub;
 use serde_json::{Map, Value, json};
 
 mod common;
 use common::FakeHost;
 
-/// An Agent that reads Gmail (account 1) and has the Hyperbox boxes `boxes`.
+/// An Agent that reads Gmail (account 1) and has the Mailbox boxes `boxes`.
 fn setup(boxes: &[Action]) -> (Arc<Hub<FakeHost>>, i64) {
     let agents = Arc::new(Agents::in_memory().unwrap());
     let mut access = Access::default();
     access.accounts.insert(1, BTreeSet::from([Action::Read]));
     access.accounts.insert(2, BTreeSet::new());
-    access.hyperbox = boxes.iter().copied().collect();
+    access.mailbox = boxes.iter().copied().collect();
     let (agent, _) = agents.add("Codex", Kind::Codex, &access).unwrap();
     (
         Arc::new(Hub::new(agents, Arc::new(FakeHost::default()))),
@@ -55,12 +55,12 @@ fn tool_for(action: Action) -> (&'static str, Value) {
 }
 
 #[tokio::test]
-async fn each_hyperbox_box_allows_only_its_own_settings_and_tools() {
-    for action in Action::HYPERBOX {
+async fn each_mailbox_box_allows_only_its_own_settings_and_tools() {
+    for action in Action::MAILBOX {
         let (hub, agent) = setup(&[action]);
         let read = hub.call(agent, "get_settings", Map::new()).await.unwrap();
         let shown: Vec<&String> = read["settings"].as_object().unwrap().keys().collect();
-        for key in hyperbox_mcp::settings::KEYS {
+        for key in mailbox_mcp::settings::KEYS {
             assert_eq!(
                 shown.contains(&&key.name.to_string()),
                 key.needs == action,
@@ -82,7 +82,7 @@ async fn each_hyperbox_box_allows_only_its_own_settings_and_tools() {
             "{action:?}"
         );
 
-        for other in Action::HYPERBOX.into_iter().filter(|&o| o != action) {
+        for other in Action::MAILBOX.into_iter().filter(|&o| o != action) {
             let before = hub.host.calls().len();
             let refused = hub
                 .call(
@@ -95,7 +95,7 @@ async fn each_hyperbox_box_allows_only_its_own_settings_and_tools() {
                 .0;
             assert!(refused.starts_with("No access"), "{refused}");
             assert!(refused.contains(other.label()), "names the box: {refused}");
-            assert!(refused.contains("Hyperbox group"), "{refused}");
+            assert!(refused.contains("Mailbox group"), "{refused}");
             let (tool, call) = tool_for(other);
             assert!(
                 hub.call(agent, tool, args(call)).await.is_err(),
@@ -208,8 +208,8 @@ async fn settings_change_in_their_stored_form_and_undo() {
 async fn built_in_themes_never_change_and_theme_writes_undo() {
     let (hub, agent) = setup(&[Action::Appearance]);
     for (tool, call) in [
-        ("delete_theme", json!({"theme": "hyperbox"})),
-        ("update_theme", json!({"theme": "hyperbox", "name": "Mine"})),
+        ("delete_theme", json!({"theme": "mailbox"})),
+        ("update_theme", json!({"theme": "mailbox", "name": "Mine"})),
         ("delete_theme", json!({"theme": "../etc"})),
     ] {
         let refused = hub.call(agent, tool, args(call)).await.unwrap_err().0;
@@ -290,7 +290,7 @@ async fn snippet_delete_undoes_and_needs_compose() {
 }
 
 #[tokio::test]
-async fn the_tool_list_and_status_follow_the_hyperbox_boxes() {
+async fn the_tool_list_and_status_follow_the_mailbox_boxes() {
     let (hub, agent) = setup(&[Action::Appearance]);
     let a = hub.agents.agent(agent).unwrap();
     let names: Vec<&str> = hub.tools_for(&a).iter().map(|t| t.name).collect();
@@ -311,14 +311,14 @@ async fn the_tool_list_and_status_follow_the_hyperbox_boxes() {
         .unwrap_err()
         .0;
     assert!(
-        refused.contains("“Compose, mail list and snippets” in the Hyperbox group"),
+        refused.contains("“Compose, mail list and snippets” in the Mailbox group"),
         "{refused}"
     );
     let status = hub
-        .call(agent, "hyperbox_status", Map::new())
+        .call(agent, "mailbox_status", Map::new())
         .await
         .unwrap();
-    assert_eq!(status["hyperbox_may"], json!(["appearance"]));
+    assert_eq!(status["mailbox_may"], json!(["appearance"]));
     assert!(
         !status["accounts"][0]["you_may"]
             .as_array()
@@ -364,7 +364,7 @@ async fn signatures_are_per_account() {
         "{refused}"
     );
     let status = hub
-        .call(agent.id, "hyperbox_status", Map::new())
+        .call(agent.id, "mailbox_status", Map::new())
         .await
         .unwrap();
     assert!(

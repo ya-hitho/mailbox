@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use hyperbox_core::contract::model::{FlagChanges, Flags, FolderId};
-use hyperbox_core::contract::source::Action;
+use mailbox_core::contract::model::{FlagChanges, Flags, FolderId};
+use mailbox_core::contract::source::Action;
 
 /// `flags` with `changes` done.
 pub fn with_changes(mut flags: Flags, changes: FlagChanges) -> Flags {

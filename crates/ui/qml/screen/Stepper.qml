@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The steps of a flow in one line, "1 Your link —— 2 Calendars —— 3 Hours" (.bk-steps, the
 // Booking app setup): the current step's mark is primary, a done step shows a check, a later one

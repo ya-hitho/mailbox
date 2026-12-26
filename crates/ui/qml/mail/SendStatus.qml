@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The time slot of your own message on its way (MessageCard `sendStatus`):
 //     SendStatus { status: "sending" }

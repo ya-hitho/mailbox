@@ -7,9 +7,9 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{MessageId, MessageMeta};
-use hyperbox_mime::ContentPart;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{MessageId, MessageMeta};
+use mailbox_mime::ContentPart;
 use tokio::sync::OnceCell;
 
 use crate::service::Service;
@@ -115,7 +115,7 @@ async fn parts(s: &Service, meta: &MessageMeta) -> Option<Parts> {
     let (account, remote) = (meta.account, meta.remote_id.clone());
     cell.get_or_try_init(|| async move {
         let raw = s.engine.raw_message(account, &remote).await?;
-        tokio::task::spawn_blocking(move || Arc::new(hyperbox_mime::content_parts(&raw)))
+        tokio::task::spawn_blocking(move || Arc::new(mailbox_mime::content_parts(&raw)))
             .await
             .map_err(|_| Error::Storage("Could not read the message.".into()))
     })

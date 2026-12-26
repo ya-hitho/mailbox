@@ -6,12 +6,12 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     self, Account, CredentialRef, Endpoint, MailBackend, ServiceConfig, Smtp, SubmitBackend,
 };
-pub use hyperbox_core::contract::source::PasswordSource;
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{Error, Result};
+pub use mailbox_core::contract::source::PasswordSource;
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 /// Where to read and send mail for one IMAP Account. Setup gives it to the UI as this JSON;
@@ -253,7 +253,7 @@ pub(crate) fn plain(user: &str, password: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::{AccountId, MailSemantics, ProfileId};
+    use mailbox_core::contract::model::{AccountId, MailSemantics, ProfileId};
 
     fn settings(sent_copy: bool) -> ImapSettings {
         ImapSettings {

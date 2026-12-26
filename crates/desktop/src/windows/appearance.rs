@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use super::registry;
 use crate::Appearance;
-use hyperbox_tokens::system::Scheme;
+use mailbox_tokens::system::Scheme;
 
 const PERSONALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const DWM: &str = r"Software\Microsoft\Windows\DWM";

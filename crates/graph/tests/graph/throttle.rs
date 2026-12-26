@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_conformance::gmail::FakeToken;
-use hyperbox_conformance::graph::{FakeGraph, MAX_IN_FLIGHT, TOKEN, single};
-use hyperbox_core::contract::calendar::{CalendarRange, CalendarSource};
-use hyperbox_graph::{Error, Graph, MailboxLimit};
+use mailbox_conformance::gmail::FakeToken;
+use mailbox_conformance::graph::{FakeGraph, MAX_IN_FLIGHT, TOKEN, single};
+use mailbox_core::contract::calendar::{CalendarRange, CalendarSource};
+use mailbox_graph::{Error, Graph, MailboxLimit};
 use tokio::task::JoinSet;
 
 use crate::{MAIN, client};

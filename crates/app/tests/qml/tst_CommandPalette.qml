@@ -1,8 +1,8 @@
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The one command palette: the ranking of the sources, and each context that gives it actions

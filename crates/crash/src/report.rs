@@ -11,7 +11,7 @@ pub(crate) const MAX_FRAMES: usize = 128;
 /// Windows (as its signed 32-bit value, so it reads back as an `i32`).
 pub(crate) fn write(sink: &mut dyn FnMut(&[u8]), signal: i64, gui_thread: bool, frames: &[u64]) {
     let mut out = Out(sink);
-    out.text(b"hyperbox stack 1\nkind signal\nsignal ");
+    out.text(b"mailbox stack 1\nkind signal\nsignal ");
     if signal < 0 {
         out.text(b"-");
     }

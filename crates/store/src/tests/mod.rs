@@ -13,14 +13,14 @@ mod search;
 mod store;
 mod threading;
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     Account, AccountId, Address, AttachmentInfo, CredentialRef, Endpoint, Flags, FolderId,
     FolderRole, GrantId, MailBackend, MailSemantics, MessageBody, MessageId, MessageMeta,
     ProfileId, Security, ServiceConfig, Smtp, SubmitBackend, ThreadId, ThreadRow,
 };
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::RemoteFolder;
-use hyperbox_core::contract::store::{Page, Store};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::RemoteFolder;
+use mailbox_core::contract::store::{Page, Store};
 
 use crate::SqliteStore;
 

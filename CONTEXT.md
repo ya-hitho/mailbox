@@ -1,6 +1,6 @@
-# Hyperbox
+# Mailbox
 
-A local-first desktop email client for Linux, macOS and Windows that brings many mail Accounts into one calm, fast interface. Write "Hyperbox" in sentences and lowercase `hyperbox` only in the logo.
+A local-first desktop email client for Linux, macOS and Windows that brings many mail Accounts into one calm, fast interface. Write "Mailbox" in sentences and lowercase `mailbox` only in the logo.
 
 ## Language
 
@@ -49,11 +49,11 @@ A Message being written that has not been handed to the Outbox.
 _Avoid_: Compose, unsent message
 
 **Outbox**:
-The local queue of Messages waiting to leave Hyperbox; holds them while offline, during the undo window, or until a scheduled send time.
+The local queue of Messages waiting to leave Mailbox; holds them while offline, during the undo window, or until a scheduled send time.
 _Avoid_: Queue, pending, send queue
 
 **Scheduled**:
-The Outbox Messages that wait for a send time to come (Send later); the sidebar lists them apart from the Outbox. Hyperbox sends one at its time while it runs, or when it opens after that time.
+The Outbox Messages that wait for a send time to come (Send later); the sidebar lists them apart from the Outbox. Mailbox sends one at its time while it runs, or when it opens after that time.
 _Avoid_: Snoozed, delayed, later
 
 **Reminder**:
@@ -65,15 +65,15 @@ An address an Account sends from: its own address, or an alias the provider lets
 _Avoid_: Persona, send-as (Gmail's word)
 
 **Signature**:
-The text Hyperbox adds at the end of a Draft for its Identity; it follows a change of From until the person edits it.
+The text Mailbox adds at the end of a Draft for its Identity; it follows a change of From until the person edits it.
 _Avoid_: Footer, sign-off
 
 **Signature design**:
-How a Signature looks: one of Hyperbox's three designs (plain, logo beside, logo above), a design AI wrote with its fields marked, or the person's own HTML (docs/adr/0025).
+How a Signature looks: one of Mailbox's three designs (plain, logo beside, logo above), a design AI wrote with its fields marked, or the person's own HTML (docs/adr/0025).
 _Avoid_: Template, layout, theme
 
 **Image host**:
-Hyperbox's public store for the images of a Signature (the logo and the link icons) at `r2.hyperbox.email`, so every mail program can show them; an image's address is the hash of its bytes.
+Mailbox's public store for the images of a Signature (the logo and the link icons) at `r2.mailbox.email`, so every mail program can show them; an image's address is the hash of its bytes.
 _Avoid_: CDN, upload server, image proxy
 
 **Snippet**:
@@ -111,13 +111,13 @@ A Message that carries an Event for its recipients to answer (an .ics part); ans
 _Avoid_: Invite email, meeting request
 
 **Reminder**:
-A notice that Hyperbox shows a set time before an Event starts.
+A notice that Mailbox shows a set time before an Event starts.
 _Avoid_: Alarm, alert, notification (the notification is how a Reminder is shown)
 
 ### Booking
 
 **Booking page**:
-The public web page where other people pick a time with the Host (`book.<domain>/<name>/<event type>`; the domain is `HYPERBOX_DOMAIN` in `.cargo/config.toml` and the Worker's vars).
+The public web page where other people pick a time with the Host (`book.<domain>/<name>/<event type>`; the domain is `MAILBOX_DOMAIN` in `.cargo/config.toml` and the Worker's vars).
 _Avoid_: Scheduling page, booking link page
 
 **Event type**:
@@ -129,7 +129,7 @@ One meeting that an Invitee booked. It is also an Event in the Host's Calendar.
 _Avoid_: Appointment, reservation
 
 **Host**:
-The Hyperbox user whom people book.
+The Mailbox user whom people book.
 _Avoid_: Owner, organizer (the organizer is the Event's)
 
 **Invitee**:
@@ -141,21 +141,21 @@ Named weekly hours when a Host can be booked ("Working hours", "Evenings"), with
 _Avoid_: Availability, hours
 
 **Booking service**:
-The Hyperbox web service that shows Booking pages and makes Bookings, separate from the app.
+The Mailbox web service that shows Booking pages and makes Bookings, separate from the app.
 _Avoid_: Booking server, backend
 
 ### Agents
 
 **Agent**:
-An AI program on this computer (Claude Code, Codex, Cursor) that uses Hyperbox through MCP with its own key, which Hyperbox shows once and can stop at any time (docs/adr/0023).
+An AI program on this computer (Claude Code, Codex, Cursor) that uses Mailbox through MCP with its own key, which Mailbox shows once and can stop at any time (docs/adr/0023).
 _Avoid_: Bot, assistant, integration, client
 
 **Agent access**:
-What one Agent may do in each Account: separate actions for mail (search and read, mark, archive and move, delete, write drafts, change signatures, send) and calendar, set in Settings › AI; search and read (and see events) is the base of its group, and Later is what a new Account gets. The Hyperbox group holds the settings that are not an Account's (appearance and themes; compose, mail list and snippets; privacy and notifications), one box each.
+What one Agent may do in each Account: separate actions for mail (search and read, mark, archive and move, delete, write drafts, change signatures, send) and calendar, set in Settings › AI; search and read (and see events) is the base of its group, and Later is what a new Account gets. The Mailbox group holds the settings that are not an Account's (appearance and themes; compose, mail list and snippets; privacy and notifications), one box each.
 _Avoid_: Permissions, scopes, grants
 
 **AI backend**:
-The AI agent program on this computer that Hyperbox runs for an AI task (Claude Code, Codex or OpenCode), with its own sign-in and the model chosen in Settings › AI; each task sends only what it needs (docs/adr/0024). In code `AiBackend`, driven by a `Driver`. An Agent uses Hyperbox; Hyperbox uses an AI backend.
+The AI agent program on this computer that Mailbox runs for an AI task (Claude Code, Codex or OpenCode), with its own sign-in and the model chosen in Settings › AI; each task sends only what it needs (docs/adr/0024). In code `AiBackend`, driven by a `Driver`. An Agent uses Mailbox; Mailbox uses an AI backend.
 _Avoid_: AI tool, AI provider, assistant, LLM
 
 **Tool**:
@@ -165,7 +165,7 @@ _Avoid_: tool for the AI backend itself
 ### Appearance
 
 **Theme**:
-The colors of the app, with a dark and a light version: Hyperbox, Desktop, a stock theme or the person's own (docs/adr/0019).
+The colors of the app, with a dark and a light version: Mailbox, Desktop, a stock theme or the person's own (docs/adr/0019).
 _Avoid_: Skin, color scheme (that is the desktop's or another app's)
 
 **Mode**:
@@ -178,8 +178,8 @@ _Avoid_: Base colors, palette (the palette is all the colors)
 
 ### Import and export
 
-**Hyperbox file**:
-One file with the parts of a Hyperbox that the person chose (accounts, settings, sign-ins), made by an export and taken in by an import (docs/adr/0030).
+**Mailbox file**:
+One file with the parts of a Mailbox that the person chose (accounts, settings, sign-ins), made by an export and taken in by an import (docs/adr/0030).
 _Avoid_: backup, archive (that is a mail folder), profile
 
 ### Keyboard
@@ -197,7 +197,7 @@ A key an action has from the preset. It always stays; the person adds keys besid
 _Avoid_: default key (it is not replaced)
 
 **Preset**:
-A set of built-in keys the person chooses: Hyperbox, Superhuman, Gmail or Thunderbird.
+A set of built-in keys the person chooses: Mailbox, Superhuman, Gmail or Thunderbird.
 _Avoid_: layout (that is the keyboard's), scheme, profile
 
 **Set aside**:

@@ -1,12 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for the "Archive folder" row of an IMAP account's page (Settings › Accounts).
 // The out file's name picks the state:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/AccountArchive.qml /tmp/archive/archive-<state>-dark.png 1280 800 dark
-// States: archive-automatic (Hyperbox found "Архив"), archive-chosen (a folder the person chose),
+//   mailbox-capture file://$PWD/crates/app/tests/capture/AccountArchive.qml /tmp/archive/archive-<state>-dark.png 1280 800 dark
+// States: archive-automatic (Mailbox found "Архив"), archive-chosen (a folder the person chose),
 // archive-none (no folder found: Archive is off), archive-gone (the chosen folder left the
 // server), archive-open (the list of folders open).
 Rectangle {

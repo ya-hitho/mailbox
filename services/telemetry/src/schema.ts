@@ -15,7 +15,7 @@ const KINDS: Record<string, (v: unknown) => boolean> = {
   scale: (v) => typeof v === "number" && v >= 0.5 && v <= 8,
   version: (v) => typeof v === "string" && /^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?$/.test(v),
   short: (v) => typeof v === "string" && /^[0-9A-Za-z._-]{1,32}$/.test(v),
-  // A place in Hyperbox's own source, never a path on the person's computer.
+  // A place in Mailbox's own source, never a path on the person's computer.
   source_place: (v) => typeof v === "string" && /^[a-z0-9_/]{1,80}\.rs:\d{1,6}$/.test(v),
   qml_file: (v) => typeof v === "string" && /^[A-Za-z0-9_]{1,60}\.qml$/.test(v),
   // The name of one setting in schema.json's "settings".

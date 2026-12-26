@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One result of the CommandPalette: an action, a folder (the account's dot), a person (their
 // avatar) or a thread. The part of the label that matches `query` is marked. `current` (the folder a

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // One thread in a reader pane: its toolbar, header, load status and messages. The main window's
 // reader (AppShell) and a thread's own window (ReaderWindow) are both this pane; each adds its
@@ -30,7 +30,7 @@ ReaderPane {
         if (visit && !(messages[messages.length - 1].id in visit.open)) stay()
         reading.observe(id, messages)
     }
-    // Reader zoom (Hyperbox UI "Reader zoom"): the nearest step to `zoom`; the item at the top of
+    // Reader zoom (Mailbox UI "Reader zoom"): the nearest step to `zoom`; the item at the top of
     // the pane keeps its place while the pages lay out again. False when the zoom stays.
     function zoomTo(zoom) {
         used()

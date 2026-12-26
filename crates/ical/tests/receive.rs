@@ -1,9 +1,9 @@
 //! `itip::receive` takes untrusted messages: only a valid CANCEL removes a copy, older
 //! messages and strangers change nothing, and the receiver's own data stays.
 
-use hyperbox_core::contract::calendar::{CalendarRange, When};
-use hyperbox_ical::itip::{Holder, Ignored, Method, Receipt, Received, read, receive};
-use hyperbox_ical::{Object, PartStat, expand, parse};
+use mailbox_core::contract::calendar::{CalendarRange, When};
+use mailbox_ical::itip::{Holder, Ignored, Method, Receipt, Received, read, receive};
+use mailbox_ical::{Object, PartStat, expand, parse};
 
 const ALEX: &str = "alex@example.com";
 const SAM: &str = "sam@example.org";
@@ -392,8 +392,8 @@ fn a_cancel_raises_the_stored_sequence_and_a_delayed_request_wipes_nothing() {
 
 #[test]
 fn the_guests_answer_keeps_the_organizers_dtstamp_for_ordering() {
-    use hyperbox_core::contract::calendar::{Change, Rsvp, Scope};
-    use hyperbox_ical::scope::{Action, ObjectEdit, apply};
+    use mailbox_core::contract::calendar::{Change, Rsvp, Scope};
+    use mailbox_ical::scope::{Action, ObjectEdit, apply};
     let copy = copy();
     let answer = Action {
         occurrence: None,
@@ -434,7 +434,7 @@ fn only_the_receivers_client_properties_stay_all_of_them() {
     assert!(text.contains("X-MOZ-SNOOZE-TIME:2\r\n"), "{text}");
     // The sender's own client properties never come in, also on a first REQUEST.
     let theirs = master(4, "20261111T000000Z", "Run")
-        + "X-Moz-Snooze-Time:9\r\nX-MOZ-LASTACK:20261111T000000Z\r\nX-HYPERBOX-NOTE:theirs\r\n";
+        + "X-Moz-Snooze-Time:9\r\nX-MOZ-LASTACK:20261111T000000Z\r\nX-MAILBOX-NOTE:theirs\r\n";
     let request = message("REQUEST", &[&theirs]);
     let text = updated(apply_to(Some(&copy), &request, ALEX))
         .to_ics()
@@ -973,17 +973,17 @@ fn unfolded(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// `X-HYPERBOX-` properties and parameters are the receiver's own
+/// `X-MAILBOX-` properties and parameters are the receiver's own
 /// state. A sender cannot mark its copy as a carrier or as confirmed, or clear a mark.
 #[test]
-fn a_sender_cannot_set_or_clear_hyperbox_state() {
+fn a_sender_cannot_set_or_clear_mailbox_state() {
     let attack = |event: String| {
         event
-            .replace("ORGANIZER", "ORGANIZER;X-HYPERBOX-CARRIER=TRUE")
-            .replace("ATTENDEE;", "ATTENDEE;x-hyperbox-unconfirmed=FALSE;")
-            + "X-HYPERBOX-CARRIER:TRUE\r\nx-hyperbox-unconfirmed:FALSE\r\n\
-               X-HYPERBOX-CANCELLED;SEQUENCE=99:20261109T090000Z\r\n\
-               BEGIN:X-PART\r\nX-HYPERBOX-CARRIER:TRUE\r\nEND:X-PART\r\n"
+            .replace("ORGANIZER", "ORGANIZER;X-MAILBOX-CARRIER=TRUE")
+            .replace("ATTENDEE;", "ATTENDEE;x-mailbox-unconfirmed=FALSE;")
+            + "X-MAILBOX-CARRIER:TRUE\r\nx-mailbox-unconfirmed:FALSE\r\n\
+               X-MAILBOX-CANCELLED;SEQUENCE=99:20261109T090000Z\r\n\
+               BEGIN:X-PART\r\nX-MAILBOX-CARRIER:TRUE\r\nEND:X-PART\r\n"
     };
     let range =
         "DTSTAMP:20261120T000000Z\r\nRECURRENCE-ID;RANGE=THISANDFUTURE:20261103T090000Z\r\n\
@@ -994,7 +994,7 @@ fn a_sender_cannot_set_or_clear_hyperbox_state() {
     // A REQUEST with a VCALENDAR line of the sender too.
     let request = |events: &[&str]| {
         let mut text = String::from(
-            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nX-HYPERBOX-UNCONFIRMED:TRUE\r\n",
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nX-MAILBOX-UNCONFIRMED:TRUE\r\n",
         );
         for event in events {
             text.push_str(&format!(
@@ -1013,10 +1013,10 @@ fn a_sender_cannot_set_or_clear_hyperbox_state() {
     let own = |line: &String| {
         let upper = line.to_ascii_uppercase();
         assert!(
-            !upper.contains(";X-HYPERBOX-"),
+            !upper.contains(";X-MAILBOX-"),
             "a parameter came in: {line}"
         );
-        upper.starts_with("X-HYPERBOX-")
+        upper.starts_with("X-MAILBOX-")
     };
     // A first REQUEST and an update: no line or parameter of the sender stays.
     for (copy, incoming) in [(None, &full), (Some(copy()), &full), (Some(copy()), &only)] {
@@ -1037,7 +1037,7 @@ fn a_sender_cannot_set_or_clear_hyperbox_state() {
     let kept: Vec<String> = unfolded(&text).into_iter().filter(own).collect();
     assert_eq!(
         kept,
-        vec!["X-HYPERBOX-UNCONFIRMED:TRUE".to_owned()],
+        vec!["X-MAILBOX-UNCONFIRMED:TRUE".to_owned()],
         "{text}"
     );
 }
@@ -1542,7 +1542,7 @@ fn marked_blocks(object: &Object) -> Vec<(String, bool)> {
                 .find(|l| l.starts_with("RECURRENCE-ID"))
                 .map(|l| l[l.rfind(':').unwrap() + 1..].to_owned())
                 .unwrap_or_else(|| "master".into());
-            (id, block.contains("X-HYPERBOX-UNCONFIRMED"))
+            (id, block.contains("X-MAILBOX-UNCONFIRMED"))
         })
         .collect()
 }
@@ -1703,12 +1703,12 @@ fn an_event_keeps_one_dtstamp() {
     assert_eq!(stamps, vec!["DTSTAMP:20261120T000000Z"], "{text}");
 }
 
-/// The `X-HYPERBOX-` lines of a written copy, without their parameters, in order.
+/// The `X-MAILBOX-` lines of a written copy, without their parameters, in order.
 fn state_lines(object: &Object) -> Vec<String> {
     let text = object.to_ics().unwrap();
     unfolded(&text)
         .into_iter()
-        .filter(|line| line.starts_with("X-HYPERBOX-"))
+        .filter(|line| line.starts_with("X-MAILBOX-"))
         .map(|line| {
             let name = line.split([';', ':']).next().unwrap().to_owned();
             let value = &line[line.rfind(':').unwrap() + 1..];
@@ -1822,7 +1822,7 @@ fn the_organizers_own_cancel_record_stays() {
             "{holder:?}"
         );
         assert!(
-            state_lines(&cancelled).contains(&"X-HYPERBOX-CANCELLED:20261108T090000Z".into()),
+            state_lines(&cancelled).contains(&"X-MAILBOX-CANCELLED:20261108T090000Z".into()),
             "{:?}",
             state_lines(&cancelled)
         );
@@ -1847,15 +1847,15 @@ fn the_first_organizer_message_drops_the_delegates_state_once() {
         for (step, sender) in &steps {
             copy = updated(apply_to(Some(&copy), step, sender));
         }
-        assert!(state_lines(&copy).contains(&"X-HYPERBOX-CANCELLED:20261105T090000Z".into()));
+        assert!(state_lines(&copy).contains(&"X-MAILBOX-CANCELLED:20261105T090000Z".into()));
         let first = match first_is_cancel {
             true => cancel_of("20261109T090000Z", 1, "20261120T060000Z"),
             false => message("REQUEST", &[&eighth(1, "20261120T060000Z", "Run")]),
         };
         let heard = updated(apply_to(Some(&copy), &first, ALEX));
         let lines = state_lines(&heard);
-        assert!(lines.contains(&"X-HYPERBOX-HEARD:TRUE".into()), "{lines:?}");
-        assert!(!lines.contains(&"X-HYPERBOX-CANCELLED:20261105T090000Z".into()));
+        assert!(lines.contains(&"X-MAILBOX-HEARD:TRUE".into()), "{lines:?}");
+        assert!(!lines.contains(&"X-MAILBOX-CANCELLED:20261105T090000Z".into()));
         assert_eq!(
             answer_times(&heard),
             vec!["sam@example.org: None"; answer_times(&heard).len()]
@@ -1875,19 +1875,19 @@ fn the_first_organizer_message_drops_the_delegates_state_once() {
         );
         let lines = state_lines(&later);
         assert!(
-            lines.contains(&"X-HYPERBOX-CANCELLED:20261110T090000Z".into()),
+            lines.contains(&"X-MAILBOX-CANCELLED:20261110T090000Z".into()),
             "{lines:?}"
         );
         if first_is_cancel {
             assert!(
-                lines.contains(&"X-HYPERBOX-CANCELLED:20261109T090000Z".into()),
+                lines.contains(&"X-MAILBOX-CANCELLED:20261109T090000Z".into()),
                 "{lines:?}"
             );
         }
     }
 }
 
-/// The sign that the organizer's message came is Hyperbox's own
+/// The sign that the organizer's message came is Mailbox's own
 /// state. A message cannot set it, so the organizer's first message still drops the
 /// delegate's state.
 #[test]
@@ -1897,7 +1897,7 @@ fn a_message_cannot_set_the_sign_of_the_organizers_message() {
         0,
     )
     .replace("SUMMARY:Run", "SUMMARY:Fake")
-        + "X-HYPERBOX-HEARD:TRUE\r\nx-hyperbox-heard:TRUE\r\n";
+        + "X-MAILBOX-HEARD:TRUE\r\nx-mailbox-heard:TRUE\r\n";
     let copy = updated(apply_to(
         None,
         &message("REQUEST", &[&fake]),
@@ -1920,10 +1920,10 @@ fn a_message_cannot_set_the_sign_of_the_organizers_message() {
     ));
     let first = message("REQUEST", &[&eighth(1, "20261120T070000Z", "Run")]);
     let heard = updated(apply_to(Some(&cancelled), &first, ALEX));
-    assert!(!state_lines(&heard).contains(&"X-HYPERBOX-CANCELLED:20261105T090000Z".into()));
+    assert!(!state_lines(&heard).contains(&"X-MAILBOX-CANCELLED:20261105T090000Z".into()));
     // A sent message carries no sign.
-    let text = hyperbox_ical::itip::message(
-        &hyperbox_ical::itip::Target {
+    let text = mailbox_ical::itip::message(
+        &mailbox_ical::itip::Target {
             method: Method::Request,
             object: heard.clone(),
         },

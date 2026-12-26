@@ -30,7 +30,7 @@ export async function target(c: Ctx): Promise<Target | null> {
 /** The place as far as it is known before the event exists (a Meet link comes from Google). */
 export function placeFor(l: Location | null): string {
   if (!l) return "";
-  if (l.kind === "jitsi") return `https://meet.jit.si/hyperbox-${randomId(12).replace(/[-_]/g, "x")}`;
+  if (l.kind === "jitsi") return `https://meet.jit.si/mailbox-${randomId(12).replace(/[-_]/g, "x")}`;
   if (l.kind === "meet") return "";
   return l.value ?? "";
 }
@@ -52,9 +52,9 @@ function draftFor(c: Ctx, et: StoredEventType, seats: StoredBooking[], place: st
   const group = et.config.seats > 1;
   const lines: string[] = [];
   if (group) {
-    lines.push(`${et.title}: ${seats.length} booked with Hyperbox.`);
+    lines.push(`${et.title}: ${seats.length} booked with Mailbox.`);
   } else {
-    lines.push(`${et.title}, booked with Hyperbox.`, "", `Invitee: ${first.name} <${first.email}>`);
+    lines.push(`${et.title}, booked with Mailbox.`, "", `Invitee: ${first.name} <${first.email}>`);
     if (first.guests.length) lines.push(`Guests: ${first.guests.join(", ")}`);
     if (place && first.location && first.location.kind !== "meet") lines.push(`Where: ${place}`);
     const answers = answerLines(et, first);

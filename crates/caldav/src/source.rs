@@ -7,11 +7,11 @@
 
 use std::time::Duration;
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarCapabilities, CalendarCursor, CalendarInfo, CalendarObject, CalendarPage,
     CalendarRange, CalendarSource, ItemKey, Rsvp, WriteResult,
 };
-use hyperbox_core::contract::{BoxFuture, Result};
+use mailbox_core::contract::{BoxFuture, Result};
 
 use crate::{CalDav, Calendar};
 

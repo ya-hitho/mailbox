@@ -1,7 +1,7 @@
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Gmail (artboards GmailConnect, GmailConnectThemes) on the real
@@ -77,7 +77,7 @@ Item {
             { what: "Continue with Google opens the Gmail page with three paths", until: () => flow.settled && flow.step === "gmail" && flow.primaryButton.activeFocus,
               then: () => {
                   check(flow.sceneTitle.text === "Sign in with Google" && flow.sceneBody.text === "One sign-in in your browser gives mail and calendar.", "the words, got " + flow.sceneBody.text)
-                  check(flow.gmailCard.title === "Google shows a warning first" && flow.gmailCard.subtitle === "Its review of Hyperbox is not finished.", "the warning card")
+                  check(flow.gmailCard.title === "Google shows a warning first" && flow.gmailCard.subtitle === "Its review of Mailbox is not finished.", "the warning card")
                   check(flow.primaryButton.text === "Continue with Google" && flow.primaryButton.icon.name === "google" && flow.primaryButton.variant === "primary", "the one filled primary")
                   check(flow.waysList.visible && flow.waysList.label === "Other ways to connect", "the other ways")
                   const row = flow.waysList.row("password")
@@ -145,16 +145,16 @@ Item {
                   click(flow.primaryButton)
                   check(test.chose === 1, "the file dialog opens")
                   // The real AccountSetup reads a file that is not there.
-                  flow.readClientFile("file:///nonexistent-hyperbox-test/client_secret.json")
+                  flow.readClientFile("file:///nonexistent-mailbox-test/client_secret.json")
               } },
             { what: "a file that cannot be read", until: () => flow.settled && flow.clientFile !== null && flow.busy === "",
               then: () => {
                   check(flow.clientFile.kind === "unreadable" && flow.clientFile.file === "client_secret.json", "unreadable, got " + JSON.stringify(flow.clientFile))
-                  check(flow.clientFileField.error === "Hyperbox could not read this file. Choose it again.", "the field error")
+                  check(flow.clientFileField.error === "Mailbox could not read this file. Choose it again.", "the field error")
                   check(flow.primaryButton.text === "Choose another JSON file…" && !flow.changeFileButton.visible, "Choose another, no Change")
                   // A good file (the answer of the read).
                   flow.busy = "client"
-                  AccountSetup.googleClientRead(JSON.stringify({ ok: true, file: "client_secret_802113947286.apps.googleusercontent.com.json", project: "hyperbox-me-48213" }))
+                  AccountSetup.googleClientRead(JSON.stringify({ ok: true, file: "client_secret_802113947286.apps.googleusercontent.com.json", project: "mailbox-me-48213" }))
               } },
             { what: "a good file: the guide collapses to its last step", until: () => flow.settled && flow.clientFile?.ok === true && !flow.working,
               then: () => {
@@ -185,7 +185,7 @@ Item {
               } },
             { what: "not a client file", until: () => flow.clientFile?.kind === "notClient",
               then: () => {
-                  check(flow.clientFileField.error.startsWith("Hyperbox found no Google client in this file."), "the bad-file error")
+                  check(flow.clientFileField.error.startsWith("Mailbox found no Google client in this file."), "the bad-file error")
                   click(flow.backButton)
               } },
             { what: "Back with no refusal: the Gmail page", until: () => flow.settled && flow.step === "gmail",
@@ -205,7 +205,7 @@ Item {
               } },
             { what: "the admin refusal shows when the window is active", until: () => flow.settled && flow.view === "browserError",
               then: () => {
-                  check(flow.refusedBy === "admin" && flow.sceneTitle.text === "Google did not let Hyperbox sign in", "refused by the admin")
+                  check(flow.refusedBy === "admin" && flow.sceneTitle.text === "Google did not let Mailbox sign in", "refused by the admin")
                   check(flow.clientIdField.visible && flow.clientIdField.value === test.clientId, "the client ID for the admin")
                   check(flow.primaryButton.text === "Use an app password" && flow.primaryButton.icon.name === "lock", "Use an app password")
                   check(!flow.quietLinks.visible && flow.backButton.text === "Back", "no own app link, Back")
@@ -226,7 +226,7 @@ Item {
               } },
             { what: "the limit refusal", until: () => flow.settled && flow.view === "browserError" && flow.googleState === "refused",
               then: () => {
-                  check(flow.refusedBy === "limit" && flow.googleBannerItem.text.startsWith("Until Google ends its review of Hyperbox"), "the limit words")
+                  check(flow.refusedBy === "limit" && flow.googleBannerItem.text.startsWith("Until Google ends its review of Mailbox"), "the limit words")
                   check(test.linkKeys() === "ownapp", "only the own app link, got " + test.linkKeys())
                   click(flow.quietLinks.link("ownapp"))
               } },
@@ -271,11 +271,11 @@ Item {
             { what: "Not now: the account without its calendar", until: () => test.addedName === "you@gmail.com",
               then: () => {
                   test.waitForGoogle()
-                  MailService.googleSignIn(-1, "denied", "Google did not give Hyperbox access to Gmail. Sign in again, and allow access to Gmail and your email address.", "", "")
+                  MailService.googleSignIn(-1, "denied", "Google did not give Mailbox access to Gmail. Sign in again, and allow access to Gmail and your email address.", "", "")
               } },
             { what: "denied is not a refusal: Sign in again, and the app password", until: () => flow.settled && flow.googleState === "denied",
               then: () => {
-                  check(flow.refusedBy === "none" && flow.sceneTitle.text === "Google did not give Hyperbox access", "denied, no refusal")
+                  check(flow.refusedBy === "none" && flow.sceneTitle.text === "Google did not give Mailbox access", "denied, no refusal")
                   check(flow.primaryButton.text === "Sign in again" && test.linkKeys() === "password", "Sign in again, Use an app password")
                   click(flow.appPasswordButton)
               } },
@@ -320,11 +320,11 @@ Item {
             { what: "a return after the browser was open long enough: the banner", until: () => flow.googleBlocked,
               then: () => {
                   check(flow.view === "waiting" && flow.googleError === null, "still waiting")
-                  MailService.googleSignIn(-1, "partial", "Google did not give Hyperbox access to mail. Sign in again, and check “Select all”.", "", "")
+                  MailService.googleSignIn(-1, "partial", "Google did not give Mailbox access to mail. Sign in again, and check “Select all”.", "", "")
               } },
             { what: "partial: Sign in again, and the app password", until: () => flow.settled && flow.googleState === "partial",
               then: () => {
-                  check(flow.sceneTitle.text === "Hyperbox needs access to mail" && flow.googleBannerItem.tone === "warning", "partial words")
+                  check(flow.sceneTitle.text === "Mailbox needs access to mail" && flow.googleBannerItem.tone === "warning", "partial words")
                   check(flow.primaryButton.text === "Sign in again" && test.linkKeys() === "password", "Sign in again, the app password")
                   // Google ends the own app's sign-in in 7 days.
                   test.waitForGoogle()

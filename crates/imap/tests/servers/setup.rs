@@ -1,13 +1,13 @@
 //! The connection test before an Account is saved (`setup::check`), against the fake servers:
 //! each failure names its server and its kind (journey spec F6–F10).
 
-use hyperbox_imap::ImapSettings;
-use hyperbox_imap::setup::{CertificateReason, Problem, ProblemKind, Side, check_with_roots};
+use mailbox_imap::ImapSettings;
+use mailbox_imap::setup::{CertificateReason, Problem, ProblemKind, Side, check_with_roots};
 
-use hyperbox_conformance::imap::{FakeImap, PASSWORD, USER};
-use hyperbox_conformance::servers::{Mode, closed_port, settings};
-use hyperbox_conformance::smtp::FakeSmtp;
-use hyperbox_conformance::tls::{Tls, localhost};
+use mailbox_conformance::imap::{FakeImap, PASSWORD, USER};
+use mailbox_conformance::servers::{Mode, closed_port, settings};
+use mailbox_conformance::smtp::FakeSmtp;
+use mailbox_conformance::tls::{Tls, localhost};
 
 const GMAIL: &[&str] = &["UIDPLUS", "MOVE", "X-GM-EXT-1"];
 
@@ -209,11 +209,11 @@ async fn a_host_that_does_not_resolve_is_not_found() {
 /// Setup of Proton Mail Bridge (`setup::bridge_certificate`, `setup::check_bridge`): the
 /// certificate is read with no sign-in, and the test then accepts only that certificate.
 mod bridge {
-    use hyperbox_imap::Fingerprint;
-    use hyperbox_imap::setup::{bridge_certificate, check_bridge};
+    use mailbox_imap::Fingerprint;
+    use mailbox_imap::setup::{bridge_certificate, check_bridge};
 
     use super::*;
-    use hyperbox_conformance::tls::without_its_key;
+    use mailbox_conformance::tls::without_its_key;
 
     /// Bridge's two servers on 127.0.0.1, as its profile says.
     fn on_loopback(s: &Servers, mode: Mode) -> ImapSettings {
@@ -322,7 +322,7 @@ mod bridge {
         assert_eq!(s.imap.lock().connections, 0, "refused before any connect");
 
         let settings = on_loopback(&s, Mode::StartTls);
-        let mozilla = hyperbox_imap::setup::check(&settings, None, PASSWORD, |_| {}).await;
+        let mozilla = mailbox_imap::setup::check(&settings, None, PASSWORD, |_| {}).await;
         assert_eq!(
             mozilla.unwrap_err(),
             problem(

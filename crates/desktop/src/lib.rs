@@ -1,5 +1,5 @@
 //! The desktop, for the app: its appearance (the Desktop theme, docs/adr/0019), notifications,
-//! launches, the tray, what the system allows Hyperbox. Each operating system has its folder
+//! launches, the tray, what the system allows Mailbox. Each operating system has its folder
 //! (`linux`, `macos`, `windows`), and the shared names below come from the one this build runs on. No Qt.
 
 pub mod launch;
@@ -30,8 +30,8 @@ pub use platform::{info, network, open, power};
 
 use std::path::PathBuf;
 
-use hyperbox_tokens::color::Oklch;
-use hyperbox_tokens::system::{DesktopColors, Scheme};
+use mailbox_tokens::color::Oklch;
+use mailbox_tokens::system::{DesktopColors, Scheme};
 
 /// The desktop's appearance. `None` means no source gave the value.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -52,8 +52,8 @@ pub struct Appearance {
 impl Appearance {
     /// The Desktop theme's seed, the same for both versions: the accent, and the neutral with its
     /// lightness (the engine keeps it as the ground of the version it fits, as far as AAA allows).
-    pub fn seed(&self) -> hyperbox_tokens::theme::Seed {
-        hyperbox_tokens::theme::Seed {
+    pub fn seed(&self) -> mailbox_tokens::theme::Seed {
+        mailbox_tokens::theme::Seed {
             code: None,
             accent: self.accent.map(Oklch::from_srgb),
             neutral: self.neutral.map(Oklch::from_srgb),

@@ -45,7 +45,7 @@ bool onMaximizeButton(HWND hwnd, LPARAM lParam)
 }
 
 // Qt's window proc answers the hit test with its own buttons (a close on the press, no Snap
-// Layouts) and sends the press to the app from inside the hit test. Hyperbox answers it whole:
+// Layouts) and sends the press to the app from inside the hit test. Mailbox answers it whole:
 // the resize edges where the window has them, the maximize button, and the client area for
 // everything else (WindowChrome moves the window from the top edge).
 LRESULT hitTest(HWND hwnd, LPARAM lParam)
@@ -122,16 +122,16 @@ LRESULT CALLBACK frameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
 
 } // namespace
 
-void hyperbox_app_window_chrome_follow(QQmlApplicationEngine &engine)
+void mailbox_app_window_chrome_follow(QQmlApplicationEngine &engine)
 {
     mainWindow = qobject_cast<QWindow *>(engine.rootObjects().value(0));
     if (!mainWindow)
         return;
     SetWindowSubclass(reinterpret_cast<HWND>(mainWindow->winId()), frameProc, 1, 0);
-    hyperbox_app_window_chrome_apply();
+    mailbox_app_window_chrome_apply();
 }
 
-void hyperbox_app_window_chrome_apply()
+void mailbox_app_window_chrome_apply()
 {
     if (!mainWindow)
         return;
@@ -144,12 +144,12 @@ void hyperbox_app_window_chrome_apply()
     onMaximize = false;
 }
 
-void hyperbox_app_window_chrome_maximize_button(double x, double y, double width, double height)
+void mailbox_app_window_chrome_maximize_button(double x, double y, double width, double height)
 {
     maximizeButton = QRectF(x, y, width, height);
 }
 
-void hyperbox_app_window_chrome_menu(double x, double y)
+void mailbox_app_window_chrome_menu(double x, double y)
 {
     if (!mainWindow)
         return;

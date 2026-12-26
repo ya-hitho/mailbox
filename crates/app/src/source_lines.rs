@@ -137,8 +137,8 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{
     QByteArray, QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QPoint, QString, QVariant,
 };
-use hyperbox_mime::Original;
-use hyperbox_mime::original::lines::{Match, What};
+use mailbox_mime::Original;
+use mailbox_mime::original::lines::{Match, What};
 use text::Colors;
 
 use crate::original_message::shared;
@@ -466,7 +466,7 @@ impl qobject::SourceLines {
     }
 
     fn copy(&self, row: i32, place: i32, to_row: i32, to_place: i32) {
-        crate::original_message::qobject::hyperbox_app_copy_text(
+        crate::original_message::qobject::mailbox_app_copy_text(
             &self.text(row, place, to_row, to_place),
         );
     }

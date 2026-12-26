@@ -558,18 +558,18 @@ mod tests {
 
     /// The live registry reads as its export does. Ignored: it writes a key to this user's
     /// registry (and removes it). Run it once by hand on Windows:
-    /// `cargo test -p hyperbox-migrate live -- --ignored`.
+    /// `cargo test -p mailbox-migrate live -- --ignored`.
     #[test]
     #[cfg(windows)]
     #[ignore]
     fn the_live_registry_reads_as_its_export() {
-        let root = "Software\\HyperboxMigrateTest";
+        let root = "Software\\MailboxMigrateTest";
         // Only keys under the test key: the sample's key outside the root stays out.
         let (inside, _) = EXPORT_TEXT
             .split_once("[HKEY_CURRENT_USER\\Software\\Other]")
             .unwrap();
         let export = inside.replace("Software\\Microsoft\\Office", root);
-        let file = std::env::temp_dir().join("hyperbox-migrate-test.reg");
+        let file = std::env::temp_dir().join("mailbox-migrate-test.reg");
         std::fs::write(&file, utf16_export(&export)).unwrap();
         let reg = |args: &[&str]| {
             std::process::Command::new("reg")

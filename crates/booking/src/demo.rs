@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use hyperbox_core::contract::BoxFuture;
+use mailbox_core::contract::BoxFuture;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
@@ -17,11 +17,11 @@ use crate::error::{Failure, Result};
 use crate::model::*;
 use crate::wire::{Reply, Request, Wire};
 
-/// The demo's links: `book.<domain>/<slug>` ([`hyperbox_core::DOMAIN`]).
+/// The demo's links: `book.<domain>/<slug>` ([`mailbox_core::DOMAIN`]).
 pub const DEMO_BASE: &str = BASE;
 /// The key the demo service gives at sign-up.
 pub const DEMO_KEY: &str = "demo-key";
-const BASE: &str = concat!("https://book.", env!("HYPERBOX_DOMAIN"));
+const BASE: &str = concat!("https://book.", env!("MAILBOX_DOMAIN"));
 /// Links nobody can have in the demo.
 const RESERVED: [&str; 7] = ["admin", "api", "book", "lina", "meet", "support", "team"];
 
@@ -1181,7 +1181,7 @@ fn demo_calendars(account: &str) -> Vec<RemoteCalendar> {
     let google = account.contains("gmail");
     let list: &[(&str, bool)] = if account.contains("fastmail") {
         &[("Team", true), ("Interviews", true), ("Releases", false)]
-    } else if account.contains("hyperbox") {
+    } else if account.contains("mailbox") {
         &[("Projects", true), ("On call", true)]
     } else {
         &[("Personal", true), ("Family", true), ("Birthdays", false)]
@@ -1204,7 +1204,7 @@ mod tests {
     use super::*;
     use crate::Client;
 
-    /// 2026-11-10 10:00 UTC, as `hyperbox_demo::DEMO_NOW`.
+    /// 2026-11-10 10:00 UTC, as `mailbox_demo::DEMO_NOW`.
     const NOW: i64 = 1_794_304_800_000;
 
     #[tokio::test]

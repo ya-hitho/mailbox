@@ -1,6 +1,6 @@
 //! The header above each message in a saved PDF.
 
-use hyperbox_core::contract::model::{Address, MessageMeta};
+use mailbox_core::contract::model::{Address, MessageMeta};
 use jiff::tz::TimeZone;
 
 const HEADER_STYLE: &str = "<style>.hb-pdf{color:var(--hb-fg);padding:0 0 10px;\

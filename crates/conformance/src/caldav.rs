@@ -1,4 +1,4 @@
-//! A fake CalDAV world for `hyperbox-caldav`: named hosts, each a local wiremock server with a
+//! A fake CalDAV world for `mailbox-caldav`: named hosts, each a local wiremock server with a
 //! small WebDAV state machine, and the DNS records discovery asks for. `FakeCalDav` is the
 //! crate's `Net`: it sends each host name to its own server, and an unknown host to a port that
 //! refuses (offline). Four layouts are ready: Fastmail, iCloud (a partition host), an old
@@ -24,8 +24,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
-use hyperbox_caldav::{Credentials, Net, Srv};
-use hyperbox_core::contract::BoxFuture;
+use mailbox_caldav::{Credentials, Net, Srv};
+use mailbox_core::contract::BoxFuture;
 use tokio::sync::Notify;
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 

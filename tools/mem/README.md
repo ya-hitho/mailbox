@@ -1,6 +1,6 @@
 # Memory tools
 
-Measure how much memory a running Hyperbox (or any client) uses, and where it is. `tools/bench.py` uses
+Measure how much memory a running Mailbox (or any client) uses, and where it is. `tools/bench.py` uses
 `memtree.py` for its memory columns and its `--compare` limits (see `docs/bench/README.md`).
 
 ## Rules
@@ -81,7 +81,7 @@ python3 tools/mem/heapclass.py <file>.zst --cost leaked --stacks
 Stop the recorded process with SIGKILL at the moment to measure (at rest): its "leaked" memory is then
 the live data at that moment. A normal quit frees most of it first. Each stack goes to the owner of
 the frame nearest the allocation (litehtml, SQLite, images, fonts, QML, Qt Quick, the GPU driver, a
-Hyperbox Rust crate); see the script's rules. heaptrack counts the bytes asked for: glibc's "in use"
+Mailbox Rust crate); see the script's rules. heaptrack counts the bytes asked for: glibc's "in use"
 (trimhook) is higher by the chunk headers and rounding, by allocations inside libc and, under
 heaptrack, by heaptrack's own tables.
 

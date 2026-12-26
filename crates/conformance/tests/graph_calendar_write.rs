@@ -5,15 +5,15 @@
 //! replay sends the same transaction id or the same `If-Match` and finds its own copy.
 use std::time::Duration;
 
-use hyperbox_conformance::calendar_suite::{CalendarFixture, Run};
-use hyperbox_conformance::graph::{FakeGraph, Seen, invitation, series, single};
-use hyperbox_conformance::graph_calendar::{GraphFixture, MAIN};
-use hyperbox_core::contract::calendar::{
+use mailbox_conformance::calendar_suite::{CalendarFixture, Run};
+use mailbox_conformance::graph::{FakeGraph, Seen, invitation, series, single};
+use mailbox_conformance::graph_calendar::{GraphFixture, MAIN};
+use mailbox_core::contract::calendar::{
     CalendarEvent, CalendarItem, CalendarObject, CalendarSource, Change, ConferenceKind,
     ConferenceState, Details, EventAction, EventEdit, ItemKey, ItemKind, LocalChange, ObjectInfo,
     Recurrence, RoomState, Rsvp, Scope, When, WriteResult,
 };
-use hyperbox_sync::{CalendarOutcome, Event};
+use mailbox_sync::{CalendarOutcome, Event};
 use rusqlite::Connection;
 use serde_json::json;
 
@@ -259,7 +259,7 @@ async fn graph_use_microsofts_copy_sends_nothing() {
     let run = raise_conflict(&f).await;
     let cal = calendar(&run);
     let before = writes(&f.fake).len();
-    let window = hyperbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond()).unwrap();
+    let window = mailbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond()).unwrap();
     run.store().use_provider_version(cal, "a", &window).unwrap();
     assert_eq!(row(&run, "a").unwrap().title, "Theirs");
     assert_eq!(conflicts(&run), 0);
@@ -316,7 +316,7 @@ async fn graph_answer_goes_through_accept_with_send_response() {
     let start = tomorrow();
     let mut invite = invitation("inv", "Invite", &at(start), &at(start + HOUR_MS));
     invite["attendees"] = json!([{
-        "emailAddress": { "name": "Lina", "address": hyperbox_conformance::graph::ORGANIZER },
+        "emailAddress": { "name": "Lina", "address": mailbox_conformance::graph::ORGANIZER },
         "type": "required", "status": { "response": "none" }
     }]);
     f.fake.put(MAIN, invite);
@@ -508,7 +508,7 @@ fn source(f: &GraphFixture) -> std::sync::Arc<dyn CalendarSource> {
 
 /// The stored copy of `uid` as the engine builds it from a read of the window.
 async fn stored(source: &dyn CalendarSource, uid: &str) -> CalendarObject {
-    let window = hyperbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond()).unwrap();
+    let window = mailbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond()).unwrap();
     let mut objects = Vec::new();
     let mut items = Vec::new();
     let mut cursor = None;
@@ -526,7 +526,7 @@ async fn stored(source: &dyn CalendarSource, uid: &str) -> CalendarObject {
     }
     let info = objects.into_iter().find(|o| o.uid == uid).unwrap();
     let items = items.into_iter().filter(|i| i.key.uid == uid).collect();
-    hyperbox_sync::calendar::build(info, items).unwrap()
+    mailbox_sync::calendar::build(info, items).unwrap()
 }
 
 /// A place the person cleared reaches Graph as `"location": null`, never left out.
@@ -590,7 +590,7 @@ async fn graph_put_against_a_newer_etag_is_a_conflict_with_the_server_copy() {
 
 /// A new single event `MADE` as the engine hands it to `put`.
 fn new_object(title: &str, start: i64, conference: Option<ConferenceState>) -> CalendarObject {
-    hyperbox_sync::calendar::build(
+    mailbox_sync::calendar::build(
         ObjectInfo {
             uid: MADE.into(),
             revision: None,
@@ -604,7 +604,7 @@ fn new_object(title: &str, start: i64, conference: Option<ConferenceState>) -> C
             },
             kind: ItemKind::Single,
             instance: Some(MADE.into()),
-            event: hyperbox_core::contract::calendar::Event {
+            event: mailbox_core::contract::calendar::Event {
                 title: title.into(),
                 when: When::Timed {
                     start,
@@ -653,7 +653,7 @@ async fn graph_create_asks_for_a_teams_meeting() {
     });
     let meet = source.put(MAIN, &object, None, E2).await.unwrap_err();
     assert!(
-        matches!(meet, hyperbox_core::contract::Error::Rejected(_)),
+        matches!(meet, mailbox_core::contract::Error::Rejected(_)),
         "{meet:?}"
     );
 }
@@ -730,7 +730,7 @@ fn invite_series(f: &GraphFixture, start: i64) {
             e.insert(
                 "attendees".into(),
                 json!([{
-                    "emailAddress": { "name": "Lina", "address": hyperbox_conformance::graph::ORGANIZER },
+                    "emailAddress": { "name": "Lina", "address": mailbox_conformance::graph::ORGANIZER },
                     "type": "required", "status": { "response": "none" }
                 }]),
             );
@@ -816,7 +816,7 @@ async fn graph_create_replay_finds_the_event_before_it_posts_again() {
     f.fake.state().lose_answers = 1;
     let lost = source.put(MAIN, &object, None, E1).await.unwrap_err();
     assert!(
-        matches!(lost, hyperbox_core::contract::Error::Server { .. }),
+        matches!(lost, mailbox_core::contract::Error::Server { .. }),
         "{lost:?}"
     );
     let written = source.put(MAIN, &object, None, E1).await.unwrap();
@@ -932,7 +932,7 @@ async fn graph_teams_meeting_notes_are_never_overwritten() {
             .unwrap_err();
         assert_eq!(
             refused,
-            hyperbox_core::contract::Error::Rejected(
+            mailbox_core::contract::Error::Rejected(
                 "The notes of this Teams meeting changed in Outlook. Use Microsoft's version, or make your change in Outlook."
                     .into()
             ),
@@ -1085,7 +1085,7 @@ async fn graph_keep_mine_over_a_deleted_teams_meeting_is_refused() {
     let refused = source.put(MAIN, &mine, None, KEEP).await.unwrap_err();
     assert_eq!(
         refused,
-        hyperbox_core::contract::Error::Rejected(TEAMS_ONLY.into())
+        mailbox_core::contract::Error::Rejected(TEAMS_ONLY.into())
     );
     assert!(writes(&f.fake).is_empty(), "{:?}", writes(&f.fake));
 }
@@ -1120,7 +1120,7 @@ async fn graph_keep_mine_over_a_deleted_online_meeting_of_any_kind_is_refused() 
     let refused = source.put(MAIN, &mine, None, KEEP).await.unwrap_err();
     assert_eq!(
         refused,
-        hyperbox_core::contract::Error::Rejected("Change this online meeting in Outlook.".into())
+        mailbox_core::contract::Error::Rejected("Change this online meeting in Outlook.".into())
     );
     assert!(writes(&f.fake).is_empty(), "{:?}", writes(&f.fake));
 }
@@ -1159,7 +1159,7 @@ async fn graph_rule_change_of_a_teams_series_checks_every_exception_first() {
         .unwrap_err();
     assert_eq!(
         refused,
-        hyperbox_core::contract::Error::Rejected(TEAMS_ONLY.into())
+        mailbox_core::contract::Error::Rejected(TEAMS_ONLY.into())
     );
     assert!(writes(&f.fake).is_empty(), "{:?}", writes(&f.fake));
     assert_eq!(
@@ -1202,7 +1202,7 @@ async fn graph_create_replay_lookup_stops_at_its_page_limit_and_posts() {
     f.fake.state().lose_answers = 1;
     let lost = source.put(MAIN, &object, None, E1).await.unwrap_err();
     assert!(
-        matches!(lost, hyperbox_core::contract::Error::Server { .. }),
+        matches!(lost, mailbox_core::contract::Error::Server { .. }),
         "{lost:?}"
     );
     put_newer(&f, 15);
@@ -1241,7 +1241,7 @@ async fn graph_duplicate_refusal_not_found_at_the_page_limit_is_rejected() {
     let refused = source(&f).put(MAIN, &object, None, E1).await.unwrap_err();
     assert_eq!(
         refused,
-        hyperbox_core::contract::Error::Rejected(
+        mailbox_core::contract::Error::Rejected(
             "Outlook already has this event. Refresh the calendar to show it.".into()
         )
     );

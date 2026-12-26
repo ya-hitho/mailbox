@@ -1,8 +1,8 @@
 //! The attachment cache records (contract v11): use order, eviction, records that go with
 //! their Message and Account, and the files to download ahead.
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::store::{CachedFile, CachedKind};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::store::{CachedFile, CachedKind};
 
 use super::*;
 

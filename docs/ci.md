@@ -32,7 +32,7 @@ fix it soon, never leave it to retry for good.
 ## No motion in QML tests
 
 A QML test checks what the app does, never how it moves (owner, 2026-12-21). The test host
-(`hyperbox-capture`) runs every `tst_*.qml` with reduced motion, `Theme.motionScale` 0, and sets
+(`mailbox-capture`) runs every `tst_*.qml` with reduced motion, `Theme.motionScale` 0, and sets
 it back to 0 when the test changes it: the app then skips movement and keeps only very short
 fades. A test checks the end state (the card is in the thread, the pill is gone), never a frame
 in between or the length of a motion. The look of motion is checked by eye in the running app.
@@ -52,7 +52,7 @@ QML tests take these marks in their first lines:
 - `// serial`: the test depends on the wall clock (a timer, a hidden part that must not run); it
   runs alone, after the others.
 - `// nightly`: the test measures speed (it depends on the machine's load); it runs only in the
-  nightly run (`hb.py qmltest --nightly`, or `HYPERBOX_QML_NIGHTLY=1` for `cargo test`), never in
+  nightly run (`hb.py qmltest --nightly`, or `MAILBOX_QML_NIGHTLY=1` for `cargo test`), never in
   the gate.
 - `// quarantine: <why>`: the test fails on some machines for a known reason that is not fixed
   yet. It still runs in every gate and its failure prints (`hb: QUARANTINED`), but it fails no
@@ -68,7 +68,7 @@ QML tests take these marks in their first lines:
 
 | Event | Runner | What |
 | --- | --- | --- |
-| pull request from a branch of this repo | ours (`hyperbox-ci`) | the gate on the pull request merged onto `main`; the QML tests that use what changed |
+| pull request from a branch of this repo | ours (`mailbox-ci`) | the gate on the pull request merged onto `main`; the QML tests that use what changed |
 | the same, when the change needs no Qt (docs, packaging) | GitHub's `ubuntu-24.04` | the same as for a fork |
 | pull request from a fork | GitHub's `ubuntu-24.04` | `ci.py --no-qt`: fmt, clippy and tests of the plain Rust crates |
 | each night (02:30 UTC), or by hand | ours | the whole gate (`--full`) on `main`: every QML test |
@@ -104,16 +104,16 @@ outside the app crate has its own tests and picks no QML test.
   only. Our runner runs only branches of this repo, which only its maintainers can push.
 - **Our runner** is `agent-env` (Hetzner, 12 vCPU, 22 GB), which also runs Plane and Penpot. The
   runner service has a systemd cap (`MemoryMax=15G`, `CPUQuota=1000%`, in
-  `/etc/systemd/system/actions.runner.daedlock-hyperbox.agent-env.service.d/limits.conf`). The
+  `/etc/systemd/system/actions.runner.daedlock-mailbox.agent-env.service.d/limits.conf`). The
   gate runs in rootless Podman (`crun`, no cgroups of its own, so the service's cap holds for it).
 - **Speed tests.** A QML test of speed is `// nightly`; a Rust test of speed is named
   `…_within_N_ms` or `…_under_N_ms`, and GitHub's runner (`--no-qt`) leaves it out: a debug build there is too slow.
-- **Known gap.** GitHub's runner also leaves out the native crash tests (`hyperbox-crash::native`):
+- **Known gap.** GitHub's runner also leaves out the native crash tests (`mailbox-crash::native`):
   on its Ubuntu the unwinder in the signal handlers (libgcc's `_Unwind_Backtrace`, which is not
   safe in a signal handler) wrote no report, or crashed the process. They pass on Arch, where the
   gate runs them. This is a bug in the crash reporter to fix, not in the tests.
 - **The image** is `packaging/ci/Dockerfile` (Arch Linux, Qt, Rust 1.95.0, nextest, sccache). The
-  runner builds it once for each version of the file (about 80 s). The volume `hyperbox-ci-cache`
+  runner builds it once for each version of the file (about 80 s). The volume `mailbox-ci-cache`
   keeps the cargo registry, sccache and `target/` warm between runs; each image has its own
   `target/` (a build script's choices, such as the linker qt-build-utils finds, stay in it), and
   the gate removes the `target/` of older images.

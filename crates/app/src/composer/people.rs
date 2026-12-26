@@ -6,13 +6,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use cxx_qt::CxxQtThread;
-use hyperbox_avatars::{BookAddress, DesktopContacts};
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::Timestamp;
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::store::Page;
-use hyperbox_store::{Correspondent, correspondents_in};
-use hyperbox_sync::{Event, OutboxState};
+use mailbox_avatars::{BookAddress, DesktopContacts};
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::Timestamp;
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::store::Page;
+use mailbox_store::{Correspondent, correspondents_in};
+use mailbox_sync::{Event, OutboxState};
 use tokio::sync::Notify;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::sleep_until;
@@ -114,7 +114,7 @@ async fn load(s: &'static Service, book: &mut Book) -> Result<Contacts> {
     let addresses = Arc::clone(&book.addresses);
     tokio::task::spawn_blocking(move || Contacts::new(&mail, &addresses, &own))
         .await
-        .map_err(|e| hyperbox_core::contract::Error::Storage(format!("a read task stopped: {e}")))
+        .map_err(|e| mailbox_core::contract::Error::Storage(format!("a read task stopped: {e}")))
 }
 
 /// Everyone in the store: the read pool's query on the store file, or in the demo, the

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Centered text that wraps as CSS `text-wrap: balance` with a max-width: the narrowest width that
 // keeps the line count of a wrap at `maximumWidth`. In a layout:

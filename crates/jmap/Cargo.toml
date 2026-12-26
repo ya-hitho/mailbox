@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-jmap"
-description = "Hyperbox mail backend over JMAP (RFC 8620, RFC 8621): the session, its request limits, the error map, the folder list, the sync, bodies and message actions. No Qt."
+name = "mailbox-jmap"
+description = "Mailbox mail backend over JMAP (RFC 8620, RFC 8621): the session, its request limits, the error map, the folder list, the sync, bodies and message actions. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,9 +12,9 @@ rust-version.workspace = true
 fake = []
 
 [dependencies]
-hyperbox-core.workspace = true
-hyperbox-mime = { path = "../mime" }
-hyperbox-net = { path = "../net" }
+mailbox-core.workspace = true
+mailbox-mime = { path = "../mime" }
+mailbox-net = { path = "../net" }
 jiff = { version = "0.2", default-features = false, features = ["std", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 psl = "2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
@@ -23,6 +23,6 @@ serde_json = "1"
 tokio = { version = "1", features = ["sync", "time"] }
 
 [dev-dependencies]
-hyperbox-conformance = { path = "../conformance" }
-hyperbox-jmap = { path = ".", features = ["fake"] }
+mailbox-conformance = { path = "../conformance" }
+mailbox-jmap = { path = ".", features = ["fake"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

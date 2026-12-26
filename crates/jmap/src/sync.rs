@@ -24,9 +24,9 @@
 
 use std::collections::HashSet;
 
-use hyperbox_core::contract::source::{Change, Changes, SyncCursor};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::source::{Change, Changes, SyncCursor};
+use mailbox_core::contract::{Error, Result};
+use mailbox_net::Lane;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

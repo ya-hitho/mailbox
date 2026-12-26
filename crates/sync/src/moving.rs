@@ -20,11 +20,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     AccountId, Folder, FolderId, FolderRole, MailBackend, ServiceConfig, SubmitBackend,
 };
-use hyperbox_core::contract::source::RemoteFolder;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::source::RemoteFolder;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use rusqlite::{OptionalExtension, params};
 
 use crate::db::State;

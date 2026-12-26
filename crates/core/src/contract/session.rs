@@ -6,7 +6,7 @@ use super::calendar::CalendarSource;
 use super::source::{MailSource, MailSubmission};
 
 /// What an Account reads mail from, sends mail with, and reads its calendar from. The app
-/// builds it from the Account record (`hyperbox-backends`) and gives it to the sync
+/// builds it from the Account record (`mailbox-backends`) and gives it to the sync
 /// engine.
 #[derive(Clone)]
 pub struct Session {

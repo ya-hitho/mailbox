@@ -3,7 +3,7 @@
 //! PC's time zone and 12/24 h choice. A move says the new time ("To Fri, Nov 13 · …"). No IO
 //! here.
 
-use hyperbox_booking::model::{CanceledBy, ChangeKind};
+use mailbox_booking::model::{CanceledBy, ChangeKind};
 use jiff::tz::TimeZone;
 
 use crate::service::booking::Notice;
@@ -79,7 +79,7 @@ fn one_line(value: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use hyperbox_booking::model::{Booking, EventTypeRef, LocationKind, LocationLabel};
+    use mailbox_booking::model::{Booking, EventTypeRef, LocationKind, LocationLabel};
 
     use super::*;
 

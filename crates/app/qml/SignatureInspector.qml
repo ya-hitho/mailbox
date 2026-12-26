@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Dialogs
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The signature window's inspector (artboard Signatures): Design, Colour and Content, and a pane
 // for each part (Name, Title and company, Phone, Links, Logo) with a breadcrumb back. Own HTML
@@ -700,7 +700,7 @@ Rectangle {
                     style: Theme.text.caption
                     color: Theme.fgMuted
                     wrapMode: Text.WordWrap
-                    text: qsTr("Hyperbox finds the icon from the address: LinkedIn, X, GitHub, Instagram, YouTube and more.")
+                    text: qsTr("Mailbox finds the icon from the address: LinkedIn, X, GitHub, Instagram, YouTube and more.")
                 }
             }
         }
@@ -818,13 +818,13 @@ Rectangle {
                     style: Theme.text.caption
                     color: Theme.fgMuted
                     wrapMode: Text.WordWrap
-                    text: qsTr("Hyperbox keeps the logo at r2.hyperbox.email, so every mail program can show it. Anyone with the link can see it.")
+                    text: qsTr("Mailbox keeps the logo at r2.mailbox.email, so every mail program can show it. Anyone with the link can see it.")
                 }
             }
         }
     }
 
-    // Own HTML: what Hyperbox can still change, Edit HTML, and Use a design again.
+    // Own HTML: what Mailbox can still change, Edit HTML, and Use a design again.
     Component {
         id: customPane
         ColumnLayout {
@@ -839,7 +839,7 @@ Rectangle {
                     style: Theme.text.row
                     color: Theme.fgMuted
                     wrapMode: Text.WordWrap
-                    text: qsTr("The signature is your own HTML now. Hyperbox can still change your name, title, phone, links and logo. The design and colour tools are off.")
+                    text: qsTr("The signature is your own HTML now. Mailbox can still change your name, title, phone, links and logo. The design and colour tools are off.")
                 }
                 RowLayout {
                     Layout.topMargin: 12

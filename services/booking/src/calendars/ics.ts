@@ -381,7 +381,7 @@ function parseEvent(c: Component, zone: string, self: string | null): Parsed | n
     rdates,
     recurrenceId: ridProp ? parseTime(ridProp.value, ridProp.params, start.zone) : null,
     blocks: status !== "CANCELLED" && transp !== "TRANSPARENT" && !declined,
-    bookingId: prop(c, "X-HYPERBOX-BOOKING-ID")?.value.trim() || null,
+    bookingId: prop(c, "X-MAILBOX-BOOKING-ID")?.value.trim() || null,
   };
 }
 
@@ -539,7 +539,7 @@ export interface IcsEvent {
 
 /** A VCALENDAR with one VEVENT. `method` is set for files sent to people (PUBLISH). */
 export function icsCalendar(e: IcsEvent, method: "PUBLISH" | null): string {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Hyperbox//Booking//EN", "CALSCALE:GREGORIAN"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mailbox//Booking//EN", "CALSCALE:GREGORIAN"];
   if (method) lines.push(`METHOD:${method}`);
   lines.push(
     "BEGIN:VEVENT",
@@ -558,7 +558,7 @@ export function icsCalendar(e: IcsEvent, method: "PUBLISH" | null): string {
   for (const a of e.attendees) {
     lines.push(`ATTENDEE;CN=${paramValue(a.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${a.email}`);
   }
-  if (e.bookingId) lines.push(`X-HYPERBOX-BOOKING-ID:${e.bookingId}`);
+  if (e.bookingId) lines.push(`X-MAILBOX-BOOKING-ID:${e.bookingId}`);
   lines.push("END:VEVENT", "END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
 }

@@ -4,15 +4,15 @@
 //! (a Fastmail app password made for mail only), the person gives a calendar password.
 use super::Service;
 use crate::account_setup::{caldav_discovered, caldav_host, find_home};
-use hyperbox_auth::SecretKind;
-use hyperbox_caldav::{CalDav, Credentials, Found};
-use hyperbox_core::contract::{
+use mailbox_auth::SecretKind;
+use mailbox_caldav::{CalDav, Credentials, Found};
+use mailbox_core::contract::{
     Error, Result,
     model::{Account, AccountId, CalendarBackend, CredentialRef, MailBackend, ServiceConfig},
 };
 
 /// An IMAP Account with a password and no calendar can turn its CalDAV calendar on: its
-/// provider's CalDAV host, or the address's own discovery for a provider Hyperbox does not
+/// provider's CalDAV host, or the address's own discovery for a provider Mailbox does not
 /// know. A known provider without CalDAV (Proton) cannot.
 pub(crate) fn can_connect(account: &Account) -> bool {
     if account.calendar.is_some()
@@ -21,15 +21,15 @@ pub(crate) fn can_connect(account: &Account) -> bool {
     {
         return false;
     }
-    let profile = hyperbox_providers::of_account(account);
-    caldav_host(profile).is_some() || profile.key == hyperbox_providers::GENERIC.key
+    let profile = mailbox_providers::of_account(account);
+    caldav_host(profile).is_some() || profile.key == mailbox_providers::GENERIC.key
 }
 
 impl Service {
     /// Turns on the Account's CalDAV calendar: finds its home with the mail password, or with
     /// `calendar_password` (kept in the keyring) when the mail password did not open it, saves
     /// it in the Account and starts its sync; mail keeps running. `Error::Auth`: the password
-    /// did not open the calendar; `NotFound`: the Account has no calendar Hyperbox can find.
+    /// did not open the calendar; `NotFound`: the Account has no calendar Mailbox can find.
     /// No error text holds a password or an address.
     ///
     /// The calendar is on only once the Account record is saved, the last step: a stop before
@@ -68,11 +68,11 @@ impl Service {
         };
         let credentials = || Credentials::new(user.as_str(), password.as_str());
         let net = self.backends.caldav_net();
-        let discovery = hyperbox_caldav::Discovery::new(net.clone(), credentials())?;
+        let discovery = mailbox_caldav::Discovery::new(net.clone(), credentials())?;
         let service = match find_home(
             &discovery,
             &account.address,
-            caldav_host(hyperbox_providers::of_account(&account)),
+            caldav_host(mailbox_providers::of_account(&account)),
         )
         .await?
         {

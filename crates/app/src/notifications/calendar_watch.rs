@@ -1,13 +1,13 @@
 //! Calendar changes by someone else (calendar.md "Notifications" C4, C5, C6, C8, CR2,
 //! CR3): each pass compares the events of the next 60 days with the copy seen at the last pass
-//! (the store keeps it, so changes made while Hyperbox was closed are found too). No IO here.
+//! (the store keeps it, so changes made while Mailbox was closed are found too). No IO here.
 use std::collections::{HashMap, HashSet};
 
-use hyperbox_core::contract::calendar::{CalendarEvent, GuestStatus, Role, Rsvp, When};
+use mailbox_core::contract::calendar::{CalendarEvent, GuestStatus, Role, Rsvp, When};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
-/// How far ahead changes notify. Within the sync window (`hyperbox_sync::calendar_window`).
+/// How far ahead changes notify. Within the sync window (`mailbox_sync::calendar_window`).
 pub(super) const HORIZON_MS: i64 = 60 * 86_400_000;
 
 /// One occurrence as the last pass saw it.
@@ -133,7 +133,7 @@ pub(super) struct Found {
 /// What changed between the last pass and now. `horizons` is each calendar's horizon at the last
 /// pass: a calendar without one was never seen (its first sync, CR2), and an event after the old
 /// horizon came in with the window, not from someone. `own` holds the uids of events changed in
-/// Hyperbox since it started: their changes are this PC's (CR2).
+/// Mailbox since it started: their changes are this PC's (CR2).
 pub(super) fn compare(
     before: &HashMap<i64, Seen>,
     horizons: &HashMap<i64, i64>,
@@ -508,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn a_change_made_in_hyperbox_or_after_the_end_is_quiet() {
+    fn a_change_made_in_mailbox_or_after_the_end_is_quiet() {
         let before: HashMap<_, _> = [(7, seen(AT_14))].into();
         let now: HashMap<_, _> = [(7, seen(AT_14 + 60 * MIN))].into();
         let own: HashSet<_> = ["design".to_owned()].into();

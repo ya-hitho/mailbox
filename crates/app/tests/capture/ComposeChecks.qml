@@ -1,13 +1,13 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The checks before a send, the default reply and Forward as attachment in the demo mail, one
 // state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/ComposeChecks.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/ComposeChecks.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: check (a new message that mentions a file and has no subject asks first) | bcc (Reply
 // all after Bcc asks) | replyall (Reply all is the default reply: the bar under the thread) |
 // menu (the message's More menu with Forward as attachment) | forward (the Forward sheet with
@@ -24,7 +24,7 @@ Item {
     Settings { id: compose; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         compose.setValue("defaultReply", test.state === "replyall" ? "replyAll" : "reply")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)

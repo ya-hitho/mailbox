@@ -1,6 +1,6 @@
 //! The calendar fixture uses the same SQLite queries as a real profile. It is populated only
 //! when a user opens Calendar and lives entirely in this process.
-use hyperbox_core::contract::{
+use mailbox_core::contract::{
     Result,
     calendar::{
         CalendarInfo, ConferenceKind, ConferenceState, GuestStatus, Occurrence, Role, RoomState,
@@ -9,7 +9,7 @@ use hyperbox_core::contract::{
     model::Account,
     store::Store,
 };
-use hyperbox_store::{
+use mailbox_store::{
     SqliteStore,
     calendar::{CalendarEvent, Details, Guest, When},
 };
@@ -184,7 +184,7 @@ pub(super) fn fixture(accounts: &[Account]) -> Result<SqliteStore> {
             },
         });
     }
-    // The events the demo booking service wrote (hyperbox_booking::DemoService): the calendar
+    // The events the demo booking service wrote (mailbox_booking::DemoService): the calendar
     // shows them with the booking mark.
     if let Some(&calendar) = by_name.get("Personal") {
         for (uid, title, start, end, name, email) in [
@@ -241,19 +241,19 @@ pub(super) fn fixture(accounts: &[Account]) -> Result<SqliteStore> {
     Ok(store)
 }
 
-/// `HYPERBOX_DEMO_CONFLICT`: "edit", "deleted" (gone on the server) or "deletedHere" (deleted
+/// `MAILBOX_DEMO_CONFLICT`: "edit", "deleted" (gone on the server) or "deletedHere" (deleted
 /// here, changed on the server). The QML tests and the conflict captures use it.
 fn conflict_case() -> Option<String> {
-    std::env::var("HYPERBOX_DEMO_CONFLICT").ok()
+    std::env::var("MAILBOX_DEMO_CONFLICT").ok()
 }
 
 /// A conflict on Product sync as the engine makes one: a queued change, then a newer
 /// server copy as the Google adapter reads it, so the store keeps both.
 fn conflict(store: &mut SqliteStore, calendar: i64, case: &str) -> Result<()> {
-    use hyperbox_core::contract::calendar::{
+    use mailbox_core::contract::calendar::{
         ActionEnd, CalendarObject, Change, EventAction, EventEdit, LocalChange, NextAction, Scope,
     };
-    use hyperbox_core::contract::store::ObjectCopy;
+    use mailbox_core::contract::store::ObjectCopy;
     let uid = "3-810";
     let Some((info, items)) = store.calendar_object(calendar, uid, ObjectCopy::Local)? else {
         return Ok(());
@@ -424,9 +424,9 @@ mod tests {
     #[test]
     fn demo_sync_skips_unchanged_accounts_and_writes_changes() {
         let mut first = crate::service::gmail_api_account("first@example.com", "First", 1);
-        first.id = hyperbox_core::contract::model::AccountId(1);
+        first.id = mailbox_core::contract::model::AccountId(1);
         let mut second = crate::service::gmail_api_account("second@example.com", "Second", 2);
-        second.id = hyperbox_core::contract::model::AccountId(2);
+        second.id = mailbox_core::contract::model::AccountId(2);
         let mut accounts = vec![first, second];
         let mut store = fixture(&accounts).unwrap();
 

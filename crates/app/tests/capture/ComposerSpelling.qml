@@ -1,12 +1,12 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Spell check in the new message sheet of the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/ComposerSpelling.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/ComposerSpelling.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: lines (misspelled words underlined, one in a quote block that is not) | menu (a right
 // click on "teh": its corrections, Add to dictionary, Ignore) | speed (a draft of 5,000 words:
 // prints the time the GUI thread spends to ask for a check and the time until the answer).
@@ -27,7 +27,7 @@ Item {
     Settings { id: compose; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         compose.setValue("spelling", "en_US")

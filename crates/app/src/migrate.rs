@@ -1,27 +1,27 @@
 //! `Migrate` (QML singleton): finds the accounts of other mail apps on this computer, so the
-//! person can add them to Hyperbox (docs/adr/0027). It reads only the account settings of the
-//! other apps (`hyperbox-migrate`), never a password or a message. The person signs in again in
-//! Hyperbox, and the mail comes from the server.
+//! person can add them to Mailbox (docs/adr/0027). It reads only the account settings of the
+//! other apps (`mailbox-migrate`), never a password or a message. The person signs in again in
+//! Mailbox, and the mail comes from the server.
 //!
 //! JSON to QML, the answer of `scan()` in `scanned(json)`:
 //! `[{app, name, install, place, profile_name, accounts: [{address, name, label, kind, sign_in,
 //! needs_check, check, added, found}]}]`, one entry per app profile that has an account.
-//! - `app` is the client's id (`hyperbox_migrate::App`, "thunderbird"); `name` is the app's own
+//! - `app` is the client's id (`mailbox_migrate::App`, "thunderbird"); `name` is the app's own
 //!   name ("Claws Mail"); `install` is `flatpak`, `snap`, `store` (Microsoft Store), or empty for
 //!   the app installed with the system or its own installer; `place` is the profile's folder, from `~` when it is in the home folder
 //!   ("~/.var/app/org.mozilla.thunderbird/.thunderbird/x.default"); `profile_name` is the
 //!   profile's name when the app has several ("default-release"), else empty.
 //! - `address`, `name` (the person's name, or empty) and `label` (the other app's name for the
 //!   account, "Work") are the other app's values.
-//! - `kind` is `imap`, `google` (Hyperbox signs in with Google), `microsoft` (with Microsoft) or
-//!   `pop` (Hyperbox does not read POP: the account cannot be added).
+//! - `kind` is `imap`, `google` (Mailbox signs in with Google), `microsoft` (with Microsoft) or
+//!   `pop` (Mailbox does not read POP: the account cannot be added).
 //! - `sign_in` is how the other app signs in: `password`, `oauth` or `other`.
 //! - `needs_check`: a server has no encryption or a missing value; the person checks the server
 //!   settings before the sign-in. `check` says why: `security`, `missing`, or empty.
-//! - `added`: the address is already an account of Hyperbox, or an address of one (any case).
+//! - `added`: the address is already an account of Mailbox, or an address of one (any case).
 //! - `found`: what `AccountSetup.found` gives for a typed address, so `AddAccount.fill()` takes
 //!   it unchanged: the same profile, help pages and calendar, with the other app's servers as
-//!   `settings` and `verified` true for them. `from` is `profile` when Hyperbox knows the
+//!   `settings` and `verified` true for them. `from` is `profile` when Mailbox knows the
 //!   address's domain, else `app`. `null` for a POP account.
 //!
 //! The scan runs on a thread of its own, never on the GUI thread. A scan that takes longer than
@@ -29,9 +29,9 @@
 //! shows no card, as with no other app. In the demo the answer is `[]` (except for a fake home,
 //! below).
 //!
-//! Debug builds only: `HYPERBOX_IMPORT_HOME` is a fake home folder that the scan reads in place
-//! of the person's (the fixtures of `hyperbox-migrate`), for tests and captures, in the demo too.
-//! `HYPERBOX_IMPORT_PLATFORM` (`linux`, `macos` or `windows`) reads it with that system's folders
+//! Debug builds only: `MAILBOX_IMPORT_HOME` is a fake home folder that the scan reads in place
+//! of the person's (the fixtures of `mailbox-migrate`), for tests and captures, in the demo too.
+//! `MAILBOX_IMPORT_PLATFORM` (`linux`, `macos` or `windows`) reads it with that system's folders
 //! (Windows: the registry exports in its `Registry` folder).
 //! A relative path is in the source tree.
 
@@ -57,7 +57,7 @@ pub mod qobject {
         fn scanned(self: Pin<&mut Migrate>, json: QString);
 
         /// The account `address` came in from another app: it takes the other app's `label`
-        /// as its name and `name` as the sender name, where Hyperbox has none of its own, and
+        /// as its name and `name` as the sender name, where Mailbox has none of its own, and
         /// its address when another account has that name (`accounts::kept_names`). Returns
         /// the name the account takes, or empty when it keeps its own or is not saved: the
         /// store changes on a thread, and the page names the account at once.
@@ -88,8 +88,8 @@ use std::time::{Duration, Instant};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_migrate::Roots;
+use mailbox_core::contract::model::AccountId;
+use mailbox_migrate::Roots;
 
 use crate::service::{service, started};
 
@@ -200,7 +200,7 @@ impl Drop for ScanEnds {
 
 /// The scan, or nothing when it takes longer than `limit`. A scan that runs (two pages ask at
 /// once) is waited for, in the same limit.
-fn scan_within(roots: Roots, limit: Duration) -> Vec<hyperbox_migrate::FoundApp> {
+fn scan_within(roots: Roots, limit: Duration) -> Vec<mailbox_migrate::FoundApp> {
     let deadline = Instant::now() + limit;
     while SCANNING.swap(true, Ordering::AcqRel) {
         if Instant::now() >= deadline {
@@ -212,7 +212,7 @@ fn scan_within(roots: Roots, limit: Duration) -> Vec<hyperbox_migrate::FoundApp>
     let ends = ScanEnds;
     let scan = move || {
         let _ends = ends;
-        hyperbox_migrate::scan(&roots)
+        mailbox_migrate::scan(&roots)
     };
     let Some(found) = within(deadline.saturating_duration_since(Instant::now()), scan) else {
         log::warn!("the scan for other mail apps took longer than {limit:?}");
@@ -243,11 +243,11 @@ fn within<T: Send + 'static>(
 }
 
 /// The roots a scan reads, and whether they are a fake home: this user's, or
-/// `HYPERBOX_IMPORT_HOME` in a debug build.
+/// `MAILBOX_IMPORT_HOME` in a debug build.
 fn roots() -> Option<(Roots, bool)> {
     let platform = crate::platform::current().mail_apps_platform()?;
     let fake = cfg!(debug_assertions)
-        .then(|| std::env::var_os("HYPERBOX_IMPORT_HOME"))
+        .then(|| std::env::var_os("MAILBOX_IMPORT_HOME"))
         .flatten()
         .filter(|home| !home.is_empty());
     match fake {
@@ -264,13 +264,13 @@ fn roots() -> Option<(Roots, bool)> {
     }
 }
 
-/// The system whose folders a fake home has (`HYPERBOX_IMPORT_PLATFORM`: `linux`, `macos` or
+/// The system whose folders a fake home has (`MAILBOX_IMPORT_PLATFORM`: `linux`, `macos` or
 /// `windows`), so a test reads its fixture home the same way on every system.
-fn fake_platform() -> Option<hyperbox_migrate::Platform> {
-    match std::env::var("HYPERBOX_IMPORT_PLATFORM").ok()?.as_str() {
-        "linux" => Some(hyperbox_migrate::Platform::Linux),
-        "macos" => Some(hyperbox_migrate::Platform::MacOs),
-        "windows" => Some(hyperbox_migrate::Platform::Windows),
+fn fake_platform() -> Option<mailbox_migrate::Platform> {
+    match std::env::var("MAILBOX_IMPORT_PLATFORM").ok()?.as_str() {
+        "linux" => Some(mailbox_migrate::Platform::Linux),
+        "macos" => Some(mailbox_migrate::Platform::MacOs),
+        "windows" => Some(mailbox_migrate::Platform::Windows),
         _ => None,
     }
 }

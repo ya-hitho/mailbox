@@ -1,15 +1,15 @@
 import QtQuick
 import QtQuick.Window
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Settings › General › Show Hyperbox in, walked on the real window (Main.qml) in the demo: each
+// Settings › General › Show Mailbox in, walked on the real window (Main.qml) in the demo: each
 // place is chosen in the row, the window closes and opens again, and the run ends with the quit
-// flow while Hyperbox is in the menu bar only and has no window. It needs the real Dock and menu
+// flow while Mailbox is in the menu bar only and has no window. It needs the real Dock and menu
 // bar, so it runs on macOS in the GUI session, in an app bundle, with the cocoa platform:
-//     python3 packaging/macos/bundle.py target/debug/hyperbox-capture target/debug/HyperboxCapture.app --version 0.0.0-dev --dev Devel
-//     open -n target/debug/HyperboxCapture.app --env HYPERBOX_CAPTURE_PLATFORM=cocoa --env HYPERBOX_QML_SOURCE=1 \
+//     python3 packaging/macos/bundle.py target/debug/mailbox-capture target/debug/MailboxCapture.app --version 0.0.0-dev --dev Devel
+//     open -n target/debug/MailboxCapture.app --env MAILBOX_CAPTURE_PLATFORM=cocoa --env MAILBOX_QML_SOURCE=1 \
 //          --env TMPDIR=$(mktemp -d) -o out.log --args file://$PWD/crates/app/tests/capture/DockModes.qml out.png 400 300
 // Each phase prints "DOCK <phase>" and holds for `hold` ms, so a script can read the Dock from
 // outside (`lsappinfo info -only ApplicationType <pid>`: "Foreground" in the Dock, "UIElement" out
@@ -21,7 +21,7 @@ Item {
     readonly property int timeout: 240000
     readonly property int hold: Number(Qt.application.arguments.find(a => a.startsWith("--hold="))?.slice(7) ?? 8000)
 
-    // The host's own window would count as a Hyperbox window that stays open: only Main shows.
+    // The host's own window would count as a Mailbox window that stays open: only Main shows.
     Component.onCompleted: Qt.callLater(() => Window.window.hide())
     Loader {
         id: loader

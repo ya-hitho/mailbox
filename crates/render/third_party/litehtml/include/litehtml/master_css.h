@@ -168,7 +168,7 @@ hr {
 
 /***************** TABLES ********************/
 
-/* Hyperbox: a table's width, min-width and max-width size its border box, as in browsers
+/* Mailbox: a table's width, min-width and max-width size its border box, as in browsers
    (Chromium's html.css); an author's box-sizing still wins. */
 table {
 	display: table;
@@ -239,7 +239,7 @@ table[align=center] {
    margin-right: auto;
 }
 
-/* Hyperbox: the dir attribute sets the direction (text-align stays start, so an inherited alignment holds). */
+/* Mailbox: the dir attribute sets the direction (text-align stays start, so an inherited alignment holds). */
 *[dir=rtl] {
    direction: rtl;
 }
@@ -267,7 +267,7 @@ pre, xmp, plaintext, listing {
 }
 
 /***************** LISTS ********************/
-/* Hyperbox: the indent is at the line start (the right of a right-to-left list), as Chromium's padding-inline-start. */
+/* Mailbox: the indent is at the line start (the right of a right-to-left list), as Chromium's padding-inline-start. */
 
 ul, menu, dir {
 	display: block;
@@ -383,7 +383,7 @@ figcaption {
 	display: block;
 }
 
-/* Hyperbox: Chromium's defaults for the rest of the phrasing elements mail uses. */
+/* Mailbox: Chromium's defaults for the rest of the phrasing elements mail uses. */
 small {
 	font-size: smaller;
 }

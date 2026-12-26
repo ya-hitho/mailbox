@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A full page with the onboarding scene (artboards CalendarOnboard, MailOnboard: .ob): one
 // centered column, 32 px from each side, that scrolls in a short window.

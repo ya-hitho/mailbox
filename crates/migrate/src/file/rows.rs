@@ -1,6 +1,6 @@
 //! The rows of a file, as the app gives and takes them.
 
-use hyperbox_core::contract::model::{
+use mailbox_core::contract::model::{
     CalendarBackend, Identity, MailBackend, MailSemantics, ProfileId, ServiceConfig, SubmitBackend,
     Timestamp,
 };
@@ -52,7 +52,7 @@ pub struct AccountRow {
 pub enum Holder {
     /// The account with this key in the file.
     Account(i64),
-    /// Hyperbox itself (the booking page's key).
+    /// Mailbox itself (the booking page's key).
     App,
 }
 

@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use hyperbox_core::contract::model::{AccountId, GrantId};
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::{AccountId, GrantId};
+use mailbox_core::contract::{BoxFuture, Error, Result};
 
 /// What a secret is for. An Account has at most one secret of each kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -61,7 +61,7 @@ impl SecretKind {
         SecretKind::CalendarWriteRefreshTokenClient,
     ];
 
-    /// The name in the keyring's attributes and in a Hyperbox file. Never change one: stored
+    /// The name in the keyring's attributes and in a Mailbox file. Never change one: stored
     /// secrets use it.
     pub fn name(self) -> &'static str {
         match self {

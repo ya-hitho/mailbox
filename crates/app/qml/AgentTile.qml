@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The agent mark of Settings › AI (.ag-tile): an icon on the Avatar's fill and ring, so it
 // matches the account marks. 32 px (a list row, radius-md), 40 px (a page head, radius-lg) or

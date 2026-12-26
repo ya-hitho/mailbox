@@ -11,12 +11,12 @@
 //! A series is a `master` item and its `exception` items; its occurrences are in
 //! `calendar_series`. A deleted occurrence is an exception marked `removed`, so the master's
 //! expansion keeps it hidden.
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarEvent, CalendarItem, ConferenceState, Details, Event, ItemKey, ItemKind, ObjectInfo,
     Occurrence, Recurrence, When,
 };
-use hyperbox_core::contract::store::ObjectCopy;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::store::ObjectCopy;
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -343,7 +343,7 @@ pub(crate) fn sweep(
     db: &Connection,
     calendar: i64,
     generation: i64,
-    window: Option<&hyperbox_core::contract::calendar::CalendarRange>,
+    window: Option<&mailbox_core::contract::calendar::CalendarRange>,
     masters: bool,
 ) -> Result<Vec<String>> {
     let overlap = "((ends_ms > ?3 AND starts_ms < ?4) OR (ends_date > ?5 AND starts_date < ?6))";

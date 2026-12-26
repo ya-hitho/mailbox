@@ -4,7 +4,7 @@ use super::*;
 use base64::Engine;
 use cxx_qt::{CxxQtThread, Threading};
 use cxx_qt_lib::QUrl;
-use hyperbox_core::contract::{Result, model::DraftAttachment};
+use mailbox_core::contract::{Result, model::DraftAttachment};
 use serde_json::Value;
 use std::fs::File;
 use std::io::{Read, Write};
@@ -133,7 +133,7 @@ fn import(url: &str, progress: &dyn Fn(&str, i32)) -> std::io::Result<Import> {
     let mut input = File::open(&local)?;
     let mut data = Vec::new();
     input.read_to_end(&mut data)?;
-    let mime_type = qobject::hyperbox_app_file_mime(&path).to_string();
+    let mime_type = qobject::mailbox_app_file_mime(&path).to_string();
     let name = local
         .file_name()
         .unwrap_or_default()
@@ -141,7 +141,7 @@ fn import(url: &str, progress: &dyn Fn(&str, i32)) -> std::io::Result<Import> {
         .into_owned();
     let thumb = match crate::attachment_kind::declared(&name, &mime_type) {
         kind @ (crate::attachment_kind::Kind::Image | crate::attachment_kind::Kind::Pdf) => {
-            let bytes = crate::attachment_files::qobject::hyperbox_app_thumbnail(
+            let bytes = crate::attachment_files::qobject::mailbox_app_thumbnail(
                 &path,
                 kind == crate::attachment_kind::Kind::Pdf,
             );
@@ -169,7 +169,7 @@ pub(super) async fn selection(
     s: &Service,
     key: &str,
     state: &mut Value,
-    discarded: Option<&hyperbox_sync::DiscardedEditor>,
+    discarded: Option<&mailbox_sync::DiscardedEditor>,
     qt: &CxxQtThread<qobject::Composer>,
 ) -> Result<Option<Selection>> {
     // The chips, then the inline images of a quoted HTML original: those keep their
@@ -246,7 +246,7 @@ pub(super) async fn selection(
                     }
                     Ok(Import::Folder(file)) => {
                         selection.notices.push(format!(
-                            "Hyperbox attached {} as {}",
+                            "Mailbox attached {} as {}",
                             entry["name"].as_str().unwrap_or_default(),
                             file.name
                         ));
@@ -303,7 +303,7 @@ pub(super) async fn selection(
 
 impl qobject::Composer {
     pub(super) fn clipboard_attachments(&self) -> QString {
-        qobject::hyperbox_app_clipboard_attachments()
+        qobject::mailbox_app_clipboard_attachments()
     }
 
     pub(super) fn prepare_draft_file(&self, draft: &QString, file: &QString, _name: &QString) {
@@ -316,8 +316,8 @@ impl qobject::Composer {
                 let attachment = s.engine.editor_file(key.clone(), position(&id)?).await?;
                 tokio::task::spawn_blocking(move || {
                     let dir = crate::attachment_files::open_dir(&Uuid::new_v4().to_string())?;
-                    let path = dir.join(hyperbox_sync::safe_name(&attachment.name));
-                    let mut output = hyperbox_core::private_fs::file_options()
+                    let path = dir.join(mailbox_sync::safe_name(&attachment.name));
+                    let mut output = mailbox_core::private_fs::file_options()
                         .write(true)
                         .create_new(true)
                         .open(&path)?;

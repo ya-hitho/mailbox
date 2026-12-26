@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Templates as T
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The Month view: the weeks as rows on one continuous vertical list, under the weekday names
 // (calendar.md M1–M3, M13; ADR 0012). Rows above and below the screen are kept built, so a swipe,

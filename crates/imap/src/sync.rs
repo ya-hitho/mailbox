@@ -24,15 +24,15 @@ pub(crate) mod search;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use hyperbox_core::contract::source::{Change, Changes, RemoteSummary, StoredMessages, SyncCursor};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::source::{Change, Changes, RemoteSummary, StoredMessages, SyncCursor};
+use mailbox_core::contract::{Error, Result};
 
 use crate::cursor::{FolderState, Loc, State};
 use crate::gmail;
 use crate::limits::SearchForm;
 use crate::session::{Budget, Command, Fetched, Mailbox, Session};
 use crate::uidset::UidSet;
-use hyperbox_mime::headers;
+use mailbox_mime::headers;
 
 /// Message-IDs per UID SEARCH. Chaining `n` HEADER terms with `n - 1` ORs sends `2n - 1`
 /// sub-queries; 16 stays at 31, under GoDaddy/Titan IMAP's limit of 32.

@@ -1,8 +1,8 @@
 import QtCore
 import QtQuick
 import QtQuick.Dialogs
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The same popup that MessageStack uses. The draft stores bytes, so an action first
 // asks its composer for a private local copy. No file content passes through QML.

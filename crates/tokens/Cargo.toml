@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-tokens"
-description = "Reads the Hyperbox UI design tokens and turns them into Theme.qml."
+name = "mailbox-tokens"
+description = "Reads the Mailbox UI design tokens and turns them into Theme.qml."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,9 +11,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [[bin]]
-name = "hyperbox-gen-theme"
-path = "src/bin/hyperbox-gen-theme.rs"
+name = "mailbox-gen-theme"
+path = "src/bin/mailbox-gen-theme.rs"
 
 [[bin]]
-name = "hyperbox-system-palette"
-path = "src/bin/hyperbox-system-palette.rs"
+name = "mailbox-system-palette"
+path = "src/bin/mailbox-system-palette.rs"

@@ -21,7 +21,7 @@ namespace litehtml
 		std::string				emphasis_style;	// Text emphasis style
 		web_color				emphasis_color = web_color::current_color;	// Text emphasis color
 		int						emphasis_position = text_emphasis_position_over;	// Text emphasis position
-		pixel_t					letter_spacing = 0;	// Hyperbox: letter-spacing in pixels, 0 for normal
+		pixel_t					letter_spacing = 0;	// Mailbox: letter-spacing in pixels, 0 for normal
 
 		std::string	hash() const
 		{

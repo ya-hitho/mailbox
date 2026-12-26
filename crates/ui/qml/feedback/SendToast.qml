@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The toast of a slot that can carry a send: the app's, and each compose window's. While
 // `sendRecord` is true it is a send's pill (artboards SendStates): it has no lifetime and stays open at 0

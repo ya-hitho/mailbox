@@ -1,6 +1,6 @@
 export default {
   poweredBy: "يعمل بواسطة",
-  poweredByHyperbox: "يعمل بواسطة Hyperbox",
+  poweredByMailbox: "يعمل بواسطة Mailbox",
   min: "{n} دقيقة",
   selectDateTime: "اختر التاريخ والوقت",
   timeZone: "المنطقة الزمنية",
@@ -55,7 +55,7 @@ export default {
   networkErr: "تعذر تحميل الأوقات.",
   submitErr: "حدث خطأ ما. حاول مرة أخرى.",
   rateLimited: "محاولات كثيرة. انتظر لحظة وحاول مرة أخرى.",
-  botCheck: "تعذّر على Hyperbox التحقق من هذا المتصفح. أعد تحميل الصفحة وحاول مرة أخرى.",
+  botCheck: "تعذّر على Mailbox التحقق من هذا المتصفح. أعد تحميل الصفحة وحاول مرة أخرى.",
   retry: "حاول مرة أخرى",
   linkOffTitle: "هذا الرابط لم يعد يعمل",
   linkOffDesc: "اطلب من {name} رابطًا جديدًا.",

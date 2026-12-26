@@ -15,15 +15,15 @@ use macos_ffi::ffi;
 
 pub struct MacOS;
 
-/// A link the system opened with this running Hyperbox (a `mailto:` link through Launch
+/// A link the system opened with this running Mailbox (a `mailto:` link through Launch
 /// Services, `instance.cpp`). A `mailto:` link starts a new message; another link shows the
 /// window.
 ///
 /// # Safety
 /// `link` is a valid NUL-terminated string (`instance.cpp` passes a `QByteArray`'s data).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn hyperbox_app_open_link(link: *const std::ffi::c_char) {
-    use hyperbox_desktop::launch::Launch;
+pub unsafe extern "C" fn mailbox_app_open_link(link: *const std::ffi::c_char) {
+    use mailbox_desktop::launch::Launch;
     // SAFETY: the caller promises a valid NUL-terminated string.
     let link = unsafe { std::ffi::CStr::from_ptr(link) }.to_string_lossy();
     crate::instance::launch("", &Launch::of_links([link.as_ref()]));
@@ -40,12 +40,12 @@ impl Platform for MacOS {
         Box::new(menubar::MenuBarItem::default())
     }
 
-    /// Settings › General › Show Hyperbox in.
+    /// Settings › General › Show Mailbox in.
     fn tray_optional(&self) -> bool {
         true
     }
 
-    /// Settings › General › Show Hyperbox in: the Dock, the menu bar or both.
+    /// Settings › General › Show Mailbox in: the Dock, the menu bar or both.
     fn dock_optional(&self) -> bool {
         true
     }
@@ -64,16 +64,16 @@ impl Platform for MacOS {
         "macOS app"
     }
 
-    fn analytics_os(&self) -> hyperbox_analytics::Os {
-        hyperbox_analytics::Os::Macos
+    fn analytics_os(&self) -> mailbox_analytics::Os {
+        mailbox_analytics::Os::Macos
     }
 
-    fn analytics_install(&self) -> hyperbox_analytics::Install {
-        hyperbox_analytics::Install::Dmg
+    fn analytics_install(&self) -> mailbox_analytics::Install {
+        mailbox_analytics::Install::Dmg
     }
 
-    fn mail_apps_platform(&self) -> Option<hyperbox_migrate::Platform> {
-        Some(hyperbox_migrate::Platform::MacOs)
+    fn mail_apps_platform(&self) -> Option<mailbox_migrate::Platform> {
+        Some(mailbox_migrate::Platform::MacOs)
     }
 
     /// Cocoa draws the menu bar at the top of the screen (MacMenuBar).
@@ -89,7 +89,7 @@ impl Platform for MacOS {
 
     /// The person's choice in System Settings › Desktop & Dock, read at each double click.
     fn title_bar_double_click(&self) -> super::TitleBarClick {
-        match ffi::hyperbox_app_title_bar_double_click() {
+        match ffi::mailbox_app_title_bar_double_click() {
             0 => super::TitleBarClick::Nothing,
             2 => super::TitleBarClick::Minimize,
             _ => super::TitleBarClick::Zoom,
@@ -98,11 +98,11 @@ impl Platform for MacOS {
 
     /// The title bar draws no title over the app (`window_chrome_macos.mm`).
     fn prepare_main_window(&self, engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
-        ffi::hyperbox_app_window_chrome_follow(engine);
+        ffi::mailbox_app_window_chrome_follow(engine);
     }
 
     fn title_bar_changed(&self) {
-        ffi::hyperbox_app_window_chrome_apply();
+        ffi::mailbox_app_window_chrome_apply();
     }
 
     fn compose_word(&self) -> &'static str {
@@ -128,15 +128,15 @@ impl Platform for MacOS {
     /// Qt's Quit event, sent here: Qt's own quit goes through `[NSApp terminate:]`, which AppKit
     /// brings back as a new request to the delegate in menubar.mm.
     fn quit(&self) {
-        ffi::hyperbox_app_quit();
+        ffi::mailbox_app_quit();
     }
 
     fn cancel_quit(&self) {
-        ffi::hyperbox_app_cancel_quit();
+        ffi::mailbox_app_cancel_quit();
     }
 
     fn ended(&self) {
-        ffi::hyperbox_app_answer_quit();
+        ffi::mailbox_app_answer_quit();
     }
 
     /// macOS malloc gives memory back by itself; under pressure every zone gives back all it can.

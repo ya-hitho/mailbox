@@ -6,7 +6,7 @@
 The process runs with the trim hook loaded (tools/mem/trimhook.c; build it with `build()` or the
 command in its header) and `TRIMHOOK_LOG=<file>`:
 
-    LD_PRELOAD=<trimhook.so> TRIMHOOK_LOG=<file> hyperbox-bench …
+    LD_PRELOAD=<trimhook.so> TRIMHOOK_LOG=<file> mailbox-bench …
 
 A split samples the PSS of the process tree and the main process's anonymous memory by class
 (memtree.py, anonclass.py), sends SIGUSR2, waits for the hook's line (the trim's time and glibc's

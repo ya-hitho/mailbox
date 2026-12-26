@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// One row of the Sidebar (Hyperbox UI Sidebar): a mailbox, a folder, an account, or
+// One row of the Sidebar (Mailbox UI Sidebar): a mailbox, a folder, an account, or
 // a menu row. SidebarItem { icon.name: "inbox"; text: qsTr("Unified Inbox"); count: 3; current: true }
 // An account row shows its mark: SidebarItem { tone: 2; text: "Work"; scope: true; depth: 1 }.
 T.Button {

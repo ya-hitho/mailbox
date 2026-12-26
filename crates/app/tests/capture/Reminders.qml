@@ -1,13 +1,13 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 
 // Replies to sent mail and addresses outside my domains in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/Reminders.qml <dir>/<state>-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/Reminders.qml <dir>/<state>-dark-1440x900.png 1440 900
 // state: menu (a reply's send menu with "Cancel if someone replies" and "In 3 days" on) |
 // button (the "Remind in 3 days" button before Send) | noreply (a fired reminder: the thread on
 // top of the Inbox and its reader) | chips (a new message to an address outside my domains) |
@@ -24,7 +24,7 @@ Item {
     Settings { id: compose; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         const marking = ["chips", "check", "settings"].includes(test.state)

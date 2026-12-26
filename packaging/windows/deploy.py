@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts Qt next to a Windows build of Hyperbox, as windeployqt does, from Linux.
+"""Puts Qt next to a Windows build of Mailbox, as windeployqt does, from Linux.
 
 windeployqt is a Windows program. This copies the same parts: the Qt DLLs that the binary and
 every plugin need (found through their import tables with llvm-readobj), the platform and image
@@ -8,7 +8,7 @@ out. A `qt.conf` tells Qt where the plugins and the QML modules are. With a runt
 (vc-runtime.py), the Microsoft C++ runtime DLLs that the folder needs go in too, so the portable
 zip starts on a PC that does not have the runtime installed.
 
-Usage: deploy.py <hyperbox.exe> <Qt for Windows, e.g. ~/qt-win/msvc2022_64> <out folder>
+Usage: deploy.py <mailbox.exe> <Qt for Windows, e.g. ~/qt-win/msvc2022_64> <out folder>
                  [<runtime folder, e.g. ~/qt-win/vc-runtime>]
 """
 

@@ -1,6 +1,6 @@
 [package]
-name = "hyperbox-ai"
-description = "AI in Hyperbox: runs the person's own AI tool (Claude Code or Codex) for one task, streams its progress and reads its answer as JSON. No Qt."
+name = "mailbox-ai"
+description = "AI in Mailbox: runs the person's own AI tool (Claude Code or Codex) for one task, streams its progress and reads its answer as JSON. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

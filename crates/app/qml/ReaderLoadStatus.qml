@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The cold preview shares the reader's content inset in both states. A thread the store cannot
 // read (old-mail.md R8, artboard ReadLoading "thread unavailable") says why under its header:
@@ -26,7 +26,7 @@ Loader {
             tone: busy ? "warning" : "danger"
             icon: busy ? "clock" : "alert"
             polite: true
-            text: busy ? qsTr("Could not load this thread: Hyperbox is busy saving mail.")
+            text: busy ? qsTr("Could not load this thread: Mailbox is busy saving mail.")
                        : qsTr("Could not load this thread: the mail database did not answer.")
             action: qsTr("Try again")
             onActionClicked: root.reader.retryRead(root.thread)

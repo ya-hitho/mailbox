@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // "Your link is ready" (artboards BookAppDone, BookAppDoneReply): the link with Copy, three next
 // steps, and the page as people now see it. From a reply, the way out is "Back to your reply".

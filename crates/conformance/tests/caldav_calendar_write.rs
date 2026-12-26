@@ -8,13 +8,13 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use hyperbox_conformance::caldav_calendar::CalDavFixture;
-use hyperbox_conformance::calendar_suite::{CalendarFixture, Run};
-use hyperbox_core::contract::calendar::{
+use mailbox_conformance::caldav_calendar::CalDavFixture;
+use mailbox_conformance::calendar_suite::{CalendarFixture, Run};
+use mailbox_core::contract::calendar::{
     CalendarEvent, CalendarObject, Change, EventAction, EventEdit, Guest, GuestStatus, LocalChange,
     Role, Scope,
 };
-use hyperbox_sync::{CalendarOutcome, Event};
+use mailbox_sync::{CalendarOutcome, Event};
 use rusqlite::{Connection, TransactionBehavior};
 
 const E1: &str = "00000000-0000-4000-8000-0000000000e1";
@@ -512,7 +512,7 @@ async fn stored(taken: mpsc::Receiver<()>) {
         .unwrap();
 }
 
-/// The person renames an event that Hyperbox just made, before any refresh: sent at once, and
+/// The person renames an event that Mailbox just made, before any refresh: sent at once, and
 /// made and renamed while offline: both sent when the app comes online. The rename starts
 /// from the server's copy of the create, so it is sent and kept.
 #[tokio::test]
@@ -548,7 +548,7 @@ async fn an_edit_of_a_new_event_before_a_refresh_is_sent_and_kept() {
     }
 }
 
-/// E1 is stored and its answer is cut; another device adds a line Hyperbox does not show
+/// E1 is stored and its answer is cut; another device adds a line Mailbox does not show
 /// (CATEGORIES) before the replay. The replay holds E1 (ours), and E2 starts from the server's
 /// copy: the other device's line stays.
 #[tokio::test]
@@ -738,7 +738,7 @@ async fn the_accounts_address_makes_an_event_its_own_and_an_empty_one_never_does
 const KEEP: &str = "00000000-0000-4000-8000-00000000000c";
 
 /// The event `a` with a conflict: the person renamed it "Mine" offline, another device renamed
-/// it "Theirs" and added a line Hyperbox does not show (CATEGORIES); the PUT's `If-Match` gets
+/// it "Theirs" and added a line Mailbox does not show (CATEGORIES); the PUT's `If-Match` gets
 /// 412. The engine is stopped after it. Returns the etag of the other device's copy.
 async fn raise_conflict(f: &CalDavFixture) -> (Run<'_, CalDavFixture>, String) {
     f.put("a", "A", tomorrow());
@@ -822,7 +822,7 @@ fn put_invited(f: &CalDavFixture, start: i64, dalia: &str) {
     let second = start + WEEK_MS;
     let guests = format!(
         "ORGANIZER:mailto:{}\r\n{dalia}\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:omar@example.com\r\n",
-        hyperbox_conformance::caldav_calendar::USER
+        mailbox_conformance::caldav_calendar::USER
     );
     let ics = format!(
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//example.com//fake//EN\r\nBEGIN:VEVENT\r\n\
@@ -933,7 +933,7 @@ async fn use_the_providers_copy_then_undo_sends_mine_once() {
     let f = layout(false).await;
     let (mut run, theirs) = raise_conflict(&f).await;
     let cal = calendar(&run, &f);
-    let window = hyperbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond()).unwrap();
+    let window = mailbox_sync::calendar_window(jiff::Timestamp::now().as_millisecond()).unwrap();
     let copies = run.store().use_provider_version(cal, "a", &window).unwrap();
     assert_eq!(row(&run, "a").unwrap().title, "Theirs");
     assert_eq!(row(&run, "a").unwrap().details.etag, theirs);

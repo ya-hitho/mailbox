@@ -28,7 +28,7 @@ use crate::api::Request;
 use crate::error::{self, Asked, Result};
 use crate::event::{Draft, Event};
 use crate::{Calendar, Graph};
-use hyperbox_core::contract;
+use mailbox_core::contract;
 
 /// The longest transaction id this crate sends.
 const MAX_TRANSACTION: usize = 128;

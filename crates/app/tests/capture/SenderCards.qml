@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The sender card with a long name, a long address with no spaces and right-to-left text, beside a
 // short one, at a text size and a theme:

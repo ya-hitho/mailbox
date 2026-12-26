@@ -1,5 +1,5 @@
 //! Graph's `patternedRecurrence` as RRULE (docs/adr/0016 D5): a series master
-//! becomes a `Master` item that `hyperbox-ical` expands, but only when the pattern maps
+//! becomes a `Master` item that `mailbox-ical` expands, but only when the pattern maps
 //! exactly. Every other series keeps the server's instances (`ServerInstance` rows): no lossy
 //! master is written.
 //!
@@ -16,9 +16,9 @@
 //! behavior, not documented on Graph), a zone that does not map to IANA, a range zone other than
 //! the start's, a start that is not the first occurrence, and any value this module does not know.
 //! The pattern is untrusted JSON: nothing here panics, and the numbers are bounded (the
-//! expansion itself is bounded by `hyperbox-ical`).
+//! expansion itself is bounded by `mailbox-ical`).
 
-use hyperbox_core::contract::calendar::{Recurrence, When};
+use mailbox_core::contract::calendar::{Recurrence, When};
 use jiff::civil::{Date, Time, Weekday};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
@@ -50,7 +50,7 @@ pub(crate) fn rules(
         return None;
     }
     if let (When::Timed { timezone, .. }, Some(name)) = (when, text(range, "recurrenceTimeZone"))
-        && hyperbox_ical::tz::to_iana(name, None) != hyperbox_ical::tz::to_iana(timezone, None)
+        && mailbox_ical::tz::to_iana(name, None) != mailbox_ical::tz::to_iana(timezone, None)
     {
         return None;
     }

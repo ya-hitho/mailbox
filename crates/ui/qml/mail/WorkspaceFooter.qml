@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Pinned flush with the bottom of a workspace sidebar or rail.
 ColumnLayout {

@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use hyperbox_core::contract::{Error, Result, model::AccountId, store::Store};
-use hyperbox_store::{
+use mailbox_core::contract::{Error, Result, model::AccountId, store::Store};
+use mailbox_store::{
     SqliteStore,
     calendar::{CalendarEvent, When},
 };
@@ -28,7 +28,7 @@ struct Metadata<'a> {
     shade: u8,
     title: &'a str,
     #[serde(flatten)]
-    details: &'a hyperbox_store::calendar::Details,
+    details: &'a mailbox_store::calendar::Details,
     #[serde(flatten)]
     invitation: super::invitation::Presentation,
     /// An open conflict of the event's object.
@@ -172,8 +172,8 @@ pub(super) fn read_days(
                 "provider":provider(account),
                 "address":account.address,"google":crate::service::calendar::supports_google(account),
                 "caldav":crate::service::caldav::can_connect(account),
-                "service":hyperbox_providers::of_account(account).name,
-                "passwordHelp":hyperbox_providers::of_account(account).help.app_password,
+                "service":mailbox_providers::of_account(account).name,
+                "passwordHelp":mailbox_providers::of_account(account).help.app_password,
                 "connected":crate::service::calendar::connected(account),
                 "calendarless":crate::service::calendar::calendarless(account)}),
         );
@@ -237,7 +237,7 @@ pub(super) fn read_days(
                 && !event.details.cancelled
                 && !deleted_here,
             editable: cal.writable
-                && event.details.role == hyperbox_core::contract::calendar::Role::Organizer
+                && event.details.role == mailbox_core::contract::calendar::Role::Organizer
                 && !event.details.cancelled
                 && !deleted_here,
             calendar_key: format!("c:{}", cal.id),
@@ -343,8 +343,8 @@ pub(super) fn read_days(
 /// The name in the color menu's "<provider>’s color" and the conflict card's "Use
 /// <provider>’s", and the calendar page's line about a provider with no calendar ("Proton");
 /// empty when the app does not know it. Microsoft covers Outlook.com and Microsoft 365.
-fn provider(account: &hyperbox_core::contract::model::Account) -> &'static str {
-    use hyperbox_core::contract::model::ProfileId;
+fn provider(account: &mailbox_core::contract::model::Account) -> &'static str {
+    use mailbox_core::contract::model::ProfileId;
     match account.profile {
         ProfileId::Google => "Google",
         ProfileId::Microsoft => "Microsoft",
@@ -398,7 +398,7 @@ fn pack(events: &mut [Segment]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_store::calendar::CalendarEvent;
+    use mailbox_store::calendar::CalendarEvent;
     use std::time::Instant;
 
     /// Outlook.com and Microsoft 365 share one name: the conflict card says "Use Microsoft’s".
@@ -419,20 +419,20 @@ mod tests {
             crate::service::microsoft_account("you@outlook.com".into(), "Outlook".into(), 1);
         assert!(connected(&microsoft));
         assert!(!calendarless(&microsoft));
-        let older = hyperbox_core::contract::model::Account {
+        let older = mailbox_core::contract::model::Account {
             calendar: None,
             ..microsoft
         };
         assert!(!connected(&older));
         assert!(!calendarless(&older));
 
-        let mut proton = hyperbox_conformance::engine::imap_account();
+        let mut proton = mailbox_conformance::engine::imap_account();
         proton.address = "me@proton.example".into();
-        proton.profile = hyperbox_core::contract::model::ProfileId::Proton;
+        proton.profile = mailbox_core::contract::model::ProfileId::Proton;
         assert!(calendarless(&proton));
         assert_eq!(provider(&proton), "Proton");
         let mut fastmail = proton.clone();
-        fastmail.profile = hyperbox_core::contract::model::ProfileId::Fastmail;
+        fastmail.profile = mailbox_core::contract::model::ProfileId::Fastmail;
         assert!(!calendarless(&fastmail));
     }
 
@@ -460,7 +460,7 @@ mod tests {
                 tone,
             ))
             .unwrap();
-        let info = hyperbox_core::contract::calendar::CalendarInfo {
+        let info = mailbox_core::contract::calendar::CalendarInfo {
             remote_id: "default".into(),
             name: "Team".into(),
             primary: true,
@@ -481,7 +481,7 @@ mod tests {
             ))
             .unwrap();
         for (name, color) in [("Personal", Some("#4986e7")), ("Holidays", None)] {
-            let info = hyperbox_core::contract::calendar::CalendarInfo {
+            let info = mailbox_core::contract::calendar::CalendarInfo {
                 remote_id: name.into(),
                 name: name.into(),
                 color: color.map(Into::into),

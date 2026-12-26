@@ -3,7 +3,7 @@
 //! `write.rs`.
 //!
 //! - Keys: a create sends `transactionId = hb1.<request>.<uid>` (`source.rs` keys the event by
-//!   `<uid>` when it reads it back). A Hyperbox client id is a UUID; a Graph id never is. A write
+//!   `<uid>` when it reads it back). A Mailbox client id is a UUID; a Graph id never is. A write
 //!   that names a client id finds its Graph id in the source's memory, else in one listing of
 //!   the calendar's events.
 //! - A create sent again by this process (its answer was lost) first looks for the event with
@@ -44,11 +44,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::calendar::{
     CalendarItem, CalendarObject, ConferenceKind, ConferenceState, GuestStatus, ItemKey, ItemKind,
     Recurrence, RoomState, Rsvp as Answer, When, WriteResult, Written,
 };
-use hyperbox_core::contract::{self};
+use mailbox_core::contract::{self};
 use jiff::civil::{Date, DateTime};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
@@ -80,7 +80,7 @@ enum Listed {
     Limit,
 }
 
-/// A Hyperbox client id: a UUID, or its 32 hex digits.
+/// A Mailbox client id: a UUID, or its 32 hex digits.
 pub(crate) fn client_id(uid: &str) -> bool {
     let compact = uid.replace('-', "");
     compact.len() == 32
@@ -1044,14 +1044,14 @@ impl Graph {
             Listed::Found(id) => Ok(Some(id)),
             Listed::Missing => Ok(None),
             Listed::Limit => Err(error::rejected(
-                "Hyperbox cannot find this event in Outlook. Refresh the calendar, then try again.",
+                "Mailbox cannot find this event in Outlook. Refresh the calendar, then try again.",
             )),
         }
     }
 
     /// The first of the calendar's events (single events and series masters), newest first
     /// when `newest`, whose id and `transactionId` are `wanted`, in at most `pages` pages. The
-    /// listing keeps the key of each event Hyperbox made. ASSUMPTION: Graph orders events by
+    /// listing keeps the key of each event Mailbox made. ASSUMPTION: Graph orders events by
     /// `createdDateTime` (Microsoft documents OData `$orderby` for this list in general); only
     /// the `transactionId` lookup asks for it, so a refusal of the sort cannot stop edits.
     async fn listed(
@@ -1130,7 +1130,7 @@ impl Graph {
             .collect();
         let (master, mapped) = master_item(server);
         let mut master = master.ok_or_else(|| {
-            error::rejected("Outlook has a newer copy of this event that Hyperbox cannot show")
+            error::rejected("Outlook has a newer copy of this event that Mailbox cannot show")
         })?;
         let mut overrides = Vec::new();
         if let Some(mapped) = mapped {
@@ -1160,7 +1160,7 @@ impl Graph {
     }
 }
 
-/// The master or single event of `event` as Hyperbox reads it, and the converted series when it
+/// The master or single event of `event` as Mailbox reads it, and the converted series when it
 /// is one.
 fn master_item(event: Event) -> (Option<CalendarItem>, Option<std::sync::Arc<source::Mapped>>) {
     if event.kind == EventType::SeriesMaster {

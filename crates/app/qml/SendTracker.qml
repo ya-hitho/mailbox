@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The sends of this run, one record each (docs/adr/0028). ComposeFlow makes a record at Send,
 // Send later too, and hands it the engine's answers. Each record's phase comes from the engine's
@@ -521,7 +521,7 @@ Item {
         if (r?.undoing) change(r, { undoing: "" })
         return r
     }
-    // `outbox` left Hyperbox. False for an Outbox Message no record has.
+    // `outbox` left Mailbox. False for an Outbox Message no record has.
     function delivered(outbox) {
         const r = recordOf(outbox)
         if (!r) return false

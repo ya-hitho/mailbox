@@ -13,8 +13,8 @@
 
 use std::path::PathBuf;
 
-use hyperbox_tokens::color::Oklch;
-use hyperbox_tokens::system::Scheme;
+use mailbox_tokens::color::Oklch;
+use mailbox_tokens::system::Scheme;
 
 use super::{gtk, kde, material, portal, qt6ct};
 use crate::Appearance;
@@ -161,7 +161,7 @@ pub(crate) fn config_dir() -> Option<PathBuf> {
 pub(crate) fn parse_color(value: &str) -> Option<[f64; 3]> {
     let value = value.trim();
     if value.starts_with('#') {
-        return hyperbox_tokens::color::parse_hex(value);
+        return mailbox_tokens::color::parse_hex(value);
     }
     let parts: Vec<f64> = value
         .split(',')
@@ -174,7 +174,7 @@ pub(crate) fn parse_color(value: &str) -> Option<[f64; 3]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_tokens::system::DesktopColors;
+    use mailbox_tokens::system::DesktopColors;
 
     #[test]
     fn colors_in_both_forms() {

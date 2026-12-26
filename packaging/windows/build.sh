@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The Windows release build (x86_64 or arm64: HYPERBOX_WIN_ARCH), made on Linux: one cross cargo build, Qt next to the
+# The Windows release build (x86_64 or arm64: MAILBOX_WIN_ARCH), made on Linux: one cross cargo build, Qt next to the
 # binary, and from that folder (docs/adr/0017):
-#   dist/windows/Hyperbox-<version>-windows-<arch>-Setup.exe
+#   dist/windows/Mailbox-<version>-windows-<arch>-Setup.exe
 #                                             the installer people download: it installs for the
 #                                             person only (no administrator), with a Start menu
 #                                             and desktop shortcut
-#   dist/windows/Hyperbox-<version>-windows-<arch>-Portable.zip
+#   dist/windows/Mailbox-<version>-windows-<arch>-Portable.zip
 #                                             the same app with no install: unzip and start
-#                                             Hyperbox.exe; it updates itself in its folder
-#   dist/windows/Hyperbox-*-windows-<arch>-full.nupkg, releases.windows-<arch>.json, assets…
+#                                             Mailbox.exe; it updates itself in its folder
+#   dist/windows/Mailbox-*-windows-<arch>-full.nupkg, releases.windows-<arch>.json, assets…
 #                                             the app's own updates (Velopack), as on Linux and macOS
 # Needs: the cross toolchain of that architecture (packaging/windows/cross-setup.sh; CROSS names
 # its prefix, default ~/qt-win for x86_64 and ~/qt-win-arm64 for arm64) and vpk (dotnet tool install -g vpk --version 1.3.39-g8d2844f).
@@ -20,31 +20,31 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-version=${HYPERBOX_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)}
-export HYPERBOX_VERSION=$version
-arch=${HYPERBOX_WIN_ARCH:-x86_64}
+version=${MAILBOX_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)}
+export MAILBOX_VERSION=$version
+arch=${MAILBOX_WIN_ARCH:-x86_64}
 case $arch in
     # vpk's runtime.
     x86_64) cross=${CROSS:-$HOME/qt-win} runtime=win-x64 ;;
     arm64) cross=${CROSS:-$HOME/qt-win-arm64} runtime=win-arm64 ;;
-    *) echo "HYPERBOX_WIN_ARCH is x86_64 or arm64, not $arch" >&2; exit 1 ;;
+    *) echo "MAILBOX_WIN_ARCH is x86_64 or arm64, not $arch" >&2; exit 1 ;;
 esac
 out=${OUT:-dist/windows}
 channel=windows-$arch
 
 # shellcheck source=/dev/null
 source "$cross/env.sh"
-[ "$HYPERBOX_WIN_ARCH" = "$arch" ] || { echo "$cross is the $HYPERBOX_WIN_ARCH toolchain" >&2; exit 1; }
-target=${CARGO_TARGET_DIR:-target}/$HYPERBOX_WIN_TARGET/release
-cargo xwin build --release --locked --target "$HYPERBOX_WIN_TARGET" -p hyperbox --bin hyperbox
+[ "$MAILBOX_WIN_ARCH" = "$arch" ] || { echo "$cross is the $MAILBOX_WIN_ARCH toolchain" >&2; exit 1; }
+target=${CARGO_TARGET_DIR:-target}/$MAILBOX_WIN_TARGET/release
+cargo xwin build --release --locked --target "$MAILBOX_WIN_TARGET" -p mailbox --bin mailbox
 # The line tables are in the PDB beside the binary, for the release workflow's symbol upload
 # (docs/adr/0026); the binary keeps none.
 rm -rf dist/symbols
 mkdir -p dist/symbols
-cp "$target/hyperbox.pdb" dist/symbols/
+cp "$target/mailbox.pdb" dist/symbols/
 
 work=$(mktemp -d)
-python3 packaging/windows/deploy.py "$target/hyperbox.exe" "$HYPERBOX_QT_WIN" "$work/Hyperbox" \
+python3 packaging/windows/deploy.py "$target/mailbox.exe" "$MAILBOX_QT_WIN" "$work/Mailbox" \
   "$cross/vc-runtime"
 
 mkdir -p "$out"
@@ -55,7 +55,7 @@ mkdir -p "$out"
 # Cancel, with no message (a person saw a blank box go away, and nothing was installed). The
 # pack ID and the channels name the packages and the updater's folders: never change them.
 # --aumid is the app ID that the app gives its process (crates/app/src/platform/windows.rs).
-# Without it, vpk writes velopack.Hyperbox to the shortcuts, also to a taskbar pin at each
+# Without it, vpk writes velopack.Mailbox to the shortcuts, also to a taskbar pin at each
 # update, and the taskbar shows the running app as a second icon beside its pin.
 if [ -n "${PREVIOUS_RELEASES:-}" ]; then
   vpk "[win]" download github --repoUrl "$PREVIOUS_RELEASES" --channel "$channel" \
@@ -66,14 +66,14 @@ if [ -n "${WINDOWS_SIGN_PFX:-}" ]; then
   export WINDOWS_SIGN_PFX WINDOWS_SIGN_PASSWORD_FILE
   sign_args+=(--signTemplate "$PWD/packaging/windows/sign.sh {{file}}")
 fi
-vpk "[win]" pack --yes --packId Hyperbox --packTitle Hyperbox --packAuthors Hyperbox \
-  --packVersion "$version" --channel "$channel" --packDir "$work/Hyperbox" \
-  --mainExe hyperbox.exe --icon crates/desktop/data/icons/windows/hyperbox.ico \
-  --runtime "$runtime" --shortcuts Desktop,StartMenuRoot --aumid email.hyperbox.Hyperbox \
+vpk "[win]" pack --yes --packId Mailbox --packTitle Mailbox --packAuthors Mailbox \
+  --packVersion "$version" --channel "$channel" --packDir "$work/Mailbox" \
+  --mainExe mailbox.exe --icon crates/desktop/data/icons/windows/mailbox.ico \
+  --runtime "$runtime" --shortcuts Desktop,StartMenuRoot --aumid email.mailbox.Mailbox \
   --outputDir "$out" \
   ${sign_args[@]+"${sign_args[@]}"}
 # Every file people download names its version (owner, 2026-12-05).
-mv -f "$out/Hyperbox-$channel-Setup.exe" "$out/Hyperbox-$version-$channel-Setup.exe"
-mv -f "$out/Hyperbox-$channel-Portable.zip" "$out/Hyperbox-$version-$channel-Portable.zip"
+mv -f "$out/Mailbox-$channel-Setup.exe" "$out/Mailbox-$version-$channel-Setup.exe"
+mv -f "$out/Mailbox-$channel-Portable.zip" "$out/Mailbox-$version-$channel-Portable.zip"
 rm -rf "$work"
-echo "built $out/Hyperbox-$version-$channel-Setup.exe"
+echo "built $out/Mailbox-$version-$channel-Setup.exe"

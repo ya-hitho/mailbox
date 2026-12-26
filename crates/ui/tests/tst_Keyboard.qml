@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. Tab focus, the focus ring and accessible names of the controls.
 // Activation by Space and Enter is Qt's own T.Button behavior.
@@ -62,7 +62,7 @@ Item {
         onTriggered: {
             check(tipOf(star).delay === Theme.timing.delayTooltip, "with no tooltip open, the delay is delay-tooltip again, got " + tipOf(star).delay)
             // A control destroyed with its tooltip open (a row during j/k) must not keep the hand-off on.
-            const doomed = Qt.createQmlObject('import Hyperbox.Ui; IconButton { icon.name: "archive"; text: "Archive" }', row)
+            const doomed = Qt.createQmlObject('import Mailbox.Ui; IconButton { icon.name: "archive"; text: "Archive" }', row)
             const doomedTip = tipOf(doomed)
             doomedTip.delay = 0
             doomedTip.open()

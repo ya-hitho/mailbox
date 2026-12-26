@@ -22,7 +22,7 @@ fn is_apostrophe(c: char) -> bool {
 }
 
 /// A run of text between spaces that is an address or code, not words: a URL, a mail address,
-/// a path, a domain or file name ("hyperbox.email", "notes.txt"), an identifier.
+/// a path, a domain or file name ("mailbox.email", "notes.txt"), an identifier.
 fn is_address(chunk: &str) -> bool {
     let trimmed = chunk.trim_matches(|c: char| !c.is_alphanumeric());
     if trimmed.contains("://") || trimmed.to_lowercase().starts_with("www.") {

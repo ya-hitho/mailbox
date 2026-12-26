@@ -13,13 +13,13 @@ pub mod qobject {
         include!("cxx-qt-lib/qurl.h");
         type QUrl = cxx_qt_lib::QUrl;
         include!("clipboard_file.h");
-        fn hyperbox_app_copy_file(path: &QString, image: bool);
+        fn mailbox_app_copy_file(path: &QString, image: bool);
         include!("attachment_cache.h");
-        fn hyperbox_app_thumbnail(path: &QString, pdf: bool) -> Vec<u8>;
-        fn hyperbox_app_pdf_text(path: &QString, max_chars: usize) -> String;
-        fn hyperbox_app_download_dir() -> QString;
-        fn hyperbox_app_watch_input();
-        fn hyperbox_app_quiet_ms() -> u64;
+        fn mailbox_app_thumbnail(path: &QString, pdf: bool) -> Vec<u8>;
+        fn mailbox_app_pdf_text(path: &QString, max_chars: usize) -> String;
+        fn mailbox_app_download_dir() -> QString;
+        fn mailbox_app_watch_input();
+        fn mailbox_app_quiet_ms() -> u64;
     }
 
     extern "RustQt" {
@@ -105,7 +105,7 @@ pub mod qobject {
         /// The kind the name and MIME type declare (`attachment_kind::Kind`, camelCase).
         #[qinvokable]
         fn kind(self: &AttachmentFiles, name: &QString, mime: &QString) -> QString;
-        /// Whether the desktop could run the file as a program: Hyperbox does not open those.
+        /// Whether the desktop could run the file as a program: Mailbox does not open those.
         #[qinvokable]
         #[cxx_name = "runsCode"]
         fn runs_code(self: &AttachmentFiles, name: &QString) -> bool;
@@ -190,10 +190,10 @@ use std::time::{Duration, Instant};
 
 use cxx_qt::{CxxQtThread, Threading};
 use cxx_qt_lib::{QString, QUrl};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::MessageId;
-use hyperbox_core::contract::source::Priority;
-pub use hyperbox_sync::{private_dir, safe_name};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::MessageId;
+use mailbox_core::contract::source::Priority;
+pub use mailbox_sync::{private_dir, safe_name};
 use tokio::task::AbortHandle;
 
 use crate::attachment_kind::{self, Kind};
@@ -379,19 +379,19 @@ impl qobject::AttachmentFiles {
 
     fn launch(&self, file: &QUrl, ask: bool) {
         self.portal(file, false, move |path| async move {
-            hyperbox_desktop::open::open_file(&path, ask).await
+            mailbox_desktop::open::open_file(&path, ask).await
         });
     }
 
     fn copy_file(&self, file: &QUrl, image: bool) {
         if let Some(path) = file.to_local_file() {
-            qobject::hyperbox_app_copy_file(&path, image);
+            qobject::mailbox_app_copy_file(&path, image);
         }
     }
 
     fn show_in_folder(&self, file: &QUrl) {
         self.portal(file, true, |path| async move {
-            hyperbox_desktop::open::show_in_folder(&path).await
+            mailbox_desktop::open::show_in_folder(&path).await
         });
     }
 
@@ -524,7 +524,7 @@ impl qobject::AttachmentFiles {
         s.spawn(async move {
             loop {
                 let (message, part) = match events.recv().await {
-                    Ok(hyperbox_sync::Event::AttachmentCached { message, part }) => (message, part),
+                    Ok(mailbox_sync::Event::AttachmentCached { message, part }) => (message, part),
                     Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(_) => return,
                 };
@@ -633,7 +633,7 @@ async fn fetch(
     message: MessageId,
     part: &str,
     progress: impl Fn(u64, u64) + Send + Sync,
-) -> hyperbox_core::contract::Result<PathBuf> {
+) -> mailbox_core::contract::Result<PathBuf> {
     service()
         .engine
         .attachment_file(message, part, Priority::Now, progress)
@@ -655,7 +655,7 @@ async fn thumbnail(message: MessageId, part: &str, file: &Path) -> Option<PathBu
             _ => return None,
         };
         let bytes =
-            qobject::hyperbox_app_thumbnail(&QString::from(path.to_string_lossy().as_ref()), pdf);
+            qobject::mailbox_app_thumbnail(&QString::from(path.to_string_lossy().as_ref()), pdf);
         (!bytes.is_empty()).then_some(bytes)
     })
     .await
@@ -710,7 +710,7 @@ fn inspect(path: &Path, name: &str, mime: &str) -> std::io::Result<String> {
 }
 
 /// After the fetch, off the GUI thread: reads what the file holds, or copies it.
-fn finish(path: &Path, name: &str, then: Then) -> hyperbox_core::contract::Result<Done> {
+fn finish(path: &Path, name: &str, then: Then) -> mailbox_core::contract::Result<Done> {
     let storage = |e: std::io::Error| Error::Storage(e.to_string());
     match then {
         Then::Fetched(mime) => Ok(Done::Fetched(
@@ -748,9 +748,9 @@ struct MailFile {
 }
 
 fn mail_view(path: &Path, raw: &[u8]) -> Option<MailView> {
-    use hyperbox_core::contract::model::{AccountId, Address};
-    let (meta, _) = hyperbox_mime::parse(raw, AccountId(0), "", None).ok()?;
-    let draft = hyperbox_mime::parse_draft(raw).ok()?;
+    use mailbox_core::contract::model::{AccountId, Address};
+    let (meta, _) = mailbox_mime::parse(raw, AccountId(0), "", None).ok()?;
+    let draft = mailbox_mime::parse_draft(raw).ok()?;
     let show = |a: &Address| match &a.name {
         Some(name) if !name.is_empty() => format!("{name} <{}>", a.email),
         _ => a.email.clone(),
@@ -767,7 +767,7 @@ fn mail_view(path: &Path, raw: &[u8]) -> Option<MailView> {
         .filter_map(|(n, a)| {
             let at = private_dir(&inner, &n.to_string()).ok()?;
             let file = at.join(safe_name(&a.name));
-            let mut out = hyperbox_core::private_fs::file_options()
+            let mut out = mailbox_core::private_fs::file_options()
                 .write(true)
                 .create(true)
                 .truncate(true)
@@ -796,12 +796,12 @@ fn mail_view(path: &Path, raw: &[u8]) -> Option<MailView> {
 /// The text of a PDF file, at most about `max_chars` characters; empty for a scan or a locked
 /// file. Blocking.
 pub(crate) fn pdf_text(path: &Path, max_chars: usize) -> String {
-    qobject::hyperbox_app_pdf_text(&QString::from(path.to_string_lossy().as_ref()), max_chars)
+    qobject::mailbox_app_pdf_text(&QString::from(path.to_string_lossy().as_ref()), max_chars)
 }
 
 /// The person's Downloads folder, if the system has one.
 pub(crate) fn download_dir() -> Option<PathBuf> {
-    let dir = qobject::hyperbox_app_download_dir().to_string();
+    let dir = qobject::mailbox_app_download_dir().to_string();
     (!dir.is_empty()).then(|| PathBuf::from(dir))
 }
 
@@ -811,7 +811,7 @@ pub(crate) fn save_in_folder(source: &Path, dir: &Path, name: &str) -> std::io::
     let mut source = std::fs::File::open(source)?;
     loop {
         let target = free_name(dir, name);
-        let output = hyperbox_core::private_fs::file_options()
+        let output = mailbox_core::private_fs::file_options()
             .write(true)
             .create_new(true)
             .open(&target);
@@ -849,13 +849,13 @@ fn free_name(dir: &Path, name: &str) -> PathBuf {
 /// The folder for this run's files of attached messages: `opened` in the profile's home folder
 /// (owner-only), cleared at each start.
 pub(crate) fn open_root() -> PathBuf {
-    hyperbox_core::profile::home().join("opened")
+    mailbox_core::profile::home().join("opened")
 }
 
 /// A new owner-only folder `sub` in [`open_root`]. It makes the profile's home folder when it is
 /// missing: only the mail store makes it, and a demo run, a test or a capture has no store there.
 pub(crate) fn open_dir(sub: &str) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(hyperbox_core::profile::home())?;
+    std::fs::create_dir_all(mailbox_core::profile::home())?;
     private_dir(&open_root(), sub)
 }
 
@@ -870,7 +870,7 @@ fn clear_dir(root: &Path) {
         return;
     };
     if meta.is_dir()
-        && hyperbox_core::private_fs::owner_only(&meta)
+        && mailbox_core::private_fs::owner_only(&meta)
         && let Err(e) = std::fs::remove_dir_all(root)
     {
         log::warn!("the opened attachments were not cleared: {e}");
@@ -956,19 +956,19 @@ pub(crate) fn error_text(e: &Error, name: &str) -> String {
                 format!("Could not save {name}.")
             }
         }
-        _ => "Hyperbox could not get the file.".into(),
+        _ => "Mailbox could not get the file.".into(),
     }
 }
 
 /// Starts recording the person's input (the background download pauses after it). Call on the
 /// GUI thread once the QGuiApplication exists.
 pub fn watch_input() {
-    qobject::hyperbox_app_watch_input();
+    qobject::mailbox_app_watch_input();
 }
 
 /// The time since the person's last input.
 pub fn quiet_for() -> Duration {
-    Duration::from_millis(qobject::hyperbox_app_quiet_ms())
+    Duration::from_millis(qobject::mailbox_app_quiet_ms())
 }
 
 #[cfg(test)]
@@ -977,7 +977,7 @@ mod tests {
 
     #[test]
     fn save_all_never_overwrites_a_file() {
-        let tmp = std::env::temp_dir().join(format!("hyperbox-free-name-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("mailbox-free-name-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         assert_eq!(free_name(&tmp, "a.pdf"), tmp.join("a.pdf"));
         std::fs::write(tmp.join("a.pdf"), b"x").unwrap();
@@ -998,7 +998,7 @@ mod tests {
         assert!(text.contains("1,450 EUR per month"), "{text}");
 
         let tmp =
-            std::env::temp_dir().join(format!("hyperbox-pdf-text-{}.pdf", std::process::id()));
+            std::env::temp_dir().join(format!("mailbox-pdf-text-{}.pdf", std::process::id()));
         std::fs::write(&tmp, b"%PDF-1.7 not a document").unwrap();
         assert_eq!(pdf_text(&tmp, 100_000), "");
         std::fs::remove_file(&tmp).unwrap();
@@ -1055,7 +1055,7 @@ mod tests {
     #[test]
     fn opened_files_are_private_and_not_executable() {
         use std::os::unix::fs::PermissionsExt;
-        let tmp = std::env::temp_dir().join(format!("hyperbox-files-test-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("mailbox-files-test-{}", std::process::id()));
         let dir = private_dir(&tmp, "7-2").unwrap();
         assert_eq!(
             std::fs::metadata(&tmp).unwrap().permissions().mode() & 0o777,
@@ -1079,7 +1079,7 @@ mod tests {
     #[test]
     fn opened_files_are_cleared_but_never_through_a_link() {
         use std::os::unix::fs::PermissionsExt;
-        let tmp = std::env::temp_dir().join(format!("hyperbox-clear-test-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("mailbox-clear-test-{}", std::process::id()));
         // A private folder of opened files is removed.
         let root = tmp.join("opened");
         std::fs::create_dir_all(&tmp).unwrap();

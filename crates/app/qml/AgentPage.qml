@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// Settings › AI › one agent (Hyperbox Screens, board SettingsAgents: AgentPage, AgentPreset,
+// Settings › AI › one agent (Mailbox Screens, board SettingsAgents: AgentPage, AgentPreset,
 // AgentFocus, AgentBulk, AgentOne, AgentPagePaused, AgentRemove, AgentNarrow): "‹ AI", its
 // mark, name and state, then Access (the access table), Recent activity (30 days, with Undo
 // and Open) and Connection (a new key, remove). While agent access is off, a card on top says
@@ -71,7 +71,7 @@ SettingsPage {
 
     SettingGroup {
         title: qsTr("Access")
-        subtitle: qsTr("Changes apply at once. Hyperbox asks you before anything goes to other people.")
+        subtitle: qsTr("Changes apply at once. Mailbox asks you before anything goes to other people.")
         AgentAccessTable {
             id: table
             Layout.fillWidth: true
@@ -85,7 +85,7 @@ SettingsPage {
     SettingGroup {
         visible: root.activity.length > 0
         title: qsTr("Recent activity")
-        subtitle: qsTr("Hyperbox keeps 30 days of what each agent did.")
+        subtitle: qsTr("Mailbox keeps 30 days of what each agent did.")
         SettingCard {
             objectName: "agentActivity"
             Repeater {
@@ -158,7 +158,7 @@ SettingsPage {
     Dialog {
         id: removeDialog
         title: qsTr("Remove %1?").arg(root.agent.name)
-        body: qsTr("%1 loses access to your mail and calendar at once. Hyperbox keeps its activity for 30 days. To use it again, connect it with a new command.").arg(root.agent.name)
+        body: qsTr("%1 loses access to your mail and calendar at once. Mailbox keeps its activity for 30 days. To use it again, connect it with a new command.").arg(root.agent.name)
         confirmText: qsTr("Remove agent")
         danger: true
         onAccepted: root.removeConfirmed()

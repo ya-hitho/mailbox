@@ -35,7 +35,7 @@ use crate::Graph;
 use crate::api::{self, PAGE_SIZE, Request};
 use crate::error::{self, Asked, Result};
 use crate::event::{Event, Span};
-use hyperbox_core::contract;
+use mailbox_core::contract;
 
 /// Pages of one run before Graph is called broken.
 const MAX_PAGES: usize = 10_000;

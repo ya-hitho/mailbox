@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The enter motion of a floating layer (.hb-pop, .hb-sheet), on the render thread:
 //     enter: Transition { PopIn { target: card } }

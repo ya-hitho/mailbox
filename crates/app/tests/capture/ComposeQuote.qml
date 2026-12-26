@@ -1,11 +1,11 @@
 import QtCore
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The quote, images and window toasts of the composer in the demo mail, one state per run:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/ComposeQuote.qml <dir>/<state>-dark-1280x900.png 1280 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/ComposeQuote.qml <dir>/<state>-dark-1280x900.png 1280 900
 // state: fold (a reply with its quote folded, "•••") | quote (the quote unfolded in the text) |
 // forward (a forward, its message folded) | image (a new message with an image, its menu open) |
 // sent (a compose window after a send, with its own "Sending" toast)
@@ -21,7 +21,7 @@ Item {
     Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         placement.setValue("normalBounds", Qt.rect(0, 0, Number(test.parts[3]), Number(test.parts[4])))
         placement.setValue("maximized", false)
         look.sync()

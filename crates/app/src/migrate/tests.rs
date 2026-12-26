@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use hyperbox_core::contract::model::{Account, Address, Identity, Security};
-use hyperbox_migrate::{AccountKind, FoundAccount, Platform, Roots, Server, SignIn};
-use hyperbox_providers::discovery;
+use mailbox_core::contract::model::{Account, Address, Identity, Security};
+use mailbox_migrate::{AccountKind, FoundAccount, Platform, Roots, Server, SignIn};
+use mailbox_providers::discovery;
 use serde_json::{Value, json};
 
 use super::accounts::{account_json, added, apps_json, kept_names, setup_found};
@@ -111,7 +111,7 @@ fn a_server_with_no_encryption_must_be_checked() {
     assert_eq!(
         found["settings"]["imap"],
         json!({"host": "mail.example.net", "port": 993, "security": "tls"}),
-        "Hyperbox has no plain-text option: TLS on its standard port"
+        "Mailbox has no plain-text option: TLS on its standard port"
     );
     assert_eq!(
         found["settings"]["smtp"],
@@ -253,7 +253,7 @@ fn a_known_provider_gets_its_profile() {
         },
     );
     assert_eq!(setup_found(&fastmail), typed("ana@fastmail.com"));
-    // Its own domain on Fastmail's server: Hyperbox knows the provider by the server's host.
+    // Its own domain on Fastmail's server: Mailbox knows the provider by the server's host.
     let custom = setup_found(&imap(
         "ana@example.org",
         "imap.fastmail.com",
@@ -268,7 +268,7 @@ fn a_known_provider_gets_its_profile() {
 
 #[test]
 fn added_compares_the_addresses_of_every_account_in_any_case() {
-    let mut account = hyperbox_conformance::engine::imap_account();
+    let mut account = mailbox_conformance::engine::imap_account();
     account.address = "Ana@Example.com".into();
     account.identities.push(Identity {
         address: Address {
@@ -290,7 +290,7 @@ fn added_compares_the_addresses_of_every_account_in_any_case() {
 #[test]
 fn the_scan_of_a_fixture_home() {
     let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/claws");
-    let apps = hyperbox_migrate::scan(&Roots::under(&home, Platform::Linux));
+    let apps = mailbox_migrate::scan(&Roots::under(&home, Platform::Linux));
     let json = apps_json(&apps, Some(&home), &[]);
     assert_eq!(json.as_array().unwrap().len(), 1);
     let claws = &json[0];
@@ -332,7 +332,7 @@ fn the_scan_of_a_fixture_home() {
 
 #[test]
 fn an_app_with_no_account_is_left_out() {
-    let mut apps = hyperbox_migrate::scan(&Roots::under(
+    let mut apps = mailbox_migrate::scan(&Roots::under(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/claws"),
         Platform::Linux,
     ));
@@ -398,7 +398,7 @@ fn one_scan_runs_at_a_time() {
 
 #[test]
 fn a_saved_account_keeps_the_other_apps_label_and_name() {
-    let mut account = hyperbox_conformance::engine::imap_account();
+    let mut account = mailbox_conformance::engine::imap_account();
     account.address = "ana@example.com".into();
     account.name = "example.com".into();
     let kept = |account: &Account, label: &str, name: &str| kept_names(account, &[], label, name);
@@ -429,7 +429,7 @@ fn a_saved_account_keeps_the_other_apps_label_and_name() {
 /// label another account has would look the same. The account then takes its address.
 #[test]
 fn an_imported_account_takes_no_name_that_another_has() {
-    let mut bob = hyperbox_conformance::engine::imap_account();
+    let mut bob = mailbox_conformance::engine::imap_account();
     bob.address = "bob@example.org".into();
     bob.name = "example.org".into();
     let taken = ["Example.org ".to_owned(), "Work".to_owned()];
@@ -450,7 +450,7 @@ fn an_imported_account_takes_no_name_that_another_has() {
 fn a_flatpak_says_its_install_and_place() {
     let home =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/real/geary/flatpak");
-    let apps = hyperbox_migrate::scan(&Roots::under(&home, Platform::Linux));
+    let apps = mailbox_migrate::scan(&Roots::under(&home, Platform::Linux));
     let json = apps_json(&apps, Some(&home), &[]);
     assert_eq!(
         (&json[0]["app"], &json[0]["install"], &json[0]["place"]),

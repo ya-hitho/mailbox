@@ -4,7 +4,7 @@
 //! loads from the network, and with remote images blocked (a setting, on by default since
 //! 2026-12-13: a tracking pixel would load before anyone could turn it on) not even those.
 
-use hyperbox_core::contract::model::MessageBody;
+use mailbox_core::contract::model::MessageBody;
 
 mod theme;
 
@@ -417,7 +417,7 @@ fn fold_quotes(html: &str, text_lines: bool, label: &str) -> String {
     let mut folds = 0;
     for range in quote_ranges(&lower) {
         let quote = &html[range.clone()];
-        let text = hyperbox_store::html_to_plain(quote);
+        let text = mailbox_store::html_to_plain(quote);
         // In plain text a line break in the source is a line on the page (`break-spaces`).
         let source = if text_lines { quote.lines().count() } else { 0 };
         let lines = text

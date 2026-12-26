@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A grouped list in its top margin (a wheel notch up from the first row at the view's top): the

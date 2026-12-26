@@ -1,4 +1,4 @@
-//! What a launch of Hyperbox asks for, from the desktop (`linux::application`, D-Bus
+//! What a launch of Mailbox asks for, from the desktop (`linux::application`, D-Bus
 //! activation), from Launch Services on macOS or from a second start's command line.
 
 use crate::mailto::Mailto;
@@ -32,5 +32,5 @@ pub struct Request {
     pub token: String,
 }
 
-/// The desktop entry's action names (`Actions=` in `email.hyperbox.Hyperbox.desktop`).
+/// The desktop entry's action names (`Actions=` in `email.mailbox.Mailbox.desktop`).
 pub const COMPOSE_ACTION: &str = "compose";

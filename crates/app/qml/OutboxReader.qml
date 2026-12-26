@@ -1,12 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // One Outbox Message in the reader (compose.md C14, C15; artboards Outbox, SendFailed): its
 // subject and account, a banner when it needs you, and the message as it will go. The toolbar has
 // "Edit draft" and "Delete draft"; a Message that is sending can do neither. A scheduled Message
-// (Send later) says when Hyperbox sends it, and has "Send now", "Change time" (a DateTimePicker)
+// (Send later) says when Mailbox sends it, and has "Send now", "Change time" (a DateTimePicker)
 // and "Edit": back to a draft, without its time.
 ReaderPane {
     id: root
@@ -112,16 +112,16 @@ ReaderPane {
         folders: [root.scheduled ? qsTr("Scheduled") : qsTr("Outbox")]
         onReadingKey: event => root.flickable.readingKey(event)
     }
-    // Send later runs in Hyperbox: say when, and what happens if it is closed then.
+    // Send later runs in Mailbox: say when, and what happens if it is closed then.
     Banner {
         objectName: "scheduledBanner"
         visible: root.scheduled
         Layout.fillWidth: true
         icon: "clock"
-        text: [qsTr("Hyperbox sends this message %1 when it is open. If Hyperbox is closed then, it sends the message the next time it opens.")
+        text: [qsTr("Mailbox sends this message %1 when it is open. If Mailbox is closed then, it sends the message the next time it opens.")
                 .arg(root.message ? Format.sendTime(root.message.sendAt, false) : ""),
             // "Cancel if someone replies" (the send menu).
-            root.message?.cancelOnReply ? qsTr("Hyperbox cancels it if someone replies first.") : ""
+            root.message?.cancelOnReply ? qsTr("Mailbox cancels it if someone replies first.") : ""
         ].filter(line => line !== "").join("\n")
     }
     // C15: the server refused it for good.
@@ -132,7 +132,7 @@ ReaderPane {
         icon: "alert"
         readonly property string reason: (root.message?.reason ?? "").trim().replace(/\.$/, "")
         text: reason !== "" ? qsTr("Could not send: %1. Edit the draft or try again.").arg(reason)
-            : qsTr("Hyperbox could not send this message. Edit the draft or try again.")
+            : qsTr("Mailbox could not send this message. Edit the draft or try again.")
         secondaryAction: qsTr("Retry")
         action: qsTr("Edit draft")
         primary: true

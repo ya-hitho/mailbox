@@ -1,8 +1,8 @@
 // env: QSG_RENDER_LOOP=basic
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Exercise the shipped popups and keyboard controls.

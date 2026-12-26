@@ -7,8 +7,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use hyperbox_core::contract::source::SyncCursor;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::source::SyncCursor;
+use mailbox_core::contract::{Error, Result};
 
 /// One Gmail label and its next page. The complete mailbox has a separate turn and
 /// continuation because even mail without any user or mailbox label must be covered.

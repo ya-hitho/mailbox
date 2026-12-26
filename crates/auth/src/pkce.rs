@@ -2,7 +2,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use sha2::{Digest, Sha256};
 
 /// 32 random bytes in base64url: 43 characters, inside the 43 … 128 that RFC 7636 allows, and

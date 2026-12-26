@@ -4,8 +4,8 @@
 //! a measure: macOS App Nap holds a hidden app's timers back for many seconds, and the watch's
 //! own sleep wakes with them, so an idle window looked hung (the stack then showed the first
 //! late timer). After [`LIMIT`] without an answer it logs an error and writes `hang-<time>.txt` next to the
-//! log: the version and system, the GUI thread's stack (asked with a signal, `hyperbox_crash`)
-//! and the state of each thread (`hyperbox_desktop::info::threads`; a GUI thread in a futex wait
+//! log: the version and system, the GUI thread's stack (asked with a signal, `mailbox_crash`)
+//! and the state of each thread (`mailbox_desktop::info::threads`; a GUI thread in a futex wait
 //! beside a render thread in one is a deadlock). The stack is also saved as `hang-<time>.stack`.
 //! When the window answers again, the report and the log say after how long, and the usage
 //! report sends the hang with its stack; a stack still there at the next start is a hang that
@@ -16,7 +16,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use hyperbox_crash::{Kind, Stack};
+use mailbox_crash::{Kind, Stack};
 
 const PREFIX: &str = "hang-";
 const SUFFIX: &str = ".txt";
@@ -31,15 +31,15 @@ const SAMPLE_WAIT: Duration = Duration::from_millis(500);
 const MODULES_EVERY: u32 = 60;
 
 unsafe extern "C" {
-    fn hyperbox_app_start_answers();
-    fn hyperbox_app_ask(question: u64);
-    fn hyperbox_app_answered() -> u64;
+    fn mailbox_app_start_answers();
+    fn mailbox_app_ask(question: u64);
+    fn mailbox_app_answered() -> u64;
 }
 
 /// Starts the answers and the watch. Call after the QGuiApplication exists, from the GUI thread.
 pub fn start(dir: PathBuf, system: String) {
     // SAFETY: the app object exists and this is the GUI thread.
-    unsafe { hyperbox_app_start_answers() };
+    unsafe { mailbox_app_start_answers() };
     prune(&dir);
     let watch = std::thread::Builder::new()
         .name("hang-watch".into())
@@ -51,12 +51,12 @@ pub fn start(dir: PathBuf, system: String) {
 
 fn ask(question: u64) {
     // SAFETY: posts a call to the GUI thread's object, or does nothing once it is gone.
-    unsafe { hyperbox_app_ask(question) }
+    unsafe { mailbox_app_ask(question) }
 }
 
 fn answered() -> u64 {
     // SAFETY: reads an atomic counter.
-    unsafe { hyperbox_app_answered() }
+    unsafe { mailbox_app_answered() }
 }
 
 fn watch(dir: &Path, system: &str) {
@@ -75,10 +75,10 @@ fn watch(dir: &Path, system: &str) {
                 let after = since.elapsed().as_secs();
                 log::warn!("the window answers again after {after} s");
                 let stack = path.with_extension("stack");
-                hyperbox_analytics::record(hyperbox_analytics::Event::Hang {
+                mailbox_analytics::record(mailbox_analytics::Event::Hang {
                     seconds: after,
                     screen: crate::analytics::current_screen(),
-                    stack: Stack::load(&stack).map(hyperbox_analytics::StackReport::new),
+                    stack: Stack::load(&stack).map(mailbox_analytics::StackReport::new),
                 });
                 // Sent: a stack left at the next start is a hang that never ended.
                 let _ = fs::remove_file(stack);
@@ -98,7 +98,7 @@ fn watch(dir: &Path, system: &str) {
         }
         let secs = since.elapsed().as_secs();
         // Asked first, so the stack is the one of the hang, not of a later recovery.
-        let stack = hyperbox_crash::sample(SAMPLE_WAIT)
+        let stack = mailbox_crash::sample(SAMPLE_WAIT)
             .map(|frames| Stack::live(Kind::Hang, true, None, &frames));
         match write(dir, system, secs, stack.as_ref()) {
             Ok(path) => {
@@ -124,7 +124,7 @@ fn write(dir: &Path, system: &str, secs: u64, stack: Option<&Stack>) -> io::Resu
         now.strftime("%Y%m%d-%H%M%S%.3f")
     ));
     let report = format!(
-        "Hyperbox hang report\n\
+        "Mailbox hang report\n\
          time: {}\n\
          {system}\
          the window has not answered for {secs} s\n\
@@ -133,7 +133,7 @@ fn write(dir: &Path, system: &str, secs: u64, stack: Option<&Stack>) -> io::Resu
          threads (id, name, state, wait):\n{}",
         now.strftime("%Y-%m-%d %H:%M:%S%.3f %:z"),
         stack.map_or_else(|| "  (it did not answer)\n".into(), super::stacks::text),
-        hyperbox_desktop::info::threads(),
+        mailbox_desktop::info::threads(),
     );
     append(&path, &report)?;
     if let Some(stack) = stack {

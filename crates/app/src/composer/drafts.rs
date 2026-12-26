@@ -7,10 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::*;
 use crate::compose::{Field, references, sender, usable_id, valid_address};
 use crate::outbox::DraftView;
-use hyperbox_core::contract::Result;
-use hyperbox_core::contract::model::{Address, Draft, FolderRole, MessageBody, MessageMeta};
-use hyperbox_core::contract::source::DraftMirror;
-use hyperbox_sync::EditorDraft;
+use mailbox_core::contract::Result;
+use mailbox_core::contract::model::{Address, Draft, FolderRole, MessageBody, MessageMeta};
+use mailbox_core::contract::source::DraftMirror;
+use mailbox_sync::EditorDraft;
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -28,7 +28,7 @@ pub(super) enum Action {
 #[derive(Default)]
 pub(super) struct Worker {
     pub(super) failures: HashSet<String>,
-    discarded: Option<(String, hyperbox_sync::DiscardedEditor)>,
+    discarded: Option<(String, mailbox_sync::DiscardedEditor)>,
 }
 
 fn now() -> i64 {
@@ -361,7 +361,7 @@ fn opened(qt: &CxxQtThread<qobject::Composer>, asked: String, result: Result<Str
         match result {
             Ok(json) => c.draft_opened(QString::from(json.as_str()), asked),
             Err(e) => c.draft_open_failed(
-                QString::from(format!("Hyperbox could not open the draft: {e}").as_str()),
+                QString::from(format!("Mailbox could not open the draft: {e}").as_str()),
                 asked,
             ),
         }
@@ -395,10 +395,10 @@ impl qobject::Composer {
         ) {
             Ok(()) => "",
             Err(Unsaved::Saving) => {
-                "Hyperbox is still saving your draft. Wait a moment, then try again."
+                "Mailbox is still saving your draft. Wait a moment, then try again."
             }
             Err(Unsaved::Failed) => {
-                "Hyperbox could not save a draft. Open it to see why, then try again."
+                "Mailbox could not save a draft. Open it to see why, then try again."
             }
         };
         QString::from(problem)
@@ -483,7 +483,7 @@ impl qobject::Composer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::Flags;
+    use mailbox_core::contract::model::Flags;
 
     fn answered(message_id: &str, references: &[&str]) -> MessageMeta {
         MessageMeta {
@@ -569,6 +569,6 @@ mod tests {
         let draft = reply_snapshot(&meta).content;
         assert_eq!(draft.in_reply_to, None);
         assert_eq!(draft.references, ["m1@example.com"]);
-        hyperbox_mime::build(&draft, 0, "draft@example.com").expect("the server copy builds");
+        mailbox_mime::build(&draft, 0, "draft@example.com").expect("the server copy builds");
     }
 }

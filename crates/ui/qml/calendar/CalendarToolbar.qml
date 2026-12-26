@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The calendar toolbar: Today, previous and next, the range title, the scope chip, refresh, the
 // view switch and search (artboard CalendarWeek). The title cross-fades when the range changes.

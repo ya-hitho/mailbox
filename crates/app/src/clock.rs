@@ -1,5 +1,5 @@
 //! `Clock`: a QML singleton with a monotonic microsecond clock. QML has only `Date.now()` (wall
-//! time, whole milliseconds), which cannot measure frames of 4 ms. Used by `hyperbox-bench`.
+//! time, whole milliseconds), which cannot measure frames of 4 ms. Used by `mailbox-bench`.
 
 #[cxx_qt::bridge]
 pub mod qobject {

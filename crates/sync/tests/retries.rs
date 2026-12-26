@@ -2,14 +2,14 @@
 //! and after `MAX_ATTEMPTS` server errors a job is failed until the person retries or discards
 //! it. Offline tries, a server outage and a refused sign-in do not count.
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::FlagChanges;
-use hyperbox_core::contract::session::Session;
-use hyperbox_core::contract::source::Action;
-use hyperbox_sync::{
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::FlagChanges;
+use mailbox_core::contract::session::Session;
+use mailbox_core::contract::source::Action;
+use mailbox_sync::{
     AccountState, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event, FailedJob, MAX_ATTEMPTS,
 };
 
@@ -252,7 +252,7 @@ async fn a_refused_sign_in_stops_the_batch_at_once_and_does_not_count() {
     assert!(t.engine.failed_actions(t.account).await.unwrap().is_empty());
 }
 
-/// Hyperbox stops between two tries: the next start goes on with the count, not from 0.
+/// Mailbox stops between two tries: the next start goes on with the count, not from 0.
 #[tokio::test(start_paused = true)]
 async fn a_restart_while_a_job_waits_keeps_its_count() {
     let fake = Fake::new(gmail_folders());
@@ -276,7 +276,7 @@ async fn a_restart_while_a_job_waits_keeps_its_count() {
             .read(|s| {
                 s.threads(
                     &Default::default(),
-                    hyperbox_core::contract::store::Page {
+                    mailbox_core::contract::store::Page {
                         before: None,
                         limit: 10,
                     },

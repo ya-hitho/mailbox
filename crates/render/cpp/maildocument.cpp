@@ -39,8 +39,8 @@
 
 namespace {
 
-// Timing of each layout and node build; on with `QT_LOGGING_RULES=hyperbox.page.debug=true`.
-Q_LOGGING_CATEGORY(lcPage, "hyperbox.page", QtWarningMsg)
+// Timing of each layout and node build; on with `QT_LOGGING_RULES=mailbox.page.debug=true`.
+Q_LOGGING_CATEGORY(lcPage, "mailbox.page", QtWarningMsg)
 
 // The smallest scale for a page wider than the item: a 900 px newsletter in a 384 px card shows
 // at 0.43 (owner: a wide page is never cut).
@@ -1031,7 +1031,7 @@ void MailDocument::releaseAll()
     }
 }
 
-extern "C" void hyperbox_render_release_memory()
+extern "C" void mailbox_render_release_memory()
 {
     MailDocument::releaseAll();
 }

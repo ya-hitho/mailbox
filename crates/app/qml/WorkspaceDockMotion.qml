@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The panel beside the app rail opens and closes as a drawer (sidebar.md Motion S3): it slides
 // out from under the rail with its content, and the panes beside it are laid out at its width on

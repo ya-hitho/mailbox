@@ -291,8 +291,8 @@ use crate::service::{
 };
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::{Error, model::AccountId};
-use hyperbox_sync::{AccountState, CalendarOutcome, Event};
+use mailbox_core::contract::{Error, model::AccountId};
+use mailbox_sync::{AccountState, CalendarOutcome, Event};
 use std::{
     collections::{HashMap, HashSet},
     pin::Pin,
@@ -319,7 +319,7 @@ pub(crate) fn user_text(error: &Error) -> String {
         | Error::Invalid(m)
         | Error::Server { message: m, .. } => m.clone(),
         Error::Storage(_) | Error::Parse(_) => {
-            "Hyperbox could not read or save its calendar data. Try again.".into()
+            "Mailbox could not read or save its calendar data. Try again.".into()
         }
         Error::CursorExpired(_) => "Google Calendar must refresh this week again.".into(),
         Error::SendUnconfirmed | Error::Blocked { .. } => error.to_string(),
@@ -328,7 +328,7 @@ pub(crate) fn user_text(error: &Error) -> String {
 
 /// The refresh result for QML: `(state, message, retry after seconds)`. "superseded": a newer
 /// refresh or a save finished first; QML shows nothing and does not back off.
-fn refresh_state(result: hyperbox_core::contract::Result<Refresh>) -> (&'static str, String, u64) {
+fn refresh_state(result: mailbox_core::contract::Result<Refresh>) -> (&'static str, String, u64) {
     match result {
         Ok(Refresh::Synced { failed }) if failed.is_empty() => ("synced", String::new(), 0),
         Ok(Refresh::Synced { failed }) => (
@@ -374,7 +374,7 @@ fn sync_state(state: AccountState) -> (&'static str, String, u64) {
 /// failed for now says so and the person tries again; a refused password or a missing calendar
 /// asks for something else.
 fn caldav_status(
-    result: hyperbox_core::contract::Result<()>,
+    result: mailbox_core::contract::Result<()>,
     typed: bool,
     provider: &str,
 ) -> (&'static str, String) {
@@ -387,7 +387,7 @@ fn caldav_status(
         Err(Error::Auth(_)) => ("password", String::new()),
         Err(Error::Offline(_)) => (
             "connectFailed",
-            "Hyperbox is offline. Connect to the internet to continue.".into(),
+            "Mailbox is offline. Connect to the internet to continue.".into(),
         ),
         Err(Error::Server { .. }) => (
             "connectFailed",
@@ -395,7 +395,7 @@ fn caldav_status(
         ),
         Err(Error::Storage(_)) => (
             "connectFailed",
-            "Hyperbox could not save the calendar. Try again.".into(),
+            "Mailbox could not save the calendar. Try again.".into(),
         ),
         Err(_) => ("noCalendar", String::new()),
     }
@@ -406,7 +406,7 @@ fn outside_window(start: &str) -> bool {
     use jiff::ToSpan;
     let now = jiff::Timestamp::now().as_millisecond();
     let (Ok(window), Ok(first)) = (
-        hyperbox_sync::calendar_window(now),
+        mailbox_sync::calendar_window(now),
         start.parse::<jiff::civil::Date>(),
     ) else {
         return true;
@@ -442,7 +442,7 @@ pub struct CalendarWeekModelRust {
     /// account is offline.
     keeping: HashMap<String, bool>,
     /// The person's copies of the conflicts that "Use <Provider>'s" replaced, for 6 seconds.
-    taken: HashMap<String, (i64, String, hyperbox_core::contract::calendar::Conflict)>,
+    taken: HashMap<String, (i64, String, mailbox_core::contract::calendar::Conflict)>,
     /// Accounts whose last calendar state was offline.
     offline: HashSet<AccountId>,
     /// Weeks outside the engine's window already read on demand, per account.
@@ -577,13 +577,13 @@ impl qobject::CalendarWeekModel {
         recurrence: QString,
     ) {
         crate::analytics::used(
-            hyperbox_analytics::Feature::EventCreate,
-            hyperbox_analytics::Via::Calendar,
+            mailbox_analytics::Feature::EventCreate,
+            mailbox_analytics::Via::Calendar,
         );
         if meet {
             crate::analytics::used(
-                hyperbox_analytics::Feature::MeetLink,
-                hyperbox_analytics::Via::Calendar,
+                mailbox_analytics::Feature::MeetLink,
+                mailbox_analytics::Via::Calendar,
             );
         }
         let draft = mutations::Draft {
@@ -739,7 +739,7 @@ impl qobject::CalendarWeekModel {
     fn write_event(
         mut self: Pin<&mut Self>,
         request: String,
-        work: impl std::future::Future<Output = hyperbox_core::contract::Result<()>> + Send + 'static,
+        work: impl std::future::Future<Output = mailbox_core::contract::Result<()>> + Send + 'static,
     ) {
         self.as_mut().listen_to_engine();
         self.as_mut().rust_mut().requested.insert(request.clone());
@@ -1061,7 +1061,7 @@ impl qobject::CalendarWeekModel {
             let result = service().connect_caldav_calendar(id, own).await;
             let provider = service()
                 .account(id)
-                .map(|a| hyperbox_providers::of_account(&a).name)
+                .map(|a| mailbox_providers::of_account(&a).name)
                 .filter(|name| !name.is_empty())
                 .unwrap_or("The server");
             let (state, text) = caldav_status(result, typed, provider);
@@ -1180,7 +1180,7 @@ impl qobject::CalendarWeekModel {
     }
 
     fn set_calendar_color(self: Pin<&mut Self>, calendar: QString, choice: QString) {
-        use hyperbox_store::calendar::CalendarPick;
+        use mailbox_store::calendar::CalendarPick;
         let Some(id) = calendar
             .to_string()
             .strip_prefix("c:")
@@ -1285,7 +1285,7 @@ mod tests {
                 false,
                 (
                     "connectFailed",
-                    "Hyperbox is offline. Connect to the internet to continue.",
+                    "Mailbox is offline. Connect to the internet to continue.",
                 ),
             ),
             (
@@ -1304,7 +1304,7 @@ mod tests {
                 true,
                 (
                     "connectFailed",
-                    "Hyperbox could not save the calendar. Try again.",
+                    "Mailbox could not save the calendar. Try again.",
                 ),
             ),
             (

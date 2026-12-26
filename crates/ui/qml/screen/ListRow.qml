@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A row that opens or picks something, in a card's list or a pane's list (the Booking app's
 // .bk-sc, .bk-et__main, .bk-next__row, .bkl__row): an optional leading part, the title (with

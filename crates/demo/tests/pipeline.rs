@@ -1,4 +1,4 @@
-//! The demo through the real pipeline: sync → `hyperbox_mime::parse` → `SqliteStore` → the
+//! The demo through the real pipeline: sync → `mailbox_mime::parse` → `SqliteStore` → the
 //! Unified Inbox and the reader, as the app reads them.
 
 mod common;
@@ -6,13 +6,13 @@ mod common;
 use std::collections::HashMap;
 
 use common::{TODAY, block_on, clock, paragraphs, row_day, sync_all};
-use hyperbox_core::contract::model::{AccountId, Folder, MessageBody, MessageMeta};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::source::{MailSource, RemoteMessage};
-use hyperbox_core::contract::store::{Page, Store};
-use hyperbox_core::demo::demo;
-use hyperbox_demo::{DemoSource, demo_accounts};
-use hyperbox_store::SqliteStore;
+use mailbox_core::contract::model::{AccountId, Folder, MessageBody, MessageMeta};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::source::{MailSource, RemoteMessage};
+use mailbox_core::contract::store::{Page, Store};
+use mailbox_core::demo::demo;
+use mailbox_demo::{DemoSource, demo_accounts};
+use mailbox_store::SqliteStore;
 
 /// What the sync engine does with a new Message: parse it and fill what the source knows.
 fn to_store(
@@ -21,7 +21,7 @@ fn to_store(
     folders: &[Folder],
 ) -> (MessageMeta, MessageBody) {
     let (mut meta, body) =
-        hyperbox_mime::parse(&message.raw, account, &message.remote_id, message.received)
+        mailbox_mime::parse(&message.raw, account, &message.remote_id, message.received)
             .expect("demo mail parses");
     meta.provider_thread = message.provider_thread.clone();
     meta.flags = message.flags;
@@ -228,7 +228,7 @@ fn five_rows_are_html_mail() {
     assert!(!note.contains("<img"));
 }
 
-fn emails(list: &[hyperbox_core::contract::model::Address]) -> Vec<&str> {
+fn emails(list: &[mailbox_core::contract::model::Address]) -> Vec<&str> {
     list.iter().map(|a| a.email.as_str()).collect()
 }
 
@@ -262,7 +262,7 @@ fn repeated_mail_makes_its_own_threads() {
         .iter()
         .flatten()
         .map(|m| {
-            hyperbox_mime::parse(&m.raw, AccountId(1), &m.remote_id, None)
+            mailbox_mime::parse(&m.raw, AccountId(1), &m.remote_id, None)
                 .unwrap()
                 .0
                 .message_id

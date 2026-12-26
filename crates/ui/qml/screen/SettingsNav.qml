@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The section list of Settings in the sidebar column: "Back to mail" (Esc) at the top, then the
 // sections, each with its icon.

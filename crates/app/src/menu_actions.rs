@@ -2,13 +2,13 @@
 
 use std::collections::HashSet;
 
-use hyperbox_core::archive;
-use hyperbox_core::contract::model::{
+use mailbox_core::archive;
+use mailbox_core::contract::model::{
     Account, ArchiveMode, Folder, FolderId, FolderRole, MailBackend, MessageBody, MessageId,
     MessageMeta, ThreadId,
 };
-use hyperbox_core::contract::store::Store;
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::store::Store;
+use mailbox_core::contract::{Error, Result};
 use serde_json::{Value, json};
 
 use crate::{compose, view};
@@ -147,9 +147,9 @@ pub fn destination_name(store: &dyn Store, thread: ThreadId, target: FolderId) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_core::contract::model::AccountId;
-    use hyperbox_core::contract::source::RemoteFolder;
-    use hyperbox_store::SqliteStore;
+    use mailbox_core::contract::model::AccountId;
+    use mailbox_core::contract::source::RemoteFolder;
+    use mailbox_store::SqliteStore;
 
     #[test]
     fn google_imap_moves_offer_custom_mailboxes_and_skip_sent_and_drafts() {
@@ -170,7 +170,7 @@ mod tests {
             assert!(destination(&folder, &account).is_none());
         }
         let account = Account {
-            semantics: hyperbox_core::contract::model::MailSemantics::folders(),
+            semantics: mailbox_core::contract::model::MailSemantics::folders(),
             ..account
         };
         assert!(destination(&folder, &account).is_some());
@@ -202,7 +202,7 @@ mod tests {
             id(FolderRole::Trash),
             id(FolderRole::Spam),
         );
-        let (mut meta, body) = hyperbox_mime::parse(
+        let (mut meta, body) = mailbox_mime::parse(
             b"From: a@example.com\r\nTo: me@example.com\r\nSubject: Plans\r\n\r\nMail",
             account.id,
             "a",
@@ -271,7 +271,7 @@ mod tests {
             .id;
         let inbox = folders.iter().find(|f| f.name == "Inbox").unwrap().id;
         let travel = folders.iter().find(|f| f.name == "Travel").unwrap().id;
-        let (mut meta, body) = hyperbox_mime::parse(b"From: Alice <a@example.com>\r\nTo: me@example.com, b@example.com\r\nSubject: Plans\r\n\r\nMail", account.id, "a", Some(1)).unwrap();
+        let (mut meta, body) = mailbox_mime::parse(b"From: Alice <a@example.com>\r\nTo: me@example.com, b@example.com\r\nSubject: Plans\r\n\r\nMail", account.id, "a", Some(1)).unwrap();
         meta.folders = vec![inbox];
         meta.provider_thread = Some("thread1".into());
         let first = store.upsert_message(&meta, &body).unwrap();

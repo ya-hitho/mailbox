@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use base64::Engine;
-use hyperbox_signature::{
+use mailbox_signature::{
     Design, IMAGE_HOST, Icons, LinkKind, LinkStyle, Paper, Policy, Rgb, Signature, icon_png,
     kind_of, render, sanitize,
 };
@@ -179,7 +179,7 @@ pub fn pretty(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hyperbox_signature::{Builtin, Fields, Link, Logo, LogoSize};
+    use mailbox_signature::{Builtin, Fields, Link, Logo, LogoSize};
 
     fn sig() -> Signature {
         Signature::builtin(
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn hosted_urls_are_the_hosts_names() {
         let url = hosted_url(b"abc", "png");
-        assert!(hyperbox_signature::is_hosted_image(&url), "{url}");
+        assert!(mailbox_signature::is_hosted_image(&url), "{url}");
     }
 
     #[test]

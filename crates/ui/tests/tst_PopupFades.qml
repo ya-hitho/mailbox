@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. Popup transitions: every animator targets an Item (a
 // Popup is not one, so an animator with no target animates nothing and the transition ends at
@@ -9,7 +9,7 @@ import Hyperbox.Ui
 Item {
     id: root
 
-    // Holds hyperbox-capture open until the steps are done.
+    // Holds mailbox-capture open until the steps are done.
     property bool busy: true
 
     function check(ok, what) {
@@ -90,14 +90,14 @@ Item {
         Qt.callLater(run)
     }
 
-    // hyperbox-capture sets motion scale 0; these fades are checked with full motion. The first step
+    // mailbox-capture sets motion scale 0; these fades are checked with full motion. The first step
     // waits for the window's first frames, which are slow while everything loads.
     Timer {
         running: true
         interval: 100
         onTriggered: root.run()
     }
-    // hyperbox-capture waits at most 5 s for `busy`.
+    // mailbox-capture waits at most 5 s for `busy`.
     Timer {
         running: true
         interval: 4000

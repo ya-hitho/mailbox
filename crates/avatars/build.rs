@@ -10,6 +10,6 @@ fn main() {
     cc::Build::new()
         .file("src/contacts.c")
         .includes(ebook.include_paths)
-        .compile("hyperbox_desktop_contacts");
+        .compile("mailbox_desktop_contacts");
     println!("cargo:rustc-cfg=has_evolution_contacts");
 }

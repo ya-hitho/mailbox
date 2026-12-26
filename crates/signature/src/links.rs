@@ -15,7 +15,7 @@ pub enum LinkKind {
     Facebook,
     Dribbble,
     Mastodon,
-    /// A mail or phone link, or an address Hyperbox cannot read.
+    /// A mail or phone link, or an address Mailbox cannot read.
     Other,
 }
 
@@ -159,7 +159,7 @@ pub fn kind_of(address: &str) -> LinkKind {
         || is("savvycal.com")
         || host.starts_with("cal.")
         || host.starts_with("book.")
-        || (is("hyperbox.email") && path.starts_with("/b/"))
+        || (is("mailbox.email") && path.starts_with("/b/"))
     {
         LinkKind::Booking
     } else {
@@ -242,7 +242,7 @@ mod tests {
             ("@lina@fosstodon.org", LinkKind::Mastodon),
             ("cal.com/lina", LinkKind::Booking),
             ("calendly.com/lina/30min", LinkKind::Booking),
-            ("hyperbox.email/b/lina", LinkKind::Booking),
+            ("mailbox.email/b/lina", LinkKind::Booking),
             ("acme.example.com", LinkKind::Website),
             ("https://example.com/about", LinkKind::Website),
             ("mailto:lina@example.com", LinkKind::Other),

@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE;
-use hyperbox_conformance::gmail::fake_gmail;
-use hyperbox_core::contract::Error;
+use mailbox_conformance::gmail::fake_gmail;
+use mailbox_core::contract::Error;
 use serde_json::json;
 use wiremock::matchers::{body_json, method, path};
 use wiremock::{Mock, ResponseTemplate};

@@ -18,7 +18,7 @@ if [ -f "$prefix/.done-$version-$min" ]; then
   exit 0
 fi
 
-src=${HOME}/Library/Caches/hyperbox/icu4c-$version-sources.tgz
+src=${HOME}/Library/Caches/mailbox/icu4c-$version-sources.tgz
 if ! echo "$sha256  $src" | shasum -a 256 -c - >/dev/null 2>&1; then
   mkdir -p "$(dirname "$src")"
   curl -sfL -o "$src.part" \

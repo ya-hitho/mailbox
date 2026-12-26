@@ -49,11 +49,11 @@ impl Fake {
         hints: HashMap<String, OwnedValue>,
         timeout: i32,
     ) -> u32 {
-        assert_eq!(app, "Hyperbox");
+        assert_eq!(app, "Mailbox");
         assert_eq!(icon, ICON_NAME);
         assert_eq!(summary, "Lina · Work");
         assert_eq!(body, "&lt;img&gt; R&amp;D");
-        assert_eq!(actions, ["default", "Open Hyperbox", "join", "Join"]);
+        assert_eq!(actions, ["default", "Open Mailbox", "join", "Join"]);
         assert_eq!(u8::try_from(&hints["urgency"]).unwrap(), 1);
         assert_eq!(
             <&str>::try_from(&hints["category"]).unwrap(),

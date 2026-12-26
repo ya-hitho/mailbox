@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The checks that account setup runs, in order, while they run (design system SetupSteps,
 // artboard SetupAddress):

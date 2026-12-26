@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The send plane or the check of Icons.paths, drawn by a shader so that it can draw itself in,
 // turn round and fly off on the render thread: a Shape whose dash moves strokes again on the CPU

@@ -12,12 +12,12 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
-use hyperbox_backends::{CERTIFICATE, Pinned, record_certificate};
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_core::contract::{Blocked, Error, Result};
-use hyperbox_imap::setup::bridge_certificate;
-use hyperbox_imap::{Fingerprint, ImapSettings, is_loopback};
-use hyperbox_sync::Event;
+use mailbox_backends::{CERTIFICATE, Pinned, record_certificate};
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::{Blocked, Error, Result};
+use mailbox_imap::setup::bridge_certificate;
+use mailbox_imap::{Fingerprint, ImapSettings, is_loopback};
+use mailbox_sync::Event;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -266,7 +266,7 @@ fn set_valid_from(discovered: &mut Value, date: Option<String>) {
 
 /// The first desktop entry of Bridge in the XDG data directories.
 fn bridge_launcher() -> Option<PathBuf> {
-    let dirs = hyperbox_desktop::data_dirs();
+    let dirs = mailbox_desktop::data_dirs();
     LAUNCHERS.iter().find_map(|name| {
         dirs.iter()
             .map(|d| d.join("applications").join(name))
@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn a_trusted_certificate_is_kept_with_its_date() {
         let mut account =
-            super::super::staged::Fix::Bridge.account(hyperbox_demo::demo_accounts()[0].clone());
+            super::super::staged::Fix::Bridge.account(mailbox_demo::demo_accounts()[0].clone());
         let trusted = Trusted {
             fingerprint: Fingerprint::of(b"bridge"),
             valid_from: Some("2026-11-18".into()),
@@ -399,22 +399,22 @@ mod tests {
     /// trusted, the password never goes to C, and the card reads the certificate again.
     #[test]
     fn trust_trusts_only_the_certificate_the_card_shows() {
-        use hyperbox_auth::{SecretKind, Secrets};
-        use hyperbox_conformance::imap::{FakeImap, PASSWORD, USER};
-        use hyperbox_conformance::servers::Mode;
-        use hyperbox_conformance::smtp::FakeSmtp;
-        use hyperbox_conformance::tls::localhost;
-        use hyperbox_core::contract::model::{
+        use mailbox_auth::{SecretKind, Secrets};
+        use mailbox_conformance::imap::{FakeImap, PASSWORD, USER};
+        use mailbox_conformance::servers::Mode;
+        use mailbox_conformance::smtp::FakeSmtp;
+        use mailbox_conformance::tls::localhost;
+        use mailbox_core::contract::model::{
             Address, CredentialRef, Draft, Endpoint, MailBackend, MailSemantics, ProfileId,
             Security, ServiceConfig, Smtp, SubmitBackend,
         };
-        use hyperbox_sync::AccountState;
+        use mailbox_sync::AccountState;
         use std::time::Duration;
 
         use super::super::gmail::tests::{Test, save};
 
         let (trusted, bridge, other) = (localhost(), localhost(), localhost());
-        let print = |tls: &hyperbox_conformance::tls::Tls| Fingerprint::of(&tls.cert);
+        let print = |tls: &mailbox_conformance::tls::Tls| Fingerprint::of(&tls.cert);
         let mut servers = None;
         let mut id = AccountId(0);
         let test = Test::start(

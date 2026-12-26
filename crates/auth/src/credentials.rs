@@ -12,8 +12,8 @@
 //! secret's parts go under a new generation before the named credential points to them, and the
 //! old parts go last. A cut leaves unused parts at worst, never a missing token.
 
-use hyperbox_core::contract::model::AccountId;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_core::contract::model::AccountId;
+use mailbox_core::contract::{BoxFuture, Error, Result};
 use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, GetLastError};
 use windows_sys::Win32::Security::Credentials::{
     CRED_MAX_CREDENTIAL_BLOB_SIZE, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW,
@@ -24,7 +24,7 @@ use zeroize::Zeroizing;
 use crate::secrets::{SecretKind, Secrets};
 
 /// The first part of every name: the app ID of this profile.
-const SERVICE: &str = hyperbox_core::profile::APP_ID;
+const SERVICE: &str = mailbox_core::profile::APP_ID;
 /// The blob of a split secret's named credential: this, then the count of parts.
 const PARTS: &str = "parts:";
 
@@ -282,7 +282,7 @@ mod tests {
 
     /// A round trip through this user's Credential Manager, a short and a split secret, under
     /// the dev profile's app ID. Ignored: it writes to the person's credentials. Run it once by
-    /// hand on Windows: `cargo test -p hyperbox-auth credentials -- --ignored`.
+    /// hand on Windows: `cargo test -p mailbox-auth credentials -- --ignored`.
     #[test]
     #[ignore]
     fn a_secret_goes_in_and_comes_out_of_the_credential_manager() {

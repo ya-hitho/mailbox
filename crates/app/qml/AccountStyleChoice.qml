@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Settings › Appearance › Mail list › Account in the list (AccountMark README): four choice cards,
 // each with a small list in that style, so the person sees what they choose, in the list's density

@@ -9,13 +9,13 @@
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use hyperbox_auth::{
+use mailbox_auth::{
     ClientError, Endpoints, GoogleClient, OAuth, Resource, SecretKind, Secrets, Tokens,
 };
-use hyperbox_core::contract::model::{Account, AccountId, CredentialRef, Issuer};
-use hyperbox_core::contract::source::TokenSource;
-use hyperbox_core::contract::{BoxFuture, Error, Result};
-use hyperbox_gmail::DEFAULT_BASE_URL;
+use mailbox_core::contract::model::{Account, AccountId, CredentialRef, Issuer};
+use mailbox_core::contract::source::TokenSource;
+use mailbox_core::contract::{BoxFuture, Error, Result};
+use mailbox_gmail::DEFAULT_BASE_URL;
 
 use crate::lock;
 

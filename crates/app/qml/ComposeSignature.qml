@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The composer's signature (artboard Signatures, "compose"): one block under the person's text,
 // drawn as the mail will look in this theme; it is not text in the editor. Hover or keyboard

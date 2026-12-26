@@ -32,8 +32,8 @@ impl Platform for Linux {
         Some("opengl")
     }
 
-    fn mail_apps_platform(&self) -> Option<hyperbox_migrate::Platform> {
-        Some(hyperbox_migrate::Platform::Linux)
+    fn mail_apps_platform(&self) -> Option<mailbox_migrate::Platform> {
+        Some(mailbox_migrate::Platform::Linux)
     }
 
     /// A StatusNotifierItem: KDE Plasma, most bars, and GNOME with the AppIndicator extension.
@@ -45,7 +45,7 @@ impl Platform for Linux {
     fn name_process(&self) {
         // SAFETY: the name is a C string, and the kernel copies it.
         unsafe {
-            libc::prctl(libc::PR_SET_NAME, c"hyperbox".as_ptr());
+            libc::prctl(libc::PR_SET_NAME, c"mailbox".as_ptr());
         }
     }
 
@@ -68,14 +68,14 @@ impl Platform for Linux {
     /// (docs/adr/0009). It starts when the mail store is open; until then, a launch reaches this
     /// process through its socket.
     fn serve_launches(&self) {
-        use hyperbox_desktop::linux::application::serve;
+        use mailbox_desktop::linux::application::serve;
 
         use crate::instance::launch;
         crate::service::when_started(|service| {
             service.spawn(async {
                 match serve(|request| launch(&request.token, &request.launch)).await {
                     Ok(Some(_connection)) => std::future::pending::<()>().await,
-                    Ok(None) => log::info!("another Hyperbox receives the desktop's launches"),
+                    Ok(None) => log::info!("another Mailbox receives the desktop's launches"),
                     Err(e) => log::warn!("no launches from the desktop over D-Bus: {e}"),
                 }
             });
@@ -86,12 +86,12 @@ impl Platform for Linux {
         "AppImage"
     }
 
-    fn analytics_os(&self) -> hyperbox_analytics::Os {
-        hyperbox_analytics::Os::Linux
+    fn analytics_os(&self) -> mailbox_analytics::Os {
+        mailbox_analytics::Os::Linux
     }
 
-    fn analytics_install(&self) -> hyperbox_analytics::Install {
-        hyperbox_analytics::Install::AppImage
+    fn analytics_install(&self) -> mailbox_analytics::Install {
+        mailbox_analytics::Install::AppImage
     }
 
     /// On a desktop with floating windows the app draws the window's frame and its buttons, as on
@@ -100,7 +100,7 @@ impl Platform for Linux {
     /// purpose, and stays as it is.
     fn title_bar(&self) -> super::TitleBar {
         let floats = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|names| floats_windows(&names));
-        if floats && ffi::hyperbox_app_window_on_desktop() {
+        if floats && ffi::mailbox_app_window_on_desktop() {
             super::TitleBar::AppFrame
         } else {
             super::TitleBar::System
@@ -108,27 +108,27 @@ impl Platform for Linux {
     }
 
     fn show_window_menu(&self, x: f64, y: f64) {
-        ffi::hyperbox_app_window_chrome_menu(x, y);
+        ffi::mailbox_app_window_chrome_menu(x, y);
     }
 
     fn prepare_main_window(&self, engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
         if self.title_bar() == super::TitleBar::AppFrame {
-            ffi::hyperbox_app_window_chrome_follow(engine);
+            ffi::mailbox_app_window_chrome_follow(engine);
         }
     }
 
     fn title_bar_changed(&self) {
-        ffi::hyperbox_app_window_chrome_apply();
+        ffi::mailbox_app_window_chrome_apply();
     }
 
-    /// This AppImage, else this binary. `$APPIMAGE` alone is not enough: a Hyperbox started from
+    /// This AppImage, else this binary. `$APPIMAGE` alone is not enough: a Mailbox started from
     /// another AppImage's terminal inherits that one's (`AppImage::from_env` checks).
     fn executable(&self) -> String {
         match AppImage::from_env() {
             Some(appimage) => appimage.path.display().to_string(),
             None => std::env::current_exe()
                 .map(|p| p.display().to_string())
-                .unwrap_or_else(|_| "hyperbox".into()),
+                .unwrap_or_else(|_| "mailbox".into()),
         }
     }
 
@@ -205,7 +205,7 @@ fn floats_windows(names: &str) -> bool {
 /// stays, 1 on a failure.
 fn register() -> i32 {
     let Some(app) = AppImage::from_env() else {
-        eprintln!("hyperbox: --register works only in the AppImage");
+        eprintln!("mailbox: --register works only in the AppImage");
         return 1;
     };
     let data_home = crate::service::data_home();
@@ -213,7 +213,7 @@ fn register() -> i32 {
         Integration::Done => 0,
         Integration::OtherInstall => {
             eprintln!(
-                "hyperbox: {} has the desktop entry of another install; it stays",
+                "mailbox: {} has the desktop entry of another install; it stays",
                 data_home.join("applications").display()
             );
             2
@@ -227,10 +227,10 @@ mod tests {
     use super::{Linux, Platform, floats_windows};
 
     #[test]
-    fn system_monitors_show_hyperbox() {
+    fn system_monitors_show_mailbox() {
         Linux.name_process();
         let name = std::fs::read_to_string("/proc/thread-self/comm").unwrap();
-        assert_eq!(name.trim_end(), "hyperbox");
+        assert_eq!(name.trim_end(), "mailbox");
     }
 
     #[test]

@@ -17,13 +17,13 @@
 //! touches that event; a guest's REPLY never changes the account's own guest copy.
 use std::time::Duration;
 
-use hyperbox_conformance::caldav_calendar::{CalDavFixture, USER};
-use hyperbox_conformance::calendar_suite::Run;
-use hyperbox_core::contract::calendar::Rsvp;
-use hyperbox_core::contract::model::ProfileId;
-use hyperbox_core::contract::store::Store;
-use hyperbox_ical::PartStat;
-use hyperbox_sync::{CalendarOutcome, Event, Invitation, InvitationOutcome};
+use mailbox_conformance::caldav_calendar::{CalDavFixture, USER};
+use mailbox_conformance::calendar_suite::Run;
+use mailbox_core::contract::calendar::Rsvp;
+use mailbox_core::contract::model::ProfileId;
+use mailbox_core::contract::store::Store;
+use mailbox_ical::PartStat;
+use mailbox_sync::{CalendarOutcome, Event, Invitation, InvitationOutcome};
 
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
@@ -159,7 +159,7 @@ Content-Type: text/calendar; charset=UTF-8; method={method}\r\n\r\n{ics}"
 async fn stored(
     run: &Run<'_, CalDavFixture>,
     remote: &str,
-) -> hyperbox_core::contract::model::MessageId {
+) -> mailbox_core::contract::model::MessageId {
     tokio::time::timeout(Duration::from_secs(60), async {
         loop {
             let store = run.store();
@@ -230,7 +230,7 @@ fn object(f: &CalDavFixture, name: &str) -> Option<(String, String)> {
 /// The PARTSTAT of `email` in the server's object `name`.
 fn partstat(f: &CalDavFixture, name: &str, email: &str) -> Option<PartStat> {
     let text = object(f, name)?.0;
-    let parsed = hyperbox_ical::parse(text.as_bytes(), "UTC").unwrap();
+    let parsed = mailbox_ical::parse(text.as_bytes(), "UTC").unwrap();
     let master = parsed.objects.into_iter().next()?.master?;
     (master.attendees.into_iter())
         .find(|a| a.person.email.eq_ignore_ascii_case(email))

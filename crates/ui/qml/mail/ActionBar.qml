@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The floating bar for checked threads (Hyperbox UI ActionBar README), 24 px
+// The floating bar for checked threads (Mailbox UI ActionBar README), 24 px
 // above the bottom of its parent, centered: the count, Clear, then Archive, Move, Star, Read or
 // Unread, Delete and More. Keys show in the tooltips only.
 //     ActionBar { parent: readerPane; count: 3; onArchiveClicked: … }

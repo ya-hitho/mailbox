@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The motions of your own reply in the reader (send.html v13), one step at a time as SendStage
 // asks for it: the pill launches, then rises into your card at the end of the thread, or the card

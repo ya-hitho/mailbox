@@ -1,6 +1,6 @@
 //! The calendar contract (docs/adr/0011, 0016 D5): the values that providers and the local
 //! store share, the event actions of the local queue, and [`CalendarSource`], which a calendar
-//! provider implements (Google Calendar in `hyperbox-gmail`; CalDAV and Graph later).
+//! provider implements (Google Calendar in `mailbox-gmail`; CalDAV and Graph later).
 //!
 //! Stored values keep the JSON of the first calendar build: old rows still load.
 
@@ -161,7 +161,7 @@ pub enum ConferenceKind {
     /// (contract v16c note).
     Teams,
     /// A room of another service that the provider shows (a Google add-on such as Zoom).
-    /// Hyperbox only opens it.
+    /// Mailbox only opens it.
     #[serde(other)]
     Other,
 }
@@ -341,7 +341,7 @@ pub enum Recurrence {
 #[serde(rename_all = "camelCase")]
 pub enum ItemKind {
     Single,
-    /// A series, expanded locally by `hyperbox-ical`.
+    /// A series, expanded locally by `mailbox-ical`.
     Master {
         recurrence: Recurrence,
     },
@@ -498,7 +498,7 @@ pub struct CalendarCapabilities {
     /// How often the engine reads the window when nothing wakes it.
     pub poll: Duration,
     /// The source sends changes (contract v16b). `false`: the queued changes wait on this
-    /// computer, none is sent and none is dropped (as CalDAV and Graph were before Hyperbox wrote to them).
+    /// computer, none is sent and none is dropped (as CalDAV and Graph were before Mailbox wrote to them).
     pub writes: bool,
 }
 
@@ -603,7 +603,7 @@ pub enum Change {
     Keep,
     /// An iTIP message from mail (contract v16d) for a calendar that the engine schedules
     /// by mail ([`Scheduling::Imip`]): at send time the engine applies it with
-    /// `hyperbox_ical::itip::receive` to the provider's current copy and writes the result at
+    /// `mailbox_ical::itip::receive` to the provider's current copy and writes the result at
     /// that copy's revision; a newer copy is read and the message applied again. `ics` is the
     /// message text; `sender` is the address the mail transport vouched for, never the
     /// ORGANIZER text. While the scheduling is not known ([`Scheduling::None`]) the action
@@ -884,7 +884,7 @@ pub trait CalendarSource: Send + Sync {
 }
 
 fn not_writable() -> super::Error {
-    super::Error::Rejected("Hyperbox cannot change events of this calendar yet.".into())
+    super::Error::Rejected("Mailbox cannot change events of this calendar yet.".into())
 }
 
 #[cfg(test)]

@@ -1,19 +1,19 @@
 //! Writes crates/ui/qml/foundation/Theme.qml (from crates/tokens/data/tokens.json) and Icons.qml (from the icon
-//! table in the Hyperbox UI bundle.js).
+//! table in the Mailbox UI bundle.js).
 //! `--check` writes nothing and fails when a generated file is missing or out of date.
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let check = std::env::args().any(|a| a == "--check");
-    let files = match hyperbox_tokens::default_outputs() {
+    let files = match mailbox_tokens::default_outputs() {
         Ok(files) => files,
         Err(e) => {
-            eprintln!("hyperbox-gen-theme: {e}");
+            eprintln!("mailbox-gen-theme: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let root = hyperbox_tokens::ui_crate_dir();
+    let root = mailbox_tokens::ui_crate_dir();
     let mut stale = 0;
     for (path, bytes) in &files {
         let full = root.join(path);
@@ -30,13 +30,13 @@ fn main() -> ExitCode {
             .map_or(Ok(()), std::fs::create_dir_all)
             .and_then(|()| std::fs::write(&full, bytes))
         {
-            eprintln!("hyperbox-gen-theme: {}: {e}", full.display());
+            eprintln!("mailbox-gen-theme: {}: {e}", full.display());
             return ExitCode::FAILURE;
         }
         println!("wrote crates/ui/{}", path.display());
     }
     if stale > 0 {
-        eprintln!("run: cargo run -p hyperbox-tokens --bin hyperbox-gen-theme");
+        eprintln!("run: cargo run -p mailbox-tokens --bin mailbox-gen-theme");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS

@@ -1,8 +1,8 @@
 pragma Singleton
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The keymap: every action's keys, the built-in ones and the person's own (hyperbox-keymap,
+// The keymap: every action's keys, the built-in ones and the person's own (mailbox-keymap,
 // through KeymapEngine). The only place the app reads a key:
 //     KeyAction { action: "mail.archive"; enabled: …; onActivated: … }   // a shortcut
 //     Kbd { keys: Keymap.hint("mail.archive") }                          // its first key, for a hint

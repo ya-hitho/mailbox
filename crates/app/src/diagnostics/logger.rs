@@ -1,6 +1,6 @@
 //! The app's `log` logger: each record, without personal data ([`redact`]), goes to stderr (the
-//! journal when the desktop starts Hyperbox) and to a log file in the profile's logs folder.
-//! The file is size-capped: at [`CAP`] it becomes `hyperbox.log.1`, and the oldest of [`KEPT`]
+//! journal when the desktop starts Mailbox) and to a log file in the profile's logs folder.
+//! The file is size-capped: at [`CAP`] it becomes `mailbox.log.1`, and the oldest of [`KEPT`]
 //! old files goes.
 
 use std::cell::Cell;
@@ -13,12 +13,12 @@ use log::{Log, Metadata, Record};
 
 use super::redact::redact;
 
-pub const FILE: &str = "hyperbox.log";
+pub const FILE: &str = "mailbox.log";
 const CAP: u64 = 1024 * 1024;
 const KEPT: usize = 3;
 /// `RUST_LOG` replaces it. Velopack logs each step of its start at info. A debug build also
 /// shows Qt's debug lines (QML `console.log`), as Qt printed them before they came to the log.
-const DEFAULT_FILTER: &str = if hyperbox_core::profile::RELEASE {
+const DEFAULT_FILTER: &str = if mailbox_core::profile::RELEASE {
     "info,velopack=warn"
 } else {
     "info,velopack=warn,qt=debug"
@@ -91,13 +91,13 @@ fn count_error(record: &Record) {
     if let Some(place) = record
         .file()
         .zip(record.line())
-        .and_then(|(file, line)| hyperbox_analytics::SourcePlace::of(file, line))
+        .and_then(|(file, line)| mailbox_analytics::SourcePlace::of(file, line))
     {
-        hyperbox_analytics::count(hyperbox_analytics::Count::LogError { place });
+        mailbox_analytics::count(mailbox_analytics::Count::LogError { place });
     }
 }
 
-/// `2026-11-30 14:03:22.123 +01:00 WARN  hyperbox::service: text`, in local time, so a person
+/// `2026-11-30 14:03:22.123 +01:00 WARN  mailbox::service: text`, in local time, so a person
 /// can match a line with what they saw.
 fn line(record: &Record) -> String {
     let time = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S%.3f %:z");
@@ -139,7 +139,7 @@ impl LogFile {
         Ok(())
     }
 
-    /// `hyperbox.log` becomes `hyperbox.log.1`, `.1` becomes `.2`, and so on; the rename over
+    /// `mailbox.log` becomes `mailbox.log.1`, `.1` becomes `.2`, and so on; the rename over
     /// `.KEPT` drops the oldest.
     fn rotate(&mut self) -> io::Result<()> {
         for n in (1..KEPT).rev() {

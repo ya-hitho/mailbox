@@ -1,11 +1,11 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. The person chose that closing the window quits (Settings ›
 // General): a close of the main window is the explicit quit, as Ctrl Q is, even with a tray to
 // run in. With mail in the Outbox it asks first and the window stays; with a compose window open
-// its draft is saved, and Hyperbox ends.
+// its draft is saved, and Mailbox ends.
 Item {
     id: test
     readonly property bool busy: driver.busy
@@ -17,7 +17,7 @@ Item {
     readonly property var compose: shell?.compose ?? null
     readonly property var drafts: JSON.parse(Composer.draftsJson || "[]")
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Connections {
         target: test.compose
         function onQuitCancelled() { test.cancels++ }
@@ -59,7 +59,7 @@ Item {
                 check(compose.windows.length === 1 && compose.windows[0].visible, "the compose window stays")
                 compose.quitDialog.reject()
             } },
-            { what: "Cancel keeps Hyperbox open", until: () => !compose.quitDialog.visible, then: () => {
+            { what: "Cancel keeps Mailbox open", until: () => !compose.quitDialog.visible, then: () => {
                 check(main.visible && !compose.quitting && !test.quitAsked, "the window stays open")
                 check(test.cancels === 1, "the quit is cancelled once, got " + test.cancels)
                 compose.outbox = []

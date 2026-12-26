@@ -2,15 +2,15 @@ import QtCore
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The signature outside its window (artboard Signatures): Settings › Accounts › the account's
 // Signature group, and the composer's block. The signature is the prototype's (Lina Haddad, Logo
 // beside, five links); its logo is the test logo as a `data:` URL, so nothing is fetched. One
 // state per run, with a new scratch TMPDIR each time (the capture keeps its home there):
-//   TMPDIR=<scratch> QML_XHR_ALLOW_FILE_READ=1 hyperbox-capture file://$PWD/crates/app/tests/capture/SignatureWiring.qml <dir>/<state>-dark-1280x800.png 1280 800
+//   TMPDIR=<scratch> QML_XHR_ALLOW_FILE_READ=1 mailbox-capture file://$PWD/crates/app/tests/capture/SignatureWiring.qml <dir>/<state>-dark-1280x800.png 1280 800
 // state: settings | settings-none (the sent mail has a signature) | settings-none-empty (the
 // account page beside the Settings list, as the artboard) | compose | compose-hover (keyboard
 // focus shows the bar as hover does) | compose-reply (the demo mail, in their own 760 × 620
@@ -34,7 +34,7 @@ Item {
     Component.onCompleted: {
         readLogo()
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", "islands")
         placement.setValue("normalBounds", Qt.rect(0, 0, test.width, test.height))
         placement.setValue("maximized", false)
@@ -66,7 +66,7 @@ Item {
             v: 2, design: "side", accent: "indigo", linkStyle: "icons", forReplies: true, aboveQuote: true,
             fields: {
                 name: "Lina Haddad", title: "Head of Design", company: "Acme", phone: "+1 555 0142",
-                links: ["acme.example.com", "hyperbox.email/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"].map(url => ({ url })),
+                links: ["acme.example.com", "mailbox.email/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"].map(url => ({ url })),
                 logo: { url: test.logoData, width: 256, height: 256, size: "m" }
             }
         }

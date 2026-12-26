@@ -1,12 +1,12 @@
-//! The Hyperbox file (docs/adr/0030): what one Hyperbox exports and another imports. No Qt, no
+//! The Mailbox file (docs/adr/0030): what one Mailbox exports and another imports. No Qt, no
 //! network, no store: the app gives this module the rows and takes them back.
 //!
 //! ```text
-//! Writer ──rows──▶ working file (the profile's folder) ──finish──▶ <name>.hyperbox
-//! <name>.hyperbox ──Archive::open (lock, checks)──▶ rows
+//! Writer ──rows──▶ working file (the profile's folder) ──finish──▶ <name>.mailbox
+//! <name>.mailbox ──Archive::open (lock, checks)──▶ rows
 //! ```
 //!
-//! A `.hyperbox` file is one SQLite database with the schema of [`schema`] and its own
+//! A `.mailbox` file is one SQLite database with the schema of [`schema`] and its own
 //! application id. With a password the whole database is encrypted in the age format
 //! (<https://age-encryption.org/v1>), so `age -d` opens it too. Sign-ins are only in a locked
 //! file, and they are encrypted once more inside it: the working file never holds them in clear.
@@ -28,8 +28,8 @@ pub use archive::{Archive, OpenError, is_locked};
 pub use rows::{About, AccountRow, Holder, Part, SignIn};
 pub use writer::{Writer, private_file};
 
-/// The extension of a Hyperbox file, without the dot.
-pub const EXTENSION: &str = "hyperbox";
+/// The extension of a Mailbox file, without the dot.
+pub const EXTENSION: &str = "mailbox";
 
 /// What went wrong while a file is written or read.
 #[derive(Debug, PartialEq, Eq)]
@@ -38,7 +38,7 @@ pub enum Error {
     NoRoom,
     /// Passwords and sign-ins go only in a file with a password.
     NotLocked,
-    /// The file does not hold what a Hyperbox file holds.
+    /// The file does not hold what a Mailbox file holds.
     Damaged(String),
     Io(String),
 }

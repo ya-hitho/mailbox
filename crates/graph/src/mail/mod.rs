@@ -21,13 +21,13 @@ mod sync;
 
 use std::sync::{Arc, Mutex};
 
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::{
     Action, Applied, Change, Changes, DeltaKind, DraftMirror, MailCapabilities, MailSource,
     Priority, Progress, PushKind, RemoteFolder, SyncCursor, TokenSource,
 };
-use hyperbox_core::contract::{self, BoxFuture};
-use hyperbox_net::Lane;
+use mailbox_core::contract::{self, BoxFuture};
+use mailbox_net::Lane;
 
 use crate::api::{Api, MailboxLimit};
 use crate::error::Result;

@@ -1,12 +1,12 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Capture driver for the calendar step's end (artboard CalendarConnected): the inbox right after a Fastmail
 // account was added with its calendars, on the demo service (no real account). The out file's
 // name picks the colors: a name with "none" (no server colors: account shades), else mixed (three server
 // colors and one without).
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/CalendarConnected.qml /tmp/connected/mixed-dark.png 1280 800 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/CalendarConnected.qml /tmp/connected/mixed-dark.png 1280 800 dark
 Item {
     id: test
     property bool busy: true

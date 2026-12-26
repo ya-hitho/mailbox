@@ -2,14 +2,14 @@
 //! behaviour for a schema-13 store while the live store code changes. Never edit it.
 //! The JSON it reads and writes is frozen too: [`json`] holds the contract types of schema 14
 //! with their serde, so a later contract change cannot change what this step writes.
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use json::{CalendarEvent, Details, Occurrence, When};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::{Db, codec};
 
-/// The calendar contract values of schema 14 (`hyperbox_core::contract::calendar` at schema 14),
+/// The calendar contract values of schema 14 (`mailbox_core::contract::calendar` at schema 14),
 /// with only what this step needs.
 mod json {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

@@ -46,14 +46,14 @@ pub enum Error {
 /// (docs/adr/0016 D4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Blocked {
-    /// The organization's admin must allow Hyperbox first (Microsoft `AADSTS65001`,
+    /// The organization's admin must allow Mailbox first (Microsoft `AADSTS65001`,
     /// `consent_required`). `help` is the admin-consent page.
     AdminConsent,
     /// The Microsoft 365 tenant turned SMTP AUTH off (`535 5.7.139` to AUTH, before any
     /// message is sent, contract v14d note). A Microsoft account then sends through Graph.
     SmtpAuthOff,
     /// The server on this computer (Proton Bridge, on a loopback address) shows another
-    /// certificate than the one Hyperbox trusted on its first connect (contract v14d note). The
+    /// certificate than the one Mailbox trusted on its first connect (contract v14d note). The
     /// connection stops before any sign-in; only the person can trust the new certificate.
     TrustChanged,
 }
@@ -93,7 +93,7 @@ impl fmt::Display for Blocked {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Blocked::AdminConsent => {
-                write!(f, "Your organization's admin must allow Hyperbox first.")
+                write!(f, "Your organization's admin must allow Mailbox first.")
             }
             Blocked::SmtpAuthOff => {
                 write!(f, "Your organization turned off sending mail over SMTP.")

@@ -20,7 +20,7 @@ pub struct Portal {
 }
 
 fn key(number: u32) -> String {
-    format!("hyperbox-{number}")
+    format!("mailbox-{number}")
 }
 
 impl Portal {
@@ -90,7 +90,7 @@ impl Notifier for Portal {
             let action = self.actions.next().await?;
             let Some(number) = action
                 .id()
-                .strip_prefix("hyperbox-")
+                .strip_prefix("mailbox-")
                 .and_then(|n| n.parse().ok())
             else {
                 continue;

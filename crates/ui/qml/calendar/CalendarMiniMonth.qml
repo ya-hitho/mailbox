@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The mini month in the calendar sidebar. A new month comes 8 px from its side and fades in while
 // the old fades out; its busy dots fade in after it (calendar.md M17). A sideways two-finger swipe

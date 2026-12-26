@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The thread pane opens, closes and takes the list's place (Full view) in one motion: the reader's
 // near edge moves from where it is to where it goes, over the list. The change resizes the list

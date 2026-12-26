@@ -1,11 +1,11 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Capture driver for the onboarding scene's motion: it grabs the scene every 100 ms, from the
 // moment its mode starts, as <out>-00.png, <out>-01.png, … (the out file itself is the last
 // frame). The out file's name picks the mode (idle, waiting, syncing, rest, done), the cards
 // ("mail" for mail cards) and the count ("n24").
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/OnboardMotion.qml /tmp/motion/done-n24.png 360 360 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/OnboardMotion.qml /tmp/motion/done-n24.png 360 360 dark
 Rectangle {
     id: test
     property bool busy: true

@@ -16,10 +16,10 @@ use std::time::Instant;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use hyperbox_core::contract::model::Flags;
-use hyperbox_core::contract::source::{DeltaKind, MailCapabilities, PushKind};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_net::Lane;
+use mailbox_core::contract::model::Flags;
+use mailbox_core::contract::source::{DeltaKind, MailCapabilities, PushKind};
+use mailbox_core::contract::{Error, Result};
+use mailbox_net::Lane;
 use imap_proto::rfc4315::UidSetMember;
 use imap_proto::{
     AttributeValue, BodyStructure, Capability, MailboxDatum, NameAttribute, Outcome, Response,
@@ -165,7 +165,7 @@ pub(crate) struct Session {
     next_tag: u32,
     capabilities: Vec<String>,
     pub(crate) use_gmail: bool,
-    gmail_folders: Option<Vec<hyperbox_core::contract::source::RemoteFolder>>,
+    gmail_folders: Option<Vec<mailbox_core::contract::source::RemoteFolder>>,
     qresync: bool,
     /// The mailbox of the last successful SELECT or EXAMINE. STATUS is not used on it
     /// (RFC 3501 §6.3.10).
@@ -503,7 +503,7 @@ impl Session {
 
     pub(crate) async fn list(
         &mut self,
-    ) -> Result<Vec<hyperbox_core::contract::source::RemoteFolder>> {
+    ) -> Result<Vec<mailbox_core::contract::source::RemoteFolder>> {
         let list = Command::new("LIST")
             .string("")
             .string("*")
@@ -535,7 +535,7 @@ impl Session {
 
     pub(crate) async fn gmail_folders(
         &mut self,
-    ) -> Result<&[hyperbox_core::contract::source::RemoteFolder]> {
+    ) -> Result<&[mailbox_core::contract::source::RemoteFolder]> {
         if self.gmail_folders.is_none() {
             self.list().await?;
         }
@@ -1369,7 +1369,7 @@ fn fetched(attributes: Vec<AttributeValue<'_>>) -> Option<Fetched> {
         }
     }
     // Gmail reports a draft's `\Draft` only as a label when the message is fetched through
-    // another mailbox (All Mail): a draft that Hyperbox had saved showed as a sent message.
+    // another mailbox (All Mail): a draft that Mailbox had saved showed as a sent message.
     if let (Some(flags), Some(labels)) = (f.flags.as_mut(), &f.gmail_labels)
         && labels.iter().any(|label| {
             label.eq_ignore_ascii_case("\\Draft") || label.eq_ignore_ascii_case("\\Drafts")

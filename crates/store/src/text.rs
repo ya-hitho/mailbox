@@ -1,6 +1,6 @@
 //! Text for the search index: HTML to plain text, and FTS5 query strings.
 
-use hyperbox_core::contract::model::{Address, MessageBody};
+use mailbox_core::contract::model::{Address, MessageBody};
 
 /// The body text the index holds: the text part, else the HTML part as text.
 pub fn body(body: &MessageBody) -> String {

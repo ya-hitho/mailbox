@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The invitation card at the top of a message body (artboards Invitation and
 // InvitationStates). One quiet inset on the message

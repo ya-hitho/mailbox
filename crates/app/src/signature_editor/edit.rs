@@ -2,7 +2,7 @@
 //! inspector reads, which parts a change touched (the mark after an AI change) and whether a
 //! change moves the paper's shape or only repaints it.
 
-use hyperbox_signature::{
+use mailbox_signature::{
     Accent, Builtin, Design, Fields, Link, LinkKind, LinkStyle, Logo, LogoSize, Preset, Signature,
     default_words, kind_of,
 };
@@ -325,7 +325,7 @@ pub fn company_from(address: &str) -> String {
         .unwrap_or_default()
 }
 
-/// A new signature from what Hyperbox knows before it looks in sent mail.
+/// A new signature from what Mailbox knows before it looks in sent mail.
 pub fn start(name: &str, address: &str) -> Signature {
     Signature::builtin(
         Builtin::Plain,
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn the_website_fills_the_start_only() {
         let logo = Logo {
-            url: "https://r2.hyperbox.email/i/a.png".into(),
+            url: "https://r2.mailbox.email/i/a.png".into(),
             width: 180,
             height: 180,
             size: LogoSize::M,
@@ -518,6 +518,6 @@ mod tests {
         assert_eq!(link_type(""), "Link");
         assert_eq!(link_type("linkedin.com/in/lina"), "LinkedIn");
         assert_eq!(link_type("acme.example.com"), "Website");
-        assert_eq!(link_type("hyperbox.email/b/lina"), "Booking link");
+        assert_eq!(link_type("mailbox.email/b/lina"), "Booking link");
     }
 }

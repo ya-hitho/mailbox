@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The fold in a long thread (Hyperbox UI ThreadFold README): a run of read
+// The fold in a long thread (Mailbox UI ThreadFold README): a run of read
 // messages between the messages that always show. It has no card surface: a dashed line on the
 // avatar axis joins the card above to the card below, through the 6 px gaps.
 //     ThreadFold { Layout.fillWidth: true; count: 21; senders: ["Omar Farouk", "Sara Nabil", "You"] }

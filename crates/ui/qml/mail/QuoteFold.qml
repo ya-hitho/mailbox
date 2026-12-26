@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The folded quote of a reply, or the forwarded message, under the composer's text: "•••", as
 // Gmail shows it. A click puts the quote in the text, where the person can trim or delete it;

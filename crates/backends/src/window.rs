@@ -1,6 +1,6 @@
 //! How far back a full sync goes: the Account's `sync_days` setting.
 
-use hyperbox_core::contract::model::Account;
+use mailbox_core::contract::model::Account;
 
 /// Days of mail a first sync downloads (owner, 2026-11-11: as GNOME Geary does). Older mail
 /// comes when a list reaches its end. The Account's `sync_days` setting changes it.

@@ -101,8 +101,8 @@ fn a_schema_19_queue_names_each_item_by_key_with_the_objects_revision() {
     assert_eq!(queue(&store.conn), converted());
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_20_DB";
-const KILL_AT: &str = "HYPERBOX_TEST_UPGRADE_20_CUT";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_20_DB";
+const KILL_AT: &str = "MAILBOX_TEST_UPGRADE_20_CUT";
 
 /// The step killed (SIGKILL) at each action it rewrites and before its commit: the store stays
 /// at schema 19 with the queue as it was, and the next start upgrades every action.
@@ -148,7 +148,7 @@ fn a_killed_step_20_keeps_schema_19_and_the_next_start_upgrades() {
         assert!(!old.1);
         let name = format!(
             "{}::a_killed_step_20_keeps_schema_19_and_the_next_start_upgrades",
-            module_path!().trim_start_matches("hyperbox_store::")
+            module_path!().trim_start_matches("mailbox_store::")
         );
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &name, "--nocapture", "--test-threads=1"])

@@ -8,19 +8,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::MailSemantics;
-use hyperbox_core::contract::source::{MailSource, PushKind};
-use hyperbox_imap::{ImapLimits, ImapSource};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::MailSemantics;
+use mailbox_core::contract::source::{MailSource, PushKind};
+use mailbox_imap::{ImapLimits, ImapSource};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 
-use hyperbox_conformance::imap::PASSWORD;
-use hyperbox_conformance::servers::{Mode, closed_port, password, settings, source};
-use hyperbox_conformance::tls::{Tls, localhost};
+use mailbox_conformance::imap::PASSWORD;
+use mailbox_conformance::servers::{Mode, closed_port, password, settings, source};
+use mailbox_conformance::tls::{Tls, localhost};
 
 const DEADLINE: Duration = Duration::from_secs(10);
 
@@ -278,7 +278,7 @@ async fn watch_until(
     source: &ImapSource,
     watched: &[String],
     count: usize,
-) -> (Vec<String>, Option<hyperbox_core::contract::Result<()>>) {
+) -> (Vec<String>, Option<mailbox_core::contract::Result<()>>) {
     let seen = Mutex::new(Vec::new());
     let changed = |folder: &str| seen.lock().unwrap().push(folder.to_owned());
     let enough = async {

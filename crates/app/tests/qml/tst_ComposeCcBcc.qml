@@ -1,8 +1,8 @@
 // quarantine: on the CI runner's slower cores, Z after a send leaves the message in the Outbox in 4 runs of 6 (the undo toast shows, the focus is on a thread row)
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Real button and key events feed the normal app composer and the in-memory demo Outbox.

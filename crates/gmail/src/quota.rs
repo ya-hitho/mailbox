@@ -1,4 +1,4 @@
-//! Gmail's per-user quota: the budget and the cost table that [`hyperbox_net::Limiter`] counts.
+//! Gmail's per-user quota: the budget and the cost table that [`mailbox_net::Limiter`] counts.
 //!
 //! Google gives each project a per-user quota counted per minute: 6,000 units today ("Units per
 //! minute per user"; the older documented 15,000 is now "Previous quota"), and a cost for each
@@ -6,7 +6,7 @@
 //! 80 % of it and halves its rate on every quota answer, so a project with a lower quota still
 //! converges.
 
-use hyperbox_net::Budget;
+use mailbox_net::Budget;
 use reqwest::Method;
 
 /// 80 % of 6,000 units a minute; a burst after a quiet time keeps a minute under 6,000.

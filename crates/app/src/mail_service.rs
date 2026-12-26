@@ -332,7 +332,7 @@ pub mod qobject {
         fn import_gmail_identities(self: &MailService, account: f64);
 
         /// Saves the sync window of every Account: days as text, or `all`. A running sync keeps
-        /// its window until Hyperbox starts again. Answers with `syncWindowSaved`.
+        /// its window until Mailbox starts again. Answers with `syncWindowSaved`.
         #[qinvokable]
         #[cxx_name = "setSyncWindow"]
         fn set_sync_window(self: &MailService, window: &QString);
@@ -362,9 +362,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{AccountId, FlagChanges, FolderId, MessageId, ThreadId};
-use hyperbox_sync::{AccountState, Event, OutboxState};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{AccountId, FlagChanges, FolderId, MessageId, ThreadId};
+use mailbox_sync::{AccountState, Event, OutboxState};
 use serde_json::Value;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -767,7 +767,7 @@ impl qobject::MailService {
                 Ok(true) => (true, String::new()),
                 Ok(false) => (
                     false,
-                    "Hyperbox found no photo for this address. Choose an image from your computer."
+                    "Mailbox found no photo for this address. Choose an image from your computer."
                         .into(),
                 ),
                 Err(e) => (false, e.to_string()),
@@ -927,7 +927,7 @@ impl qobject::MailService {
     fn run<F, Fut>(&self, thread: f64, action: F)
     where
         F: FnOnce(&'static Service, ThreadId) -> Fut + Send + 'static,
-        Fut: std::future::Future<Output = hyperbox_core::contract::Result<()>> + Send + 'static,
+        Fut: std::future::Future<Output = mailbox_core::contract::Result<()>> + Send + 'static,
     {
         if thread < 0.0 {
             return;

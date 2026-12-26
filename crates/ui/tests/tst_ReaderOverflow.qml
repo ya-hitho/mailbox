@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Parts of the reader that hold names stay inside it in a narrow column: the thread header's

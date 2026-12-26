@@ -16,11 +16,11 @@ impl Platform for QtDefaults {
     }
 
     /// Usage data has no name for these systems: they count with Linux, the nearest.
-    fn analytics_os(&self) -> hyperbox_analytics::Os {
-        hyperbox_analytics::Os::Linux
+    fn analytics_os(&self) -> mailbox_analytics::Os {
+        mailbox_analytics::Os::Linux
     }
 
-    fn analytics_install(&self) -> hyperbox_analytics::Install {
-        hyperbox_analytics::Install::Source
+    fn analytics_install(&self) -> mailbox_analytics::Install {
+        mailbox_analytics::Install::Source
     }
 }

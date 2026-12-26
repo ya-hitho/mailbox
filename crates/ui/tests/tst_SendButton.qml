@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // Run by crates/app/tests/qml.rs. SendButton in an InlineReply, with real clicks and keys: the
@@ -93,7 +93,7 @@ Item {
                   check(test.item("sendAndArchive").visible && test.item("sendAndArchive").kbd === "Ctrl Alt Enter", "Send and archive shows, with its keys")
                   check(test.item("sendLater:tomorrow").meta === "Thu 08:00", "Tomorrow morning says Thu 08:00; got " + test.item("sendLater:tomorrow").meta)
                   check(!test.item("sendLater:monday").visible, "no Monday morning on a Wednesday")
-                  check(test.find(test.menu().contentItem, i => i.text === "Hyperbox must be open at that time.") !== null, "the note says Hyperbox must be open")
+                  check(test.find(test.menu().contentItem, i => i.text === "Mailbox must be open at that time.") !== null, "the note says Mailbox must be open")
                   const m = test.menu()
                   const bottom = m.contentItem.mapToItem(null, 0, m.contentItem.height).y
                   const button = reply.sendButton.menuButton.mapToItem(null, 0, 0)

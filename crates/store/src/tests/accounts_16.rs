@@ -4,8 +4,8 @@
 //! (`accounts_18`) then drops `provider` and the settings keys the record holds, and
 //! step 19 (`accounts_19`) moves `sent_copy` into the submit service.
 use super::*;
-use hyperbox_auth::{MemorySecrets, SecretKind, Secrets};
-use hyperbox_core::contract::model::{
+use mailbox_auth::{MemorySecrets, SecretKind, Secrets};
+use mailbox_core::contract::model::{
     ArchiveMode, CalendarBackend, CredentialRef, Endpoint, GrantId, MailBackend, MailSemantics,
     ProfileId, Security, ServiceConfig, Smtp, SubmitBackend,
 };
@@ -247,7 +247,7 @@ fn v13_record(
     }
 }
 
-/// Each settings shape an older Hyperbox wrote loads with the record of the contract v13 rules.
+/// Each settings shape an older Mailbox wrote loads with the record of the contract v13 rules.
 /// Steps 18 and 19 then keep only the keys that are not in the record.
 #[test]
 fn old_settings_json_loads() {
@@ -538,8 +538,8 @@ fn a_schema_13_store_upgrades_with_every_account_secret_and_row() {
     }
 }
 
-const KILL_DB: &str = "HYPERBOX_TEST_UPGRADE_16_DB";
-const KILL_AT: &str = "HYPERBOX_TEST_UPGRADE_16_CUT";
+const KILL_DB: &str = "MAILBOX_TEST_UPGRADE_16_DB";
+const KILL_AT: &str = "MAILBOX_TEST_UPGRADE_16_CUT";
 
 #[test]
 fn a_killed_step_16_keeps_schema_15_and_the_next_start_upgrades() {
@@ -599,7 +599,7 @@ fn a_killed_step_16_keeps_schema_15_and_the_next_start_upgrades() {
         let old = old_columns(&Connection::open(&path).unwrap());
         let name = format!(
             "{}::a_killed_step_16_keeps_schema_15_and_the_next_start_upgrades",
-            module_path!().trim_start_matches("hyperbox_store::")
+            module_path!().trim_start_matches("mailbox_store::")
         );
         let child = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &name, "--nocapture", "--test-threads=1"])
@@ -692,11 +692,11 @@ fn a_new_account_saves_its_services_and_grants() {
     };
     assert!(matches!(
         store.update_account(&no_issuer),
-        Err(hyperbox_core::contract::Error::Invalid(_))
+        Err(mailbox_core::contract::Error::Invalid(_))
     ));
     assert!(matches!(
         store.add_account(&no_issuer),
-        Err(hyperbox_core::contract::Error::Invalid(_))
+        Err(mailbox_core::contract::Error::Invalid(_))
     ));
     assert_eq!(store.accounts().unwrap(), vec![connected]);
 

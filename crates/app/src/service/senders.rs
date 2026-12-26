@@ -2,8 +2,8 @@
 //! signatures (`compose::sender` keeps them in the Account). Gmail's own list of send-as
 //! addresses fills them for a Google Account.
 
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::{Error, Result};
 
 use super::Service;
 use crate::compose::rich::Rich;
@@ -151,16 +151,16 @@ impl Service {
     }
 
     /// The text of the last messages the Account sent from `email`, newest first, for the
-    /// sent-mail finder (`hyperbox_signature::sent::find`).
+    /// sent-mail finder (`mailbox_signature::sent::find`).
     pub async fn sent_bodies(
         &self,
         id: AccountId,
         email: &str,
         limit: usize,
     ) -> Result<Vec<String>> {
-        use hyperbox_core::contract::model::FolderRole;
-        use hyperbox_core::contract::query::{FolderRef, Query, Term};
-        use hyperbox_core::contract::store::Page;
+        use mailbox_core::contract::model::FolderRole;
+        use mailbox_core::contract::query::{FolderRef, Query, Term};
+        use mailbox_core::contract::store::Page;
         let email = email.trim().to_lowercase();
         self.read(move |store| {
             let query = Query::default()
@@ -179,7 +179,7 @@ impl Service {
                     }
                     let text = match (&body.text, &body.html) {
                         (Some(text), _) => text.clone(),
-                        (None, Some(html)) => hyperbox_store::html_to_plain(html),
+                        (None, Some(html)) => mailbox_store::html_to_plain(html),
                         (None, None) => continue,
                     };
                     bodies.push(text);
@@ -198,11 +198,11 @@ impl Service {
     /// first use and kept in the keyring.
     pub async fn image_host_key(&self) -> Result<String> {
         use base64::Engine;
-        use hyperbox_auth::{INSTALL_SECRETS, SecretKind};
+        use mailbox_auth::{INSTALL_SECRETS, SecretKind};
         let secrets = self
             .secrets
             .clone()
-            .ok_or_else(|| Error::Storage("Hyperbox has no keyring here.".into()))?;
+            .ok_or_else(|| Error::Storage("Mailbox has no keyring here.".into()))?;
         if let Some(key) = secrets
             .load(INSTALL_SECRETS, SecretKind::ImageHostKey)
             .await?
@@ -211,7 +211,7 @@ impl Service {
         }
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes)
-            .map_err(|_| Error::Storage("Hyperbox could not make a key.".into()))?;
+            .map_err(|_| Error::Storage("Mailbox could not make a key.".into()))?;
         let key = format!(
             "hbi_{}",
             base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
@@ -245,11 +245,11 @@ impl Service {
             Ok(())
         })
         .await?;
-        // Gmail's signatures count as made in Hyperbox: the snapshot's count includes them.
+        // Gmail's signatures count as made in Mailbox: the snapshot's count includes them.
         for _ in 0..signatures {
             crate::analytics::used(
-                hyperbox_analytics::Feature::SignatureCreate,
-                hyperbox_analytics::Via::Import,
+                mailbox_analytics::Feature::SignatureCreate,
+                mailbox_analytics::Via::Import,
             );
         }
         Ok(())
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn gmail_fills_in_only_what_the_person_did_not_set() {
-        let mut account = hyperbox_demo::demo_accounts().remove(0);
+        let mut account = mailbox_demo::demo_accounts().remove(0);
         account.address = "me@example.com".into();
         sender::save_identity(&mut account, "sales@example.com", "Sales desk").unwrap();
         let list = [
@@ -376,7 +376,7 @@ mod tests {
         assert!(!help.for_new && !help.for_replies && help.above_quote);
         assert_eq!(
             help.design,
-            hyperbox_signature::Design::Custom,
+            mailbox_signature::Design::Custom,
             "the first form reads as Custom"
         );
 

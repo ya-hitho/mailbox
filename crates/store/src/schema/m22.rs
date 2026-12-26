@@ -4,7 +4,7 @@
 //! in the one transaction of the version step. Nothing refers to `oauth_grants`, and its only
 //! index is its primary key, which the new table makes. A row whose account is gone (written
 //! while foreign keys were off) stops the step: the store keeps schema 21 with every row.
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::Connection;
 
 use crate::Db;

@@ -2,7 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
 // A send step makes the reader's page shorter at its end (the answered card folds): the scroll

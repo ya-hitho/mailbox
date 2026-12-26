@@ -9,7 +9,7 @@ use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
-use hyperbox_core::contract::{Blocked, Error, Result};
+use mailbox_core::contract::{Blocked, Error, Result};
 use rustls::ClientConfig;
 use rustls::pki_types::ServerName;
 use tokio::io::{

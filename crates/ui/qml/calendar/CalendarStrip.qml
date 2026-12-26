@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The panes of the Day and Week views, side by side on one track. Each pane holds a frozen frame:
 // the outgoing pane keeps what it showed while the incoming pane binds to the new data. Every

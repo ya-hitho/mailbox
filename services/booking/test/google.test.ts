@@ -38,7 +38,7 @@ test("events.list without a read token: free, canceled and declined events do no
         { status: "confirmed", transparency: "transparent", start: { dateTime: "2026-11-25T11:00:00Z" }, end: { dateTime: "2026-11-25T12:00:00Z" } },
         { status: "cancelled", start: { dateTime: "2026-11-25T12:00:00Z" }, end: { dateTime: "2026-11-25T13:00:00Z" } },
         { status: "confirmed", attendees: [{ self: true, responseStatus: "declined" }], start: { dateTime: "2026-11-25T13:00:00Z" }, end: { dateTime: "2026-11-25T14:00:00Z" } },
-        { status: "confirmed", extendedProperties: { private: { hyperboxBookingId: "bk1" } }, start: { dateTime: "2026-11-25T15:00:00Z" }, end: { dateTime: "2026-11-25T15:30:00Z" } },
+        { status: "confirmed", extendedProperties: { private: { mailboxBookingId: "bk1" } }, start: { dateTime: "2026-11-25T15:00:00Z" }, end: { dateTime: "2026-11-25T15:30:00Z" } },
         { status: "confirmed", start: { date: "2026-11-25" }, end: { date: "2026-11-26" } },
       ],
     });
@@ -126,5 +126,5 @@ test("insert asks for Meet, sends updates and returns the link; a pending confer
   assert.equal(q.get("sendUpdates"), "all");
   const body = await insert.json();
   assert.equal(body.conferenceData.createRequest.conferenceSolutionKey.type, "hangoutsMeet");
-  assert.equal(body.extendedProperties.private.hyperboxBookingId, "bk1");
+  assert.equal(body.extendedProperties.private.mailboxBookingId, "bk1");
 });

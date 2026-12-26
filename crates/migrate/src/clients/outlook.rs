@@ -11,7 +11,7 @@ use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::registry::RegTree;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server, SignIn};
 use crate::roots::Platform::Windows;
-use hyperbox_core::contract::model::Security;
+use mailbox_core::contract::model::Security;
 use std::path::Path;
 
 pub(super) struct Outlook;
@@ -145,7 +145,7 @@ fn security(choice: Option<u32>, port: Option<u32>, tls_port: u32) -> Option<Sec
     }
 }
 
-/// Secure Password Authentication (NTLM) is not a password that Hyperbox can send.
+/// Secure Password Authentication (NTLM) is not a password that Mailbox can send.
 fn spa(on: Option<u32>) -> SignIn {
     if on == Some(1) {
         SignIn::Other

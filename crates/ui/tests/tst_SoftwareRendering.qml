@@ -1,10 +1,10 @@
-// env: HYPERBOX_CAPTURE_BACKEND=software
+// env: MAILBOX_CAPTURE_BACKEND=software
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
-// Without a working GPU Hyperbox draws with the processor, which draws no shader. The parts whose
+// Without a working GPU Mailbox draws with the processor, which draws no shader. The parts whose
 // content goes through one show it still: an HTML message, an attachment's tile, a person's
 // picture (their initials) and the send glyph.
 Item {
@@ -47,7 +47,7 @@ Item {
             bodyComponent: Rectangle { objectName: "page"; implicitHeight: 80; color: test.page }
         }
         AttachmentTile { id: tile; name: "itinerary.pdf"; size: "84 KB"; kind: "pdf" }
-        Avatar { id: avatar; name: "Lina Haddad"; size: 40; photoSource: "../images/hyperbox-empty@2x.png" }
+        Avatar { id: avatar; name: "Lina Haddad"; size: 40; photoSource: "../images/mailbox-empty@2x.png" }
         SendGlyph { id: glyph; size: 24; color: Theme.fg }
     }
 

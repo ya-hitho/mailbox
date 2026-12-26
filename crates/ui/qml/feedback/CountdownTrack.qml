@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The undo window under a send's pill (.hb-toast__track): a 2 px line whose fg-muted fill empties
 // from the right, linearly, as the time runs out. The fill moves in a clip on the render thread

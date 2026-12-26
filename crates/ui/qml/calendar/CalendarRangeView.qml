@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The Day and Week views: a fixed hour gutter beside a strip of day panels. The panels move as one
 // (CalendarStrip); the gutter stays, as the time does (calendar.md M1–M4, M15, M16).

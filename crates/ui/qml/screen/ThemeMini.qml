@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A theme at a glance: a small window drawn in the theme's own colors (artboard ThemePicker): the
 // sidebar with three account dots, the list with the selected and an unread row, the reader with a

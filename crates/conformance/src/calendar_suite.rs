@@ -9,15 +9,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::calendar::{
+use mailbox_core::contract::Error;
+use mailbox_core::contract::calendar::{
     CalendarCursor, CalendarEvent, CalendarInfo, CalendarSource, CalendarUpdate, Change, Coverage,
     EventAction, EventEdit, LocalChange, NewEvent, NextAction, Role, Scope, When,
 };
-use hyperbox_core::contract::model::{Account, AccountId};
-use hyperbox_core::contract::store::Store;
-use hyperbox_store::SqliteStore;
-use hyperbox_sync::{
+use mailbox_core::contract::model::{Account, AccountId};
+use mailbox_core::contract::store::Store;
+use mailbox_store::SqliteStore;
+use mailbox_sync::{
     AccountState, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event, calendar_window,
 };
 use tempfile::TempDir;
@@ -27,7 +27,7 @@ use crate::mail::{Fake, gmail_folders};
 use crate::store::file_store;
 
 const DAY_MS: i64 = 86_400_000;
-/// The client id of the event a case makes in Hyperbox: a UUID, as the app makes them.
+/// The client id of the event a case makes in Mailbox: a UUID, as the app makes them.
 const MADE: &str = "6f1c2b9a-5d1e-4c3b-9a7f-2e8d4c1b0a9e";
 /// The longest a case waits for the engine.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -252,7 +252,7 @@ pub async fn window_moved_fetches_the_new_months(f: &impl CalendarFixture) {
     run.stop().await;
 }
 
-/// An event made in Hyperbox and not sent yet stays through a snapshot without it: a window
+/// An event made in Mailbox and not sent yet stays through a snapshot without it: a window
 /// snapshot of a new month, and for every backend the snapshot after an expired cursor.
 pub async fn window_snapshot_keeps_a_created_row(f: &impl CalendarFixture) {
     let now = now_ms();
@@ -472,8 +472,8 @@ impl<'f, F: CalendarFixture> Run<'f, F> {
         };
         let changes = (mails.into_iter())
             .map(|(remote_id, raw)| {
-                hyperbox_core::contract::source::Change::New(
-                    hyperbox_core::contract::source::RemoteMessage {
+                mailbox_core::contract::source::Change::New(
+                    mailbox_core::contract::source::RemoteMessage {
                         remote_id,
                         provider_thread: None,
                         folders: vec!["INBOX".into()],
@@ -486,7 +486,7 @@ impl<'f, F: CalendarFixture> Run<'f, F> {
             .collect();
         self.mail.page(changes, &cursor, false);
         self.engine()
-            .retry_service(self.account, hyperbox_sync::Service::Mail);
+            .retry_service(self.account, mailbox_sync::Service::Mail);
     }
 
     /// The engine's events since it started.
@@ -627,7 +627,7 @@ impl<'f, F: CalendarFixture> Run<'f, F> {
             uid: uid.into(),
             title: title.into(),
             when,
-            details: hyperbox_core::contract::calendar::Details {
+            details: mailbox_core::contract::calendar::Details {
                 role: Role::Organizer,
                 ..Default::default()
             },

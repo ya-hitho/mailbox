@@ -1,14 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
-// The access table of Settings › AI (Hyperbox Screens, board SettingsAgents: AgentPage,
+// The access table of Settings › AI (Mailbox Screens, board SettingsAgents: AgentPage,
 // AgentPreset, AgentFocus, AgentBulk, AgentOne, AgentNarrow and the AgentMotion boards): the
 // Preset row, then one row for each action and one column for each account, with "All" (the
 // accounts now) and "Later" (what an account gets when it is added). Search and read and See
 // events are each group's base: with the base off, the column's other boxes of the group are
 // locked. A group row and the All column set many boxes; they show a dash when some are on.
-// The Hyperbox group holds the settings that are not an account's: one box per row, in the first
+// The Mailbox group holds the settings that are not an account's: one box per row, in the first
 // column (All, or the only account), and no base.
 //     AgentAccessTable { columns: […]; access: agent.access; onEdited: (access, note) => … }
 // A change of more than one box leaves a note under the card with Undo (10 s, or until the
@@ -19,8 +19,8 @@ ColumnLayout {
 
     // The accounts now: [{ id, name, tone, calendar }].
     property var columns: []
-    // { accounts: { "<id>": [action] }, later: [action], hyperbox: [action] }.
-    property var access: ({ accounts: {}, later: [], hyperbox: [] })
+    // { accounts: { "<id>": [action] }, later: [action], mailbox: [action] }.
+    property var access: ({ accounts: {}, later: [], mailbox: [] })
     // What the table shows: its own change at once, then the access its owner saved.
     property var current: access
     onAccessChanged: current = access
@@ -46,7 +46,7 @@ ColumnLayout {
             { key: "delete", name: qsTr("Delete events"), ask: qsTr("Asks you if it has guests") },
             { key: "answer", name: qsTr("Answer invitations"), ask: qsTr("Asks you") },
             { key: "invite", name: qsTr("Invite people"), ask: qsTr("Asks you") }] },
-        { key: "app", name: qsTr("Hyperbox"), base: "", app: true, actions: [
+        { key: "app", name: qsTr("Mailbox"), base: "", app: true, actions: [
             { key: "appearance", name: qsTr("Appearance and themes") },
             { key: "compose", name: qsTr("Compose, mail list and snippets") },
             { key: "privacy", name: qsTr("Privacy and notifications") }] }
@@ -77,7 +77,7 @@ ColumnLayout {
         return out
     }
     readonly property bool narrow: width < 560
-    // The column of the Hyperbox group's boxes.
+    // The column of the Mailbox group's boxes.
     readonly property string appCol: cols[0]?.key ?? ""
 
     // ---- The model ----
@@ -95,7 +95,7 @@ ColumnLayout {
     // A box of one column: on | off | locked | na.
     function cell(access, row, col) {
         if (!applies(row.group, col)) return "na"
-        if (row.group.app) return (access.hyperbox ?? []).includes(row.key) ? "on" : "off"
+        if (row.group.app) return (access.mailbox ?? []).includes(row.key) ? "on" : "off"
         const h = have(access, col)
         if (row.key !== row.group.base && !h.includes(row.group.base)) return "locked"
         return h.includes(row.key) ? "on" : "off"
@@ -125,10 +125,10 @@ ColumnLayout {
     function copy(access) {
         const accounts = {}
         for (const k in access.accounts) accounts[k] = access.accounts[k].slice()
-        return { accounts: accounts, later: (access.later ?? []).slice(), hyperbox: (access.hyperbox ?? []).slice() }
+        return { accounts: accounts, later: (access.later ?? []).slice(), mailbox: (access.mailbox ?? []).slice() }
     }
     function setApp(access, key, on) {
-        access.hyperbox = (access.hyperbox ?? []).filter(k => k !== key).concat(on ? [key] : [])
+        access.mailbox = (access.mailbox ?? []).filter(k => k !== key).concat(on ? [key] : [])
     }
     function set(access, col, key, on) {
         const h = have(access, col).filter(k => k !== key)
@@ -138,7 +138,7 @@ ColumnLayout {
     }
     function presetOf(access) {
         for (const p of presets.slice(0, 3)) {
-            if (JSON.stringify(p.app.slice().sort()) === JSON.stringify((access.hyperbox ?? []).slice().sort()) && columns.every(c => {
+            if (JSON.stringify(p.app.slice().sort()) === JSON.stringify((access.mailbox ?? []).slice().sort()) && columns.every(c => {
                 const want = p.actions.filter(a => applies(groupOf(a), String(c.id))).sort()
                 const h = have(access, String(c.id))
                 const now = h.filter(a => h.includes(groupOf(a).base) && applies(groupOf(a), String(c.id))).sort()
@@ -260,7 +260,7 @@ ColumnLayout {
             const k = String(c.id)
             after.accounts[k] = p.actions.filter(a => applies(groupOf(a), k))
         }
-        after.hyperbox = p.app.slice()
+        after.mailbox = p.app.slice()
         const n = columns.length
         presetSelect.swapFrom = presets.find(x => x.value === preset)?.label ?? ""
         // Each box that changes, with its row, from the top, 16 ms apart.

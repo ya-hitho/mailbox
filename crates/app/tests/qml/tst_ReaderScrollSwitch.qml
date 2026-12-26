@@ -1,7 +1,7 @@
-// env: HYPERBOX_DEMO_COPIES=4
+// env: MAILBOX_DEMO_COPIES=4
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // A scroll in one thread ends in that thread. Use the platform wheel path over a long mail,

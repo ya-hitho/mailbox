@@ -18,7 +18,7 @@ use crate::task::Task;
 use crate::{BoxFuture, Driver};
 
 const CONFIG_CONTENT_VAR: &str = "OPENCODE_CONFIG_CONTENT";
-const ISOLATED_AGENT: &str = "hyperbox";
+const ISOLATED_AGENT: &str = "mailbox";
 
 pub(crate) struct OpenCode {
     pub env: Env,
@@ -218,7 +218,7 @@ fn var_from_slice<'a>(vars: &'a [(OsString, OsString)], name: &str) -> Option<&'
 /// active. Every server name found in the person's config files is explicitly turned off with
 /// `{"enabled": false}`. Plugins are disabled (`"plugin": []`) in addition to `--pure`. Runs
 /// without a workspace set `"permission": "ask"` so OpenCode sends `session/request_permission`
-/// for every tool call (which Hyperbox's ACP driver refuses) instead of `"deny"`, which strips
+/// for every tool call (which Mailbox's ACP driver refuses) instead of `"deny"`, which strips
 /// all tools and causes models such as `opencode/big-pickle` to stall without deltas.
 pub(crate) fn build_config_content<'a>(
     get_var: impl Fn(&str) -> Option<&'a OsStr>,
@@ -234,7 +234,7 @@ pub(crate) fn build_config_content<'a>(
     root.insert("mcp".into(), Value::Object(mcp_map));
     if workspace.is_none() {
         root.insert("permission".into(), Value::String("ask".into()));
-        // Select a Hyperbox-owned agent with `"permission": "ask"` so per-agent allow rules in
+        // Select a Mailbox-owned agent with `"permission": "ask"` so per-agent allow rules in
         // the person's `opencode.json` or `~/.config/opencode/agent(s)/*.md` cannot bypass
         // `session/request_permission`.
         root.insert("default_agent".into(), Value::String(ISOLATED_AGENT.into()));
@@ -252,7 +252,7 @@ pub(crate) fn build_config_content<'a>(
 }
 
 /// Finds every MCP server name declared in the person's OpenCode config files (or an existing
-/// `OPENCODE_CONFIG_CONTENT` variable) so Hyperbox can disable each one by name.
+/// `OPENCODE_CONFIG_CONTENT` variable) so Mailbox can disable each one by name.
 fn discover_mcp_servers<'a>(
     get_var: &impl Fn(&str) -> Option<&'a OsStr>,
     workspace: Option<&Path>,
@@ -429,7 +429,7 @@ mod tests {
             "$schema": "https://opencode.ai/config.json",
             /* block comment */
             "mcp": {
-                "hyperbox": {
+                "mailbox": {
                     "type": "local", // inline comment
                     "url": "http://127.0.0.1:8080/a/*not-comment*/",
                     "note": "quote \"//still string\"",
@@ -440,11 +440,11 @@ mod tests {
         let parsed: Value = serde_json::from_str(&cleaned).expect("valid json");
         assert_eq!(parsed["$schema"], "https://opencode.ai/config.json");
         assert_eq!(
-            parsed["mcp"]["hyperbox"]["url"],
+            parsed["mcp"]["mailbox"]["url"],
             "http://127.0.0.1:8080/a/*not-comment*/"
         );
         assert_eq!(
-            parsed["mcp"]["hyperbox"]["note"],
+            parsed["mcp"]["mailbox"]["note"],
             "quote \"//still string\""
         );
     }

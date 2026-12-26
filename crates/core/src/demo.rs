@@ -1,5 +1,5 @@
 //! The demo data set: the accounts and threads of the approved design (`Hush.demo` in the
-//! Hyperbox UI bundle), for the spike and the gallery until real sync exists.
+//! Mailbox UI bundle), for the spike and the gallery until real sync exists.
 //! `fixtures/demo.json` is exported from the bundle; see `fixtures/README.md`.
 
 use serde::Deserialize;

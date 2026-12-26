@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // The list under a Select or a field (.hb-listbox): a raised card, 280 px wide by default, at
 // most 320 px high, then it scrolls.

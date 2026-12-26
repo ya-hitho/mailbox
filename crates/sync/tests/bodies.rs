@@ -3,14 +3,14 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{MessageBody, ThreadId, Timestamp};
-use hyperbox_core::contract::query::{self, Query};
-use hyperbox_core::contract::source::{Change, Changes, SyncCursor};
-use hyperbox_sync::{AccountState, DEFAULT_UNDO_WINDOW, Engine, Event};
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{MessageBody, ThreadId, Timestamp};
+use mailbox_core::contract::query::{self, Query};
+use mailbox_core::contract::source::{Change, Changes, SyncCursor};
+use mailbox_sync::{AccountState, DEFAULT_UNDO_WINDOW, Engine, Event};
 
 const DAY: i64 = 24 * 60 * 60;
 
@@ -806,7 +806,7 @@ async fn a_stalled_body_ends_with_retry_within_the_budget() {
         ),
         "{err:?}"
     );
-    assert_eq!(start.elapsed(), hyperbox_sync::READER_BUDGET);
+    assert_eq!(start.elapsed(), mailbox_sync::READER_BUDGET);
     assert!(t.body(1).await.missing);
 }
 

@@ -11,12 +11,12 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use hyperbox_crash::{Kind, Stack};
+use mailbox_crash::{Kind, Stack};
 
-const CHILD: &str = "HYPERBOX_CRASH_TEST_CHILD";
+const CHILD: &str = "MAILBOX_CRASH_TEST_CHILD";
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hyperbox-crash-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mailbox-crash-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -35,9 +35,9 @@ fn child_crashes() {
         return;
     };
     let dir = PathBuf::from(dir);
-    hyperbox_crash::save_modules(&dir.join("modules.txt")).unwrap();
-    hyperbox_crash::install(&dir.join("native.txt")).unwrap();
-    hyperbox_crash::crumb("app.mail.thread.opened");
+    mailbox_crash::save_modules(&dir.join("modules.txt")).unwrap();
+    mailbox_crash::install(&dir.join("native.txt")).unwrap();
+    mailbox_crash::crumb("app.mail.thread.opened");
     crash_here();
 }
 
@@ -57,7 +57,7 @@ fn a_segfault_leaves_its_stack() {
     use std::os::unix::process::ExitStatusExt;
     assert_eq!(status.signal(), Some(libc::SIGSEGV), "{status:?}");
 
-    let stack = hyperbox_crash::read_native(&dir.join("native.txt"), &dir.join("modules.txt"))
+    let stack = mailbox_crash::read_native(&dir.join("native.txt"), &dir.join("modules.txt"))
         .expect("a native report");
     assert_eq!(stack.kind, Kind::Signal);
     assert_eq!(stack.signal, Some(libc::SIGSEGV));
@@ -77,7 +77,7 @@ fn a_hung_thread_answers_with_its_stack() {
     static STOP: AtomicBool = AtomicBool::new(false);
     let (ready, started) = std::sync::mpsc::channel();
     let hung = std::thread::spawn(move || {
-        hyperbox_crash::watch_thread().unwrap();
+        mailbox_crash::watch_thread().unwrap();
         ready.send(()).unwrap();
         // A thread that waits for a lock, as a hung GUI thread does.
         while !STOP.load(Ordering::Acquire) {
@@ -85,7 +85,7 @@ fn a_hung_thread_answers_with_its_stack() {
         }
     });
     started.recv().unwrap();
-    let frames = hyperbox_crash::sample(Duration::from_secs(2)).expect("an answer");
+    let frames = mailbox_crash::sample(Duration::from_secs(2)).expect("an answer");
     STOP.store(true, Ordering::Release);
     hung.thread().unpark();
     hung.join().unwrap();

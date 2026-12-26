@@ -2,14 +2,14 @@
 
 use std::time::Duration;
 
-use hyperbox_conformance::engine::*;
-use hyperbox_conformance::mail::*;
-use hyperbox_conformance::store::*;
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::{Address, Draft};
-use hyperbox_core::contract::query::Query;
-use hyperbox_core::contract::session::Session;
-use hyperbox_sync::{AccountState, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event, OutboxState};
+use mailbox_conformance::engine::*;
+use mailbox_conformance::mail::*;
+use mailbox_conformance::store::*;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::{Address, Draft};
+use mailbox_core::contract::query::Query;
+use mailbox_core::contract::session::Session;
+use mailbox_sync::{AccountState, DEFAULT_POLL, DEFAULT_UNDO_WINDOW, Engine, Event, OutboxState};
 
 fn draft(subject: &str) -> Draft {
     Draft {
@@ -208,7 +208,7 @@ async fn shutdown_during_a_sync_saves_no_part_of_the_page() {
         .read(|s| {
             s.threads(
                 &Query::default(),
-                hyperbox_core::contract::store::Page {
+                mailbox_core::contract::store::Page {
                     before: None,
                     limit: 10,
                 },
@@ -225,7 +225,7 @@ async fn shutdown_during_a_sync_saves_no_part_of_the_page() {
     assert_eq!(fake.script().sync_cursors, vec![None]);
     assert_eq!(
         engine.read(move |s| s.cursor(account)).await.unwrap(),
-        Some(hyperbox_core::contract::source::SyncCursor("c1".into()))
+        Some(mailbox_core::contract::source::SyncCursor("c1".into()))
     );
 }
 
@@ -319,7 +319,7 @@ async fn a_full_sync_cut_by_a_restart_never_sweeps_from_the_old_cursor() {
             .start(account, Session::single(fake.clone()), DEFAULT_POLL)
             .unwrap();
         run_for(1).await;
-        // The cursor expires; Hyperbox stops before the first full page comes.
+        // The cursor expires; Mailbox stops before the first full page comes.
         {
             let mut s = fake.script();
             s.pages
@@ -337,10 +337,10 @@ async fn a_full_sync_cut_by_a_restart_never_sweeps_from_the_old_cursor() {
         let mut s = fake.script();
         s.sync_delay = None;
         s.by_cursor.push((
-            hyperbox_core::contract::source::SyncCursor("c1".into()),
-            hyperbox_core::contract::source::Changes {
+            mailbox_core::contract::source::SyncCursor("c1".into()),
+            mailbox_core::contract::source::Changes {
                 changes: vec![inbox(4)],
-                cursor: hyperbox_core::contract::source::SyncCursor("c2".into()),
+                cursor: mailbox_core::contract::source::SyncCursor("c2".into()),
                 more: false,
             },
         ));

@@ -1,6 +1,6 @@
 import QtQuick
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // The mail shell beside the app rail, wired as Main.qml wires them (sidebar.md direction B), for
 // tests that drive the shell without the whole window. Set the size on this item: the shell's

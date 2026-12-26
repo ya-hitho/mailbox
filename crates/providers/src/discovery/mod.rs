@@ -11,7 +11,7 @@
 //! A JMAP lookup runs beside the rungs and adds the domain's JMAP session to the answer
 //! ([`Found::jmap`]), or is the answer when no rung found IMAP.
 //!
-//! All network goes through [`Net`]: [`SystemNet`] (the system resolver, `hyperbox-net`'s
+//! All network goes through [`Net`]: [`SystemNet`] (the system resolver, `mailbox-net`'s
 //! rustls client, TCP) in the app, a fake in tests.
 
 mod autoconfig;
@@ -27,7 +27,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
-use hyperbox_core::contract::model::{CredentialRef, Endpoint, Security};
+use mailbox_core::contract::model::{CredentialRef, Endpoint, Security};
 use tokio::sync::OnceCell;
 
 use crate::{Login, MICROSOFT_365, PROFILES, Profile, by_domain, by_mx, domain_of, local_part};
@@ -77,7 +77,7 @@ pub struct Found {
     pub verified: bool,
 }
 
-/// A value found, and whether the domain's owner vouches for it over HTTPS (or Hyperbox knows
+/// A value found, and whether the domain's owner vouches for it over HTTPS (or Mailbox knows
 /// it). An unverified one needs the person's yes before a password goes to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate<T> {

@@ -2,10 +2,10 @@
 //! the only servers that a Fastmail bearer token goes to. One access token opens IMAP, SMTP
 //! (OAUTHBEARER) and CalDAV.
 
-use hyperbox_auth::{Endpoints, FASTMAIL, OAuth, OAuthClient};
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::Account;
-use hyperbox_imap::ImapSettings;
+use mailbox_auth::{Endpoints, FASTMAIL, OAuth, OAuthClient};
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::Account;
+use mailbox_imap::ImapSettings;
 use url::Url;
 
 use crate::ClientUnavailable;
@@ -48,5 +48,5 @@ impl Fastmail {
 
 /// Fastmail's IMAP and SMTP servers, from the profile, never from a record.
 pub fn fastmail_settings(address: &str) -> ImapSettings {
-    profile_settings(&hyperbox_providers::FASTMAIL, address)
+    profile_settings(&mailbox_providers::FASTMAIL, address)
 }

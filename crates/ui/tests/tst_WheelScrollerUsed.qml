@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Run by crates/app/tests/qml.rs. A WheelScroller says when the person uses its view: a swipe and a
 // wheel notch, also at an end of the view; not a touchpad's momentum, which goes on after the

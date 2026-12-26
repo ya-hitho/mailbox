@@ -12,11 +12,11 @@ use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use hyperbox_core::contract::model::{AccountId, FolderRole};
-use hyperbox_core::contract::source::{
+use mailbox_core::contract::model::{AccountId, FolderRole};
+use mailbox_core::contract::source::{
     Action, Applied, DeltaKind, MailCapabilities, MailSource, MailSubmission,
 };
-use hyperbox_core::contract::{Blocked, Error, Result};
+use mailbox_core::contract::{Blocked, Error, Result};
 use tokio::sync::{Notify, broadcast};
 use tokio::time::Instant;
 

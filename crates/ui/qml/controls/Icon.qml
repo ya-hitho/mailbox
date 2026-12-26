@@ -1,5 +1,5 @@
 import QtQuick
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A Lucide outline icon from Icons.qml: Icon { name: "archive"; size: 16; color: … }.
 // It takes the color of the text it sits with. It is decoration: screen readers skip it.

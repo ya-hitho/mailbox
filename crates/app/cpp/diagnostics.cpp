@@ -7,7 +7,7 @@
 #include <QtCore/QString>
 
 // src/diagnostics/qt.rs. Levels: 0 debug, 1 info, 2 warning, 3 error.
-extern "C" void hyperbox_qt_message(int level, const char *category, const char *text);
+extern "C" void mailbox_qt_message(int level, const char *category, const char *text);
 
 namespace {
 
@@ -36,17 +36,17 @@ void forward(QtMsgType type, const QMessageLogContext &context, const QString &m
         break;
     }
     const QByteArray text = message.toUtf8();
-    hyperbox_qt_message(level, context.category ? context.category : "default", text.constData());
+    mailbox_qt_message(level, context.category ? context.category : "default", text.constData());
 }
 
 } // namespace
 
-void hyperbox_app_install_qt_log()
+void mailbox_app_install_qt_log()
 {
     qInstallMessageHandler(forward);
 }
 
-void hyperbox_app_start_answers()
+void mailbox_app_start_answers()
 {
     auto *object = new QObject(QCoreApplication::instance());
     QObject::connect(object, &QObject::destroyed, [] {
@@ -57,7 +57,7 @@ void hyperbox_app_start_answers()
     receiver = object;
 }
 
-void hyperbox_app_ask(std::uint64_t question)
+void mailbox_app_ask(std::uint64_t question)
 {
     const std::lock_guard<std::mutex> guard(receiverLock);
     if (!receiver)
@@ -66,7 +66,7 @@ void hyperbox_app_ask(std::uint64_t question)
         receiver, [question] { answered.store(question, std::memory_order_relaxed); }, Qt::QueuedConnection);
 }
 
-std::uint64_t hyperbox_app_answered()
+std::uint64_t mailbox_app_answered()
 {
     return answered.load(std::memory_order_relaxed);
 }

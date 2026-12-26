@@ -15,14 +15,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use hyperbox_core::profile;
-use hyperbox_desktop::notifications::APP_ID;
+use mailbox_core::profile;
+use mailbox_desktop::notifications::APP_ID;
 
 /// The line that says the AppImage wrote this desktop entry.
-const MARKER: &str = "X-Hyperbox-AppImage=true";
+const MARKER: &str = "X-Mailbox-AppImage=true";
 
 const DESKTOP_ENTRY: &str =
-    include_str!("../../../../desktop/data/email.hyperbox.Hyperbox.desktop");
+    include_str!("../../../../desktop/data/email.mailbox.Mailbox.desktop");
 
 /// The AppImage's own path and its mount (`$APPIMAGE`, `$APPDIR`, set by the AppImage runtime).
 pub struct AppImage {
@@ -122,7 +122,7 @@ struct Refresh {
     /// folder's mtime) so launchers see the installed icons.
     icons: bool,
     /// Update `applications/mimeinfo.cache` with `update-desktop-database` so `xdg-open` finds
-    /// the `mailto:` and `hyperbox:` handlers.
+    /// the `mailto:` and `mailbox:` handlers.
     desktop_database: bool,
 }
 
@@ -251,7 +251,7 @@ fn refresh_desktop_with(
 fn reload_dbus_session() -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
-        hyperbox_desktop::linux::application::reload_service_files().map_err(|e| e.to_string())
+        mailbox_desktop::linux::application::reload_service_files().map_err(|e| e.to_string())
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -314,7 +314,7 @@ fn refresh_icon_cache(hicolor: &Path, path_env: Option<&OsStr>) {
     }
 }
 
-/// `xdg-open` finds the app for a `hyperbox:` link in the folder's `mimeinfo.cache`, which
+/// `xdg-open` finds the app for a `mailbox:` link in the folder's `mimeinfo.cache`, which
 /// `update-desktop-database` writes. Best effort: without the tool, desktops that read the entries
 /// themselves (GIO, the portal) still find it.
 fn index_handlers(applications: &Path, path_env: Option<&OsStr>) {
@@ -352,12 +352,12 @@ fn ours(entry: &str, path: &str) -> bool {
         || entry.contains(&format!("\"{path}\""))
 }
 
-/// The installed desktop entry, with each `Exec=hyperbox` naming the program, and the profile's
-/// icon. A dev profile's name says which profile it is ("Hyperbox (Devel)").
+/// The installed desktop entry, with each `Exec=mailbox` naming the program, and the profile's
+/// icon. A dev profile's name says which profile it is ("Mailbox (Devel)").
 ///
 /// A launcher that ignores `DBusActivatable` runs `Exec`. Starting the AppImage (mount, load,
-/// find the running Hyperbox, hand over) takes seconds, so `Exec` asks the running Hyperbox over
-/// D-Bus first (`gapplication`, about 3 ms; the bus starts Hyperbox with the service file when it
+/// find the running Mailbox, hand over) takes seconds, so `Exec` asks the running Mailbox over
+/// D-Bus first (`gapplication`, about 3 ms; the bus starts Mailbox with the service file when it
 /// does not run) and starts the AppImage only when that fails, also when `gapplication` is
 /// missing. The script is one double-quoted argument: desktop entries quote only with `"`, and
 /// in it `"` and `$` are `\\"` and `\\$` (the string escape, then the quoting escape). The path is
@@ -367,7 +367,7 @@ fn ours(entry: &str, path: &str) -> bool {
 fn desktop_entry(path: &str) -> String {
     let mut out = String::new();
     for line in DESKTOP_ENTRY.lines() {
-        match line.strip_prefix("Exec=hyperbox") {
+        match line.strip_prefix("Exec=mailbox") {
             Some(args) => {
                 let (args, link) = match args.strip_suffix(" %u") {
                     Some(args) => (args, " %u"),
@@ -390,14 +390,14 @@ fn desktop_entry(path: &str) -> String {
                     None => format!("Exec=\"{path}\"{args}{link}"),
                 });
             }
-            None if line == "Name=Hyperbox" && !profile::RELEASE => {
-                out.push_str(&format!("Name=Hyperbox ({})", profile::NAME));
+            None if line == "Name=Mailbox" && !profile::RELEASE => {
+                out.push_str(&format!("Name=Mailbox ({})", profile::NAME));
             }
             None if line.starts_with("Icon=") => out.push_str(&format!("Icon={APP_ID}")),
             // A dev profile opens with its own scheme, so a sign-in page brings back the build
             // that opened it.
             None if line.starts_with("MimeType=") => out.push_str(&line.replace(
-                "x-scheme-handler/hyperbox;",
+                "x-scheme-handler/mailbox;",
                 &format!("x-scheme-handler/{};", profile::URL_SCHEME),
             )),
             None => out.push_str(line),
@@ -443,7 +443,7 @@ fn write_if_changed(file: &Path, bytes: &[u8]) -> io::Result<bool> {
         return Ok(false);
     }
     fs::create_dir_all(file.parent().expect("a file in a folder"))?;
-    let tmp = file.with_extension("hyperbox-tmp");
+    let tmp = file.with_extension("mailbox-tmp");
     fs::write(&tmp, bytes)?;
     fs::rename(&tmp, file)?;
     Ok(true)
@@ -522,18 +522,18 @@ mod tests {
     fn the_first_start_installs_the_launcher_files_with_the_appimage_path() {
         let s = Setup::new();
         assert_eq!(
-            s.run("/home/me/Apps/Hyperbox x86_64.AppImage"),
+            s.run("/home/me/Apps/Mailbox x86_64.AppImage"),
             Integration::Done
         );
         let entry = s.entry();
-        let app = "\"/home/me/Apps/Hyperbox x86_64.AppImage\"";
+        let app = "\"/home/me/Apps/Mailbox x86_64.AppImage\"";
         assert!(
             entry.contains(&format!(
                 "\nExec=sh -c \"gapplication launch {APP_ID} \\\\\"\\\\$@\\\\\" 2>/dev/null || exec \\\\\"\\\\$0\\\\\" \\\\\"\\\\$@\\\\\"\" {app} %u\n"
             )),
             "{entry}"
         );
-        // Mail links, and this profile's own scheme (the sign-in pages' "Open Hyperbox").
+        // Mail links, and this profile's own scheme (the sign-in pages' "Open Mailbox").
         assert!(
             entry.contains(&format!(
                 "\nMimeType=x-scheme-handler/mailto;x-scheme-handler/{};\n",
@@ -544,13 +544,13 @@ mod tests {
         assert!(entry.contains(&format!(
             "\nExec=sh -c \"gapplication action {APP_ID} compose 2>/dev/null || exec \\\\\"\\\\$0\\\\\" --compose\" {app}\n"
         )));
-        assert!(entry.contains("TryExec=/home/me/Apps/Hyperbox x86_64.AppImage\n"));
+        assert!(entry.contains("TryExec=/home/me/Apps/Mailbox x86_64.AppImage\n"));
         assert!(entry.contains("DBusActivatable=true"));
-        assert!(!entry.contains("Exec=hyperbox"));
+        assert!(!entry.contains("Exec=mailbox"));
         assert_eq!(
             s.service(),
             format!(
-                "[D-BUS Service]\nName={APP_ID}\nExec=\"/home/me/Apps/Hyperbox x86_64.AppImage\" --background\n"
+                "[D-BUS Service]\nName={APP_ID}\nExec=\"/home/me/Apps/Mailbox x86_64.AppImage\" --background\n"
             )
         );
         assert_eq!(
@@ -562,19 +562,19 @@ mod tests {
     #[test]
     fn a_moved_appimage_updates_the_files_and_an_unmoved_one_writes_nothing() {
         let s = Setup::new();
-        s.run("/opt/a/Hyperbox.AppImage");
+        s.run("/opt/a/Mailbox.AppImage");
         let entry = s.data.join(format!("applications/{APP_ID}.desktop"));
         let written = fs::metadata(&entry).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        s.run("/opt/a/Hyperbox.AppImage");
+        s.run("/opt/a/Mailbox.AppImage");
         assert_eq!(fs::metadata(&entry).unwrap().modified().unwrap(), written);
 
-        s.run("/opt/b/Hyperbox.AppImage");
-        assert!(s.entry().contains("\" \"/opt/b/Hyperbox.AppImage\"\n"));
+        s.run("/opt/b/Mailbox.AppImage");
+        assert!(s.entry().contains("\" \"/opt/b/Mailbox.AppImage\"\n"));
         assert!(!s.entry().contains("/opt/a/"));
         assert!(
             s.service()
-                .contains("Exec=\"/opt/b/Hyperbox.AppImage\" --background")
+                .contains("Exec=\"/opt/b/Mailbox.AppImage\" --background")
         );
     }
 
@@ -584,7 +584,7 @@ mod tests {
         let entry = s.data.join(format!("applications/{APP_ID}.desktop"));
         fs::create_dir_all(entry.parent().unwrap()).unwrap();
         fs::write(&entry, DESKTOP_ENTRY).unwrap();
-        assert_eq!(s.run("/opt/a/Hyperbox.AppImage"), Integration::OtherInstall);
+        assert_eq!(s.run("/opt/a/Mailbox.AppImage"), Integration::OtherInstall);
         assert_eq!(s.entry(), DESKTOP_ENTRY);
         assert_eq!(s.service(), "");
     }
@@ -592,7 +592,7 @@ mod tests {
     #[test]
     fn an_entry_that_a_tool_rewrote_is_written_again() {
         let s = Setup::new();
-        s.run("/opt/a/Hyperbox.AppImage");
+        s.run("/opt/a/Mailbox.AppImage");
         let entry = s.data.join(format!("applications/{APP_ID}.desktop"));
         let edited = s
             .entry()
@@ -603,15 +603,15 @@ mod tests {
         fs::write(&entry, edited).unwrap();
         fs::write(
             s.data.join(format!("dbus-1/services/{APP_ID}.service")),
-            "[D-BUS Service]\nExec=/home/me/.local/bin/hyperbox --background\n",
+            "[D-BUS Service]\nExec=/home/me/.local/bin/mailbox --background\n",
         )
         .unwrap();
-        assert_eq!(s.run("/opt/a/Hyperbox.AppImage"), Integration::Done);
+        assert_eq!(s.run("/opt/a/Mailbox.AppImage"), Integration::Done);
         assert!(s.entry().contains("\nDBusActivatable=true\n"));
         assert!(s.entry().contains(&format!("\n{MARKER}\n")));
         assert!(
             s.service()
-                .contains("Exec=\"/opt/a/Hyperbox.AppImage\" --background")
+                .contains("Exec=\"/opt/a/Mailbox.AppImage\" --background")
         );
     }
 
@@ -661,9 +661,9 @@ mod tests {
     }
 
     /// Runs each `Exec` of the entry with a fake `gapplication` (or none) and a fake AppImage, in
-    /// an environment with only a private PATH: no session bus, so no real Hyperbox is reached.
+    /// an environment with only a private PATH: no session bus, so no real Mailbox is reached.
     #[test]
-    fn exec_asks_the_running_hyperbox_first_and_falls_back_to_the_appimage() {
+    fn exec_asks_the_running_mailbox_first_and_falls_back_to_the_appimage() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let script = |path: &Path, body: &str| {
@@ -672,7 +672,7 @@ mod tests {
             fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
         };
         let log = dir.path().join("log");
-        let app = dir.path().join("My Apps/Hyperbox.AppImage");
+        let app = dir.path().join("My Apps/Mailbox.AppImage");
         script(
             &app,
             &format!("echo \"appimage $*\" >> '{}'", log.display()),
@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn first_start_plans_all_refreshes_and_unmoved_healthy_start_plans_none() {
         let s = Setup::new();
-        let (outcome, refresh) = s.run_with("/opt/a/Hyperbox.AppImage", Mode::OnStart);
+        let (outcome, refresh) = s.run_with("/opt/a/Mailbox.AppImage", Mode::OnStart);
         assert_eq!(outcome, Integration::Done);
         assert_eq!(
             refresh,
@@ -778,11 +778,11 @@ mod tests {
             })
         );
 
-        let (outcome, refresh) = s.run_with("/opt/a/Hyperbox.AppImage", Mode::OnStart);
+        let (outcome, refresh) = s.run_with("/opt/a/Mailbox.AppImage", Mode::OnStart);
         assert_eq!(outcome, Integration::Done);
         assert_eq!(refresh, None);
 
-        let (outcome, refresh) = s.run_with("/opt/b/Hyperbox.AppImage", Mode::OnStart);
+        let (outcome, refresh) = s.run_with("/opt/b/Mailbox.AppImage", Mode::OnStart);
         assert_eq!(outcome, Integration::Done);
         assert_eq!(
             refresh,
@@ -801,7 +801,7 @@ mod tests {
 
         let s = Setup::new();
         let app = AppImage {
-            path: "/opt/a/Hyperbox.AppImage".into(),
+            path: "/opt/a/Mailbox.AppImage".into(),
             dir: s.mount.clone(),
         };
         let finished = Arc::new(AtomicBool::new(false));
@@ -824,7 +824,7 @@ mod tests {
 
         // Re-running --register when files already match still refreshes the session bus, icon
         // cache and desktop database so an installer rerun repairs stale desktop state.
-        let (outcome, refresh) = s.run_with("/opt/a/Hyperbox.AppImage", Mode::Register);
+        let (outcome, refresh) = s.run_with("/opt/a/Mailbox.AppImage", Mode::Register);
         assert_eq!(outcome, Integration::Done);
         assert_eq!(
             refresh,
@@ -840,7 +840,7 @@ mod tests {
         let entry = other.data.join(format!("applications/{APP_ID}.desktop"));
         fs::create_dir_all(entry.parent().unwrap()).unwrap();
         fs::write(&entry, DESKTOP_ENTRY).unwrap();
-        let (outcome, refresh) = other.run_with("/opt/a/Hyperbox.AppImage", Mode::Register);
+        let (outcome, refresh) = other.run_with("/opt/a/Mailbox.AppImage", Mode::Register);
         assert_eq!(outcome, Integration::OtherInstall);
         assert_eq!(refresh, None);
     }
@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn stale_icon_theme_cache_triggers_refresh_even_when_icons_are_unchanged() {
         let s = Setup::new();
-        assert_eq!(s.run("/opt/a/Hyperbox.AppImage"), Integration::Done);
+        assert_eq!(s.run("/opt/a/Mailbox.AppImage"), Integration::Done);
         let hicolor = s.data.join("icons/hicolor");
         let cache = hicolor.join("icon-theme.cache");
         let old = SystemTime::now() - Duration::from_secs(120);
@@ -861,7 +861,7 @@ mod tests {
             .unwrap();
         touch_dir(&hicolor, old);
 
-        let (outcome, refresh) = s.run_with("/opt/a/Hyperbox.AppImage", Mode::OnStart);
+        let (outcome, refresh) = s.run_with("/opt/a/Mailbox.AppImage", Mode::OnStart);
         assert_eq!(outcome, Integration::Done);
         assert_eq!(
             refresh,
@@ -880,7 +880,7 @@ mod tests {
             .unwrap()
             .set_modified(fresh)
             .unwrap();
-        let (outcome, refresh) = s.run_with("/opt/a/Hyperbox.AppImage", Mode::OnStart);
+        let (outcome, refresh) = s.run_with("/opt/a/Mailbox.AppImage", Mode::OnStart);
         assert_eq!(outcome, Integration::Done);
         assert_eq!(refresh, None);
     }
@@ -888,7 +888,7 @@ mod tests {
     #[test]
     fn refresh_rebuilds_existing_icon_cache_with_gtk_or_gtk4_tool() {
         let s = Setup::new();
-        assert_eq!(s.run("/opt/a/Hyperbox.AppImage"), Integration::Done);
+        assert_eq!(s.run("/opt/a/Mailbox.AppImage"), Integration::Done);
         let hicolor = s.data.join("icons/hicolor");
         fs::write(hicolor.join("icon-theme.cache"), b"stale").unwrap();
 
@@ -955,7 +955,7 @@ mod tests {
     #[test]
     fn refresh_invalidates_stale_icon_cache_by_bumping_dir_mtime_without_cache_tools() {
         let s = Setup::new();
-        assert_eq!(s.run("/opt/a/Hyperbox.AppImage"), Integration::Done);
+        assert_eq!(s.run("/opt/a/Mailbox.AppImage"), Integration::Done);
         let hicolor = s.data.join("icons/hicolor");
         let cache = hicolor.join("icon-theme.cache");
         let old = SystemTime::now() - Duration::from_secs(60);
@@ -998,7 +998,7 @@ mod tests {
     #[test]
     fn refresh_touches_hicolor_without_creating_icon_cache_when_none_exists() {
         let s = Setup::new();
-        assert_eq!(s.run("/opt/a/Hyperbox.AppImage"), Integration::Done);
+        assert_eq!(s.run("/opt/a/Mailbox.AppImage"), Integration::Done);
         let hicolor = s.data.join("icons/hicolor");
         let old = SystemTime::now() - Duration::from_secs(120);
         touch_dir(&hicolor, old);

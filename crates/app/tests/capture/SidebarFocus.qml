@@ -1,12 +1,12 @@
 import QtCore
 import QtQuick
 import QtTest
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // The sidebar row's keyboard focus ring in one account's view, classic and islands:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/SidebarFocus.qml <dir>/classic-dark-1440x900.png 1440 900
+//   mailbox-capture file://$PWD/crates/app/tests/capture/SidebarFocus.qml <dir>/classic-dark-1440x900.png 1440 900
 Item {
     id: test
     readonly property bool busy: true
@@ -15,7 +15,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", test.parts[1])
         look.sync()
         loader.active = true

@@ -79,7 +79,7 @@ A schedule that an event type uses cannot be deleted: `409 in_use`.
 | `POST /api/v1/bookings/:id/approve` / `decline` | `{ message? }` |
 | `PATCH /api/v1/bookings/:id` | `{ noShow?, hostNote? }` |
 | `GET /api/v1/changes?since=<seq>` | `{ changes: [{ seq, type: "created"\|"canceled"\|"rescheduled"\|"pending"\|"approved"\|"declined"\|"connection_error", bookingId, at }], seq }` (the app polls every 60 s while it runs, and at start) |
-| `GET/PUT/DELETE /api/v1/webhooks/:id`, `GET /api/v1/webhooks` | `{ id, url, events: string[], secret }` (HMAC-SHA256 of the body in `X-Hyperbox-Signature`) |
+| `GET/PUT/DELETE /api/v1/webhooks/:id`, `GET /api/v1/webhooks` | `{ id, url, events: string[], secret }` (HMAC-SHA256 of the body in `X-Mailbox-Signature`) |
 | `GET /api/v1/insights?from&to` | `{ byEventType: [{ eventTypeId, booked, canceled }], byWeekday: number[7], byHour: number[24] }` |
 
 ```ts
@@ -90,10 +90,10 @@ BookingHost = BookingView & { id, eventTypeId, noShow, hostNote, createdAt, resc
 
 ## Events the service writes
 
-- Google: `events.insert` on the target calendar with `sendUpdates=all`, the invitee and guests as attendees, `conferenceData.createRequest` for Google Meet, and `extendedProperties.private.hyperboxBookingId = <booking id>`.
-- CalDAV: a VEVENT with `X-HYPERBOX-BOOKING-ID:<booking id>`, the invitee as ATTENDEE, ORGANIZER the host.
+- Google: `events.insert` on the target calendar with `sendUpdates=all`, the invitee and guests as attendees, `conferenceData.createRequest` for Google Meet, and `extendedProperties.private.mailboxBookingId = <booking id>`.
+- CalDAV: a VEVENT with `X-MAILBOX-BOOKING-ID:<booking id>`, the invitee as ATTENDEE, ORGANIZER the host.
 - The desktop app finds a Booking in its synced calendar by that marker and loads it with `GET /api/v1/bookings/:id`.
 
 ## Emails
 
-From `"<Host name> via Hyperbox" <book@<mail domain>>`, Reply-To the host (invitee emails) or the invitee (host emails). Text and HTML parts. Variables in host texts: `{invitee_name}`, `{host_name}`, `{event_name}`, `{event_time}`, `{location}`, `{manage_link}`.
+From `"<Host name> via Mailbox" <book@<mail domain>>`, Reply-To the host (invitee emails) or the invitee (host emails). Text and HTML parts. Variables in host texts: `{invitee_name}`, `{host_name}`, `{event_name}`, `{event_time}`, `{location}`, `{manage_link}`.

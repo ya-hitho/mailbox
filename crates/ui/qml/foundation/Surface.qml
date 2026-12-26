@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A rounded background with an elevation level, drawn as the CSS box-shadow tokens draw it:
 // the blur layers, the sharp rings, the fill, then the inset top highlight. Children sit on the fill.

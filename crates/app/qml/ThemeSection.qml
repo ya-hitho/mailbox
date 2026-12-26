@@ -3,11 +3,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Hyperbox.Ui
-import Hyperbox
+import Mailbox.Ui
+import Mailbox
 
 // Settings › Appearance › Theme (artboard ThemePicker, in the cards of SettingsLayout; the group
-// above it gives the heading): one row per theme, in a grid in a card: Hyperbox and the Desktop
+// above it gives the heading): one row per theme, in a grid in a card: Mailbox and the Desktop
 // theme first, then the person's themes, then the stock themes. A click puts a theme in
 // use; the … menu edits, duplicates, exports, copies or deletes it. A result ("Copied to the
 // clipboard", "Saved") shows in the row for 4 s; a deleted theme stays with Undo for 8 s. Add theme
@@ -38,7 +38,7 @@ ColumnLayout {
     }
 
     readonly property var cards: {
-        const out = [themes.entry("hyperbox"), themes.entry("desktop")]
+        const out = [themes.entry("mailbox"), themes.entry("desktop")]
         const custom = themes.list.filter(e => e.kind === "custom")
         const stock = themes.list.filter(e => e.kind === "stock")
         if (deleted && !custom.some(e => e.id === deleted.id))
@@ -67,7 +67,7 @@ ColumnLayout {
         themes.call("remove", { id: entry.id }, answer => {
             if (answer.error) return
             root.deleted = { id: entry.id, entry, theme: entry.theme, wasActive }
-            if (wasActive) root.use("hyperbox")
+            if (wasActive) root.use("mailbox")
             if (appearance.themeLight === entry.id) appearance.themeLight = ""
             undoTimer.restart()
         })
@@ -165,7 +165,7 @@ ColumnLayout {
         MenuItem { icon.name: "file"; text: qsTr("Import from a file…"); onTriggered: root.importRequested("file") }
         MenuItem { icon.name: "copy"; text: qsTr("Paste from clipboard…"); onTriggered: root.importRequested("clipboard") }
         MenuSeparator {}
-        MenuText { text: qsTr("Reads Hyperbox, KDE, qt6ct, base16, base24, pywal, matugen and GTK 4 colors") }
+        MenuText { text: qsTr("Reads Mailbox, KDE, qt6ct, base16, base24, pywal, matugen and GTK 4 colors") }
     }
 
     Menu {
@@ -186,7 +186,7 @@ ColumnLayout {
             text: qsTr("Export to file…")
             onTriggered: {
                 exportDialog.entry = cardMenu.entry
-                exportDialog.selectedFile = exportDialog.currentFolder + "/" + cardMenu.entry.name.replace(/[^\w.-]+/g, "-") + ".hyperbox-theme"
+                exportDialog.selectedFile = exportDialog.currentFolder + "/" + cardMenu.entry.name.replace(/[^\w.-]+/g, "-") + ".mailbox-theme"
                 exportDialog.open()
             }
         }
@@ -209,8 +209,8 @@ ColumnLayout {
         id: exportDialog
         property var entry: null
         fileMode: FileDialog.SaveFile
-        defaultSuffix: "hyperbox-theme"
-        nameFilters: [qsTr("Hyperbox themes (*.hyperbox-theme)")]
+        defaultSuffix: "mailbox-theme"
+        nameFilters: [qsTr("Mailbox themes (*.mailbox-theme)")]
         currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
         onAccepted: {
             const e = entry

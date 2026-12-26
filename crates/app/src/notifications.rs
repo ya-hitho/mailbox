@@ -38,7 +38,7 @@ pub mod qobject {
         #[cxx_name = "requestBackground"]
         fn request_background(self: Pin<&mut DesktopNotifications>, autostart: bool);
         /// The state the desktop holds, with no change where the desktop can be read (macOS
-        /// Login Items: the person may have removed Hyperbox there). Where it cannot (the Linux
+        /// Login Items: the person may have removed Mailbox there). Where it cannot (the Linux
         /// portal), it asks again for `stored`, the person's last choice.
         #[qinvokable]
         #[cxx_name = "readBackground"]
@@ -46,7 +46,7 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "stillRunning"]
         fn still_running(self: &DesktopNotifications);
-        /// A new version of Hyperbox; `button` is the next step's label, or empty for none.
+        /// A new version of Mailbox; `button` is the next step's label, or empty for none.
         #[qinvokable]
         #[cxx_name = "updateAvailable"]
         fn update_available(
@@ -75,7 +75,7 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_core::contract::model::AccountId;
+use mailbox_core::contract::model::AccountId;
 use tokio::sync::{mpsc, watch};
 
 use crate::service::service;
@@ -118,19 +118,19 @@ impl Preferences {
     }
 }
 
-/// `hyperbox --test-notification`: one notification titled "Hyperbox test" through the
-/// same notifier as new mail, to check the desktop shows Hyperbox's notifications.
+/// `mailbox --test-notification`: one notification titled "Mailbox test" through the
+/// same notifier as new mail, to check the desktop shows Mailbox's notifications.
 pub fn send_test_notification() -> i32 {
     let platform = crate::platform::current();
     platform.prepare_process();
-    match notify_once("Hyperbox test", "Desktop notifications work.") {
+    match notify_once("Mailbox test", "Desktop notifications work.") {
         Ok(sent) => {
             println!("Sent a test notification ({sent}).");
             std::thread::sleep(platform.notification_linger());
             0
         }
         Err(e) => {
-            eprintln!("hyperbox: {e}");
+            eprintln!("mailbox: {e}");
             1
         }
     }
@@ -139,7 +139,7 @@ pub fn send_test_notification() -> i32 {
 /// One notification before the app starts, through the same notifier as new mail. Returns
 /// the notifier's kind and the notification's id.
 pub fn notify_once(summary: &str, body: &str) -> Result<String, String> {
-    use hyperbox_desktop::notifications::{self as desktop, Category, Notice, Notifier};
+    use mailbox_desktop::notifications::{self as desktop, Category, Notice, Notifier};
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -213,7 +213,7 @@ pub(crate) fn finish() {
 impl cxx_qt::Initialize for qobject::DesktopNotifications {
     fn initialize(mut self: Pin<&mut Self>) {
         if !self.live_profile {
-            hyperbox_desktop::notifications::debug(|| {
+            mailbox_desktop::notifications::debug(|| {
                 "off: demo, offline or tool profile (no desktop side effects)".into()
             });
             return;
@@ -228,7 +228,7 @@ impl cxx_qt::Initialize for qobject::DesktopNotifications {
             receive,
             service().engine.events(),
             crate::service::booking::bookings().notices(),
-            hyperbox_desktop::notifications::connect,
+            mailbox_desktop::notifications::connect,
         );
         service().spawn(async move {
             worker.await;
@@ -286,13 +286,13 @@ impl qobject::DesktopNotifications {
     }
 
     fn request_background(self: Pin<&mut Self>, autostart: bool) {
-        self.ask_background(hyperbox_desktop::notifications::request_background(
+        self.ask_background(mailbox_desktop::notifications::request_background(
             autostart,
         ));
     }
 
     fn read_background(self: Pin<&mut Self>, stored: bool) {
-        self.ask_background(hyperbox_desktop::notifications::read_background(stored));
+        self.ask_background(mailbox_desktop::notifications::read_background(stored));
     }
 
     /// Runs `ask` (a request or a read of the desktop's background permission) and shows its
@@ -300,7 +300,7 @@ impl qobject::DesktopNotifications {
     fn ask_background<E: std::fmt::Display>(
         mut self: Pin<&mut Self>,
         ask: impl std::future::Future<
-            Output = Result<hyperbox_desktop::notifications::BackgroundPermission, E>,
+            Output = Result<mailbox_desktop::notifications::BackgroundPermission, E>,
         > + Send
         + 'static,
     ) {
@@ -312,7 +312,7 @@ impl qobject::DesktopNotifications {
         self.as_mut().background_ready_changed();
         let qt = self.qt_thread();
         service().spawn(async move {
-            use hyperbox_desktop::notifications::debug;
+            use mailbox_desktop::notifications::debug;
             // The notifier never waits for this. A portal that does not answer (stopped,
             // restarting) must not leave the request open for the rest of the run.
             let permission =

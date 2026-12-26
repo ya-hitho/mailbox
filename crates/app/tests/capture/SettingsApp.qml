@@ -1,15 +1,15 @@
 import QtCore
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 import "../../../ui/tests/support/reveal.js" as Scroll
 import "../qml"
 
 // Captures of each Settings page on the real window (Main.qml) in the demo. The out file's name
 // picks the page, the theme, the layout and the window size:
-//   hyperbox-capture file://$PWD/crates/app/tests/capture/SettingsApp.qml <dir>/appearance-dark-islands-1890x992.png 1890 992 dark
+//   mailbox-capture file://$PWD/crates/app/tests/capture/SettingsApp.qml <dir>/appearance-dark-islands-1890x992.png 1890 992 dark
 // Pages: the section names in lowercase (general, appearance, accounts, notifications, privacy,
 // booking, about), "account" (the first account's page) and "home" (Settings as it opens: in a
 // narrow window, the section list). A state after a "+" sets up the page first: accounts+note (a
@@ -17,7 +17,7 @@ import "../qml"
 // booking+loading, booking+unreachable, booking+paused, booking+calError, general+usage (the
 // usage data group in view, on), general+usageoff (turned off, with its toast), general+usagelist
 // (its list open), general+faces and general+faces_<style> (the sender photos, with a style chosen), appearance+font (the font picker open), appearance+larger and appearance+smaller
-// (the text size), appearance+missing (a saved font that is not installed), appearance+system (the desktop's font), general+place_menuBar and general+place_dock_open (where Hyperbox shows, macOS: a choice, with its list open); run general+usage with HYPERBOX_NO_ANALYTICS=1 for the blocked state. Page "switch" records the change from the first section to
+// (the text size), appearance+missing (a saved font that is not installed), appearance+system (the desktop's font), general+place_menuBar and general+place_dock_open (where Mailbox shows, macOS: a choice, with its list open); run general+usage with MAILBOX_NO_ANALYTICS=1 for the blocked state. Page "switch" records the change from the first section to
 // the second as frames in <dir>/<name>/fNNN-<ms>.png. The motion runs 8 times slower (the
 // offscreen clock runs ahead of the wall clock); <ms> is the time at normal speed.
 // Before it saves, the capture prints what LayoutAudit finds wrong in the layout ("layout: …" lines).
@@ -37,7 +37,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", test.layout)
         look.setValue("motion", "full")
         look.setValue("textSize", ["larger", "smaller"].includes(test.state) ? test.state : "default")
@@ -84,7 +84,7 @@ Item {
     }
     // Import and export in a state of the artboard's io-* views: importexport+running, +all, +none,
     // +mismatch, +done, +full, +noapps; importexport+apps_<n> the same page with other mail apps.
-    FakeHyperboxFile { id: fakeFile }
+    FakeMailboxFile { id: fakeFile }
     function move() {
         const p = pages().importExportPage
         const all = () => { p.withSignIns = true; p.passwordField.text = p.repeatField.text = "correct horse" }
@@ -95,13 +95,13 @@ Item {
         if (state === "none") p.withAccounts = p.withSettings = false
         if (state === "mismatch") { p.withSignIns = true; p.passwordField.text = "correct horse"; p.repeatField.text = "correct hose" }
         if (state === "running") fakeFile.exports({ state: "running" })
-        if (state === "done") fakeFile.exports({ state: "done", at: Date.now(), file: "/home/ana/Documents/Hyperbox 2026-12-23.hyperbox", folder: "Documents", size: 61440 })
+        if (state === "done") fakeFile.exports({ state: "done", at: Date.now(), file: "/home/ana/Documents/Mailbox 2026-12-23.mailbox", folder: "Documents", size: 61440 })
         if (state === "full") fakeFile.exports({ state: "full" })
         if (["noapps", "running"].includes(state)) Qt.callLater(() => Scroll.reveal(p.appsButton))
     }
     // A system state on any desktop, as SystemSetup reads it on macOS:
     // mac_<notifications>_<login>_<mail>[_nobadge|_unread], such as general+mac_off_approval_other or
-    // notifications+mac_on_on_hyperbox_nobadge. Notifications: on, off, quiet, unasked or unknown; _unread
+    // notifications+mac_on_on_mailbox_nobadge. Notifications: on, off, quiet, unasked or unknown; _unread
     // has the Dock badge count all unread mail.
     QtObject {
         id: fakeSystem
@@ -124,7 +124,7 @@ Item {
         fakeSystem.notifications = { on: "ok", off: "needsYou", quiet: "needsYou", unasked: "unasked", unknown: "unknown" }[notifications] ?? "ok"
         fakeSystem.bannersOff = notifications === "quiet"
         fakeSystem.login = login === "approval" ? "needsYou" : "ok"
-        fakeSystem.defaultMail = mail === "hyperbox" ? "ok" : "needsYou"
+        fakeSystem.defaultMail = mail === "mailbox" ? "ok" : "needsYou"
         fakeSystem.badge = notifications !== "on" ? "unknown" : badge === "nobadge" ? "needsYou" : "ok"
         pages().system = fakeSystem
         pages().notifications.dockCount = badge === "unread" ? "unread" : "new"
@@ -134,12 +134,12 @@ Item {
         if (page !== "general" || !state.startsWith("usage")) return false
         const row = find(main.contentItem, i => i.objectName === "usageDataRow")
         if (state === "usageoff") Analytics.setEnabled(false, "settings")
-        if (state === "usageoff") pages().showToast(qsTr("Hyperbox stopped sending usage data"), false)
+        if (state === "usageoff") pages().showToast(qsTr("Mailbox stopped sending usage data"), false)
         if (state === "usagelist") row.listOpen = true
         Qt.callLater(() => Scroll.reveal(find(main.contentItem, i => i.objectName === "privacyPolicyLink")))
         return true
     }
-    // Where Hyperbox shows (macOS): general+place_<dockAndMenuBar|dock|menuBar>[_open], the row
+    // Where Mailbox shows (macOS): general+place_<dockAndMenuBar|dock|menuBar>[_open], the row
     // with that choice, and its list opened.
     function place() {
         if (page !== "general" || !state.startsWith("place_")) return false

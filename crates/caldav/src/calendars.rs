@@ -1,6 +1,6 @@
 //! The calendars of a home: one PROPFIND Depth 1, as Thunderbird and Evolution list them.
 
-use hyperbox_core::contract::Result;
+use mailbox_core::contract::Result;
 use reqwest::Url;
 
 use crate::CalDav;

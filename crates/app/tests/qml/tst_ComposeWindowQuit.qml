@@ -1,9 +1,9 @@
 import QtQuick
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // Run by crates/app/tests/qml.rs. Quit with two compose windows open, a moment after typing in
-// both: the main window is closed first (the windows keep Hyperbox open), then Quit runs the quit
+// both: the main window is closed first (the windows keep Mailbox open), then Quit runs the quit
 // flow. Each window's draft is saved before the app ends, and no window holds the quit back.
 Item {
     id: test
@@ -15,7 +15,7 @@ Item {
     readonly property var drafts: JSON.parse(Composer.draftsJson || "[]")
     property var ids: []
 
-    Loader { id: mainWindow; source: "qrc:/qt/qml/Hyperbox/qml/Main.qml" }
+    Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
 
     function shellOf(item) {
         if (item.compose && item.listPane) return item
@@ -50,7 +50,7 @@ Item {
             { what: "the sheet opens again", until: () => compose.sheet.opened, then: () => write("two") },
             { what: "the second window opens", until: () => compose.windows.length === 2 && compose.windows.every(w => w.visible),
               then: () => main.close() },
-            { what: "closing the main window keeps Hyperbox open for the compose windows",
+            { what: "closing the main window keeps Mailbox open for the compose windows",
               until: () => !main.visible,
               then: () => {
                   check(compose.windows.length === 2 && compose.windows.every(w => w.visible), "both windows stay")

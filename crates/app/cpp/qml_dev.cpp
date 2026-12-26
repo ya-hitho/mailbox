@@ -8,7 +8,7 @@
 #include <array>
 #include <utility>
 
-void hyperbox_app_enable_qml_debugging()
+void mailbox_app_enable_qml_debugging()
 {
     QQmlDebuggingEnabler::enableDebugging(true);
 }
@@ -16,7 +16,7 @@ void hyperbox_app_enable_qml_debugging()
 namespace {
 
 // A QML module in the compiled resources, and the crate folder it was built from: cxx-qt keeps
-// each file's path relative to the crate (`qrc:/qt/qml/Hyperbox/Ui/qml/controls/Button.qml` is
+// each file's path relative to the crate (`qrc:/qt/qml/Mailbox/Ui/qml/controls/Button.qml` is
 // `crates/ui/qml/controls/Button.qml`).
 struct Module
 {
@@ -25,7 +25,7 @@ struct Module
 };
 
 // Resource QML and JavaScript files go to their source file. A relative URL in a source file
-// (`shaders/boxshadow.frag.qsb`, `../images/hyperbox-icon.png`) that names no source file goes
+// (`shaders/boxshadow.frag.qsb`, `../images/mailbox-icon.png`) that names no source file goes
 // back to the resources, where the build put it.
 class SourceInterceptor final : public QQmlAbstractUrlInterceptor
 {
@@ -66,13 +66,13 @@ private:
 
 } // namespace
 
-void hyperbox_app_load_qml_from_source(QQmlApplicationEngine &engine, const QString &appDir,
+void mailbox_app_load_qml_from_source(QQmlApplicationEngine &engine, const QString &appDir,
                                       const QString &uiDir)
 {
-    // `Hyperbox.Ui` first: its prefix is inside the prefix of `Hyperbox`.
+    // `Mailbox.Ui` first: its prefix is inside the prefix of `Mailbox`.
     auto *interceptor = new SourceInterceptor({
-            Module { QStringLiteral("/qt/qml/Hyperbox/Ui/"), uiDir + QLatin1Char('/') },
-            Module { QStringLiteral("/qt/qml/Hyperbox/"), appDir + QLatin1Char('/') },
+            Module { QStringLiteral("/qt/qml/Mailbox/Ui/"), uiDir + QLatin1Char('/') },
+            Module { QStringLiteral("/qt/qml/Mailbox/"), appDir + QLatin1Char('/') },
     });
     engine.addUrlInterceptor(interceptor);
     // The engine does not own interceptors; this one lives as long as the engine.

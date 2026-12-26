@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // One choice of an import (artboard MoveIn: .ob-pick): its check box, its name, what it is and a
 // quiet note on the right. It is the kit's service row (ServiceList) with the check box in the

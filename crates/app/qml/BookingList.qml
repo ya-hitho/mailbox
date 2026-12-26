@@ -2,8 +2,8 @@ import QtCore
 import QtQuick
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 
 // Calendar › Bookings, in place of the week (booking.md H-5; artboards BookAppBookings,
 // BookAppBookingsEmpty): Upcoming, Needs your OK, Past and Canceled, with search, a filter by

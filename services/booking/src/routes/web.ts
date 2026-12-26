@@ -36,7 +36,7 @@ function headTags(m: Meta, url: URL): string {
     `<title>${attr(m.title)}</title>`,
     `<meta name="description" content="${attr(description)}">`,
     `<meta property="og:type" content="website">`,
-    `<meta property="og:site_name" content="Hyperbox">`,
+    `<meta property="og:site_name" content="Mailbox">`,
     `<meta property="og:title" content="${attr(m.title)}">`,
     `<meta property="og:description" content="${attr(description)}">`,
     `<meta property="og:url" content="${attr(url.origin + url.pathname)}">`,
@@ -88,7 +88,7 @@ async function page(r: Route, route: PageRoute, load: () => Promise<{ data: unkn
     if (!(e instanceof HttpError)) throw e;
     status = e.status;
     data = e.body();
-    meta = { title: "This link no longer works · Hyperbox", description: e.message, image: null, index: false };
+    meta = { title: "This link no longer works · Mailbox", description: e.message, image: null, index: false };
   }
   const nonce = randomId(16);
   const early = status === 200 && route === "event" ? earlySlots(data as EventData) : "";

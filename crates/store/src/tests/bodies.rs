@@ -1,8 +1,8 @@
 //! Messages saved without their body (contract v8): kept bodies, `set_body`, the search index.
 
-use hyperbox_core::contract::Error;
-use hyperbox_core::contract::model::MessageBody;
-use hyperbox_core::contract::query;
+use mailbox_core::contract::Error;
+use mailbox_core::contract::model::MessageBody;
+use mailbox_core::contract::query;
 
 use super::*;
 

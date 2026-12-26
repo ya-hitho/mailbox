@@ -39,7 +39,7 @@ pub mod qobject {
         fn stop(self: Pin<&mut TextEditor>, draft: &QString);
         #[qsignal]
         fn saved(self: Pin<&mut TextEditor>, draft: QString, text: QString);
-        /// The editor gave the file to a window that was open already, so Hyperbox cannot see it
+        /// The editor gave the file to a window that was open already, so Mailbox cannot see it
         /// close: saves still come until `stop`.
         #[qsignal]
         #[cxx_name = "handedOff"]
@@ -154,7 +154,7 @@ impl qobject::TextEditor {
                         );
                     }
                 };
-                let dir = match session::folder(&hyperbox_core::profile::home()) {
+                let dir = match session::folder(&mailbox_core::profile::home()) {
                     Ok(dir) => dir,
                     Err(e) => return tell("notStarted", e.to_string()),
                 };

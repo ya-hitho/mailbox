@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // A value the person hands to someone else (design system CopyField; artboard FixAdminConsent):
 // the admin approval link. It looks like a read-only TextField: the label, a box with the value

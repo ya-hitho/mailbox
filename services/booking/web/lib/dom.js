@@ -131,9 +131,9 @@ export function siteLink(attrs, ...children) {
 
 function ribbon() {
   return h("div", { class: "ribbon" },
-    siteLink({ "aria-label": t("poweredByHyperbox") },
+    siteLink({ "aria-label": t("poweredByMailbox") },
       h("span", { class: "ribbon-small" }, t("poweredBy")),
-      h("span", { class: "ribbon-brand" }, "Hyperbox")
+      h("span", { class: "ribbon-brand" }, "Mailbox")
     )
   );
 }
@@ -218,7 +218,7 @@ export function renderRichText(text) {
   return frag;
 }
 
-/** "hyperbox.email/pricing" for https://hyperbox.email/pricing/ */
+/** "mailbox.email/pricing" for https://mailbox.email/pricing/ */
 function linkText(u) {
   const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
   return `${u.host.replace(/^www\./, "")}${path}${u.search}`;

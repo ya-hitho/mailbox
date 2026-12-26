@@ -1,16 +1,16 @@
-# Hyperbox Booking — Public Web Pages
+# Mailbox Booking — Public Web Pages
 
-Zero-dependency, zero-build ES module frontend for Hyperbox Booking (`book.hyperbox.email`). Built against [services/booking/API.md](../API.md).
+Zero-dependency, zero-build ES module frontend for Mailbox Booking (`book.mailbox.email`). Built against [services/booking/API.md](../API.md).
 
 ## Structure
 
 ```
 services/booking/web/
   index.html          Single HTML shell (literal <!--HEAD--> and <!--BOOT--> markers)
-  app.css             Hyperbox tokens (OKLCH, dark first, light by system) and the responsive layout
+  app.css             Mailbox tokens (OKLCH, dark first, light by system) and the responsive layout
   app.js              Client router, __BOOT__ hydration + fetch fallback, embed resize observer
   embed.js            Standalone embed script (inline, pop-up badge widget, pop-up link)
-  favicon.svg         The app icon (Hyperbox Brand hand-off: hyperbox.svg)
+  favicon.svg         The app icon (Mailbox Brand hand-off: mailbox.svg)
   lib/
     api.js            Public API client
     dom.js            DOM helper, icons, card and state card, safe link and paragraph renderer
@@ -87,16 +87,16 @@ Listens on `http://127.0.0.1:8787` by default (override with `PORT=3000 node ser
 
 ```html
 <!-- Inline auto-height embed -->
-<div data-hyperbox-inline="https://book.hyperbox.email/sam/intro-call"></div>
-<script src="https://book.hyperbox.email/embed.js" async></script>
+<div data-mailbox-inline="https://book.mailbox.email/sam/intro-call"></div>
+<script src="https://book.mailbox.email/embed.js" async></script>
 
 <!-- Pop-up text link -->
-<a href="https://book.hyperbox.email/sam/intro-call" data-hyperbox-popup="https://book.hyperbox.email/sam/intro-call">
+<a href="https://book.mailbox.email/sam/intro-call" data-mailbox-popup="https://book.mailbox.email/sam/intro-call">
   Book a time
 </a>
 
 <!-- Floating pop-up widget button -->
-<script src="https://book.hyperbox.email/embed.js"
-        data-hyperbox-badge="https://book.hyperbox.email/sam/intro-call"
-        data-hyperbox-text="Book a time" async></script>
+<script src="https://book.mailbox.email/embed.js"
+        data-mailbox-badge="https://book.mailbox.email/sam/intro-call"
+        data-mailbox-text="Book a time" async></script>
 ```

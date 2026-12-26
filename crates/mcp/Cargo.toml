@@ -1,13 +1,13 @@
 [package]
-name = "hyperbox-mcp"
-description = "Hyperbox agent access over MCP: keys, the access table, the activity log, the tools and the stdio relay. No Qt."
+name = "mailbox-mcp"
+description = "Mailbox agent access over MCP: keys, the access table, the activity log, the tools and the stdio relay. No Qt."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-hyperbox-core.workspace = true
+mailbox-core.workspace = true
 getrandom = "0.3"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 log = "0.4"

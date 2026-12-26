@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // .bk-grid (artboards BookAppSetupLink … BookAppSetupHours, BookAppDone): the form in a 320 px
 // column and, 32 px to its right, a drawing with its label over it ("Your week"), as wide as the

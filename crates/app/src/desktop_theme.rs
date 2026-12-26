@@ -41,8 +41,8 @@ use std::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use hyperbox_tokens::system::Scheme;
-use hyperbox_tokens::theme;
+use mailbox_tokens::system::Scheme;
+use mailbox_tokens::theme;
 
 pub struct DesktopThemeRust {
     ready: bool,
@@ -81,8 +81,8 @@ struct Reading {
 /// Both Desktop palettes in `Theme.systemPalettes`' shape, made by the theme engine from the
 /// desktop's seed: the accent, and the neutral, whose lightness the version it fits keeps as far as
 /// the audit allows (docs/adr/0019).
-fn desktop_palettes(seed: &theme::Seed) -> Result<String, hyperbox_tokens::Error> {
-    let tokens = hyperbox_tokens::bundled();
+fn desktop_palettes(seed: &theme::Seed) -> Result<String, mailbox_tokens::Error> {
+    let tokens = mailbox_tokens::bundled();
     let mut out = serde_json::Map::new();
     for scheme in Scheme::ALL {
         let made = theme::make(&tokens, scheme, seed)?;
@@ -95,7 +95,7 @@ fn desktop_palettes(seed: &theme::Seed) -> Result<String, hyperbox_tokens::Error
 }
 
 fn read() -> Reading {
-    let appearance = hyperbox_desktop::read();
+    let appearance = mailbox_desktop::read();
     let palettes_json = desktop_palettes(&appearance.seed()).unwrap_or_else(|e| {
         // The built-in palettes stay in use.
         log::warn!("System palette: {e}");
@@ -119,7 +119,7 @@ fn read() -> Reading {
 
 /// The modification times of the files the sources read: a change in one means a new read.
 fn stamps() -> Vec<Option<std::time::SystemTime>> {
-    hyperbox_desktop::watched_files()
+    mailbox_desktop::watched_files()
         .iter()
         .map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
         .collect()
@@ -135,7 +135,7 @@ impl cxx_qt::Initialize for qobject::DesktopTheme {
         // Follow the desktop: a new accent or light/dark choice applies at once. The watch runs
         // on its own thread and ends when the object is gone or there is no portal.
         let follow = apply.clone();
-        hyperbox_desktop::watch(move || follow(read()));
+        mailbox_desktop::watch(move || follow(read()));
         std::thread::spawn(move || {
             let files = qt_thread;
             if !apply(read()) {

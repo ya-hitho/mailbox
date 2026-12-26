@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import Hyperbox
+import Mailbox
 import "../../../ui/tests/support"
 
 // One calendar on, two off (artboard CalendarTurnOn "partial"), on a fake model: no browser,

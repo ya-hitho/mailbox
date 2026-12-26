@@ -130,7 +130,7 @@ function eventBody(d: EventDraft, withConference: boolean): Record<string, unkno
     start: { dateTime: new Date(d.start).toISOString() },
     end: { dateTime: new Date(d.end).toISOString() },
     attendees: d.attendees.map((a) => ({ email: a.email, displayName: a.name })),
-    extendedProperties: { private: { hyperboxBookingId: d.bookingId } },
+    extendedProperties: { private: { mailboxBookingId: d.bookingId } },
     guestsCanModify: false,
     reminders: { useDefault: true },
   };
@@ -229,7 +229,7 @@ export function googleClient(cfg: GoogleConfig, secret: GoogleSecret, zone: stri
         const end = instantOf(e.end, zone);
         if (start === null || end === null || end <= start) continue;
         const block: Busy = { start, end };
-        const marker = e.extendedProperties?.private?.hyperboxBookingId;
+        const marker = e.extendedProperties?.private?.mailboxBookingId;
         if (marker) block.bookingId = marker;
         out.push(block);
       }

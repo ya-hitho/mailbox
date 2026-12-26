@@ -1,4 +1,4 @@
-//! The AI backends that Hyperbox can run, and the models each one offers.
+//! The AI backends that Mailbox can run, and the models each one offers.
 
 /// An AI backend: a command-line agent on this computer (Claude Code, Codex), signed in by the
 /// person. Later backends (ACP agents such as Gemini CLI) add a variant and a [`crate::Driver`];
@@ -19,7 +19,7 @@ pub enum AiBackend {
 /// One model the person can pick in Settings › AI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelChoice {
-    /// What Hyperbox passes to the backend (`--model`). `None` is the backend's own default.
+    /// What Mailbox passes to the backend (`--model`). `None` is the backend's own default.
     pub id: Option<&'static str>,
     /// The name Settings shows.
     pub name: &'static str,

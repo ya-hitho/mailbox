@@ -42,4 +42,4 @@ export async function addHost(env: Env, id: string, createdAt = NOW): Promise<Ho
   return host;
 }
 
-export const mail = (to: string): Mail => ({ to, fromName: "Host via Hyperbox", replyTo: null, subject: "Hello", text: "Hello", html: "<p>Hello</p>", attachments: [] });
+export const mail = (to: string): Mail => ({ to, fromName: "Host via Mailbox", replyTo: null, subject: "Hello", text: "Hello", html: "<p>Hello</p>", attachments: [] });

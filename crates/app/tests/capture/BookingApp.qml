@@ -2,15 +2,15 @@ import QtCore
 import QtQuick
 import QtTest
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
-// Captures of the Booking app artboards (Hyperbox Screens canvas, page "Booking app") and of the
+// Captures of the Booking app artboards (Mailbox Screens canvas, page "Booking app") and of the
 // booking pages and states that have no artboard, on the real window (Main.qml) in the demo,
 // islands layout, with the demo booking service (no network, no real account). The out file's
 // name picks the board, the theme and the window size:
-//   HYPERBOX_CAPTURE_TZ=Europe/Berlin hyperbox-capture file://$PWD/crates/app/tests/capture/BookingApp.qml \
+//   MAILBOX_CAPTURE_TZ=Europe/Berlin mailbox-capture file://$PWD/crates/app/tests/capture/BookingApp.qml \
 //       <dir>/BookAppHubDark.png 1440 900 dark
 //   … <dir>/Hours-light-1890x992.png 1890 992 light
 // HubFull is 1440 × 1720. A name that ends in "xfull" (Hours-dark-1440xfull.png) grows the
@@ -248,7 +248,7 @@ Item {
             // Three long free links: they wrap in the form (a Mac showed them under the drawing).
             SetupLinkTakenLong: [() => { const f = named("bookingSetupSlug"); return !!f && typeInto(f, "meet") }, () => named("bookingSlugState")?.text === qsTr("Taken"), () => {
                 const setup = named("bookingSetup")
-                setup.suggestions = ["hyperboxdemo-hyperboxdemo", "hyperboxdemo-meet", "hyperboxdemo-call"]
+                setup.suggestions = ["mailboxdemo-mailboxdemo", "mailboxdemo-meet", "mailboxdemo-call"]
                 return true
             }],
             SetupHoursPick: [() => {

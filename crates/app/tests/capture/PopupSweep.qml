@@ -1,15 +1,15 @@
 import QtCore
 import QtQuick
 import QtQuick.Templates as T
-import Hyperbox
-import Hyperbox.Ui
+import Mailbox
+import Mailbox.Ui
 import "../../../ui/tests/support"
 
 // Opens every popup, menu, sheet, list and Settings page of the real window (Main.qml) in the
 // demo, one after the other, and saves a picture of each with what LayoutAudit finds wrong. It
 // finds the popups itself (each Popup in the window's object tree), so a new one is in the sweep
 // with no change here. The out file's name picks the text size and the mode:
-//   TMPDIR=$(mktemp -d) hyperbox-capture file://$PWD/crates/app/tests/capture/PopupSweep.qml <dir>/larger-dark.png 1280 800
+//   TMPDIR=$(mktemp -d) mailbox-capture file://$PWD/crates/app/tests/capture/PopupSweep.qml <dir>/larger-dark.png 1280 800
 // Sizes: smaller, default, larger. The pictures go in <dir>/larger-dark/NNN-<scene>.png (make the
 // folder first: a grab does not make folders), and each
 // scene prints "scene: NNN <scene>" before its "layout: …" lines. A popup that needs a context the
@@ -28,7 +28,7 @@ Item {
     Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.mode)
-        look.setValue("theme", "hyperbox")
+        look.setValue("theme", "mailbox")
         look.setValue("layout", "classic")
         look.setValue("motion", "reduced")
         look.setValue("textSize", test.size)

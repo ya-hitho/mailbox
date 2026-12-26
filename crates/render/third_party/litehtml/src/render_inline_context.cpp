@@ -8,7 +8,7 @@
 
 namespace
 {
-	// Hyperbox: the words broken by the last layout join again before a new one: its width may
+	// Mailbox: the words broken by the last layout join again before a new one: its width may
 	// differ. A continuation item goes, and the first part holds the whole word again.
 	void join_broken_words(const std::shared_ptr<litehtml::render_item>& ri)
 	{
@@ -34,7 +34,7 @@ namespace
 	// Whether the text may break inside a word, and where: anywhere (word-break: break-all), or
 	// only where no other break is possible on the line (overflow-wrap: break-word and
 	// anywhere; anywhere's breaks also count for the least width). A line that does not wrap
-	// (nowrap, pre) breaks nowhere. Hyperbox: overflow-wrap: anywhere (and word-break:
+	// (nowrap, pre) breaks nowhere. Mailbox: overflow-wrap: anywhere (and word-break:
 	// break-word) once broke every word at a line's end, as break-all does; newsletters set it
 	// on their text, and "diff / erent" showed on each line (CSS Text 3, 5.5).
 	enum class word_breaks { none, when_needed, when_needed_narrow, anywhere };
@@ -228,7 +228,7 @@ void litehtml::render_item_inline_context::fix_line_width(element_float flt,
 
             if(m_line_boxes.size() == 1)
             {
-                // Hyperbox: the marker room and the indent come off the start side (the right of a right-to-left block).
+                // Mailbox: the marker room and the indent come off the start side (the right of a right-to-left block).
                 pixel_t& start = src_el()->css().get_direction() == direction_rtl ? line_right : line_left;
                 const pixel_t sign = src_el()->css().get_direction() == direction_rtl ? -1 : 1;
                 if (src_el()->css().get_list_style_type() != list_style_type_none && src_el()->css().get_list_style_position() == list_style_position_inside)
@@ -315,7 +315,7 @@ litehtml::pixel_t litehtml::render_item_inline_context::new_box(const std::uniqu
         }
     }
 
-	// Hyperbox: a right-to-left line is laid out mirrored within its box, so the first line's
+	// Mailbox: a right-to-left line is laid out mirrored within its box, so the first line's
 	// marker room and indent come off its right end.
 	const bool rtl = css().get_direction() == direction_rtl;
     m_line_boxes.emplace_back(std::make_unique<line_box>(
@@ -377,7 +377,7 @@ void litehtml::render_item_inline_context::place_inline(std::unique_ptr<line_box
 		{
 			litehtml::size sz;
 			item->get_el()->src_el()->get_content_size(sz, line_ctx.right);
-			// Hyperbox: an item that holds one part of a broken word is as wide as that part.
+			// Mailbox: an item that holds one part of a broken word is as wide as that part.
 			const auto part = std::dynamic_pointer_cast<render_item_text>(item->get_el());
 			if (part && part->is_part())
 			{
@@ -388,7 +388,7 @@ void litehtml::render_item_inline_context::place_inline(std::unique_ptr<line_box
 		}
 	}
 
-	// Hyperbox: a word that may break anywhere (word-break: break-all) fills the rest of its line
+	// Mailbox: a word that may break anywhere (word-break: break-all) fills the rest of its line
 	// first: the part that fits stays, the rest goes on as an item of its own (CSS Text 3, 5.2).
 	if (!m_line_boxes.empty() && word_break_of(item) == word_breaks::anywhere)
 	{
@@ -415,7 +415,7 @@ void litehtml::render_item_inline_context::place_inline(std::unique_ptr<line_box
         line_ctx.top = m_line_boxes.back()->top();
     }
 
-	// Hyperbox: a word wider than its whole line breaks where its last letter fits (CSS Text 3,
+	// Mailbox: a word wider than its whole line breaks where its last letter fits (CSS Text 3,
 	// 5.5), when no other break is possible on the line: it is the line's first text. At least
 	// one letter goes on each line. A line with no width at all is a measure of the least width
 	// (a table cell's): there, overflow-wrap: break-word keeps the word whole (its breaks do not

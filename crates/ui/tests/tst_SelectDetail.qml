@@ -1,9 +1,9 @@
 import QtQuick
 import QtTest
-import Hyperbox.Ui
+import Mailbox.Ui
 import "support"
 
-// Run by crates/app/tests/qml.rs. A Select option's `detail` (Hyperbox UI, Select README): a
+// Run by crates/app/tests/qml.rs. A Select option's `detail` (Mailbox UI, Select README): a
 // second line under the label in the list only, 12/16 fg-subtle, that wraps; the trigger shows
 // the label alone; the check sits at the top of a two-line option.
 Item {

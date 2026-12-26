@@ -3,9 +3,9 @@
 //! (`outbox::pending_id`). A pending Message is the server's copy once the sync named it, else
 //! its Outbox preview: the bytes its send built. A Message the person took back is no original.
 
-use hyperbox_core::contract::model::{MessageBody, MessageId, MessageMeta};
-use hyperbox_core::contract::{Error, Result};
-use hyperbox_sync::{Engine, OutboxEnd, OutboxId, OutboxOutcome, OutboxPreview};
+use mailbox_core::contract::model::{MessageBody, MessageId, MessageMeta};
+use mailbox_core::contract::{Error, Result};
+use mailbox_sync::{Engine, OutboxEnd, OutboxId, OutboxOutcome, OutboxPreview};
 
 use crate::compose::Kind;
 use crate::outbox::{pending_id, pending_meta, pending_outbox};
@@ -103,7 +103,7 @@ pub async fn downloaded(engine: &Engine, named: Named) -> Result<Original> {
     let known = original(engine, named).await?;
     if known.body.missing {
         return Err(Error::Server {
-            message: "Hyperbox could not download the original message.".into(),
+            message: "Mailbox could not download the original message.".into(),
             retry_after: None,
         });
     }
@@ -246,7 +246,7 @@ mod tests {
 
     use super::*;
     use crate::compose::{Recipient, Request};
-    use hyperbox_core::contract::model::{
+    use mailbox_core::contract::model::{
         AccountId, Address, AttachmentInfo, Flags, MessageBody, ThreadId,
     };
 

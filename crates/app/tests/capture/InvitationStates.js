@@ -1,4 +1,4 @@
-// The states of the InvitationStates board (Hyperbox Screens),
+// The states of the InvitationStates board (Mailbox Screens),
 // as the capture driver feeds them to InvitationCard. Made with that script; do not edit.
 .pragma library
 
@@ -920,7 +920,7 @@ var states = [
    "disabled": true,
    "status": {
     "icon": "info",
-    "text": "Hyperbox cannot send an answer to this invitation."
+    "text": "Mailbox cannot send an answer to this invitation."
    }
   }
  },
@@ -931,7 +931,7 @@ var states = [
    "slim": true,
    "icon": "shield-off",
    "tone": "warning",
-   "text": "Hyperbox cannot confirm that this invitation is from its organizer.",
+   "text": "Mailbox cannot confirm that this invitation is from its organizer.",
    "sub": "Your calendar is not changed. The invitation file is under the message."
   }
  },
@@ -951,7 +951,7 @@ var states = [
   "card": {
    "slim": true,
    "icon": "info",
-   "text": "Hyperbox cannot read this invitation.",
+   "text": "Mailbox cannot read this invitation.",
    "sub": "The invitation file is under the message."
   }
  }

@@ -19,7 +19,7 @@ One choice per concern, behind the interfaces that Linux and macOS use. Windows 
 | Concern | Windows |
 | --- | --- |
 | Secrets (`SystemSecrets`) | `Credentials`: one generic credential per secret in the Credential Manager, named `<app ID>/<account id>/<kind>`, kept on this PC (`CRED_PERSIST_LOCAL_MACHINE`). A credential holds at most 2,560 bytes: a longer secret (a Microsoft refresh token can be) is split into parts. |
-| Owner-only files | `hyperbox_core::private_fs`: a file in the person's profile inherits its owner-only access list, so Windows sets no mode. |
+| Owner-only files | `mailbox_core::private_fs`: a file in the person's profile inherits its owner-only access list, so Windows sets no mode. |
 | One instance (0009) | The profile lock is a lock file (`launcher.lock`, `LockFileEx`): Windows cannot lock a folder. A second start sends its launch (the same payload as the Unix socket) over a local named pipe (`ipc::pipe_name`). |
 | Agents (0023) | The agents' socket is a local named pipe: remote clients refused, the key checked as on Unix. |
 | Tray (0009) | The notification-area icon (`Shell_NotifyIcon`, `cpp/taskbar.cpp`): the brand glyph in the taskbar's color (white or black, from `SystemUsesLightTheme`), the inbox state as its tooltip, a click shows or hides the window, a native menu with Open, New message and Quit. The window hides on close while it shows, as on Linux. |
@@ -27,7 +27,7 @@ One choice per concern, behind the interfaces that Linux and macOS use. Windows 
 | Notifications (0010) | Toasts (`Windows.UI.Notifications`) under the app's identity (AppUserModelID = the app ID; its name and icon in `HKCU\Software\Classes\AppUserModelId`). A toast's tag is its number, so a replace and a close work as on Linux. |
 | Appearance (0005) | Light or dark (`AppsUseLightTheme`), the accent (DWM `AccentColor`), "Animation effects" for reduced motion; the registry keys are watched. |
 | Start at login | The `Run` key, with `--background`. |
-| `mailto:` | Registered for Default apps (`RegisteredApplications`, a `Capabilities` key, a class); Windows lets only its Settings make an app the default, so Hyperbox opens that page. The app's link scheme (`hyperbox:`) is registered too. |
+| `mailto:` | Registered for Default apps (`RegisteredApplications`, a `Capabilities` key, a class); Windows lets only its Settings make an app the default, so Mailbox opens that page. The app's link scheme (`mailbox:`) is registered too. |
 | Registrations | Written at each start (so an update or a move points to the new path), removed before an uninstall (Velopack's hook). |
 | Crash reports (0018) | An unhandled-exception filter writes the same report file as the Unix signal handler (`crash/src/report.rs`). Hang stacks are not sampled yet. |
 | AI runs (0024) | A job object ends the backend's whole process tree; no console window opens. |
@@ -35,8 +35,8 @@ One choice per concern, behind the interfaces that Linux and macOS use. Windows 
 | Controls style | Fusion, as on Linux: Qt's Windows styles draw the stock controls in the system's look and need Qt Widgets in the package. |
 | Media previews | Windows Media Foundation, not FFmpeg (60 MB of DLLs). |
 
-- **The release is a GUI program** (`windows_subsystem = "windows"`): no console window. Its standard handles still reach a parent that gives it pipes (`hyperbox mcp`). A debug build keeps its console.
-- **The icon** is `IDI_ICON1` in the executable (`crates/desktop/data/icons/windows/hyperbox.ico`, from the brand PNGs): Explorer, the taskbar and Qt's windows show it. A dev profile gets the dev icon.
+- **The release is a GUI program** (`windows_subsystem = "windows"`): no console window. Its standard handles still reach a parent that gives it pipes (`mailbox mcp`). A debug build keeps its console.
+- **The icon** is `IDI_ICON1` in the executable (`crates/desktop/data/icons/windows/mailbox.ico`, from the brand PNGs): Explorer, the taskbar and Qt's windows show it. A dev profile gets the dev icon.
 - **The oldest Windows** is Windows 10 1903 (the system ICU).
 
 ## Consequences

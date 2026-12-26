@@ -498,7 +498,7 @@ uint_ptr document::get_font( const font_description& descr, font_metrics* fm )
 pixel_t document::render( pixel_t max_width, render_type rt )
 {
 	pixel_t ret = 0;
-	++m_render_pass; // Hyperbox
+	++m_render_pass; // Mailbox
 	if(m_root && m_root_render)
 	{
 		position viewport;
@@ -572,19 +572,19 @@ pixel_t document::to_pixels( const css_length& val, const font_metrics& metrics,
 		break;
 
 	case css_units_vw:
-		m_viewport_units = true; // Hyperbox
+		m_viewport_units = true; // Mailbox
 		ret = (pixel_t) (m_media.width * val.val() / 100.0);
 		break;
 	case css_units_vh:
-		m_viewport_units = true; // Hyperbox
+		m_viewport_units = true; // Mailbox
 		ret = (pixel_t) (m_media.height * val.val() / 100.0);
 		break;
 	case css_units_vmin:
-		m_viewport_units = true; // Hyperbox
+		m_viewport_units = true; // Mailbox
 		ret = (pixel_t) (std::min(m_media.height, m_media.width) * val.val() / 100.0);
 		break;
 	case css_units_vmax:
-		m_viewport_units = true; // Hyperbox
+		m_viewport_units = true; // Mailbox
 		ret = (pixel_t) (std::max(m_media.height, m_media.width) * val.val() / 100.0);
 		break;
 	case css_units_rem:

@@ -5,9 +5,9 @@
 use std::future::Future;
 use std::task::{Context, Poll, Waker};
 
-use hyperbox_core::contract::model::Timestamp;
-use hyperbox_core::contract::source::{Change, MailSource, RemoteMessage};
-use hyperbox_demo::{DEMO_NOW, DemoSource};
+use mailbox_core::contract::model::Timestamp;
+use mailbox_core::contract::source::{Change, MailSource, RemoteMessage};
+use mailbox_demo::{DEMO_NOW, DemoSource};
 
 pub const DAY: Timestamp = 24 * 60 * 60;
 /// Midnight UTC of the demo day.

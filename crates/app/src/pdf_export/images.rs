@@ -66,7 +66,7 @@ where
     F: Future<Output = Option<Vec<u8>>> + Send,
 {
     let page = html.to_owned();
-    let keys = tokio::task::spawn_blocking(move || hyperbox_render::pdf_images(&page, remote))
+    let keys = tokio::task::spawn_blocking(move || mailbox_render::pdf_images(&page, remote))
         .await
         .unwrap_or_default();
     fetch(keys, remote, part, web_image, budget).await

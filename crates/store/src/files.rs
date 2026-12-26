@@ -1,9 +1,9 @@
 //! The records of the attachment cache (contract v11). The files are the engine's; this table
 //! says which file belongs to which attachment and when it was last used.
 
-use hyperbox_core::contract::model::{AccountId, AttachmentInfo, MessageId, Timestamp};
-use hyperbox_core::contract::store::{CachedFile, CachedKind};
-use hyperbox_core::contract::{Error, Result};
+use mailbox_core::contract::model::{AccountId, AttachmentInfo, MessageId, Timestamp};
+use mailbox_core::contract::store::{CachedFile, CachedKind};
+use mailbox_core::contract::{Error, Result};
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::Db;

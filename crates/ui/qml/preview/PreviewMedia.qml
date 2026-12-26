@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtMultimedia
-import Hyperbox.Ui
+import Mailbox.Ui
 
 // Audio or video in the previewer (attachments.md P4, P5), with Qt Multimedia. Nothing plays until
 // the person asks (no autoplay). Audio: a calm card with the type icon, the name and the length

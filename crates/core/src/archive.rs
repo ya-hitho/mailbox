@@ -1,6 +1,6 @@
 //! The Folder that Archive moves mail to, on an Account whose archive is a Folder
 //! (`ArchiveMode::MoveToArchive`): the one the person chose in Settings › Accounts, else the one
-//! Hyperbox finds. A chosen Folder that left the server turns Archive off; it never falls back
+//! Mailbox finds. A chosen Folder that left the server turns Archive off; it never falls back
 //! to another Folder, so mail never goes where the person did not choose.
 
 use serde_json::{Value, json};
@@ -24,7 +24,7 @@ pub struct Choice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target<'a> {
     Folder(&'a Folder),
-    /// No Folder was chosen and Hyperbox found none.
+    /// No Folder was chosen and Mailbox found none.
     NoFolder,
     /// The chosen Folder is not on the server any more (deleted or renamed).
     ChosenGone,
@@ -95,7 +95,7 @@ pub fn target<'a>(settings: &Value, folders: &'a [Folder]) -> Target<'a> {
     }
 }
 
-/// The Folder Hyperbox finds by itself: the one with the Archive role, else one named
+/// The Folder Mailbox finds by itself: the one with the Archive role, else one named
 /// "Archive", else the one with the `All` role (`[Gmail]/All Mail`).
 pub fn automatic(folders: &[Folder]) -> Option<&Folder> {
     let role = |r| folders.iter().find(|f| f.role == Some(r));
@@ -173,7 +173,7 @@ mod tests {
     }
 
     /// The chosen Folder was deleted or renamed on the server: Archive is off, even with an
-    /// Archive Folder that Hyperbox would find, so no mail moves to a Folder nobody chose.
+    /// Archive Folder that Mailbox would find, so no mail moves to a Folder nobody chose.
     #[test]
     fn a_chosen_folder_that_is_gone_turns_archive_off() {
         let folders = [

@@ -45,16 +45,23 @@ Mailbox has no bundled runtime on this fork. It is built with the Arch Linux Qt 
 sudo pacman -S --needed base-devel git clang     qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
 git clone https://github.com/ya-hitho/mailbox.git && cd mailbox
 bash scripts/package-local.sh
-sudo tar -xzf dist/mailbox-*-x86_64.tar.gz -C /
-/usr/bin/mailbox --demo
+bash scripts/install-local.sh
+~/.local/bin/mailbox --demo
 ```
 
-To update, pull `main`, run `bash scripts/package-local.sh` and start `/opt/mailbox/usr/bin/mailbox`.
+`install-local.sh` puts the binary in `~/.local/bin/mailbox` and the desktop entry, icons and
+D-Bus service in `~/.local/share`. To update, pull `main` and run the two scripts again.
 
 ### Release tarball
 
-Every push builds `mailbox-<version>-x86_64.tar.gz` on this machine and posts it to the
-[releases page](https://github.com/ya-hitho/mailbox/releases). The tarball extracts under `/opt/mailbox`.
+Every push builds `mailbox-<version>-x86_64.tar.gz` containing only the `mailbox` binary on this
+machine and posts it to the [releases page](https://github.com/ya-hitho/mailbox/releases).
+Local CI also installs that build under `~/.local` on the build machine.
+
+```sh
+mkdir -p ~/.local/bin
+tar -xzf mailbox-<version>-x86_64.tar.gz -C ~/.local/bin
+```
 
 More: [install guide](docs/install.md) · [release and local CI](docs/release.md).
 

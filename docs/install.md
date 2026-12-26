@@ -1,7 +1,8 @@
 # Install on Arch Linux
 
-Mailbox builds and runs on Arch Linux with the distribution's Qt 6 packages. This fork does not
-ship macOS, Windows, AppImage, Nix, Homebrew or scoop packages.
+Mailbox builds and runs on Arch Linux with the distribution's Qt 6 packages. This fork releases
+only the Arch Linux tarball with the single `mailbox` binary. There are no macOS, Windows,
+AppImage, Nix, Homebrew, scoop or AUR packages.
 
 ## Packages
 
@@ -23,15 +24,35 @@ To build the release tarball and checksums locally:
 bash scripts/package-local.sh
 ```
 
-The archive is `dist/mailbox-<version>-x86_64.tar.gz` and extracts into `/opt/mailbox`.
+The archive is `dist/mailbox-<version>-x86_64.tar.gz` and contains only the `mailbox` binary.
+
+## Install locally
+
+Install the built binary and its desktop entry, icons and D-Bus service under `~/.local`
+without root:
+
+```sh
+bash scripts/package-local.sh
+bash scripts/install-local.sh
+```
+
+This puts `mailbox` at `~/.local/bin/mailbox`. `local-ci check` runs both steps on every push.
 
 ## Release tarball
 
 Each push posts `mailbox-<version>-x86_64.tar.gz` and `SHA256SUMS` to the repository's GitHub
-releases from the local CI machine. Extract it as root and run `/usr/bin/mailbox`:
+releases from the local CI machine. Extract the binary into a directory on `PATH`:
 
 ```sh
-sudo tar -xzf mailbox-<version>-x86_64.tar.gz -C /
+mkdir -p ~/.local/bin
+tar -xzf mailbox-<version>-x86_64.tar.gz -C ~/.local/bin
+mailbox --demo
+```
+
+Or install it system-wide under `/usr/local/bin`:
+
+```sh
+sudo tar -xzf mailbox-<version>-x86_64.tar.gz -C /usr/local/bin
 ```
 
 ## Secrets

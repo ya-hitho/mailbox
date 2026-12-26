@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The AppStream entry: software centers (GNOME Software, KDE Discover), Flathub and package
-     managers read it. A release build adds its own release entry (packaging/appimage/build.sh). -->
+     managers read it. A release build adds its own release entry (scripts/install-local.sh). -->
 <component type="desktop-application">
   <id>email.mailbox.Mailbox</id>
   <metadata_license>CC0-1.0</metadata_license>

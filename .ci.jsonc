@@ -1,7 +1,8 @@
 {
   // Local CI for the Arch Linux build on this machine. The pre-push hook runs
   // `local-ci check`; after a push `.lazygit.post-push.sh` runs `local-ci ship`,
-  // which checks, builds the release artifact for this machine and posts the release.
+  // which checks, builds the single-binary tarball, installs it into ~/.local and
+  // posts the GitHub release.
   "install": "never",
   "requireTests": true,
   "env": {
@@ -28,6 +29,12 @@
       "kind": "build",
       "run": "bash scripts/package-local.sh",
       "timeout": "45m"
+    },
+    {
+      "id": "rust:install",
+      "kind": "pipeline",
+      "run": "bash scripts/install-local.sh",
+      "timeout": "2m"
     }
   ],
   "deploy": {

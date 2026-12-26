@@ -32,7 +32,7 @@ fi
 notes=$(cat <<EOF
 Mailbox $version for Arch Linux $arch (commit ${sha:0:12}).
 
-Built on this machine by local-ci. Extract with sudo tar -xzf mailbox-$version-$arch.tar.gz -C / and run /usr/bin/mailbox.
+Built on this machine by local-ci. Contains the single mailbox binary for Arch Linux $arch. Extract it into a PATH directory, for example: mkdir -p ~/.local/bin && tar -xzf mailbox-$version-$arch.tar.gz -C ~/.local/bin, then run mailbox.
 EOF
 )
 

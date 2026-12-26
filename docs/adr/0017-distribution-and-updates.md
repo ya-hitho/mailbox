@@ -1,6 +1,9 @@
 # 0017: Distribution and updates
 
-Date: 2026-11-21. Status: accepted (channels and updater); the open points below need the owner. Extends 0009 (launcher and D-Bus activation).
+Date: 2026-11-21. Status: superseded on this Arch Linux fork (2026-12-26): Mailbox ships only the
+Arch Linux tarball with the single `mailbox` binary. There is no AppImage, Windows or macOS
+package and no Velopack self-updater; the build has the `updater` feature off. The text below is
+the upstream record. Extends 0009 (launcher and D-Bus activation).
 
 ## Context
 Mailbox runs only from a source build on Linux today. The owner wants a standalone package for Linux, Windows and macOS (2026-11-21). A single static binary is not possible: Qt WebEngine (Chromium, docs/adr/0007) cannot link statically. "Standalone" means one self-contained package per system that brings its own Qt and WebEngine and needs nothing installed first: about 100 MB to download, about 250 MB installed.

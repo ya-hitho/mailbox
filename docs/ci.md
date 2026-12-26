@@ -6,8 +6,8 @@ This fork uses `local-ci` on the build machine. There are no GitHub Actions work
 
 ```sh
 local-ci plan    # show resolved stages and deploy target
-local-ci check   # run checks only
-local-ci ship    # checks, build, release and smoke
+local-ci check   # run checks, build and local install
+local-ci ship    # checks, build, install, release and smoke
 bun run ci       # local-ci check
 bun run deploy   # local-ci ship
 ```
@@ -29,9 +29,13 @@ After a push, `.lazygit.post-push.sh` runs `local-ci ship`.
 | `rust:fmt` | format | `cargo fmt --all -- --check` (optional) |
 | `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins` |
 | `rust:build` | build | `bash scripts/package-local.sh` |
+| `rust:install` | pipeline | `bash scripts/install-local.sh` |
+
+`rust:build` packs only the `mailbox` binary into the Arch Linux tarball. `rust:install` installs
+that build under `~/.local` (binary, desktop entry, icons and D-Bus service) on this machine.
 
 The deploy target is the command `bash scripts/release.sh`. It builds the release tarball for
-this machine and creates or updates the GitHub release. `local-ci` reports live under
+this machine if needed and creates or updates the GitHub release. `local-ci` reports live under
 `.git/local-ci/`.
 
 ## Tooling

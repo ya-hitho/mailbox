@@ -92,9 +92,10 @@ fn compiled_shaders() -> QResource {
             .to_string_lossy()
             .into_owned();
         let dst = out.join(format!("{name}.qsb"));
-        // qsb writes to a scratch file; `dst` is replaced only when the bytes differ. A fresh
-        // mtime on `dst` (an rcc input) made cargo rerun this script, and rebuild mailbox-ui and
-        // the app, on every build.
+        // qsb writes to a scratch file; `dst` is replaced only when the bytes differ. Cargo
+        // watches `dst` as an rcc input, so a fresh mtime makes it rerun this script and
+        // rebuild every QML file on the next build. Keep the generated file older than this
+        // invocation; edits under `shaders/` still rerun the script through the watch above.
         let fresh = out.join(format!("{name}.qsb.new"));
         // A material's vertex shader needs the variant that the scene graph batches with.
         let batchable = src.extension().is_some_and(|ext| ext == "vert");
@@ -124,6 +125,12 @@ fn compiled_shaders() -> QResource {
         } else {
             std::fs::rename(&fresh, &dst).expect("replace the qsb output");
         }
+        let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1);
+        std::fs::File::options()
+            .write(true)
+            .open(&dst)
+            .and_then(|file| file.set_modified(old))
+            .unwrap_or_else(|e| panic!("cannot set mtime on {}: {e}", dst.display()));
         resource = resource
             .file(QResourceFile::new(&dst).alias(format!("qml/foundation/shaders/{name}.qsb")));
     }

@@ -21,7 +21,7 @@
 - The offscreen window's animation clock runs ahead of the wall clock: a still "at 1750 ms" can show a later frame.
 - `mailbox-capture` keeps its home in `$TMPDIR/mailbox-capture-home`, shared by every capture. A driver that makes data runs with its own `TMPDIR`.
 - `hb.py capture` starts the capture tool in its own session: a `timeout` around `hb.py` ends only `hb.py`. After a capture you stopped, find `target/debug/mailbox-capture` with `pgrep -x` and end it by its PID. A driver that runs longer than 15 s sets its own `timeout` (ms).
-- A driver that saves its own picture keeps `busy: true` and ends with `Qt.exit(0)` after its save (on macOS, Main refuses `Qt.quit()` and the process waits for the host's 15 s cap).
+- A driver that saves its own picture keeps `busy: true` and ends with `Qt.exit(0)` after its save.
 - A test or capture that ends with `Qt.quit()` lets its compose windows go first (`releaseWindow`).
 - A debug binary reads QML from the source tree it was built in (`CARGO_MANIFEST_DIR`): a slot's `mailbox-capture` tests that slot's QML. A new singleton needs a build (the qmldir comes from the build); a new plain type in the same folder loads from source.
 - A capture of real mail runs with `MAILBOX_DATA_DIR=<store copy>` and a driver that opens a row. Only on a scratch copy, never in the PR.

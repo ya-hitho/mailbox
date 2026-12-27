@@ -10,10 +10,9 @@ mod scope;
 mod system;
 mod table;
 
-pub use actions::{ACTIONS, ActionDef, Platforms, RESERVED};
+pub use actions::{ACTIONS, ActionDef, RESERVED};
 pub use key::{Chord, Key, Mods, Named, ParseError, Press, Sequence, press_text};
-pub use keymap::{Binding, Clash, ClashKind, Keymap, Problem, Refusal, System, is_reserved};
+pub use keymap::{Binding, Clash, ClashKind, Keymap, Problem, Refusal, is_reserved};
 pub use presets::Preset;
 pub use scope::Scope;
-pub use system::Os;
 pub use table::{add_json, check_json, press_json, problems_json, refusal_json, table_json};

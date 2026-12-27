@@ -1,7 +1,8 @@
 //! `DesktopTheme`: a QML singleton with the desktop's appearance for the System theme: light or
 //! dark, both System palettes made from the desktop's colors (docs/adr/0005), and the motion scale.
 //! It reads the desktop on a background thread (D-Bus and files), then follows portal changes.
-//! `Main.qml` applies it to `Theme`.
+//! `Main.qml` applies it to `Theme`. The last desktop read is cached on disk so the first
+//! frame can use it before the fresh read answers.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -69,6 +70,7 @@ impl Default for DesktopThemeRust {
 }
 
 /// One read of the desktop, made on the background thread.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Reading {
     dark: bool,
     motion_scale: f64,
@@ -117,6 +119,32 @@ fn read() -> Reading {
     }
 }
 
+fn cache_file() -> std::path::PathBuf {
+    mailbox_core::profile::home().join("desktop-theme.json")
+}
+
+fn read_cache() -> Option<Reading> {
+    let bytes = std::fs::read(cache_file()).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn write_cache(reading: &Reading) {
+    let path = cache_file();
+    let Some(dir) = path.parent() else { return };
+    if let Err(e) = std::fs::create_dir_all(dir) {
+        log::warn!("desktop theme cache: {e}");
+        return;
+    }
+    let tmp = path.with_extension("json.tmp");
+    let result = serde_json::to_vec(reading)
+        .map_err(std::io::Error::other)
+        .and_then(|bytes| std::fs::write(&tmp, bytes))
+        .and_then(|_| std::fs::rename(&tmp, &path));
+    if let Err(e) = result {
+        log::warn!("desktop theme cache: {e}");
+    }
+}
+
 /// The modification times of the files the sources read: a change in one means a new read.
 fn stamps() -> Vec<Option<std::time::SystemTime>> {
     mailbox_desktop::watched_files()
@@ -126,11 +154,24 @@ fn stamps() -> Vec<Option<std::time::SystemTime>> {
 }
 
 impl cxx_qt::Initialize for qobject::DesktopTheme {
-    fn initialize(self: Pin<&mut Self>) {
+    fn initialize(mut self: Pin<&mut Self>) {
+        if let Some(reading) = read_cache() {
+            let mut rust = self.as_mut().rust_mut();
+            rust.dark = reading.dark;
+            rust.motion_scale = reading.motion_scale;
+            rust.sources = QString::from(reading.sources.as_str());
+            rust.origin = QString::from(reading.origin.as_str());
+            rust.theme_text = QString::from(reading.theme_text.as_str());
+            rust.palettes_json = QString::from(reading.palettes_json.as_str());
+            rust.ready = true;
+        }
         let qt_thread = self.qt_thread();
         let apply = {
             let qt_thread = qt_thread.clone();
-            move |reading: Reading| qt_thread.queue(move |theme| theme.apply(reading)).is_ok()
+            move |reading: Reading| {
+                write_cache(&reading);
+                qt_thread.queue(move |theme| theme.apply(reading)).is_ok()
+            }
         };
         // Follow the desktop: a new accent or light/dark choice applies at once. The watch runs
         // on its own thread and ends when the object is gone or there is no portal.

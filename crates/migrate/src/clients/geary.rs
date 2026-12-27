@@ -6,7 +6,6 @@ use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::ini::Ini;
 use crate::config::mailbox;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server, SignIn};
-use crate::roots::Platform::Linux;
 use mailbox_core::contract::model::Security;
 
 pub(super) struct Geary;
@@ -22,13 +21,11 @@ impl MailClient for Geary {
     fn locations(&self) -> &'static [Location] {
         &[
             Location {
-                platform: Linux,
                 install: Install::Native,
                 base: Base::XdgConfig,
                 path: "geary",
             },
             Location {
-                platform: Linux,
                 install: Install::Flatpak("org.gnome.Geary"),
                 base: Base::XdgConfig,
                 path: "geary",

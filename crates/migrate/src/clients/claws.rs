@@ -5,7 +5,6 @@ use super::{kind_for, sign_in};
 use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::ini::Ini;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server};
-use crate::roots::Platform::{Linux, MacOs};
 use mailbox_core::contract::model::Security;
 
 /// `protocol` values of Claws Mail 3.14 and later (`RecvProtocol` in prefs_account.h). APOP is
@@ -46,7 +45,6 @@ impl MailClient for ClawsMail {
     fn locations(&self) -> &'static [Location] {
         &[
             Location {
-                platform: Linux,
                 install: Install::Native,
                 base: Base::Home,
                 path: ".claws-mail",
@@ -54,14 +52,7 @@ impl MailClient for ClawsMail {
             // The Flatpak may use the home folder, and keeps its config where the native app
             // does: the scan finds it as the native app's.
             Location {
-                platform: Linux,
                 install: Install::Flatpak("org.claws_mail.Claws-Mail"),
-                base: Base::Home,
-                path: ".claws-mail",
-            },
-            Location {
-                platform: MacOs,
-                install: Install::Native,
                 base: Base::Home,
                 path: ".claws-mail",
             },

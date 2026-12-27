@@ -3,7 +3,6 @@
 use super::mozilla;
 use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::found::{App, FoundAccount, Install};
-use crate::roots::Platform::{Linux, MacOs, Windows};
 use std::path::Path;
 
 pub(super) struct SeaMonkey;
@@ -19,22 +18,9 @@ impl MailClient for SeaMonkey {
     fn locations(&self) -> &'static [Location] {
         &[
             Location {
-                platform: Linux,
                 install: Install::Native,
                 base: Base::Home,
                 path: ".mozilla/seamonkey",
-            },
-            Location {
-                platform: MacOs,
-                install: Install::Native,
-                base: Base::Home,
-                path: "Library/Application Support/SeaMonkey",
-            },
-            Location {
-                platform: Windows,
-                install: Install::Native,
-                base: Base::AppData,
-                path: "Mozilla/SeaMonkey",
             },
         ]
     }

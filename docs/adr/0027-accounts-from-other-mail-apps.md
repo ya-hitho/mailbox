@@ -1,6 +1,9 @@
 # 0027: Add accounts from other mail apps
 
-Date: 2026-12-09. Status: accepted. Relates to 0016 (provider profiles and discovery), 0006 (contracts: no change).
+Date: 2026-12-09. Status: superseded in part by 0031 on this Arch Linux fork (2026-12-27): the
+migration scan is Linux only. The Windows and macOS clients, registry and fixtures are removed;
+the Linux clients and archive compatibility remain. The text below is the upstream record.
+Relates to 0016 (provider profiles and discovery), 0006 (contracts: no change).
 
 ## Context
 After the launch (2026-12-08) a person asked for import and export: they use SeaMonkey, and they want to try Mailbox and be able to go back. A first plan imported the accounts, the mail that is only on the computer and the signatures, and exported the mail, the calendars and the people. It needed a new kind of account with no server ("On this computer", a contract change), a store of original message files, restart-safe import runs and disk space checks.
@@ -82,17 +85,15 @@ The bridge and the UI name no client: they show `App.id` and `App.name`.
 **The support matrix** is made from `CLIENTS`; the conformance test fails when this table is not the same (`~/.config` is `$XDG_CONFIG_HOME`):
 
 <!-- support-matrix:start -->
-| App | Linux | Linux Flatpak | Linux Snap | macOS | Windows | Windows Store |
-| --- | --- | --- | --- | --- | --- | --- |
-| Thunderbird | `~/.thunderbird`<br>`~/.config/thunderbird` | `~/.var/app/org.mozilla.thunderbird/.thunderbird`<br>`~/.var/app/org.mozilla.thunderbird_esr/.thunderbird`<br>`~/.var/app/org.mozilla.Thunderbird/.thunderbird` | `~/snap/thunderbird/common/.thunderbird`<br>`~/snap/thunderbird/current/.config/thunderbird` | `~/Library/Thunderbird` | `%APPDATA%\Thunderbird` | `%LOCALAPPDATA%\Packages\MozillaThunderbird.MZLA_h5892qc0xkpca\LocalCache\Roaming\Thunderbird` |
-| Betterbird | `~/.thunderbird`<br>`~/.config/thunderbird` | `~/.var/app/eu.betterbird.Betterbird/.thunderbird` | none | `~/Library/Thunderbird` | `%APPDATA%\Thunderbird` | none |
-| SeaMonkey | `~/.mozilla/seamonkey` | none | none | `~/Library/Application Support/SeaMonkey` | `%APPDATA%\Mozilla\SeaMonkey` | none |
-| Geary | `~/.config/geary` | `~/.var/app/org.gnome.Geary/config/geary` | none | none | none | none |
-| KMail | `~/.config` | `~/.var/app/org.kde.kontact/config` | none | none | none | none |
-| Evolution | `~/.config/evolution` | `~/.var/app/org.gnome.Evolution/config/evolution` | none | none | none | none |
-| Claws Mail | `~/.claws-mail` | `~/.claws-mail` | none | `~/.claws-mail` | none | none |
-| Outlook | none | none | none | none | `HKCU\Software\Microsoft\Office\16.0\Outlook\Profiles`<br>`HKCU\Software\Microsoft\Office\15.0\Outlook\Profiles` | none |
-| eM Client | none | none | none | none | `%APPDATA%\eM Client` | none |
+| App | Native | Flatpak | Snap |
+| --- | --- | --- | --- |
+| Thunderbird | `~/.thunderbird`<br>`~/.config/thunderbird` | `~/.var/app/org.mozilla.thunderbird/.thunderbird`<br>`~/.var/app/org.mozilla.thunderbird_esr/.thunderbird`<br>`~/.var/app/org.mozilla.Thunderbird/.thunderbird` | `~/snap/thunderbird/common/.thunderbird`<br>`~/snap/thunderbird/current/.config/thunderbird` |
+| Betterbird | `~/.thunderbird`<br>`~/.config/thunderbird` | `~/.var/app/eu.betterbird.Betterbird/.thunderbird` | none |
+| SeaMonkey | `~/.mozilla/seamonkey` | none | none |
+| Geary | `~/.config/geary` | `~/.var/app/org.gnome.Geary/config/geary` | none |
+| KMail | `~/.config` | `~/.var/app/org.kde.kontact/config` | none |
+| Evolution | `~/.config/evolution` | `~/.var/app/org.gnome.Evolution/config/evolution` | none |
+| Claws Mail | `~/.claws-mail` | `~/.claws-mail` | none |
 <!-- support-matrix:end -->
 
 On Windows a home of a real app is `tests/fixtures/real/<id>/windows…/` (`windows-store…` for a Microsoft Store app), with its files under `AppData/Roaming`, `AppData/Local` and `Registry`. The registry is read live on Windows, and from the exports in the tests (`Roots::under` with `Platform::Windows`); a test on Windows (`the_live_registry_reads_as_its_export`, run by hand) checks that both give the same tree.

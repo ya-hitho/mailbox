@@ -60,8 +60,8 @@ In **Settings → General**, turn on **Company logos** to look up company domain
 
 ## Desktop notifications
 
-Mailbox sends new-mail alerts to the desktop notification service: the freedesktop notification service on Linux, Notification Center on macOS, Windows notifications on Windows. The system controls their look, sound and Do Not Disturb. Use **Settings → Notifications** to choose which accounts can send alerts. On Linux, notifications need the desktop entry; on macOS, allow them at the first start; on Windows, they are in Settings › System › Notifications › Mailbox. See [Install](install.md).
+Mailbox sends new-mail alerts to the freedesktop notification service. The desktop controls their look, sound and Do Not Disturb. Use **Settings → Notifications** to choose which accounts can send alerts. Notifications need the desktop entry. See [Install](install.md).
 
 ## Theme
 
-**Settings → Appearance → Theme → System** follows your desktop: light or dark, and its accent color. On macOS and Windows, Mailbox reads the system appearance and accent color. On Linux, it reads the XDG portal, KDE's `kdeglobals` and a [matugen](https://github.com/InioX/matugen) palette file; the template is in `crates/desktop/matugen/`. See [ADR 0005](adr/0005-system-theme-from-the-desktop.md).
+**Settings → Appearance → Theme → System** follows your desktop: light or dark, and its accent color. Mailbox reads the XDG portal, KDE's `kdeglobals` and a [matugen](https://github.com/InioX/matugen) palette file. The template is in `crates/desktop/matugen/`. See [ADR 0005](adr/0005-system-theme-from-the-desktop.md).

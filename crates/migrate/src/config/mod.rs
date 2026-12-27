@@ -2,8 +2,6 @@
 
 pub(crate) mod ini;
 pub(crate) mod prefs;
-pub(crate) mod registry;
-pub(crate) mod sqlite;
 
 use std::io::Read;
 use std::path::Path;

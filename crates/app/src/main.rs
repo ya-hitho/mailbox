@@ -13,7 +13,7 @@ const VERSION: &str = match option_env!("MAILBOX_VERSION") {
 fn main() {
     // SAFETY: no other thread exists yet.
     unsafe { mailbox::memory::configure_heap() };
-    mailbox::platform::current().name_process();
+    mailbox::platform::name_process();
     mailbox_core::set_version(VERSION);
     // `mailbox mcp --key <key>`: an agent's MCP on stdio, relayed to the running Mailbox. It
     // writes nothing to stdout but MCP, so it runs before the log starts.
@@ -21,31 +21,17 @@ fn main() {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(mailbox::agents::relay(&args));
     }
-    // Before anything else (docs/adr/0017): an install hook exits here, and an update that the
-    // last run downloaded but did not apply is applied now (the new version then starts). A
-    // package install, or a build with MAILBOX_DISABLE_AUTOUPDATE=1, runs no Velopack code.
-    // It runs before the log: the log's first line asks `install::kind()`, which decides once,
-    // and before this call every release was a source build that never checked for updates.
-    #[cfg(feature = "updater")]
-    if !mailbox::install::autoupdate_disabled() && !mailbox::install::is_package() {
-        mailbox::updater::startup();
-    }
     // The log (stderr and the profile's log file; RUST_LOG changes the level) and crash reports.
     mailbox::diagnostics::start();
     // A check of the desktop's notifications; it never opens or wakes the running Mailbox.
     if std::env::args().any(|a| a == "--test-notification") {
         std::process::exit(mailbox::send_test_notification());
     }
-    let platform = mailbox::platform::current();
-    // A command of this system that ends the process (the installer's `--register`).
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let Some(code) = platform.before_qt(&args) {
-        std::process::exit(code);
-    }
     // SAFETY: no other thread exists yet.
     unsafe {
         mailbox::configure_rendering();
-        mailbox::platform::configure_qt(platform);
+        mailbox::platform::configure_qt();
     }
     // Real mail by default; `--demo` shows the demo Accounts (never touching real data).
     let demo = std::env::args().any(|a| a == "--demo");
@@ -58,8 +44,9 @@ fn main() {
             launch => launch,
         }
     };
-    // The launcher files of this install (an AppImage, or a dev profile with its dev icon).
-    platform.integrate(&mailbox::service::data_home());
+    // The launcher files of a dev profile; the release app's launcher files come from
+    // `scripts/install-local.sh`.
+    mailbox::platform::integrate(&mailbox::service::data_home());
     let mode = if demo {
         mailbox::service::Mode::Demo
     } else {
@@ -106,10 +93,10 @@ fn main() {
         engine.as_mut().load(&QUrl::from(MAIN_QML));
         #[cfg(unix)]
         mailbox::graphics::watch(engine.as_mut());
-        platform.prepare_main_window(engine.as_mut());
+        mailbox::platform::prepare_main_window(engine.as_mut());
         if let Some(primary) = &instance {
             primary.watch(engine);
-            platform.serve_launches();
+            mailbox::platform::serve_launches();
             if launch != mailbox_desktop::launch::Launch::Open {
                 mailbox::instance::launch("", &launch);
             }
@@ -124,9 +111,5 @@ fn main() {
     if code == mailbox::graphics::FAILED {
         mailbox::graphics::restart_in_software();
     }
-    #[cfg(feature = "updater")]
-    mailbox::updater::apply_on_quit();
-    mailbox::updates::after_quit();
-    platform.ended();
     std::process::exit(code);
 }

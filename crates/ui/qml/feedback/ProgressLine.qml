@@ -10,7 +10,7 @@ Rectangle {
     id: root
 
     property real value: -1
-    // The fill; a paused transfer (updates.md U4 offline) draws it in fg-subtle.
+    // The fill; a paused transfer (offline) draws it in fg-subtle.
     property color fillColor: Theme.accentSolid
     readonly property bool known: value >= 0
 

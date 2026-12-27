@@ -46,6 +46,10 @@ fn main() {
             .cc_builder(|cc| {
                 // Avoid a temporary assembly file for each generated QML source.
                 cc.flag_if_supported("-pipe");
+                // Release builds keep Rust line tables and skip debug info for generated C++.
+                if std::env::var("PROFILE").as_deref() == Ok("release") {
+                    cc.debug(false);
+                }
                 cc.include("cpp");
             })
             .qrc_resources(

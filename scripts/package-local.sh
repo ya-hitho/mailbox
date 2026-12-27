@@ -16,7 +16,7 @@ export MAILBOX_VERSION=$version
 export MAILBOX_BUILD_COMMIT=$sha
 export CARGO_BUILD_RUSTC_WRAPPER=${CARGO_BUILD_RUSTC_WRAPPER:-}
 export RUSTC_WRAPPER=${RUSTC_WRAPPER:-}
-export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6}
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
 
 cargo build --release --locked -p mailbox --bin mailbox
 

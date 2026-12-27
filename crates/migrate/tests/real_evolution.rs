@@ -9,7 +9,7 @@
 
 use mailbox_core::contract::model::Security;
 use mailbox_migrate::{
-    AccountKind, Check, FoundAccount, FoundApp, Install, Platform, Roots, Server, SignIn, scan,
+    AccountKind, Check, FoundAccount, FoundApp, Install, Roots, Server, SignIn, scan,
 };
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ fn home() -> PathBuf {
 }
 
 fn evolution(home: &Path) -> FoundApp {
-    let mut apps = scan(&Roots::under(home, Platform::Linux));
+    let mut apps = scan(&Roots::under(home));
     assert_eq!(apps.len(), 1, "{apps:#?}");
     apps.remove(0)
 }

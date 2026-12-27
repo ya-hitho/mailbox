@@ -1,13 +1,10 @@
 //! What every client of `CLIENTS` must do, with no test code of its own (docs/adr/0027). Each
 //! client brings the files its real app wrote, in a home folder at their real place:
-//! `tests/fixtures/real/<id>/native/` (a Linux location; `macos/` for an app only on macOS,
-//! `windows/` for an app only on Windows: its registry keys are `reg export` files in the home's
-//! `Registry` folder), and
+//! `tests/fixtures/real/<id>/native/`, and
 //! `expected.txt`, the accounts the scan must find there. Then, for every client:
 //! - the scan of the fixture finds exactly the expected accounts, from this client only;
-//! - the same files at each of the client's locations, on its platform, give the same accounts
-//!   with that location's install (the first location wins when two are one folder), and on
-//!   another platform none, unless the client looks in the same folder there;
+//! - the same files at each of the client's locations give the same accounts with that
+//!   location's install (the first location wins when two are one folder);
 //! - each config file cut short, cut at random, with random bytes, empty, a folder, a FIFO, a link
 //!   that loops, too large or with no permission never panics or hangs the scan, and gives no
 //!   account that is not expected;
@@ -15,21 +12,18 @@
 //!   folder that is a looping link, and no folder at all give no account.
 //!
 //! Every other home that a real app wrote (`tests/fixtures/real/<id>/<install>/`: `flatpak…`,
-//! `snap…`, `tarball…`, `macos…`, `windows…`, `windows-store…`) finds its own `expected.txt`, in
-//! a location of that install.
+//! `snap…`, `tarball…`) finds its own `expected.txt`, in a location of that install.
 //!
 //! `MAILBOX_BLESS=<id>/<install>` writes that home's `expected.txt` from the scan
 //! (`MAILBOX_BLESS=<id>`: each home of the client; `all`: every home), and the other homes are
 //! still checked. Compare a written file with what the app shows before you commit it. The support matrix in docs/adr/0027 is made from `CLIENTS`: a
 //! failing `the_support_matrix_is_in_the_adr` prints the table to paste.
 //!
-//! Unix only: the fixtures use Unix links and modes. Windows homes are read here with the
-//! Windows folders and registry exports.
+//! Unix only: the fixtures use Unix links and modes.
 #![cfg(unix)]
 
 use mailbox_migrate::{
-    CLIENTS, FoundAccount, FoundApp, Install, Location, MailClient, Platform, Registry, Roots,
-    ScanProblem, scan,
+    CLIENTS, FoundAccount, FoundApp, Install, Location, MailClient, Roots, ScanProblem, scan,
 };
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -46,39 +40,21 @@ fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// A client's fixture home and the platform it is for.
-fn fixture(client: &dyn MailClient) -> (PathBuf, Platform) {
+/// A client's Linux fixture home.
+fn fixture(client: &dyn MailClient) -> PathBuf {
     let base = manifest().join("tests/fixtures/real").join(client.app().id);
     let linux = base.join("native");
-    let windows = base.join("windows");
-    if linux.is_dir() {
-        (linux, Platform::Linux)
-    } else if !base.join("macos").is_dir() && windows.is_dir() {
-        (windows, Platform::Windows)
-    } else {
-        (base.join("macos"), Platform::MacOs)
-    }
-}
-
-/// The system of a real home, by its name: `macos…`, `windows…`, else Linux.
-fn platform_of(name: &str) -> Platform {
-    if name.starts_with("macos") {
-        Platform::MacOs
-    } else if name.starts_with("windows") {
-        Platform::Windows
-    } else {
-        Platform::Linux
-    }
+    assert!(linux.is_dir(), "{}: no native fixture", client.app().id);
+    linux
 }
 
 /// The client's location that holds the fixture's files, and its folder there.
 fn fixture_location(client: &dyn MailClient) -> (Location, PathBuf) {
-    let (home, platform) = fixture(client);
-    let roots = Roots::under(&home, platform);
+    let home = fixture(client);
+    let roots = Roots::under(&home);
     client
         .locations()
         .iter()
-        .filter(|l| l.platform == platform)
         .map(|l| (*l, l.dir(&roots)))
         .find(|(_, dir)| dir.is_dir())
         .unwrap_or_else(|| {
@@ -132,7 +108,6 @@ fn location_of(app: &FoundApp, roots: &Roots) -> (Location, PathBuf) {
     client
         .locations()
         .iter()
-        .filter(|l| l.platform == roots.platform)
         .map(|l| (*l, l.dir(roots)))
         .filter(|(_, dir)| app.profile.starts_with(dir))
         .max_by_key(|(l, dir)| (dir.as_os_str().len(), l.install == app.install))
@@ -189,10 +164,10 @@ fn copy_except(from: &Path, to: &Path, skip: &Path) {
 /// location go to `location`'s folder, the others (GNOME Online Accounts' file) stay where they
 /// are. Returns the home, its roots and the location's folder in it.
 fn home_at(client: &dyn MailClient, location: &Location) -> (tempfile::TempDir, Roots, PathBuf) {
-    let (fixture_home, _) = fixture(client);
+    let fixture_home = fixture(client);
     let (_, fixture_dir) = fixture_location(client);
     let home = tempfile::tempdir().unwrap();
-    let roots = Roots::under(home.path(), location.platform);
+    let roots = Roots::under(home.path());
     copy_except(&fixture_home, home.path(), &fixture_dir);
     let dir = location.dir(&roots);
     copy_except(&fixture_dir, &dir, Path::new(""));
@@ -236,13 +211,13 @@ fn folders(dir: &Path) -> Vec<String> {
 
 /// The expected text of a client, or `None` while it is being written.
 fn expected(client: &dyn MailClient) -> Option<String> {
-    let (home, _) = fixture(client);
+    let home = fixture(client);
     let path = home.join("expected.txt");
     let name = home
         .strip_prefix(manifest().join("tests/fixtures/real"))
         .unwrap();
     if bless(&name.to_string_lossy()) {
-        let roots = Roots::under(&home, fixture(client).1);
+        let roots = Roots::under(&home);
         std::fs::write(&path, seen(&scan(&roots), &roots)).unwrap();
         return None;
     }
@@ -263,7 +238,7 @@ fn install_at(client: &dyn MailClient, location: &Location, roots: &Roots) -> In
     client
         .locations()
         .iter()
-        .find(|l| l.platform == location.platform && same_folder(&l.dir(roots), &dir))
+        .find(|l| same_folder(&l.dir(roots), &dir))
         .unwrap()
         .install
 }
@@ -286,9 +261,9 @@ fn every_client_finds_its_expected_accounts() {
         let Some(expected) = expected(*client) else {
             continue;
         };
-        let (home, platform) = fixture(*client);
+        let home = fixture(*client);
         let (location, _) = fixture_location(*client);
-        let roots = Roots::under(&home, platform);
+        let roots = Roots::under(&home);
         let apps = scan(&roots);
         assert!(
             apps.iter().any(|a| !a.accounts.is_empty()),
@@ -324,44 +299,21 @@ fn every_location_finds_the_accounts() {
                 "{what}: expected {install:?} of this app only: {apps:#?}"
             );
             assert_eq!(seen(&apps, &roots), expected, "{what}");
-            // On the other platforms the folder is found only when the client looks there too
-            // (Claws Mail's `~/.claws-mail`).
-            for platform in [Platform::Linux, Platform::MacOs, Platform::Windows] {
-                let other = Roots::under(&roots.home, platform);
-                if platform == location.platform
-                    || client
-                        .locations()
-                        .iter()
-                        .any(|l| l.platform == platform && l.dir(&other) == dir)
-                {
-                    continue;
-                }
-                let apps = scan_within(&other, &what);
-                assert!(
-                    apps.iter().all(|a| a.accounts.is_empty()),
-                    "{what}: found on {platform:?}: {apps:#?}"
-                );
-            }
         }
     }
 }
 
 /// The kind of install that a home of the real app was made with, by its folder's name:
-/// `flatpak…`, `snap…`, `windows-store…`, else native (`native`, `tarball…`, `macos…`,
-/// `windows…`).
+/// `flatpak…`, `snap…`, else native (`native`, `tarball…`).
 fn install_kind(install: Install) -> &'static str {
     match install {
         Install::Native => "native",
         Install::Flatpak(_) => "flatpak",
         Install::Snap(_) => "snap",
-        Install::Store(_) => "store",
     }
 }
 
 fn kind_of(name: &str) -> &'static str {
-    if name.starts_with("windows-store") {
-        return "store";
-    }
     ["flatpak", "snap"]
         .into_iter()
         .find(|k| name.starts_with(k))
@@ -392,9 +344,8 @@ fn every_real_home_finds_its_expected_accounts() {
                 bless || expected.is_file(),
                 "{what}: no expected.txt; MAILBOX_BLESS={what} writes it"
             );
-            let platform = platform_of(&name);
             let kind = kind_of(&name);
-            let roots = Roots::under(&variant, platform);
+            let roots = Roots::under(&variant);
             let apps = scan(&roots);
             if bless {
                 std::fs::write(&expected, seen(&apps, &roots)).unwrap();
@@ -415,11 +366,7 @@ fn every_real_home_finds_its_expected_accounts() {
                 let location = client
                     .locations()
                     .iter()
-                    .find(|l| {
-                        l.platform == platform
-                            && l.dir(&roots) == dir
-                            && install_kind(l.install) == kind
-                    })
+                    .find(|l| l.dir(&roots) == dir && install_kind(l.install) == kind)
                     .unwrap_or_else(|| {
                         panic!("{what}: no {kind} location holds {}", dir.display())
                     });
@@ -445,8 +392,8 @@ fn every_real_home_finds_its_expected_accounts() {
 
 /// The addresses of the expected accounts.
 fn expected_addresses(client: &dyn MailClient) -> Vec<String> {
-    let (home, platform) = fixture(client);
-    scan(&Roots::under(&home, platform))
+    let home = fixture(client);
+    scan(&Roots::under(&home))
         .iter()
         .flat_map(|a| a.accounts.iter().map(|a| a.address.clone()))
         .collect()
@@ -558,12 +505,10 @@ fn for_each_client(check: fn(&'static dyn MailClient)) {
 fn cut_and_random_bytes_never_panic() {
     for_each_client(|client| {
         let id = client.app().id;
-        let (_, platform) = fixture(client);
         let location = fixture_location(client).0;
         let (home, roots, _) = home_at(client, &location);
         let expected = expected_addresses(client);
         let mut rng = Rng(0x5eed_0002 ^ id.len() as u64);
-        assert_eq!(roots.platform, platform);
         for file in fixture_files(home.path()) {
             let path = home.path().join(&file);
             let bytes = std::fs::read(&path).unwrap();
@@ -754,52 +699,33 @@ fn a_half_written_profile_never_panics() {
 }
 
 /// The columns of the support matrix: each location is in one.
-const COLUMNS: [(&str, Platform, &str); 6] = [
-    ("Linux", Platform::Linux, "native"),
-    ("Linux Flatpak", Platform::Linux, "flatpak"),
-    ("Linux Snap", Platform::Linux, "snap"),
-    ("macOS", Platform::MacOs, "native"),
-    ("Windows", Platform::Windows, "native"),
-    ("Windows Store", Platform::Windows, "store"),
+const COLUMNS: [(&str, &str); 3] = [
+    ("Native", "native"),
+    ("Flatpak", "flatpak"),
+    ("Snap", "snap"),
 ];
 
 fn column(location: &Location) -> &'static str {
     let install = install_kind(location.install);
     COLUMNS
         .iter()
-        .find(|(_, platform, kind)| *platform == location.platform && *kind == install)
-        .map(|(name, _, _)| *name)
+        .find(|(_, kind)| *kind == install)
+        .map(|(name, _)| *name)
         .unwrap_or_else(|| panic!("no column of the matrix for {location:?}: add one"))
 }
 
-/// A location's folder as the matrix shows it: from `~`, and on Windows from the folders'
-/// variables (`%APPDATA%\Thunderbird`) or the registry key (`HKCU\Software\…`).
-fn shown(location: &Location, platform: Platform) -> String {
-    if platform != Platform::Windows {
-        return location
-            .dir(&Roots::under(Path::new("~"), platform))
-            .display()
-            .to_string();
-    }
-    let roots = Roots {
-        home: "%USERPROFILE%".into(),
-        config_home: "%USERPROFILE%/.config".into(),
-        app_data: "%APPDATA%".into(),
-        local_app_data: "%LOCALAPPDATA%".into(),
-        registry: Registry::Exports("HKCU".into()),
-        platform,
-    };
+/// A location's folder as the matrix shows it: from `~`.
+fn shown(location: &Location) -> String {
     location
-        .dir(&roots)
+        .dir(&Roots::under(Path::new("~")))
         .display()
         .to_string()
-        .replace('/', "\\")
 }
 
 /// The support matrix of `CLIENTS`: each app's folders for each platform and install.
 fn matrix() -> String {
     let mut out = String::from("| App |");
-    for (name, _, _) in COLUMNS {
+    for (name, _) in COLUMNS {
         out.push_str(&format!(" {name} |"));
     }
     out.push_str("\n| --- |");
@@ -807,12 +733,12 @@ fn matrix() -> String {
     out.push('\n');
     for client in CLIENTS {
         out.push_str(&format!("| {} |", client.app().name));
-        for (name, platform, _) in COLUMNS {
+        for (name, _) in COLUMNS {
             let cell: Vec<String> = client
                 .locations()
                 .iter()
                 .filter(|l| column(l) == name)
-                .map(|l| format!("`{}`", shown(l, platform)))
+                .map(|l| format!("`{}`", shown(l)))
                 .collect();
             let cell = if cell.is_empty() {
                 "none".to_owned()

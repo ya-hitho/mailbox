@@ -1,7 +1,7 @@
 //! A start on a system where Qt cannot start its graphics (a driver that gives no context, no
 //! graphics memory). Qt aborts the process then, before Mailbox shows anything. Mailbox starts
 //! again once and draws with the processor. The choice is for that run only: the next start tries
-//! the GPU again. Qt does the same on Windows by itself (WARP).
+//! the GPU again.
 #![cfg(unix)]
 
 use std::os::unix::process::CommandExt;
@@ -19,9 +19,8 @@ pub fn watch(engine: Pin<&mut QQmlApplicationEngine>) {
 }
 
 /// Replaces this process with a new start of the same command that draws with the processor.
-/// `exec` closes what this process holds (the profile's lock, the D-Bus names), and an AppImage
-/// stays mounted because the process stays. Returns only when it cannot start. Call as the
-/// process's last step.
+/// `exec` closes what this process holds (the profile's lock, the D-Bus names). Returns only
+/// when it cannot start. Call as the process's last step.
 pub fn restart_in_software() {
     if crate::software_rendering() {
         return;

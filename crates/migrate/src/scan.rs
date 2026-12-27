@@ -28,9 +28,6 @@ pub fn scan(roots: &Roots) -> Vec<FoundApp> {
     for client in CLIENTS {
         let mut listed = HashSet::new();
         for location in client.locations() {
-            if location.platform != roots.platform {
-                continue;
-            }
             let dir = location.dir(roots);
             if !listed.insert(real_path(&dir)) {
                 continue;

@@ -29,8 +29,6 @@ pub enum Scope {
     Preview,
     /// A dialog (`Dialog`): it is modal, so it takes keys alone.
     Dialog,
-    /// The native menu bar (macOS): the system takes its keys before any window does.
-    MenuBar,
 }
 
 impl Scope {
@@ -45,7 +43,6 @@ impl Scope {
             | Scope::Original
             | Scope::Booking => 1,
             Scope::Editor | Scope::Attachment | Scope::Preview | Scope::Dialog => 2,
-            Scope::MenuBar => 3,
         }
     }
 
@@ -72,14 +69,14 @@ impl Scope {
     pub fn claims_keys(self) -> bool {
         matches!(
             self,
-            Scope::Editor | Scope::Attachment | Scope::Preview | Scope::Dialog | Scope::MenuBar
+            Scope::Editor | Scope::Attachment | Scope::Preview | Scope::Dialog
         )
     }
 
     /// Both can take keys at the same time.
     pub fn overlaps(self, other: Scope) -> bool {
         use Scope::*;
-        if self == other || [self, other].iter().any(|s| matches!(s, App | MenuBar)) {
+        if self == other || [self, other].iter().any(|s| matches!(s, App)) {
             return true;
         }
         let pair = |a: Scope, b: Scope| (self == a && other == b) || (self == b && other == a);

@@ -18,16 +18,15 @@ Rectangle {
     property bool firstRun: false
     // Every setting now, as JSON (MovedSettings.all).
     property var settings: () => "{}"
-    // Seams for tests: the bridge, and the system's file dialog.
+    // Seams for tests: the bridge, the system's file dialog and the browser.
     property QtObject file: MailboxFile
     property var openDialog: d => d.open()
+    property var openUrl: url => Qt.openUrlExternally(url)
 
     // Nothing came in, or the person goes back.
     signal closed()
     // "Open the inbox": `name` is the first new account ("": none is new).
     signal finished(string name)
-    // "Check for updates", for a file of a newer Mailbox.
-    signal updatesRequested()
 
     readonly property bool shown: view !== ""
     // Accounts came in, or can at any moment: the first start does not end under this page.
@@ -121,9 +120,10 @@ Rectangle {
         switch (shownView) {
         case "locked": return unlock()
         case "newer":
-            if (firstRun) return Qt.openUrlExternally("https://mailbox.email")
+            if (firstRun) root.openUrl("https://mailbox.email")
+            else root.openUrl("https://github.com/ya-hitho/mailbox/releases")
             close()
-            return updatesRequested()
+            return
         case "damaged":
         case "unreadable": return openDialog(dialog)
         case "room":
@@ -373,7 +373,7 @@ Rectangle {
                         loadingLabel: qsTr("Unlocking…")
                         text: ({
                             locked: qsTr("Unlock"),
-                            newer: root.firstRun ? qsTr("Open mailbox.email") : qsTr("Check for updates"),
+                            newer: root.firstRun ? qsTr("Open mailbox.email") : qsTr("Open releases"),
                             damaged: qsTr("Choose another file"),
                             unreadable: qsTr("Choose another file"),
                             room: qsTr("Try again"),

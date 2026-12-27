@@ -2,7 +2,7 @@ import QtQuick
 import Mailbox
 import Mailbox.Ui
 
-// The window's frame where the app draws it (Platform.appWindowFrame: Linux, with the title bar
+// The window's frame where the app draws it (Platform.appWindowFrame, with the title bar
 // hidden): the edges and corners that resize the window, a hairline outline, and round corners
 // where the window can be see-through (Wayland; `cpp/window_chrome_linux.cpp` draws the shadow
 // around them). A window that fills the screen has no edges and no outline.

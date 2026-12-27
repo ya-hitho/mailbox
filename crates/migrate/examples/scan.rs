@@ -1,23 +1,23 @@
 //! Prints what a scan finds under a home folder, one account a line: a way to compare the scan
 //! with what the other app shows (docs/adr/0027).
 //!
-//!     cargo run -p mailbox-migrate --example scan -- <home> [linux|macos]
+//!     cargo run -p mailbox-migrate --example scan -- <home>
 
 use std::path::Path;
 
-use mailbox_migrate::{AccountKind, Platform, Roots, Server, scan};
+use mailbox_migrate::{AccountKind, Roots, Server, scan};
 
 fn main() {
     let mut args = std::env::args().skip(1);
     let Some(home) = args.next() else {
-        eprintln!("usage: scan <home> [linux|macos]");
+        eprintln!("usage: scan <home>");
         std::process::exit(2);
     };
-    let platform = match args.next().as_deref() {
-        Some("macos") => Platform::MacOs,
-        _ => Platform::Linux,
-    };
-    for app in scan(&Roots::under(Path::new(&home), platform)) {
+    if args.next().is_some() {
+        eprintln!("usage: scan <home>");
+        std::process::exit(2);
+    }
+    for app in scan(&Roots::under(Path::new(&home))) {
         println!(
             "{} {:?} profile={:?} {}",
             app.app.name,

@@ -98,10 +98,9 @@ pub fn start() {
     });
 }
 
-/// The path that the commands in Settings › AI start: this AppImage, else this binary (an app
-/// bundle's binary on macOS).
+/// The path that the commands in Settings › AI start: this binary.
 pub fn executable() -> String {
-    crate::platform::current().executable()
+    crate::platform::executable()
 }
 
 /// `mailbox mcp --key <key>`: relays an agent's MCP to the running Mailbox, starting it in the

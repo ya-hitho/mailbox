@@ -36,32 +36,22 @@ Item {
     QtObject {
         id: noSystem
         readonly property string defaultMail: "unsupported"
-        readonly property string login: "unsupported"
         readonly property bool loginItem: false
         readonly property string notifications: "unsupported"
-        readonly property string badge: "unsupported"
-        readonly property string tray: "unsupported"
         readonly property bool opensSettings: false
         function refresh() {}
     }
-    // A change of the login item can wait for the person's approval: read the system again.
-    Connections {
-        target: root.notifications
-        enabled: root.system.login !== "unsupported"
-        function onLoginChanged() { root.system.refresh() }
-    }
-    // The person can remove Mailbox from the system's login items: the switch follows. Not while
-    // a request runs (its answer sets the choice), and never for a test or demo profile, which
-    // keeps its own choice and does not touch the login items.
+    // The person can remove Mailbox's autostart entry in the desktop's settings: the switch
+    // follows. Not while a request runs (its answer sets the choice), and never for a test or
+    // demo profile, which keeps its own choice and does not touch the autostart entry.
     function followLoginItem() {
-        if (system.login !== "unsupported" && desktop.liveProfile && desktop.backgroundReady
+        if (desktop.liveProfile && desktop.backgroundReady
                 && notifications.login !== system.loginItem)
             notifications.login = system.loginItem
     }
     Connections {
         target: root.system
         function onLoginItemChanged() { root.followLoginItem() }
-        function onLoginChanged() { root.followLoginItem() }
     }
     // Reader, search and text editor settings from Main.qml.
     required property QtObject advanced
@@ -69,8 +59,6 @@ Item {
     required property QtObject compose
     // { enabled, tool, model } (QtCore Settings in Main.qml): Settings › AI › AI in Mailbox.
     required property QtObject ai
-    // UpdateFlow (Main.qml): Settings › General.
-    required property QtObject updates
     // The section to show: one of `sections`.
     property string section: sections[0]
     // Narrow: the section list shows, not `section`.
@@ -153,7 +141,6 @@ Item {
     readonly property alias stack: stack
     readonly property alias listPage: listPage
     readonly property alias aboutPage: aboutPage
-    readonly property alias updateStatus: updateStatus
     readonly property alias bookingPage: bookingPage
     readonly property alias aiPage: aiPage
     readonly property alias agentPage: agentPage
@@ -226,27 +213,6 @@ Item {
         accountId = id
         MailService.requestServices(id)
         requestBridge()
-    }
-
-    // From the More menu, the palette and the toasts (updates.md, focus): "updateNow" starts the
-    // download with the focus on the status; "check" starts a check; "restart" and "notes" put
-    // the focus on "Restart to update" or "All release notes".
-    function focusUpdates(focus) {
-        const name = focus === "notes" ? qsTr("About") : qsTr("General")
-        if (section !== name || (narrow && listOpen)) openSection(name)
-        if (focus === "updateNow") {
-            updates.updateNow()
-            updateStatus.statusItem.forceActiveFocus(Qt.TabFocusReason)
-        } else if (focus === "check") {
-            updates.check()
-            updateStatus.checkButton.forceActiveFocus(Qt.TabFocusReason)
-        } else if (focus === "command") {
-            updateStatus.commandField.button.forceActiveFocus(Qt.TabFocusReason)
-        } else if (focus === "restart") {
-            updateStatus.primaryButton.forceActiveFocus(Qt.TabFocusReason)
-        } else if (focus === "notes") {
-            allNotes.forceActiveFocus(Qt.TabFocusReason)
-        }
     }
 
     // The stack follows `narrow`, `listOpen`, `section` and `account`. Wide: the section's page,
@@ -460,7 +426,7 @@ Item {
                 if (name !== "") root.added(name, [])
                 root.closed()
             }
-            onUpdatesRequested: root.focusUpdates("check")
+            openUrl: root.openUrl
         }
     }
 
@@ -512,11 +478,7 @@ Item {
     Section {
         id: generalPage
         title: qsTr("General")
-        lede: qsTr("How Mailbox starts, shows senders and stays up to date on this computer.")
-
-        readonly property QtObject flow: root.updates
-        readonly property string kind: flow.kind
-        readonly property bool settling: flow.status === "checking" || flow.status === "restarting"
+        lede: qsTr("How Mailbox starts and shows senders on this computer.")
 
         SettingGroup {
             visible: root.system.defaultMail !== "unsupported"
@@ -540,21 +502,8 @@ Item {
             title: qsTr("Startup")
             SettingCard {
                 SettingRow {
-                    id: loginRow
-                    // A system can register the login item at once but run it only after the
-                    // person allows it (macOS: System Settings › General › Login Items).
-                    readonly property bool waits: root.system.login === "needsYou"
                     title: qsTr("Start Mailbox at login")
-                    status: waits ? "warning" : ""
-                    description: waits ? qsTr("Your system waits for your approval in Login Items.")
-                        : qsTr("Mailbox runs in the background after you log in.")
-                    Button {
-                        objectName: "systemLoginItems"
-                        visible: loginRow.waits
-                        text: qsTr("Open Login Items")
-                        trailingIcon: "external"
-                        onClicked: root.system.openSettings("login")
-                    }
+                    description: qsTr("Mailbox runs in the background after you log in.")
                     Switch {
                         id: loginSwitch
                         text: qsTr("Start Mailbox at login")
@@ -572,44 +521,10 @@ Item {
                         }
                     }
                 }
-                // Where Mailbox shows while it runs, where it can leave the Dock (macOS: Apple's
-                // guidelines ask for the choice of a menu bar extra). It is never in neither
-                // place, so it always has a way back.
-                SettingRow {
-                    visible: Platform.dockOptional
-                    title: qsTr("Show Mailbox in")
-                    description: ({
-                        dockAndMenuBar: qsTr("The menu bar icon fills with paper when new mail waits and is empty when the inbox is clear."),
-                        dock: qsTr("Mailbox stays in the Dock while it runs, with no menu bar icon."),
-                        menuBar: qsTr("Mailbox leaves the Dock when you close its last window. The menu bar icon opens it again.")
-                    })[root.notifications.showIn] ?? ""
-                    // The system can hide the item (macOS: System Settings › Menu Bar) and does not
-                    // tell the app.
-                    details: TextLink {
-                        visible: root.system.tray === "unknown" && root.notifications.showIn !== "dock"
-                        text: qsTr("Not in the menu bar? Open Menu Bar settings")
-                        onClicked: root.system.openSettings("tray")
-                    }
-                    Select {
-                        objectName: "showIn"
-                        Layout.preferredWidth: Theme.px(240)
-                        label: qsTr("Show Mailbox in")
-                        hideLabel: true
-                        options: [
-                            { value: "dockAndMenuBar", label: qsTr("Dock and menu bar") },
-                            { value: "dock", label: qsTr("Dock only") },
-                            { value: "menuBar", label: qsTr("Menu bar only") }
-                        ]
-                        value: root.notifications.showIn
-                        onActivated: v => root.notifications.showIn = v
-                    }
-                }
             }
         }
-        // What closing the main window does, where the person chooses (Linux, Windows). macOS
-        // keeps its own convention: a closed window leaves Mailbox running, and Quit ends it.
+        // What closing the main window does.
         SettingGroup {
-            visible: Platform.closeCanQuit
             title: qsTr("Background")
             SettingCard {
                 SettingRow {
@@ -672,48 +587,6 @@ Item {
                 }
             }
         }
-        SettingGroup {
-            title: qsTr("Updates")
-            SettingCard {
-                // The update status and its one control, in the row's place.
-                Item {
-                    Layout.fillWidth: true
-                    implicitHeight: Math.max(64, updateStatus.implicitHeight + 24)
-                    UpdateStatus {
-                        id: updateStatus
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 16 }
-                        flow: generalPage.flow
-                        openUrl: root.openUrl
-                    }
-                }
-                SettingRow {
-                    visible: generalPage.kind !== "source"
-                    title: qsTr("Check for updates automatically")
-                    description: qsTr("Mailbox asks GitHub for a new version every few hours.")
-                    Switch {
-                        objectName: "checkAutomaticallySwitch"
-                        text: qsTr("Check for updates automatically")
-                        hideLabel: true
-                        checked: generalPage.flow.prefs.checkAutomatically
-                        enabled: !generalPage.settling
-                        onToggled: generalPage.flow.prefs.checkAutomatically = checked
-                    }
-                }
-                SettingRow {
-                    visible: generalPage.flow.selfUpdating
-                    title: qsTr("Install updates automatically")
-                    description: qsTr("Mailbox installs a new version when you quit.")
-                    Switch {
-                        objectName: "installAutomaticallySwitch"
-                        text: qsTr("Install updates automatically")
-                        hideLabel: true
-                        checked: generalPage.flow.prefs.installAutomatically
-                        enabled: !generalPage.settling
-                        onToggled: generalPage.flow.prefs.installAutomatically = checked
-                    }
-                }
-            }
-        }
     }
 
     Section {
@@ -758,13 +631,9 @@ Item {
                 }
                 // The window buttons in the app, or the system's title bar.
                 SettingRow {
-                    visible: Platform.contentUnderTitleBar
+                    visible: Platform.appWindowFrame
                     title: qsTr("Hide the title bar")
-                    description: Platform.appWindowFrame
-                        ? qsTr("The window buttons sit at the top right. Turn off to show the title bar of your desktop.")
-                        : Platform.appWindowButtons
-                        ? qsTr("The window buttons sit at the top right. Turn off to show the Windows title bar.")
-                        : qsTr("The window buttons sit at the top of the rail. Turn off to show the macOS title bar.")
+                    description: qsTr("The window buttons sit at the top right. Turn off to show the title bar of your desktop.")
                     Switch {
                         objectName: "hideTitleBarSwitch"
                         text: qsTr("Hide the title bar")
@@ -1414,55 +1283,16 @@ Item {
                     readonly property string state: root.system.notifications
                     title: qsTr("Notifications")
                     status: state === "needsYou" || state === "unknown" ? "warning" : ""
-                    description: state === "unasked" ? qsTr("Your system asks you once. Until then, new mail shows no banner.")
-                        : state === "ok" ? qsTr("Your system shows Mailbox banners and plays their sound.")
-                        : state === "needsYou" && root.system.bannersOff ? qsTr("Allowed, but your system shows no banners for Mailbox.")
+                    description: state === "ok" ? qsTr("Your system shows Mailbox banners and plays their sound.")
                         : state === "needsYou" ? qsTr("Turned off in System Settings. New mail shows no banner.")
                         : state === "unknown" ? qsTr("Mailbox could not read the notification setting. Check System Settings.")
                         : ""
                     Button {
-                        objectName: "systemAllowNotifications"
-                        visible: systemNotifyRow.state === "unasked"
-                        variant: "primary"
-                        text: qsTr("Allow notifications")
-                        onClicked: root.system.askNotifications()
-                    }
-                    Button {
                         objectName: "systemNotificationSettings"
-                        visible: systemNotifyRow.state !== "unasked" && root.system.opensSettings
+                        visible: root.system.opensSettings
                         text: qsTr("Open System Settings")
                         trailingIcon: "external"
                         onClicked: root.system.openSettings("notifications")
-                    }
-                }
-                SettingRow {
-                    id: systemBadgeRow
-                    readonly property string state: root.system.badge
-                    // The badge depends on notifications: it waits until they are on.
-                    readonly property bool allowed: root.system.notifications === "ok"
-                    visible: state !== "unsupported"
-                    title: qsTr("Badge on the Dock icon")
-                    paused: !allowed
-                    status: allowed && state === "needsYou" ? "warning" : ""
-                    description: !allowed ? qsTr("Shows when notifications are on.")
-                        : state === "needsYou" ? qsTr("Turned off in System Settings.")
-                        : root.notifications.dockCount === "unread" ? qsTr("Counts every unread thread in your inboxes.")
-                        : qsTr("Counts new mail from people since you last looked at your inbox.")
-                    Button {
-                        visible: systemBadgeRow.allowed && systemBadgeRow.state === "needsYou" && root.system.opensSettings
-                        text: qsTr("Open System Settings")
-                        trailingIcon: "external"
-                        onClicked: root.system.openSettings("notifications")
-                    }
-                    Select {
-                        objectName: "dockCount"
-                        visible: systemBadgeRow.allowed && systemBadgeRow.state !== "needsYou"
-                        Layout.preferredWidth: Theme.px(240)
-                        label: qsTr("Badge counts")
-                        hideLabel: true
-                        options: [{ value: "new", label: qsTr("New mail") }, { value: "unread", label: qsTr("All unread mail") }]
-                        value: root.notifications.dockCount
-                        onActivated: v => root.notifications.dockCount = v
                     }
                 }
             }
@@ -1786,24 +1616,17 @@ Item {
         }
     }
 
-    // Settings › About: the version, what is new in it, and the source code.
+    // Settings › About: the version, the release notes and the source code.
     Section {
         id: aboutPage
         title: qsTr("About")
         lede: qsTr("The version of Mailbox on this computer, and where its code lives.")
 
-        readonly property QtObject flow: root.updates
-        readonly property string kind: flow.kind
-        readonly property string tag: kind === "selfUpdating" ? flow.installLabel
-            : kind === "package" ? (flow.source.packageLabel !== "" ? flow.source.packageLabel : qsTr("distribution package"))
-            : qsTr("source build")
-        readonly property var notes: flow.installedNotes
-
         SettingGroup {
             title: qsTr("This version")
             SettingCard {
                 SettingRow {
-                    title: qsTr("Version %1").arg(aboutPage.flow.version)
+                    title: qsTr("Version %1").arg(AppInfo.version)
                     description: qsTr("Give this number when you report a problem.")
                     leading: RowIcon { name: "info" }
                     // The kit CopyField swap: "Copied" with a check for duration-copied, at the
@@ -1817,7 +1640,7 @@ Item {
                         text: copied ? qsTr("Copied") : qsTr("Copy version")
                         Accessible.description: copied ? qsTr("Copied") : ""
                         onClicked: {
-                            versionClipboard.text = qsTr("Mailbox %1 (%2)").arg(aboutPage.flow.version).arg(aboutPage.tag)
+                            versionClipboard.text = qsTr("Mailbox %1 (%2)").arg(AppInfo.version).arg(AppInfo.systemLabel)
                             versionClipboard.selectAll()
                             versionClipboard.copy()
                             versionClipboard.clear()
@@ -1828,35 +1651,12 @@ Item {
                     }
                 }
                 SettingRow {
-                    title: qsTr("What is new in %1").arg(aboutPage.flow.version)
-                    description: aboutPage.notes.length === 0 ? qsTr("The release notes are on GitHub.") : ""
+                    title: qsTr("Release notes")
+                    description: qsTr("The release notes are on GitHub.")
                     leading: RowIcon { name: "book-open" }
-                    details: Repeater {
-                        model: aboutPage.notes.length
-                        RowLayout {
-                            required property int index
-                            Layout.fillWidth: true
-                            spacing: 0
-                            Item {
-                                Layout.alignment: Qt.AlignTop
-                                implicitWidth: 12
-                                implicitHeight: 18
-                                Rectangle { x: 2; y: 8; width: 3; height: 3; radius: 1.5; color: Theme.fgSubtle }
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                style: Theme.text.caption
-                                lineHeight: Theme.px(18)
-                                color: Theme.fgSubtle
-                                wrapMode: Text.WordWrap
-                                text: aboutPage.notes[index]
-                            }
-                        }
-                    }
                     ExternalLink {
-                        id: allNotes
-                        text: qsTr("All release notes")
-                        onClicked: root.openUrl(updateStatus.releasesUrl)
+                        text: qsTr("GitHub releases")
+                        onClicked: root.openUrl("https://github.com/ya-hitho/mailbox/releases")
                     }
                 }
             }

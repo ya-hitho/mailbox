@@ -495,18 +495,11 @@ Item {
     property bool quitWhenSent: false
     property var failuresWhenQuitting: []
     property bool quitting: false
-    // "Restart to update" asked for this quit (updates.md U7): the dialog says restart, and
-    // `beforeRestart` runs only when the quit really happens.
-    property bool restarting: false
-    property var beforeRestart: null
     property bool quitAfterDialog: false
     // The app must end: Main.qml quits; a test counts it.
     signal quitRequested()
     // The app is about to end: the host ends what still waits for a motion.
     signal leaving()
-    // The quit did not happen: the person kept working at the question, or a draft could not be
-    // saved. Main tells the platform, so a quit the system waits for gets its answer.
-    signal quitCancelled()
 
     // A new message sends from the Account used last (owner decision).
     Settings {
@@ -2016,10 +2009,7 @@ Item {
         if (quitting) return true
         // Here too: a close of the main window can end the app with no quit flow after this.
         leaving()
-        if (!flushDrafts()) {
-            quitCancelled()
-            return false
-        }
+        if (!flushDrafts()) return false
         if (outbox.length + sends.unackedWaiting === 0) return true
         sends.holdForQuit()
         quitDialog.open()
@@ -2030,7 +2020,6 @@ Item {
         // Before the flush: its wait for the engine also runs the releases.
         sends.releaseQuitHolds()
         if (!flushDrafts()) return
-        if (restarting && beforeRestart) beforeRestart()
         quitting = true
         window.close()
         // Closing ends the app only when the window shows. Hidden in the background (the tray),
@@ -2972,18 +2961,14 @@ Item {
                 : flow.offline
                 ? (flow.waiting === 1 ? qsTr("You are offline. It is sent the next time you open Mailbox while online.")
                                       : qsTr("You are offline. They are sent the next time you open Mailbox while online."))
-                : flow.restarting
-                ? (flow.waiting === 1 ? qsTr("If you restart now, it is sent when Mailbox opens again.")
-                                      : qsTr("If you restart now, they are sent when Mailbox opens again."))
                 : (flow.waiting === 1 ? qsTr("If you quit now, it is sent the next time you open Mailbox.")
                                       : qsTr("If you quit now, they are sent the next time you open Mailbox.")),
             flow.failedCount === 0 ? ""
                 : flow.failedCount === 1 ? qsTr("1 message needs attention in the Outbox.")
                 : qsTr("%1 messages need attention in the Outbox.").arg(flow.failedCount),
         ].filter(line => line !== "").join(" ")
-        confirmText: flow.restarting ? (canSendNow ? qsTr("Send now and restart") : qsTr("Restart anyway"))
-            : canSendNow ? qsTr("Send now and quit") : qsTr("Quit anyway")
-        alternativeText: !canSendNow ? "" : flow.restarting ? qsTr("Restart anyway") : qsTr("Quit anyway")
+        confirmText: canSendNow ? qsTr("Send now and quit") : qsTr("Quit anyway")
+        alternativeText: !canSendNow ? "" : qsTr("Quit anyway")
         enterConfirms: false
         closeOnConfirm: false
         busy: flow.sendingNow || flow.quitWhenSent
@@ -3002,9 +2987,7 @@ Item {
         onRejected: {
             // The countdowns go on from the second they stopped at.
             const resumed = flow.sends.releaseQuitHolds()
-            flow.restarting = false
             flow.stopQuit()
-            flow.quitCancelled()
             for (const r of resumed) flow.showPill(r)
         }
         onClosed: {

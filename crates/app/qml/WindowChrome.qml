@@ -1,25 +1,17 @@
 import QtQuick
 import Mailbox
 
-// The title bar's work, where the window's content runs in the system's title bar's place
-// (Platform.contentUnderTitleBar): the room the macOS window buttons keep at the top of the app
-// rail, and the top edge that moves the window and answers a double click. On Windows and Linux
-// the app draws the window buttons (WindowButtons) at the top-right corner instead. Main
-// puts it under the app, so it takes only the presses that no control takes. Where the desktop
-// decorates the window, it does nothing.
+// The title bar's work, where the app draws the frame (Platform.appWindowFrame): the top edge
+// moves the window and answers a double click. The app draws the window buttons at the
+// top-right corner instead. Main puts it under the app, so it takes only the presses that no
+// control takes. Where the desktop decorates the window, it does nothing.
 Item {
     id: root
 
     // The window's content item: the controls under a press are found in it.
     required property Item content
-    // The content runs under the title bar: Main sets the window's flags from it.
-    property bool active: Platform.contentUnderTitleBar
-    // The app draws the window buttons (Windows, Linux): Main shows WindowButtons while `active`.
-    property bool appButtons: Platform.appWindowButtons
-    // The system's window buttons' room at the top of the rail: their safe area. 0 where the
-    // desktop draws the title bar, where the app draws the buttons, and in full screen, where
-    // macOS hides them.
-    readonly property real buttonsInset: active && !appButtons ? SafeArea.margins.top : 0
+    // The app draws the frame: Main sets the window's flags from it.
+    property bool active: Platform.appWindowFrame
 
     // True when a control (a button, a field) is under the window point (x, y): its press stays
     // its own. Runs once per press, never per frame.
@@ -34,12 +26,10 @@ Item {
         return false
     }
 
-    // A double click on the top edge where no control is: the system's choice (Platform).
+    // A double click on the top edge where no control is toggles maximized.
     function doubleClicked() {
         const window = root.Window.window
-        const action = Platform.titleBarDoubleClick()
-        if (action === "minimize") window.showMinimized()
-        else if (action === "zoom") window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
+        window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
     }
 
     anchors.fill: parent
@@ -76,8 +66,8 @@ Item {
                 if (again) root.doubleClicked()
             }
         }
-        // A right click where no control is opens the window's menu on the release, as on a title
-        // bar (Windows and Wayland; nothing elsewhere). A drag with the right button opens nothing.
+        // A right click where no control is opens the window's menu on the release. A drag with
+        // the right button opens nothing.
         DragHandler {
             target: null
             acceptedButtons: Qt.RightButton

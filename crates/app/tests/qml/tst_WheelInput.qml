@@ -33,22 +33,15 @@ Item {
         return find(shell.readerPane, c => c.pageHeight !== undefined && c.ready !== undefined)
     }
 
-    // Cocoa sends the system's scroll distance. On Wayland the app uses GTK's factor of 2.5.
-    readonly property bool mac: Qt.platform.os === "osx"
-    readonly property real swipeDistance: mac ? 32 : 80
+    readonly property real swipeDistance: 80
 
-    // A touchpad swipe: ScrollBegin, `count` updates of `dy` pixels each, optional macOS momentum,
-    // then ScrollEnd. The angle is 2 × pixels on Cocoa and 12 × pixels on Wayland. dy < 0 scrolls down.
-    function swipe(item, dy, count, momentum = false) {
+    // A touchpad swipe: ScrollBegin, `count` updates of `dy` pixels each, then ScrollEnd. The
+    // angle is 12 × pixels on Wayland. dy < 0 scrolls down.
+    function swipe(item, dy, count) {
         const p = item.mapToItem(null, item.width / 2, Math.min(item.height / 2, 200))
         WheelInput.send(p.x, p.y, 0, 0, Qt.ScrollBegin, true)
         for (let i = 0; i < count; i++)
-            WheelInput.send(p.x, p.y, dy, (mac ? 2 : 12) * dy, Qt.ScrollUpdate, true)
-        if (momentum) {
-            // Cocoa delivers the system's momentum before ScrollEnd.
-            WheelInput.send(p.x, p.y, -8, -16, Qt.ScrollMomentum, true)
-            WheelInput.send(p.x, p.y, -4, -8, Qt.ScrollMomentum, true)
-        }
+            WheelInput.send(p.x, p.y, dy, 12 * dy, Qt.ScrollUpdate, true)
         WheelInput.send(p.x, p.y, 0, 0, Qt.ScrollEnd, true)
     }
     // Mouse wheel notches: angle 120 each, no pixel delta, no phase. notches < 0 scrolls down.
@@ -120,17 +113,14 @@ Item {
                   Theme.motionScale = 1
                   reader.contentY = 0
                   test.before = 0
-                  swipe(htmlBody(), -6, 6, mac)
+                  swipe(htmlBody(), -6, 6)
                   test.ended = reader.contentY
                   test.endTime = Clock.micros()
               } },
-            { what: "the reader follows the platform's momentum",
-              until: () => mac ? Clock.micros() - test.endTime >= 300000 : reader.contentY > test.ended + 100,
+            { what: "the reader glides on after the swipe",
+              until: () => reader.contentY > test.ended + 100,
               then: () => {
-                  if (mac) {
-                      check(test.ended === 48, "system momentum moves the reader 12 px after the 36 px swipe, got " + test.ended)
-                      check(reader.contentY === test.ended, "the reader stops at ScrollEnd, got " + (reader.contentY - test.ended) + " extra px")
-                  } else check(test.ended === 90, "6 × 6 finger px move the reader 90 px before the lift, got " + test.ended)
+                  check(test.ended === 90, "6 × 6 finger px move the reader 90 px before the lift, got " + test.ended)
                   Theme.motionScale = 0
               } },
         ]

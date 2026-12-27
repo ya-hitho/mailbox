@@ -53,16 +53,6 @@ Item {
             function requestBackground(on) {}
             function readBackground(on) {}
         }
-        updates: QtObject {
-            property string kind: "source"
-            property var source: ({ packageLabel: "" })
-            property var installedNotes: []
-            property var prefs: ({ checkAutomatically: true, installAutomatically: true })
-            property string status: "idle"
-            property string version: "0.0.0-dev"
-            function check() {}
-            function updateNow() {}
-        }
         advanced: QtObject {
             property int preparedPages: 2
         }

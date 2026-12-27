@@ -51,9 +51,9 @@ Item {
         file: fake
         settings: () => '{"appearance/mode":"dark"}'
         openDialog: () => test.dialogs += 1
+        openUrl: url => test.asked.push("url " + url)
         onClosed: test.asked.push("closed")
         onFinished: name => test.asked.push("finished " + name)
-        onUpdatesRequested: test.asked.push("updates")
     }
 
     StepDriver {
@@ -186,7 +186,7 @@ Item {
             } },
             { what: "a file of a newer Mailbox", until: () => into.shownView === "newer", then: () => {
                 click(into.primaryButton)
-                same(test.asked.splice(0), ["closed", "updates"], "Check for updates")
+                same(test.asked.splice(0), ["url https://github.com/ya-hitho/mailbox/releases", "closed"], "Open releases")
                 fake.imports({ state: "unreadable" })
             } },
             { what: "Back", until: () => into.shownView === "unreadable", then: () => {

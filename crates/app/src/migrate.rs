@@ -7,8 +7,9 @@
 //! `[{app, name, install, place, profile_name, accounts: [{address, name, label, kind, sign_in,
 //! needs_check, check, added, found}]}]`, one entry per app profile that has an account.
 //! - `app` is the client's id (`mailbox_migrate::App`, "thunderbird"); `name` is the app's own
-//!   name ("Claws Mail"); `install` is `flatpak`, `snap`, `store` (Microsoft Store), or empty for
-//!   the app installed with the system or its own installer; `place` is the profile's folder, from `~` when it is in the home folder
+//!   name ("Claws Mail"); `install` is `flatpak`, `snap`, or empty for the app installed with
+//!   the system or its own installer; `place` is the profile's folder, from `~` when it is in
+//!   the home folder
 //!   ("~/.var/app/org.mozilla.thunderbird/.thunderbird/x.default"); `profile_name` is the
 //!   profile's name when the app has several ("default-release"), else empty.
 //! - `address`, `name` (the person's name, or empty) and `label` (the other app's name for the
@@ -31,8 +32,6 @@
 //!
 //! Debug builds only: `MAILBOX_IMPORT_HOME` is a fake home folder that the scan reads in place
 //! of the person's (the fixtures of `mailbox-migrate`), for tests and captures, in the demo too.
-//! `MAILBOX_IMPORT_PLATFORM` (`linux`, `macos` or `windows`) reads it with that system's folders
-//! (Windows: the registry exports in its `Registry` folder).
 //! A relative path is in the source tree.
 
 #[cxx_qt::bridge]
@@ -245,7 +244,6 @@ fn within<T: Send + 'static>(
 /// The roots a scan reads, and whether they are a fake home: this user's, or
 /// `MAILBOX_IMPORT_HOME` in a debug build.
 fn roots() -> Option<(Roots, bool)> {
-    let platform = crate::platform::current().mail_apps_platform()?;
     let fake = cfg!(debug_assertions)
         .then(|| std::env::var_os("MAILBOX_IMPORT_HOME"))
         .flatten()
@@ -253,25 +251,8 @@ fn roots() -> Option<(Roots, bool)> {
     match fake {
         // A relative home is in the source tree, as the tests name it: the QML tests run from
         // the workspace (`hb.py qmltest`) or from this crate (`cargo test`).
-        Some(home) => Some((
-            Roots::under(
-                &source_tree().join(home),
-                fake_platform().unwrap_or(platform),
-            ),
-            true,
-        )),
-        None => Roots::from_env(platform).map(|roots| (roots, false)),
-    }
-}
-
-/// The system whose folders a fake home has (`MAILBOX_IMPORT_PLATFORM`: `linux`, `macos` or
-/// `windows`), so a test reads its fixture home the same way on every system.
-fn fake_platform() -> Option<mailbox_migrate::Platform> {
-    match std::env::var("MAILBOX_IMPORT_PLATFORM").ok()?.as_str() {
-        "linux" => Some(mailbox_migrate::Platform::Linux),
-        "macos" => Some(mailbox_migrate::Platform::MacOs),
-        "windows" => Some(mailbox_migrate::Platform::Windows),
-        _ => None,
+        Some(home) => Some((Roots::under(&source_tree().join(home)), true)),
+        None => Roots::from_env().map(|roots| (roots, false)),
     }
 }
 

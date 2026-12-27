@@ -59,14 +59,6 @@ Item {
         function openSettingsSection(name) { calls.push("section " + name) }
     }
     QtObject { id: appearance; property string mode: "dark" }
-    QtObject {
-        id: updates
-        property string status: "unsupported"
-        property string menuAction: ""
-        property string newVersion: ""
-        function restart() {}
-        function aboutRequested(focus) {}
-    }
     Item {
         id: settingsView
         readonly property QtObject pages: QtObject {
@@ -75,7 +67,7 @@ Item {
             readonly property bool busy: false
         }
     }
-    GlobalCommands { id: globals; host: host; appearance: appearance; updates: updates; settings: settingsView }
+    GlobalCommands { id: globals; host: host; appearance: appearance; settings: settingsView }
 
     // Calendar with a fake week: an event that the person was invited to.
     CalendarWeekPage { id: page; anchors.fill: parent; weekModel: week; demoMode: true }
@@ -123,12 +115,7 @@ Item {
     function caps(label) { return find(row(label), c => c.visible && c.keys !== undefined)?.keys ?? "" }
     function type(text) { for (const c of text) input.keyClickChar(c, Qt.NoModifier, -1) }
     function key(code, modifiers = Qt.NoModifier) { input.keyClick(code, modifiers, -1) }
-    // The palette's key. On macOS the menu bar's Command Palette item takes its first key and opens
-    // it as Main.openPalette does; a synthetic key never reaches the system's menu.
-    function paletteKey() {
-        if (!Platform.nativeMenuBar) key(Qt.Key_K, Qt.ControlModifier)
-        else if (center.keysEnabled && !center.commandPalette.visible) center.open()
-    }
+    function paletteKey() { key(Qt.Key_K, Qt.ControlModifier) }
     function eventBlock() { return find(page, i => i.visible && i.clicked !== undefined && i.occurrence?.key === "e:1") }
 
     StepDriver {

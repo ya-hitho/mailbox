@@ -133,12 +133,11 @@ Item {
                   test.log = []
                   WheelInput.sendAt(150, 200, 0, 0, 0, 0, Qt.ScrollBegin, true, 0, clock)
                   WheelInput.sendAt(150, 200, 0, -2, 0, -24, Qt.ScrollUpdate, true, 0, clock + 10)
-                  const mac = Qt.platform.os === "osx"
-                  check(list.contentY === (mac ? 2 : 5), "a vertical swipe scrolls the list from the first event, before the axis lock: " + list.contentY)
+                  check(list.contentY === 5, "a vertical swipe scrolls the list from the first event, before the axis lock: " + list.contentY)
                   WheelInput.sendAt(150, 200, 0, -4, 0, -48, Qt.ScrollUpdate, true, 0, clock + 20)
                   WheelInput.sendAt(150, 200, 0, 0, 0, 0, Qt.ScrollEnd, true, 0, clock + 20)
                   clock += 1000
-                  check(list.contentY === (mac ? 6 : 15) && test.log.length === 0, "and the area gets nothing: " + names())
+                  check(list.contentY === 15 && test.log.length === 0, "and the area gets nothing: " + names())
 
                   swipe(150, 200, 2, -4, 6)
                   check(test.log.length === 0, "a mostly vertical swipe is not a sideways swipe: " + names())
@@ -169,7 +168,7 @@ Item {
                   check(test.log.length === 0 && list.contentY > 0, "a plain wheel notch still scrolls the list")
                   list.contentY = 0
 
-                  // macOS gives a mouse wheel a pixel delta too (its line width estimate).
+                  // A mouse wheel with a pixel delta still steps.
                   test.log = []
                   clock += 50
                   WheelInput.sendAt(150, 200, 20, 0, 120, 0, Qt.NoScrollPhase, false, 0, clock)

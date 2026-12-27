@@ -107,23 +107,7 @@ mod tests {
     use super::*;
     use crate::actions::ACTIONS;
     use crate::key::Sequence;
-    use crate::keymap::{Keymap, System};
-    use crate::system::Os;
-
-    const SYSTEMS: [System; 3] = [
-        System {
-            os: Os::Linux,
-            native_menu_bar: false,
-        },
-        System {
-            os: Os::MacOs,
-            native_menu_bar: true,
-        },
-        System {
-            os: Os::Windows,
-            native_menu_bar: false,
-        },
-    ];
+    use crate::keymap::Keymap;
 
     fn keys(map: &Keymap, action: &str) -> Vec<String> {
         map.keys_of(action).map(|b| b.keys.to_string()).collect()
@@ -155,57 +139,50 @@ mod tests {
 
     #[test]
     fn every_action_has_a_key_in_every_preset() {
-        for system in SYSTEMS {
-            for preset in PRESETS {
-                let map = Keymap::load(system, preset.id, "");
-                for def in map.actions() {
-                    assert!(
-                        map.keys_of(def.id).next().is_some(),
-                        "{} {:?}: {} has no key",
-                        preset.id,
-                        system.os,
-                        def.id
-                    );
-                }
+        for preset in PRESETS {
+            let map = Keymap::load(preset.id, "");
+            for def in map.actions() {
+                assert!(
+                    map.keys_of(def.id).next().is_some(),
+                    "{}: {} has no key",
+                    preset.id,
+                    def.id
+                );
             }
         }
     }
 
     #[test]
     fn no_preset_has_two_actions_on_one_key_in_one_place() {
-        for system in SYSTEMS {
-            for preset in PRESETS {
-                let map = Keymap::load(system, preset.id, "");
-                let blocking: Vec<_> = map
-                    .all_clashes()
-                    .into_iter()
-                    .filter(|(_, c)| c.blocks())
-                    .collect();
-                assert!(blocking.is_empty(), "{}: {blocking:#?}", preset.id);
-            }
+        for preset in PRESETS {
+            let map = Keymap::load(preset.id, "");
+            let blocking: Vec<_> = map
+                .all_clashes()
+                .into_iter()
+                .filter(|(_, c)| c.blocks())
+                .collect();
+            assert!(blocking.is_empty(), "{}: {blocking:#?}", preset.id);
         }
     }
 
     #[test]
     fn every_preset_follows_the_rules_of_ones_own_keys() {
         // As the table's keys: every rule but the reserved keys.
-        for os in SYSTEMS.map(|s| s.os) {
-            for preset in PRESETS {
-                for def in ACTIONS {
-                    for text in preset.keys_of(def) {
-                        let keys = Sequence::parse(text).unwrap();
-                        let name = format!("{} {os:?} {} {text}", preset.id, def.id);
-                        assert!(
-                            keys.chords().len() == 1 || def.scopes.iter().all(|s| s.takes_steps()),
-                            "{name}: more than one step where a control reads keys"
-                        );
-                        assert!(
-                            !os.types_text(keys.chords()[0])
-                                || !def.scopes.iter().all(|s| s.types_text()),
-                            "{name}: the text would take it"
-                        );
-                        assert!(!os.takes(&keys), "{name}: the system takes it");
-                    }
+        for preset in PRESETS {
+            for def in ACTIONS {
+                for text in preset.keys_of(def) {
+                    let keys = Sequence::parse(text).unwrap();
+                    let name = format!("{} {} {text}", preset.id, def.id);
+                    assert!(
+                        keys.chords().len() == 1 || def.scopes.iter().all(|s| s.takes_steps()),
+                        "{name}: more than one step where a control reads keys"
+                    );
+                    assert!(
+                        !crate::system::types_text(keys.chords()[0])
+                            || !def.scopes.iter().all(|s| s.types_text()),
+                        "{name}: the text would take it"
+                    );
+                    assert!(!crate::system::takes(&keys), "{name}: the system takes it");
                 }
             }
         }
@@ -214,7 +191,7 @@ mod tests {
     #[test]
     fn the_superhuman_preset_has_superhumans_keys() {
         // Superhuman's own sheet (v8, Mac), for the actions Mailbox has. Cmd is `Ctrl` here.
-        let map = Keymap::load(SYSTEMS[0], "superhuman", "");
+        let map = Keymap::load("superhuman", "");
         for (action, expected) in [
             ("app.commandPalette", "Ctrl+K"),
             ("workspace.search", "/"),
@@ -272,7 +249,7 @@ mod tests {
     fn the_gmail_preset_has_gmails_keys() {
         // Gmail's own list (support.google.com/mail/answer/6594), for the actions Mailbox has.
         // Its ⌘/Ctrl is `Ctrl` here.
-        let map = Keymap::load(SYSTEMS[0], "gmail", "");
+        let map = Keymap::load("gmail", "");
         for (action, expected) in [
             ("workspace.next", &["J"][..]),
             ("workspace.previous", &["K"]),
@@ -323,7 +300,7 @@ mod tests {
     #[test]
     fn the_thunderbird_preset_has_thunderbirds_keys() {
         // Thunderbird's own key sets, for the actions Mailbox has. Its accel is `Ctrl` here.
-        let map = Keymap::load(SYSTEMS[0], "thunderbird", "");
+        let map = Keymap::load("thunderbird", "");
         for (action, expected) in [
             ("mail.open", &["Return", "Ctrl+O"][..]),
             ("mail.toggleRead", &["M"]),

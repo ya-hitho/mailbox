@@ -6,7 +6,6 @@
 mod command;
 mod session;
 
-pub use command::TerminalKind;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -75,7 +74,7 @@ pub struct TextEditorRust {
 }
 
 fn env() -> Env {
-    Env::current(crate::platform::current().editor_terminal())
+    Env::current()
 }
 
 impl qobject::TextEditor {

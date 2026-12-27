@@ -5,7 +5,7 @@
 //! - The Mailbox file that another Mailbox exported (docs/adr/0030): the module [`file`].
 //!
 //! ```text
-//! Roots ──scan──▶ for each client of CLIENTS, each Location of this platform:
+//! Roots ──scan──▶ for each client of CLIENTS, each Location:
 //!                 profiles(folder) ──▶ accounts(profile) ──▶ FoundApp { app, install, accounts }
 //! ```
 //!
@@ -16,13 +16,13 @@
 //! # Add a mail client
 //!
 //! 1. Add `src/clients/<app>.rs` with one struct that implements [`MailClient`]: its [`App`],
-//!    its [`Location`]s (each folder where the app keeps its accounts, for each platform and
-//!    install: this list is the support matrix), its profiles when a folder holds several, and
+//!    its [`Location`]s (each folder where the app keeps its accounts, for each install: this
+//!    list is the support matrix), its profiles when a folder holds several, and
 //!    its accounts. Read every file through [`Files`]: it has the size limits and notes a file
 //!    that does not read.
 //! 2. Add the struct to `CLIENTS` in `src/clients/mod.rs`, and its `mod` line.
 //! 3. Add the files that the real app wrote, at their place in a home folder:
-//!    `tests/fixtures/real/<id>/native/` (Linux; `macos/` for an app only on macOS), with the
+//!    `tests/fixtures/real/<id>/native/`, with the
 //!    accounts the scan must find in `expected.txt` (`MAILBOX_BLESS=<id> cargo test -p
 //!    mailbox-migrate --test conformance` writes it; compare it with what the app shows).
 //! 4. Paste the table that `cargo test -p mailbox-migrate --test conformance` prints into
@@ -47,5 +47,5 @@ pub use clients::CLIENTS;
 pub use found::{
     AccountKind, App, Check, FoundAccount, FoundApp, Install, ScanProblem, Server, SignIn,
 };
-pub use roots::{Platform, Registry, Roots};
+pub use roots::Roots;
 pub use scan::scan;

@@ -31,8 +31,8 @@ Item {
     function check(ok, what) {
         if (!ok) console.error("FAIL: " + what)
     }
-    readonly property var chrome: find(main.contentItem, c => c.controlAt !== undefined && c.buttonsInset !== undefined)
-    readonly property var rail: find(main.contentItem, c => c.buttonsRoom !== undefined)
+    readonly property var chrome: find(main.contentItem, c => c.controlAt !== undefined)
+    readonly property var rail: find(main.contentItem, c => c.mailCount !== undefined && c.profile !== undefined)
     function centre(item) {
         return item.mapToItem(main.contentItem, item.width / 2, item.height / 2)
     }
@@ -49,8 +49,8 @@ Item {
                   && main.visible && shell.thread !== null,
               then: () => {
                   check(chrome !== null, "Main has its WindowChrome")
-                  check(!chrome.active && chrome.buttonsInset === 0, "the desktop draws the title bar here: no buttons room")
-                  check(rail.buttonsRoom === 0 && rail.topPadding === 10, "the rail starts at its own padding")
+                  check(!chrome.active, "the desktop draws the title bar here: no frame work")
+                  check(rail.topPadding === 10, "the rail starts at its own padding")
 
                   const list = shell.listPane
                   const controls = [

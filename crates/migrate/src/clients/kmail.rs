@@ -8,7 +8,6 @@ use super::{kind_for, sign_in};
 use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::ini::Ini;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server, SignIn};
-use crate::roots::Platform::Linux;
 use mailbox_core::contract::model::Security;
 use std::collections::HashMap;
 use std::path::Path;
@@ -43,13 +42,11 @@ impl MailClient for KMail {
     fn locations(&self) -> &'static [Location] {
         &[
             Location {
-                platform: Linux,
                 install: Install::Native,
                 base: Base::XdgConfig,
                 path: "",
             },
             Location {
-                platform: Linux,
                 install: Install::Flatpak("org.kde.kontact"),
                 base: Base::XdgConfig,
                 path: "",

@@ -1,7 +1,7 @@
 //! The Linux readings: the `mailto:` handler from the desktop's MIME defaults (`xdg-mime`), the
-//! login item from the autostart entry the Background portal writes, notifications from the
-//! presence of a notification service on the session bus. No badge: Linux app icons have none.
-//! The settings page for notifications opens on KDE Plasma and GNOME, which have one.
+//! login item from the autostart entry the Background portal writes, and notifications from the
+//! presence of a notification service on the session bus. The settings page for notifications
+//! opens on KDE Plasma and GNOME, which have one.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,7 +17,6 @@ pub fn read() -> State {
         mail: mail_handler(),
         login: Some(login()),
         notifications: Some(notifications()),
-        badge: None,
     }
 }
 
@@ -114,9 +113,6 @@ fn notifications() -> Notifications {
     }
 }
 
-/// Linux has no permission prompt for notifications: nothing to ask.
-pub fn ask_notifications() {}
-
 /// `xdg-mime default <app id>.desktop x-scheme-handler/mailto`: the desktop's MIME defaults.
 pub fn make_mail_handler() -> Result<(), String> {
     let out = Command::new("xdg-mime")
@@ -134,7 +130,7 @@ pub fn make_mail_handler() -> Result<(), String> {
 }
 
 /// The notification settings of KDE Plasma and GNOME; other desktops have no such page that
-/// an app can open. The login item and the menu bar have no page here.
+/// an app can open.
 pub fn has_settings_page(page: Page) -> bool {
     settings_command(page, &current_desktop()).is_some()
 }
@@ -223,6 +219,5 @@ mod tests {
             Some(&["gnome-control-center", "notifications"][..])
         );
         assert_eq!(settings_command(Page::Notifications, "Hyprland"), None);
-        assert_eq!(settings_command(Page::LoginItems, "KDE"), None);
     }
 }

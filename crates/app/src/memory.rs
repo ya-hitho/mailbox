@@ -154,7 +154,6 @@ unsafe extern "C" {
 pub fn start() {
     // SAFETY: the app object exists and this is the GUI thread.
     unsafe { mailbox_app_watch_idle() };
-    crate::platform::current().watch_memory_pressure(relieve);
 }
 
 /// A burst of work ended (a sync, the reader closed): its short blocks left holes in the heap,
@@ -188,14 +187,6 @@ extern "C" fn mailbox_memory_idle(hidden: bool) {
     }
 }
 
-/// The system is short of memory (macOS): the caches go and the heap gives back all it can.
-/// GUI thread.
-extern "C" fn relieve() {
-    log::info!("the system is short of memory: the caches go");
-    release_caches();
-    crate::platform::current().relieve_heap();
-}
-
 /// Drops what does not show: the pages on the shelf, the decoded images of every page whose
 /// textures exist (`mailbox_render`), Qt's pixmap cache and the windows' cached graphics
 /// resources. GUI thread.
@@ -207,7 +198,7 @@ fn release_caches() {
 
 fn trim() {
     let started = Instant::now();
-    if crate::platform::current().trim_heap() {
+    if crate::platform::trim_heap() {
         log::debug!(
             "heap trimmed in {:.1} ms",
             started.elapsed().as_secs_f64() * 1000.0

@@ -13,28 +13,20 @@
 //!   - the same presses at different levels: the narrower place **shadows** the wider one there
 //!     (the editor's Ctrl K over the command palette's). Allowed, and listed.
 //! - A key of the person's own may not take a reserved key (`RESERVED`) or a key the system takes
-//!   (`Os::takes`), nor clash with a built-in key. It may replace a key of their own that it conflicts with.
+//!   (system::takes), nor clash with a built-in key. It may replace a key of their own that it conflicts with.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::actions::{ACTIONS, ActionDef, Platforms, RESERVED};
+use crate::actions::{ACTIONS, ActionDef, RESERVED};
 use crate::key::{Chord, Key, Mods, ParseError, Sequence};
 use crate::presets::{PRESETS, Preset};
-use crate::system::Os;
+use crate::system;
 
 /// The most keys of their own a person can have; a saved file with more is cut there.
 const MAX_OWN: usize = 512;
 /// The largest saved text read.
 const MAX_SAVED: usize = 64 * 1024;
-
-/// The system the keymap is for: its own keys, the keys that type there, and whether it draws
-/// the menu bar (some actions exist only there).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct System {
-    pub os: Os,
-    pub native_menu_bar: bool,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Binding {
@@ -88,11 +80,11 @@ pub enum Refusal {
     UnknownAction,
     Invalid(ParseError),
     Reserved,
-    /// A key the system takes before the app (`Os::takes`).
+    /// A key the system takes before the app (system::takes).
     System,
     /// A key of two or more steps for an action that a control reads one press at a time.
     OneStepOnly,
-    /// A key that types a character (`Os::types_text`) for an action that works only while the
+    /// A key that types a character (system::types_text) for an action that works only while the
     /// person types: the text would take it.
     TypesText,
     /// The action has this key already.
@@ -152,7 +144,6 @@ struct Saved {
 
 #[derive(Clone, Debug)]
 pub struct Keymap {
-    system: System,
     preset: &'static Preset,
     /// The preset as the app saves it: empty for a person who chose none, and the text of a
     /// newer version's preset until the person switches to another one.
@@ -170,12 +161,12 @@ pub struct Keymap {
 
 impl Keymap {
     /// The built-in keys only, of the default preset.
-    pub fn new(system: System) -> Keymap {
-        Keymap::of_preset(system, Preset::or_default(""))
+    pub fn new() -> Keymap {
+        Keymap::of_preset(Preset::or_default(""))
     }
 
-    fn of_preset(system: System, preset: &'static Preset) -> Keymap {
-        let built_in = actions(system)
+    fn of_preset(preset: &'static Preset) -> Keymap {
+        let built_in = actions()
             .flat_map(|def| {
                 preset.keys_of(def).iter().map(|text| Binding {
                     action: def.id,
@@ -185,7 +176,6 @@ impl Keymap {
             })
             .collect();
         Keymap {
-            system,
             preset,
             saved_preset: String::new(),
             built_in,
@@ -200,8 +190,8 @@ impl Keymap {
     /// not have) and the person's saved keys. An entry that is not valid any more (an action that
     /// went, a key that a new built-in key now takes, a text that is no key) is left out and
     /// listed in `problems`, and saved again as it was; the others work.
-    pub fn load(system: System, preset: &str, saved: &str) -> Keymap {
-        let mut map = Keymap::of_preset(system, Preset::or_default(preset));
+    pub fn load(preset: &str, saved: &str) -> Keymap {
+        let mut map = Keymap::of_preset(Preset::or_default(preset));
         map.saved_preset = preset.to_owned();
         if saved.trim().is_empty() {
             return map;
@@ -319,7 +309,7 @@ impl Keymap {
     /// This map with the built-in keys of another preset. The working keys load first, so one that
     /// was set aside never takes the place of one that works.
     fn with_preset(&self, preset: &'static Preset) -> Keymap {
-        let mut map = Keymap::of_preset(self.system, preset);
+        let mut map = Keymap::of_preset(preset);
         map.saved_preset = preset.id.to_owned();
         let working = self.own.iter().chain(&self.covered);
         for (index, own) in working.enumerate() {
@@ -354,7 +344,7 @@ impl Keymap {
     }
 
     pub fn actions(&self) -> impl Iterator<Item = &'static ActionDef> {
-        actions(self.system)
+        actions()
     }
 
     /// Every key, the built-in ones first, each in the order it was added.
@@ -411,13 +401,13 @@ impl Keymap {
         if is_reserved(&keys) {
             return Err(Refusal::Reserved);
         }
-        if self.system.os.takes(&keys) {
+        if system::takes(&keys) {
             return Err(Refusal::System);
         }
         if keys.chords().len() > 1 && !def.scopes.iter().all(|s| s.takes_steps()) {
             return Err(Refusal::OneStepOnly);
         }
-        if self.system.os.types_text(keys.chords()[0]) && def.scopes.iter().all(|s| s.types_text())
+        if system::types_text(keys.chords()[0]) && def.scopes.iter().all(|s| s.types_text())
         {
             return Err(Refusal::TypesText);
         }
@@ -613,17 +603,15 @@ impl Keymap {
 
     fn works_in_another_preset(&self, action: &str, text: &str) -> bool {
         PRESETS.iter().filter(|p| p.id != self.preset.id).any(|p| {
-            Keymap::of_preset(self.system, p)
+            Keymap::of_preset(p)
                 .check(action, text)
                 .is_ok()
         })
     }
 }
 
-fn actions(system: System) -> impl Iterator<Item = &'static ActionDef> {
-    ACTIONS
-        .iter()
-        .filter(move |d| d.platforms == Platforms::All || system.native_menu_bar)
+fn actions() -> impl Iterator<Item = &'static ActionDef> {
+    ACTIONS.iter()
 }
 
 /// A key the person may not give an action.
@@ -692,60 +680,39 @@ fn clash(
 mod tests {
     use super::*;
 
-    const LINUX: System = System {
-        os: Os::Linux,
-        native_menu_bar: false,
-    };
-    const MAC: System = System {
-        os: Os::MacOs,
-        native_menu_bar: true,
-    };
-    const WINDOWS: System = System {
-        os: Os::Windows,
-        native_menu_bar: false,
-    };
-
     fn keys(map: &Keymap, action: &str) -> Vec<String> {
         map.keys_of(action).map(|b| b.keys.to_string()).collect()
     }
 
     #[test]
     fn built_in_keys_parse_and_never_conflict() {
-        for system in [LINUX, MAC, WINDOWS] {
-            let map = Keymap::new(system);
-            let blocking: Vec<_> = map
-                .all_clashes()
-                .into_iter()
-                .filter(|(_, c)| c.blocks())
-                .collect();
-            assert!(blocking.is_empty(), "built-in conflicts: {blocking:#?}");
-        }
+        let map = Keymap::new();
+        let blocking: Vec<_> = map
+            .all_clashes()
+            .into_iter()
+            .filter(|(_, c)| c.blocks())
+            .collect();
+        assert!(blocking.is_empty(), "built-in conflicts: {blocking:#?}");
     }
 
     #[test]
     fn built_in_keys_follow_the_rules_of_ones_own() {
         // A built-in key passes every check a key of the person's own must pass, except that it
         // may use a reserved key.
-        for os in [Os::Linux, Os::MacOs, Os::Windows] {
-            for def in ACTIONS {
-                for text in def.keys {
-                    let keys = Sequence::parse(text).unwrap();
-                    let steps =
-                        keys.chords().len() == 1 || def.scopes.iter().all(|s| s.takes_steps());
-                    assert!(
-                        steps,
-                        "{} {text}: more than one step where a control reads keys",
-                        def.id
-                    );
-                    let typed = os.types_text(keys.chords()[0])
-                        && def.scopes.iter().all(|s| s.types_text());
-                    assert!(!typed, "{os:?} {} {text}: the text would take it", def.id);
-                    assert!(
-                        !os.takes(&keys),
-                        "{os:?} {} {text}: the system takes it",
-                        def.id
-                    );
-                }
+        for def in ACTIONS {
+            for text in def.keys {
+                let keys = Sequence::parse(text).unwrap();
+                let steps =
+                    keys.chords().len() == 1 || def.scopes.iter().all(|s| s.takes_steps());
+                assert!(
+                    steps,
+                    "{} {text}: more than one step where a control reads keys",
+                    def.id
+                );
+                let typed =
+                    system::types_text(keys.chords()[0]) && def.scopes.iter().all(|s| s.types_text());
+                assert!(!typed, "{} {text}: the text would take it", def.id);
+                assert!(!system::takes(&keys), "{} {text}: the system takes it", def.id);
             }
         }
     }
@@ -767,19 +734,8 @@ mod tests {
     }
 
     #[test]
-    fn menu_bar_actions_exist_only_with_the_native_menu_bar() {
-        assert!(
-            Keymap::new(LINUX)
-                .keys_of("app.newMessage")
-                .next()
-                .is_none()
-        );
-        assert_eq!(keys(&Keymap::new(MAC), "app.newMessage"), ["Ctrl+N"]);
-    }
-
-    #[test]
     fn an_action_takes_several_keys_and_built_in_keys_stay() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         assert_eq!(keys(&map, "mail.delete"), ["#", "Del"]);
         map.add("mail.archive", "Y", false).unwrap();
         map.add("mail.archive", "Ctrl+Shift+E", false).unwrap();
@@ -793,7 +749,7 @@ mod tests {
 
     #[test]
     fn refuses_bad_keys() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         assert_eq!(
             map.add("mail.nothing", "Y", false),
             Err(Refusal::UnknownAction)
@@ -832,31 +788,22 @@ mod tests {
 
     #[test]
     fn refuses_the_systems_keys() {
-        // Command Shift Q logs out on macOS; elsewhere it is free.
-        let mut mac = Keymap::new(MAC);
         assert_eq!(
-            mac.add("app.quit", "Ctrl+Shift+Q", false),
+            Keymap::new().add("mail.archive", "Meta+E", false),
             Err(Refusal::System)
         );
-        Keymap::new(LINUX)
-            .add("app.quit", "Ctrl+Shift+Q", false)
-            .unwrap();
-        // Super is the desktop's on Linux; on macOS `Meta` is Control, the app's.
+        assert!(Keymap::new().add("app.quit", "Ctrl+Shift+Q", false).is_ok());
         assert_eq!(
-            Keymap::new(LINUX).add("mail.archive", "Meta+E", false),
-            Err(Refusal::System)
+            Keymap::new().add("compose.send", "Alt+S", false),
+            Ok(Vec::new())
         );
-        mac.add("mail.archive", "Meta+E", false).unwrap();
-        // Option types a character on macOS: Option S is "ß" in a composer.
         assert_eq!(
-            mac.add("compose.send", "Alt+S", false),
+            Keymap::new().add("editor.bold", "B", false),
             Err(Refusal::TypesText)
         );
-        mac.add("mail.archive", "Alt+E", false).unwrap();
-        mac.add("compose.send", "Ctrl+Alt+S", false).unwrap();
-        // A key saved on Linux that macOS takes stays saved there, unused.
-        let saved = r#"[{"action":"app.quit","keys":"Ctrl+Shift+Q"}]"#;
-        let loaded = Keymap::load(MAC, "", saved);
+        // A key saved where the system takes it stays saved, unused.
+        let saved = r#"[{"action":"mail.archive","keys":"Meta+E"}]"#;
+        let loaded = Keymap::load("", saved);
         assert_eq!(loaded.problems()[0].reason, "system");
         assert_eq!(loaded.saved(), saved);
     }
@@ -865,7 +812,7 @@ mod tests {
     fn matches_key_events() {
         const CTRL: i32 = 0x0400_0000;
         const SHIFT: i32 = 0x0200_0000;
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         assert!(map.matches("editor.bold", 0x42, CTRL));
         assert!(!map.matches("editor.bold", 0x42, CTRL | SHIFT));
         assert!(map.matches("editor.numberedList", 0x26, CTRL | SHIFT));
@@ -880,7 +827,7 @@ mod tests {
 
     #[test]
     fn a_built_in_key_is_never_taken() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         let Err(Refusal::Clashes(clashes)) = map.add("mail.star", "E", true) else {
             panic!()
         };
@@ -892,7 +839,7 @@ mod tests {
 
     #[test]
     fn a_key_of_ones_own_is_replaced_only_when_asked() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         map.add("mail.archive", "Y", false).unwrap();
         let Err(Refusal::Clashes(clashes)) = map.add("mail.star", "Y", false) else {
             panic!()
@@ -908,7 +855,7 @@ mod tests {
 
     #[test]
     fn places_that_never_work_together_share_keys() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         // Mail's E archives, the calendar's E edits an event.
         assert!(
             map.clashes("calendar.editEvent", &Sequence::parse("E").unwrap())
@@ -927,7 +874,7 @@ mod tests {
 
     #[test]
     fn a_narrower_place_shadows_a_wider_one() {
-        let map = Keymap::new(LINUX);
+        let map = Keymap::new();
         let clashes = map.clashes("editor.link", &Sequence::parse("Ctrl+K").unwrap());
         assert_eq!(clashes.len(), 1);
         assert_eq!(
@@ -947,7 +894,7 @@ mod tests {
     #[test]
     fn two_shortcuts_on_one_key_conflict_even_at_different_levels() {
         // A composer key is a Qt shortcut as the palette's is: Qt would run neither.
-        let map = Keymap::new(LINUX);
+        let map = Keymap::new();
         let clashes = map.clashes("compose.send", &Sequence::parse("Ctrl+K").unwrap());
         assert_eq!(clashes[0].kind, ClashKind::Conflict);
         // An attachment claims its keys first: it shadows the mail's.
@@ -966,7 +913,7 @@ mod tests {
 
     #[test]
     fn a_shorter_start_conflicts() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         let Err(Refusal::Clashes(clashes)) = map.add("mail.star", "G", false) else {
             panic!()
         };
@@ -991,7 +938,7 @@ mod tests {
 
     #[test]
     fn the_same_press_written_two_ways_clashes() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         let Err(Refusal::Clashes(clashes)) = map.add("mail.star", "Shift+/", false) else {
             panic!()
         };
@@ -1003,7 +950,7 @@ mod tests {
 
     #[test]
     fn saves_and_loads_ones_own_keys() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         assert_eq!(map.saved(), "");
         map.add("mail.archive", "y", false).unwrap();
         map.add("calendar.today", "ctrl+t", false).unwrap();
@@ -1012,7 +959,7 @@ mod tests {
             saved,
             r#"[{"action":"mail.archive","keys":"Y"},{"action":"calendar.today","keys":"Ctrl+T"}]"#
         );
-        let loaded = Keymap::load(LINUX, "", &saved);
+        let loaded = Keymap::load("", &saved);
         assert!(loaded.problems().is_empty());
         assert_eq!(keys(&loaded, "mail.archive"), ["E", "Y"]);
         assert_eq!(loaded.saved(), saved);
@@ -1031,7 +978,7 @@ mod tests {
             42,
             {"action":"mail.star","keys":"Q","extra":true}
         ]"#;
-        let map = Keymap::load(LINUX, "", saved);
+        let map = Keymap::load("", saved);
         let reasons: Vec<_> = map.problems().iter().map(|p| (p.index, p.reason)).collect();
         assert_eq!(
             reasons,
@@ -1070,7 +1017,7 @@ mod tests {
 
     #[test]
     fn an_unreadable_text_is_kept_through_a_change() {
-        let mut map = Keymap::load(LINUX, "", "[{ not json");
+        let mut map = Keymap::load("", "[{ not json");
         assert_eq!(map.problems()[0].reason, "saved_unreadable");
         map.add("mail.archive", "Y", false).unwrap();
         let saved = map.saved();
@@ -1079,7 +1026,7 @@ mod tests {
             r#"[{"action":"mail.archive","keys":"Y"},{"unreadable":"[{ not json"}]"#
         );
         // It stays through every later load and change, until a reset of all.
-        let mut again = Keymap::load(LINUX, "", &saved);
+        let mut again = Keymap::load("", &saved);
         assert_eq!(keys(&again, "mail.archive"), ["E", "Y"]);
         assert_eq!(again.saved(), saved);
         again.reset_all();
@@ -1090,10 +1037,10 @@ mod tests {
     fn a_saved_key_a_new_built_in_took_comes_back_when_freed() {
         // Saved when Y was free; then mail.archive got Y of its own. Y stays saved for star.
         let saved = r#"[{"action":"mail.archive","keys":"Y"},{"action":"mail.star","keys":"Y"}]"#;
-        let mut map = Keymap::load(LINUX, "", saved);
+        let mut map = Keymap::load("", saved);
         assert_eq!(keys(&map, "mail.star"), ["S"]);
         map.remove("mail.archive", "Y").unwrap();
-        let again = Keymap::load(LINUX, "", &map.saved());
+        let again = Keymap::load("", &map.saved());
         assert_eq!(keys(&again, "mail.star"), ["S", "Y"]);
     }
 
@@ -1120,10 +1067,10 @@ mod tests {
             "\u{feff}[]",
         ];
         for sample in samples {
-            let map = Keymap::load(LINUX, "", sample);
+            let map = Keymap::load("", sample);
             assert_eq!(
                 map.bindings().filter(|b| b.built_in).count(),
-                Keymap::new(LINUX).bindings().count()
+                Keymap::new().bindings().count()
             );
         }
         // A pseudo-random walk over the characters keys are made of.
@@ -1144,9 +1091,9 @@ mod tests {
                 keys: text.clone(),
             }])
             .unwrap();
-            let map = Keymap::load(LINUX, "", &saved);
+            let map = Keymap::load("", &saved);
             // Whatever it read, it writes back in a form that reads the same.
-            let again = Keymap::load(LINUX, "", &map.saved());
+            let again = Keymap::load("", &map.saved());
             assert_eq!(
                 keys(&again, "mail.archive"),
                 keys(&map, "mail.archive"),
@@ -1158,14 +1105,14 @@ mod tests {
             vec![r#"{"action":"mail.archive","keys":"Y"}"#; 5000].join(",")
         );
         assert_eq!(
-            Keymap::load(LINUX, "", &long).problems()[0].reason,
+            Keymap::load("", &long).problems()[0].reason,
             "saved_too_long"
         );
     }
 
     #[test]
     fn a_check_answers_as_add_and_changes_nothing() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         map.add("mail.archive", "Y", false).unwrap();
         let before = map.saved();
         let samples = [
@@ -1198,7 +1145,7 @@ mod tests {
 
     #[test]
     fn a_prefix_says_which_key_is_shorter() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         let Err(Refusal::Clashes(clashes)) = map.check("mail.star", "G") else {
             panic!()
         };
@@ -1225,7 +1172,7 @@ mod tests {
 
     #[test]
     fn a_replace_gives_back_what_it_took() {
-        let mut map = Keymap::new(LINUX);
+        let mut map = Keymap::new();
         map.add("mail.archive", "Ctrl+J,K", false).unwrap();
         map.add("mail.delete", "Ctrl+J,L", false).unwrap();
         let Err(Refusal::Clashes(clashes)) = map.check("mail.star", "Ctrl+J") else {
@@ -1263,7 +1210,7 @@ mod tests {
             {"action":"mail.star","keys":"Ctrl+Nope"},
             {"keys":"Q"}
         ]"#;
-        let mut map = Keymap::load(LINUX, "", saved);
+        let mut map = Keymap::load("", saved);
         let reasons: Vec<_> = map.problems().iter().map(|p| p.reason).collect();
         assert_eq!(
             reasons,
@@ -1299,7 +1246,7 @@ mod tests {
         // An entry that names an action but does not read as one (a number for its keys): its
         // problem has no action, its saved entry has one.
         let saved = r#"[{"action":"mail.star","keys":5},{"action":"mail.star","keys":"E"},{"action":"mail.gone","keys":"Q"}]"#;
-        let mut map = Keymap::load(LINUX, "", saved);
+        let mut map = Keymap::load("", saved);
         assert_eq!(map.problems().len(), 3);
         map.reset("mail.star");
         assert_eq!(map.problems().len(), 1);
@@ -1310,11 +1257,11 @@ mod tests {
     #[test]
     fn the_whole_text_has_its_own_reasons() {
         assert_eq!(
-            Keymap::load(LINUX, "", "[{").problems()[0].reason,
+            Keymap::load("", "[{").problems()[0].reason,
             "saved_unreadable"
         );
         assert_eq!(
-            Keymap::load(LINUX, "", "[42]").problems()[0].reason,
+            Keymap::load("", "[42]").problems()[0].reason,
             "unreadable"
         );
     }
@@ -1323,7 +1270,6 @@ mod tests {
     fn a_new_built_in_key_wins_over_a_saved_one() {
         // A saved key that a built-in key now takes is left out on load, never the built-in one.
         let map = Keymap::load(
-            LINUX,
             "",
             r#"[{"action":"mail.star","keys":"Ctrl+Shift+L"}]"#,
         );
@@ -1337,7 +1283,7 @@ mod tests {
 
     #[test]
     fn a_preset_change_applies_at_once_and_keeps_ones_own_keys() {
-        let mut map = Keymap::load(LINUX, "mailbox", OWN);
+        let mut map = Keymap::load("mailbox", OWN);
         assert_eq!(keys(&map, "compose.popOut"), ["Ctrl+Shift+Return"]);
         assert!(map.set_preset("superhuman"));
         assert_eq!(map.preset().id, "superhuman");
@@ -1353,7 +1299,7 @@ mod tests {
         assert_eq!(aside, [("app.commandPalette", "clash", true)]);
         assert!(map.saved().contains("Ctrl+Shift+P"));
         // A restart reads the same map.
-        let again = Keymap::load(LINUX, map.saved_preset(), &map.saved());
+        let again = Keymap::load(map.saved_preset(), &map.saved());
         assert_eq!(again.preset().id, "superhuman");
         assert_eq!(again.saved(), map.saved());
         assert_eq!(again.problems(), map.problems());
@@ -1367,7 +1313,7 @@ mod tests {
 
     #[test]
     fn the_keys_a_preset_would_set_aside_are_known_before() {
-        let map = Keymap::load(LINUX, "mailbox", OWN);
+        let map = Keymap::load("mailbox", OWN);
         let clashes = map.preset_clashes("superhuman");
         // A key the action gets built in keeps working: no loss to ask about.
         assert_eq!(clashes.len(), 1);
@@ -1377,13 +1323,12 @@ mod tests {
         assert_eq!((by.action, by.built_in), ("compose.popOut", true));
         // Asking changes nothing.
         assert_eq!(map.preset().id, "mailbox");
-        assert_eq!(map.saved(), Keymap::load(LINUX, "", OWN).saved());
+        assert_eq!(map.saved(), Keymap::load("", OWN).saved());
         // The current preset sets nothing aside, nor does one this version does not have.
         assert!(map.preset_clashes("mailbox").is_empty());
         assert!(map.preset_clashes("later").is_empty());
         // A key that did not work before the change is no new loss.
         let map = Keymap::load(
-            LINUX,
             "mailbox",
             r#"[{"action":"mail.star","keys":"E"},{"action":"mail.gone","keys":"Q"}]"#,
         );
@@ -1393,13 +1338,13 @@ mod tests {
     #[test]
     fn a_key_the_preset_has_for_the_action_is_no_problem_and_stays_saved() {
         let saved = r#"[{"action":"mail.goArchive","keys":"G,E"}]"#;
-        let mut map = Keymap::load(LINUX, "mailbox", saved);
+        let mut map = Keymap::load("mailbox", saved);
         map.set_preset("superhuman");
         assert_eq!(keys(&map, "mail.goArchive"), ["G,E", "G,A"], "shown once");
         assert!(map.problems().is_empty());
         assert_eq!(map.saved(), saved);
         // Also after a restart, and after a change of another key.
-        let mut again = Keymap::load(LINUX, "superhuman", &map.saved());
+        let mut again = Keymap::load("superhuman", &map.saved());
         assert!(again.problems().is_empty());
         again.add("mail.star", "Q", false).unwrap();
         assert!(again.saved().contains("G,E"));
@@ -1408,17 +1353,16 @@ mod tests {
         // A reset takes it with the action's other keys.
         map.reset("mail.goArchive");
         assert_eq!(map.saved(), "");
-        let mut map = Keymap::load(LINUX, "superhuman", saved);
+        let mut map = Keymap::load("superhuman", saved);
         map.reset_all();
         assert_eq!(map.saved(), "");
         // Saved two times: one is used, the other is listed.
         let twice = r#"[{"action":"mail.goArchive","keys":"G,E"},{"action":"mail.goArchive","keys":"G,E"}]"#;
-        let map = Keymap::load(LINUX, "superhuman", twice);
+        let map = Keymap::load("superhuman", twice);
         assert_eq!(map.problems().len(), 1);
         assert_eq!(map.saved(), twice);
         // A key that every preset has for the action is of no more use: it is listed.
         let map = Keymap::load(
-            LINUX,
             "superhuman",
             r#"[{"action":"compose.send","keys":"Ctrl+Enter"}]"#,
         );
@@ -1429,7 +1373,7 @@ mod tests {
     fn a_key_is_set_aside_only_when_another_preset_frees_it() {
         let aside = |preset, action: &str, keys: &str| {
             let saved = json!([{ "action": action, "keys": keys }]).to_string();
-            let map = Keymap::load(LINUX, preset, &saved);
+            let map = Keymap::load(preset, &saved);
             assert_eq!(map.problems()[0].reason, "clash", "{action} {keys}");
             map.problems()[0].aside
         };
@@ -1440,7 +1384,6 @@ mod tests {
         assert!(!aside("superhuman", "mail.move", "S"));
         // Another key of the person's own has it: no preset frees it.
         let map = Keymap::load(
-            LINUX,
             "superhuman",
             r#"[{"action":"mail.archive","keys":"Y"},{"action":"mail.star","keys":"Y"}]"#,
         );
@@ -1451,7 +1394,6 @@ mod tests {
     fn a_key_that_starts_a_presets_key_is_a_clash() {
         // B alone is New event in Superhuman: a key that starts with it could never finish.
         let map = Keymap::load(
-            LINUX,
             "",
             r#"[{"action":"calendar.today","keys":"B,T"},{"action":"mail.star","keys":"B"}]"#,
         );
@@ -1468,7 +1410,6 @@ mod tests {
     fn a_working_key_never_loses_to_one_that_was_set_aside() {
         // Mailbox's New event has N, so only the mail's N works. Superhuman frees N for both.
         let mut map = Keymap::load(
-            LINUX,
             "mailbox",
             r#"[{"action":"workspace.search","keys":"N"},{"action":"mail.star","keys":"N"}]"#,
         );
@@ -1483,7 +1424,7 @@ mod tests {
     fn a_key_set_aside_works_again_in_any_preset_that_leaves_it_free() {
         // Superhuman needs Ctrl Shift P, Gmail needs A and starts Select all with *.
         let saved = r#"[{"action":"app.commandPalette","keys":"Ctrl+Shift+P"},{"action":"mail.star","keys":"A"},{"action":"mail.move","keys":"*"}]"#;
-        let mut map = Keymap::load(LINUX, "", saved);
+        let mut map = Keymap::load("", saved);
         let aside = |problems: &[Problem]| -> Vec<(String, &str)> {
             assert!(problems.iter().all(|p| p.aside));
             let by = |p: &Problem| p.clash.as_ref().unwrap().action;
@@ -1512,7 +1453,7 @@ mod tests {
 
     #[test]
     fn a_two_step_key_of_a_preset_is_refused_and_comes_back_with_a_reset() {
-        let mut map = Keymap::load(LINUX, "gmail", "");
+        let mut map = Keymap::load("gmail", "");
         let refusal = map.add("mail.star", "*,A", false).unwrap_err();
         assert!(matches!(&refusal, Refusal::Clashes(c) if c[0].action == "mail.selectAll"));
         // * then another key is free.
@@ -1526,7 +1467,7 @@ mod tests {
 
     #[test]
     fn a_reset_goes_back_to_the_chosen_preset() {
-        let mut map = Keymap::load(LINUX, "superhuman", "");
+        let mut map = Keymap::load("superhuman", "");
         map.add("compose.popOut", "Ctrl+Alt+P", false).unwrap();
         map.reset("compose.popOut");
         assert_eq!(keys(&map, "compose.popOut"), ["Ctrl+Shift+P"]);
@@ -1544,7 +1485,7 @@ mod tests {
     #[test]
     fn a_preset_of_a_newer_version_falls_back_and_stays_saved() {
         for text in ["later", "", " ", "SUPERHUMAN", "Gmail", "\u{0}"] {
-            let map = Keymap::load(LINUX, text, r#"[{"action":"mail.archive","keys":"Y"}]"#);
+            let map = Keymap::load(text, r#"[{"action":"mail.archive","keys":"Y"}]"#);
             assert_eq!(map.preset().id, crate::presets::DEFAULT_PRESET, "{text:?}");
             assert_eq!(keys(&map, "mail.archive"), ["E", "Y"]);
             assert_eq!(
@@ -1553,7 +1494,7 @@ mod tests {
                 "a load never writes over the choice"
             );
         }
-        let mut map = Keymap::load(LINUX, "later", "");
+        let mut map = Keymap::load("later", "");
         // A preset this version does not have cannot be chosen.
         assert!(!map.set_preset("latest"));
         assert_eq!(map.saved_preset(), "later");
@@ -1565,7 +1506,7 @@ mod tests {
 
     #[test]
     fn a_text_that_does_not_read_stays_whole_through_a_preset_change() {
-        let mut map = Keymap::load(LINUX, "mailbox", "[{ not json");
+        let mut map = Keymap::load("mailbox", "[{ not json");
         map.set_preset("superhuman");
         assert_eq!(map.problems().len(), 1);
         assert_eq!(map.problems()[0].reason, "saved_unreadable");

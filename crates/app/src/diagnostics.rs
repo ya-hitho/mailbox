@@ -17,9 +17,6 @@ use std::path::Path;
 use mailbox_core::profile;
 use mailbox_desktop::info;
 
-use crate::install::{self, Kind};
-use crate::platform;
-
 unsafe extern "C" {
     /// Qt's runtime version (`qtversion.h`, `extern "C"` in a Qt without a namespace).
     fn qVersion() -> *const c_char;
@@ -37,6 +34,12 @@ pub fn start() {
     stacks::start(&dir);
     crash::note_earlier(&dir);
     stacks::note_earlier(&dir);
+}
+
+/// A release build made by `scripts/package-local.sh` sets the version; a development build does
+/// not.
+pub fn is_release_tarball() -> bool {
+    option_env!("MAILBOX_VERSION").is_some()
 }
 
 /// The clean end of a run.
@@ -65,10 +68,10 @@ fn system() -> String {
     } else {
         profile::NAME
     };
-    let install = match install::kind() {
-        Kind::Package(_) => "package",
-        Kind::SelfUpdating => platform::current().install_label(),
-        Kind::Source => "source build",
+    let install = if is_release_tarball() {
+        "release tarball"
+    } else {
+        "source build"
     };
     let (desktop, session) = info::desktop_session();
     format!(
@@ -86,15 +89,10 @@ fn system() -> String {
 /// The bug report form on GitHub, with the version, the install type and the system filled in
 /// (`.github/ISSUE_TEMPLATE/bug_report.yml`: a field takes the query value of its id).
 pub fn report_url() -> String {
-    let install = match install::kind() {
-        Kind::Package(_) => "AUR (mailbox-bin)".to_owned(),
-        Kind::SelfUpdating => {
-            format!(
-                "{} (install script or download)",
-                platform::current().install_label()
-            )
-        }
-        Kind::Source => "Source build".to_owned(),
+    let install = if is_release_tarball() {
+        "Release tarball (GitHub release)"
+    } else {
+        "Arch Linux source build"
     };
     let (desktop, session) = info::desktop_session();
     let mut url =
@@ -102,7 +100,7 @@ pub fn report_url() -> String {
     url.query_pairs_mut()
         .append_pair("template", "bug_report.yml")
         .append_pair("version", mailbox_core::version())
-        .append_pair("install", &install)
+        .append_pair("install", install)
         .append_pair(
             "system",
             &format!("{}, {desktop} on {session}", info::os_name()),

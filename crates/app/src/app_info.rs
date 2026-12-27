@@ -13,7 +13,9 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qml_singleton]
+        /// The version, profile and system for About's Copy version.
         #[qproperty(QString, version, READ, CONSTANT)]
+        #[qproperty(QString, system_label, READ, CONSTANT, cxx_name = "systemLabel")]
         /// The dev profile's name (`Devel` in a debug build); "" for the release app.
         #[qproperty(QString, profile, READ, CONSTANT)]
         #[qproperty(
@@ -42,6 +44,7 @@ use mailbox_desktop::notifications::BACKGROUND_FLAG;
 
 pub struct AppInfoRust {
     version: QString,
+    system_label: QString,
     profile: QString,
     logo_dev_available: bool,
     start_hidden: bool,
@@ -55,6 +58,7 @@ impl Default for AppInfoRust {
         Self {
             logo_dev_available: crate::sender_photo::logo_dev_token().is_some(),
             version: QString::from(mailbox_core::version()),
+            system_label: QString::from(format!("Arch Linux, {}", std::env::consts::ARCH).as_str()),
             profile: QString::from(mailbox_core::profile::NAME),
             start_hidden: std::env::args().any(|a| a == BACKGROUND_FLAG),
             settings_file: QUrl::from_local_file(&QString::from(

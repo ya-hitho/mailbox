@@ -15,7 +15,7 @@ import "../qml"
 // narrow window, the section list). A state after a "+" sets up the page first: accounts+note (a
 // new sync window), account+N (the account at index N), privacy+blocked, booking+off,
 // booking+loading, booking+unreachable, booking+paused, booking+calError, general+faces and general+faces_<style> (the sender photos, with a style chosen), appearance+font (the font picker open), appearance+larger and appearance+smaller
-// (the text size), appearance+missing (a saved font that is not installed), appearance+system (the desktop's font), general+place_menuBar and general+place_dock_open (where Mailbox shows, macOS: a choice, with its list open). Page "switch" records the change from the first section to
+// (the text size), appearance+missing (a saved font that is not installed), appearance+system (the desktop's font). Page "switch" records the change from the first section to
 // the second as frames in <dir>/<name>/fNNN-<ms>.png. The motion runs 8 times slower (the
 // offscreen clock runs ahead of the wall clock); <ms> is the time at normal speed.
 // Before it saves, the capture prints what LayoutAudit finds wrong in the layout ("layout: …" lines).
@@ -75,7 +75,7 @@ Item {
             if (page === "booking" && state !== "") Booking.useDemo(state)
             if (page === "privacy" && state === "blocked") Qt.callLater(() => pages().privacy.blockRemoteImages = true)
             if (state === "note") Qt.callLater(() => pages().windowChosen = "90")
-            if (state.startsWith("mac")) Qt.callLater(() => test.useMac(state))
+            if (state.startsWith("linux_")) Qt.callLater(() => test.useLinux(state))
             main.openSettingsSection(page === "importexport" ? qsTr("Import and export") : page.charAt(0).toUpperCase() + page.slice(1))
             if (page === "importexport") Qt.callLater(() => test.move())
         }
@@ -97,46 +97,24 @@ Item {
         if (state === "full") fakeFile.exports({ state: "full" })
         if (["noapps", "running"].includes(state)) Qt.callLater(() => Scroll.reveal(p.appsButton))
     }
-    // A system state on any desktop, as SystemSetup reads it on macOS:
-    // mac_<notifications>_<login>_<mail>[_nobadge|_unread], such as general+mac_off_approval_other or
-    // notifications+mac_on_on_mailbox_nobadge. Notifications: on, off, quiet, unasked or unknown; _unread
-    // has the Dock badge count all unread mail.
+    // A system state on Linux, as SystemSetup reads it: linux_<notifications>_<mail>, such as
+    // linux_off_other or linux_on_mailbox. Notifications: on, off or unknown.
     QtObject {
         id: fakeSystem
         property string defaultMail: "ok"
         readonly property string mailHandler: "Mail"
-        property string login: "ok"
         readonly property bool loginItem: false
         property string notifications: "ok"
-        property bool bannersOff: false
-        property string badge: "ok"
-        readonly property string tray: "unknown"
         readonly property bool opensSettings: true
         function refresh() {}
-        function askNotifications() {}
         function makeDefaultMail() {}
         function openSettings(check) {}
     }
-    function useMac(state) {
-        const [, notifications, login, mail, badge] = state.split("_")
-        fakeSystem.notifications = { on: "ok", off: "needsYou", quiet: "needsYou", unasked: "unasked", unknown: "unknown" }[notifications] ?? "ok"
-        fakeSystem.bannersOff = notifications === "quiet"
-        fakeSystem.login = login === "approval" ? "needsYou" : "ok"
+    function useLinux(state) {
+        const [, notifications, mail] = state.split("_")
+        fakeSystem.notifications = { on: "ok", off: "needsYou", unknown: "unknown" }[notifications] ?? "ok"
         fakeSystem.defaultMail = mail === "mailbox" ? "ok" : "needsYou"
-        fakeSystem.badge = notifications !== "on" ? "unknown" : badge === "nobadge" ? "needsYou" : "ok"
         pages().system = fakeSystem
-        pages().notifications.dockCount = badge === "unread" ? "unread" : "new"
-    }
-    // Where Mailbox shows (macOS): general+place_<dockAndMenuBar|dock|menuBar>[_open], the row
-    // with that choice, and its list opened.
-    function place() {
-        if (page !== "general" || !state.startsWith("place_")) return false
-        const [, choice, open] = state.split("_")
-        pages().notifications.showIn = choice
-        const select = find(main.contentItem, i => i.objectName === "showIn")
-        Scroll.reveal(select)
-        if (open) Qt.callLater(() => select.openList())
-        return true
     }
     // The sender photos in view: general+faces (initials) or general+faces_openPeeps, the style's
     // place in the list by its label without spaces.
@@ -191,7 +169,7 @@ Item {
             { what: "its size", until: () => test.main.width === test.windowWidth && test.main.height === test.windowHeight },
             { what: "the mail is there", until: () => !!test.shell().mailboxChosen, then: () => { test.open(); test.mark = Date.now() } },
             { what: "settled", until: () => test.since(1200), then: () => {
-                if (test.text() || test.place() || test.faces()) return test.mark = Date.now()
+                if (test.text() || test.faces()) return test.mark = Date.now()
                 if (test.page !== "switch") return test.shoot()
                 Theme.motionScale = test.slow
                 test.mark = Date.now()

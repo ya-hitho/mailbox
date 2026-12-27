@@ -11,7 +11,7 @@ use mailbox_desktop::linux::tray::{self as sni, TrayAction, TrayIcon, TrayText};
 
 use crate::service::service;
 use crate::tray::qobject::Tray;
-use crate::tray::{Action, Icon, TrayBackend, Words};
+use crate::tray::{Action, Icon, Words};
 
 const LOCK: &str = "tray item lock";
 
@@ -28,8 +28,8 @@ pub struct StatusNotifier {
     item: Arc<Mutex<Item>>,
 }
 
-impl TrayBackend for StatusNotifier {
-    fn start(&mut self, tray: CxxQtThread<Tray>, words: Words, icon: Icon) -> bool {
+impl StatusNotifier {
+    pub fn start(&mut self, tray: CxxQtThread<Tray>, words: Words, icon: Icon) -> bool {
         let text = TrayText {
             title: words.title,
             open: words.open,
@@ -74,7 +74,7 @@ impl TrayBackend for StatusNotifier {
         false
     }
 
-    fn set_icon(&mut self, icon: Icon) {
+    pub fn set_icon(&mut self, icon: Icon) {
         let icon = sni_icon(icon);
         let mut item = self.item.lock().expect(LOCK);
         item.icon = icon;

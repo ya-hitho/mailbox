@@ -202,7 +202,7 @@ Item {
             { what: "the window is up", until: () => !!test.shell && test.settled(2500), then: () => {
                 main.width = test.width
                 main.height = test.height
-                const rail = test.find(main.contentItem, i => i.moreNote !== undefined && i.profile !== undefined)
+                const rail = test.find(main.contentItem, i => i.mailCount !== undefined && i.profile !== undefined)
                 if (rail) rail.profile = "" // the release app: no "DEV" badge
                 Theme.motionScale = 0
                 main.adding = true

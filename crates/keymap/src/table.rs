@@ -152,15 +152,10 @@ pub fn refusal_json(result: &Result<(), Refusal>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::keymap::System;
-    use crate::system::Os;
 
     #[test]
     fn lists_every_key_of_an_action() {
-        let mut map = Keymap::new(System {
-            os: Os::Linux,
-            native_menu_bar: false,
-        });
+        let mut map = Keymap::new();
         map.add("compose.send", "Alt+S", false).unwrap();
         let table: Value = serde_json::from_str(&table_json(&map)).unwrap();
         let send = &table["actions"]["compose.send"];
@@ -183,10 +178,7 @@ mod tests {
 
     #[test]
     fn says_why_a_key_was_refused() {
-        let mut map = Keymap::new(System {
-            os: Os::Linux,
-            native_menu_bar: false,
-        });
+        let mut map = Keymap::new();
         let answer: Value =
             serde_json::from_str(&add_json(&map.add("mail.star", "E", false))).unwrap();
         assert_eq!(answer["reason"], "clash");
@@ -197,10 +189,7 @@ mod tests {
     }
 
     fn linux() -> Keymap {
-        Keymap::new(System {
-            os: Os::Linux,
-            native_menu_bar: false,
-        })
+        Keymap::new()
     }
 
     #[test]
@@ -239,10 +228,6 @@ mod tests {
     #[test]
     fn problems_carry_their_presses_and_clash() {
         let map = Keymap::load(
-            System {
-                os: Os::Linux,
-                native_menu_bar: false,
-            },
             "",
             r#"[{"action":"mail.star","keys":"G"},{"action":"mail.star","keys":"Ctrl+Nope"}]"#,
         );

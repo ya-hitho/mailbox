@@ -40,7 +40,7 @@ Each value comes from the first source that has it. All parsers take untrusted t
 | KDE color scheme | `kdeglobals`: `[General] AccentColor`, `[Colors:Selection] BackgroundNormal`, `[Colors:Window] BackgroundNormal` | accent, neutral, scheme, motion | file poll |
 | GTK 4 and libadwaita | `$XDG_CONFIG_HOME/gtk-4.0/gtk.css`: `@define-color accent_bg_color`, `window_bg_color` (written by matugen templates, Gradience and similar tools) | accent, neutral | file poll |
 
-macOS and Windows (Qt's platform palette) are not part of this version.
+This fork reads the Linux desktop only (0031).
 
 - Order on Linux: accent from Material, qt6ct, portal, KDE, GTK. Neutral from Material, qt6ct, KDE, GTK. Scheme from the portal, then the lightness of the neutral source. The explicit Material file wins because the person made it for Mailbox; qt6ct comes before the portal because it is what other Qt apps on that desktop show.
 - The Desktop theme card names the source it used ("From KDE: Breeze", "From matugen", "From qt6ct: …", "From GTK 4", "From the desktop accent"), so a person can see why the colors are what they are.

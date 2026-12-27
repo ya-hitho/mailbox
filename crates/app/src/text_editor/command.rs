@@ -94,16 +94,6 @@ const TERMINALS: &[(&str, &str, &[&str])] = &[
     ("xterm", "xterm", &["-e"]),
 ];
 
-/// How this system opens a terminal for an editor (`Platform::editor_terminal`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TerminalKind {
-    /// A terminal program that takes a command to run: `$TERMINAL`, `xdg-terminal-exec` or
-    /// a known one on `PATH`.
-    Emulator,
-    /// macOS: Terminal.app, through AppleScript.
-    TerminalApp,
-}
-
 /// What the program sees of the system: the folders of `PATH`, the editor and terminal
 /// variables. Tests make their own.
 #[derive(Debug, Clone)]
@@ -112,13 +102,12 @@ pub struct Env {
     pub visual: Option<String>,
     pub editor: Option<String>,
     pub terminal: Option<String>,
-    pub kind: TerminalKind,
 }
 
 impl Env {
     /// This process's environment. A desktop starts apps with a short `PATH`, so the folders
     /// where people install their own programs are searched too.
-    pub fn current(kind: TerminalKind) -> Self {
+    pub fn current() -> Self {
         let var = |name| {
             std::env::var(name)
                 .ok()
@@ -133,7 +122,6 @@ impl Env {
             home.as_ref().map(|h| h.join(".cargo/bin")),
             home.as_ref().map(|h| h.join("bin")),
             Some("/usr/local/bin".into()),
-            Some("/opt/homebrew/bin".into()),
             Some("/snap/bin".into()),
             Some("/usr/bin".into()),
             Some("/bin".into()),
@@ -148,7 +136,6 @@ impl Env {
             visual: var("VISUAL"),
             editor: var("EDITOR"),
             terminal: var("TERMINAL"),
-            kind,
         }
     }
 
@@ -338,15 +325,6 @@ pub fn launch(editor: &Editor, file: &Path, status: &Path) -> Vec<String> {
     inner.push(file.display().to_string());
     match &editor.terminal {
         None => inner,
-        Some(t) if t.argv.is_empty() => {
-            // Terminal.app runs a line of shell in a new window, and closes nothing by itself.
-            let line = shlex::try_join(inner.iter().map(String::as_str)).unwrap_or_default();
-            let script = format!(
-                "tell application \"Terminal\"\nactivate\ndo script \"{}; exit\"\nend tell",
-                line.replace('\\', "\\\\").replace('"', "\\\"")
-            );
-            vec!["/usr/bin/osascript".into(), "-e".into(), script]
-        }
         Some(t) => t.argv.iter().cloned().chain(inner).collect(),
     }
 }
@@ -384,12 +362,6 @@ fn in_terminal(base: &str, args: &[String]) -> bool {
 }
 
 fn find_terminal(env: &Env) -> Option<Terminal> {
-    if env.kind == TerminalKind::TerminalApp {
-        return Some(Terminal {
-            name: "Terminal".into(),
-            argv: Vec::new(),
-        });
-    }
     // `$TERMINAL` takes `-e` and a command, as xdg-terminal-exec and i3-sensible-terminal read it.
     if let Some(chosen) = env.terminal.as_deref().and_then(shlex::split)
         && let Some(program) = chosen.first()
@@ -441,7 +413,6 @@ mod tests {
             visual: None,
             editor: None,
             terminal: None,
-            kind: TerminalKind::Emulator,
         };
         (dir, env)
     }
@@ -619,19 +590,6 @@ mod tests {
             launch(&gedit, file, status)[..5],
             ["/bin/sh", "-c", WRAPPER, "sh", "/tmp/m.status"]
         );
-    }
-
-    #[test]
-    fn terminal_app_gets_one_quoted_line() {
-        let (_d, mut env) = bin(&["vim"]);
-        env.kind = TerminalKind::TerminalApp;
-        let vim = resolve("vim", &env).unwrap();
-        assert_eq!(vim.terminal.as_ref().unwrap().name, "Terminal");
-        let argv = launch(&vim, Path::new("/tmp/a \"b\".eml"), Path::new("/tmp/s"));
-        assert_eq!(argv[0], "/usr/bin/osascript");
-        // The AppleScript string escapes the quotes of the shell line.
-        assert!(argv[2].contains("do script \""));
-        assert!(!argv[2].contains("a \"b\""));
     }
 
     #[test]

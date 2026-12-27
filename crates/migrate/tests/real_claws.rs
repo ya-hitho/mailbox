@@ -10,7 +10,7 @@
 
 use mailbox_core::contract::model::Security;
 use mailbox_migrate::{
-    AccountKind, Check, FoundAccount, Install, Platform, Roots, Server, SignIn, scan,
+    AccountKind, Check, FoundAccount, Install, Roots, Server, SignIn, scan,
 };
 use std::path::Path;
 
@@ -132,7 +132,7 @@ fn claws_mail_4_3_1() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/real/claws")
             .join(name);
-        let apps = scan(&Roots::under(&home, Platform::Linux));
+        let apps = scan(&Roots::under(&home));
         assert_eq!(apps.len(), 1, "{name}: {apps:#?}");
         let claws = &apps[0];
         assert_eq!((claws.app.id, claws.install), ("claws", Install::Native));

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use mailbox_core::contract::model::{Account, Address, Identity, Security};
-use mailbox_migrate::{AccountKind, FoundAccount, Platform, Roots, Server, SignIn};
+use mailbox_migrate::{AccountKind, FoundAccount, Roots, Server, SignIn};
 use mailbox_providers::discovery;
 use serde_json::{Value, json};
 
@@ -290,7 +290,7 @@ fn added_compares_the_addresses_of_every_account_in_any_case() {
 #[test]
 fn the_scan_of_a_fixture_home() {
     let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/claws");
-    let apps = mailbox_migrate::scan(&Roots::under(&home, Platform::Linux));
+    let apps = mailbox_migrate::scan(&Roots::under(&home));
     let json = apps_json(&apps, Some(&home), &[]);
     assert_eq!(json.as_array().unwrap().len(), 1);
     let claws = &json[0];
@@ -334,7 +334,6 @@ fn the_scan_of_a_fixture_home() {
 fn an_app_with_no_account_is_left_out() {
     let mut apps = mailbox_migrate::scan(&Roots::under(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/claws"),
-        Platform::Linux,
     ));
     apps[0].accounts.clear();
     assert_eq!(apps_json(&apps, None, &[]), json!([]));
@@ -367,7 +366,6 @@ fn one_scan_runs_at_a_time() {
     let roots = || {
         Roots::under(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/claws"),
-            Platform::Linux,
         )
     };
     // A scan that never ends: the next one waits for it up to its limit, and adds no thread.
@@ -450,7 +448,7 @@ fn an_imported_account_takes_no_name_that_another_has() {
 fn a_flatpak_says_its_install_and_place() {
     let home =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrate/tests/fixtures/real/geary/flatpak");
-    let apps = mailbox_migrate::scan(&Roots::under(&home, Platform::Linux));
+    let apps = mailbox_migrate::scan(&Roots::under(&home));
     let json = apps_json(&apps, Some(&home), &[]);
     assert_eq!(
         (&json[0]["app"], &json[0]["install"], &json[0]["place"]),

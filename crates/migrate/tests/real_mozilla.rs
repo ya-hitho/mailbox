@@ -6,7 +6,7 @@
 
 use mailbox_core::contract::model::Security;
 use mailbox_migrate::{
-    AccountKind, Check, FoundAccount, FoundApp, Install, Platform, Roots, Server, SignIn, scan,
+    AccountKind, Check, FoundAccount, FoundApp, Install, Roots, Server, SignIn, scan,
 };
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,7 @@ fn home(app: &str) -> PathBuf {
 }
 
 fn scan_home(app: &str) -> Vec<FoundApp> {
-    scan(&Roots::under(&home(app), Platform::Linux))
+    scan(&Roots::under(&home(app)))
 }
 
 fn server(host: &str, port: u16, security: Option<Security>, user: &str) -> Server {

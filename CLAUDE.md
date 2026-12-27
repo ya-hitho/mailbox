@@ -64,7 +64,7 @@ The design lives in claude.ai artifacts on the owner's account, not in the repo:
 | --- | --- | --- |
 | Mailbox UI | https://claude.ai/artifact/HW2ko1JQ9r1dq69Ue3k1vf | The design system: tokens, components (README, preview, `components/bundle.js`, `bundle.css`). |
 | Mailbox Screens | https://claude.ai/artifact/4Y1kPZ8vNh3LLCH2FPw7nL | Every screen and state as an artboard (`project/<Name>.dc.html`). The source of truth for UI. |
-| Mailbox Brand | https://claude.ai/artifact/1eg3c19M1vYbHsxLLs1JNX | The brand. Current: page "Mailbox brand (current)" and its artboards (hand-off, the icon in use, Mailbox on macOS); files under `project/mailbox-brand/`. Pages marked "Deprecated" are records only. |
+| Mailbox Brand | https://claude.ai/artifact/1eg3c19M1vYbHsxLLs1JNX | The brand. Current: page "Mailbox brand (current)" and its artboards (hand-off and the icon in use); files under `project/mailbox-brand/`. Pages marked "Deprecated" are records only. |
 | Archive | https://claude.ai/artifact/MSf2DD5sCXK6A6wwRVooeU, https://claude.ai/artifact/W3mkVeKRNpUd1gYX2J9JKX, https://claude.ai/artifact/69KeN3hRSR1cVWWMv9bTgf | First screens, QML spike, early directions. Not for new work. |
 
 - **Artboards are the source of truth.** Before you build or change UI, open its artboard and the matching design-system page, and build what they show: layout, copy, states, every theme. Name the artboard in the PR. A difference between QML and the artboard is a QML bug, unless the designer changes the artboard; never "fix" a design in QML only.
@@ -88,7 +88,7 @@ The design lives in claude.ai artifacts on the owner's account, not in the repo:
 - **Layouts, not geometry**: RowLayout/ColumnLayout/GridLayout, anchors, padding, spacing. No hand-computed `x`, `y`, `width`, `height`, except in a modal or a case docs/adr/0003 names.
 - **GPU and frame rate**: everything renders through RHI with the threaded render loop; every frame fits the display refresh (240 Hz on the dev machine: 4.17 ms). docs/adr/0002, 0004.
 - **No blocking work on the GUI thread** (D-Bus, files, network, SQLite): use a thread and `cxx_qt::Threading`.
-- **Platform code lives in platform modules**: a `target_os` cfg in the app crate is written only in `crates/app/src/platform/`; other code asks `platform::current()`. The lint test `crates/app/tests/platform_cfg.rs` enforces it. A system choice that QML needs goes through `Platform`, never `Qt.platform.os`.
+- **Platform code lives in platform modules**: this fork is Arch Linux only. A `target_os` cfg in the app crate is written only in `crates/app/src/platform/`. Other code calls the `platform` module functions directly. The lint test `crates/app/tests/platform_cfg.rs` enforces the module boundary. A system choice that QML needs goes through the QML `Platform` singleton, never `Qt.platform.os`.
 - **Keys come from the keymap** (docs/adr/0029): never write a key in QML. A shortcut is a `KeyAction { action: "<area>.<action>" }`; a new key is a new action in `crates/keymap/src/actions.rs`. `qml_literals.rs` fails on a key written anywhere else.
 - **No real accounts, passwords, tokens or mail** in code, tests or tool runs. Tests use fakes and example.com addresses.
 - **Done means verified**: a merged PR, the gate, and what you saw in the running app. A check that did not run is not ticked.

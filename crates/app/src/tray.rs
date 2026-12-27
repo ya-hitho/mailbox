@@ -4,10 +4,7 @@
 //! window then hides on close, because the tray can always bring it back. `setIcon` sets the
 //! glyph: mail waits or inbox clear, white or black for a bar that takes pixmaps only.
 //!
-//! The icon's form is the platform's [`TrayBackend`] (`Platform::tray`): a StatusNotifierItem
-//! on Linux (`platform::linux::tray`); on macOS the menu bar item (`platform::macos::menubar`),
-//! whose menu's first line is the inbox state (`setStatus`), with the new-mail count on the Dock
-//! icon (`setBadge`); nothing elsewhere.
+//! The icon is a StatusNotifierItem on Linux (`platform::linux::tray`).
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -34,19 +31,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setIcon"]
         fn set_icon(self: Pin<&mut Tray>, mail_waits: bool, dark: bool);
-        /// The Unified Inbox's new-mail count, for a platform with a Dock badge (macOS).
-        #[qinvokable]
-        #[cxx_name = "setBadge"]
-        fn set_badge(self: Pin<&mut Tray>, count: i32);
-        /// The inbox state in words, for a platform whose item has a menu line and a spoken
-        /// description for it (macOS): "3 new in Unified Inbox", "Inbox clear".
-        #[qinvokable]
-        #[cxx_name = "setStatus"]
-        fn set_status(self: Pin<&mut Tray>, state: &QString, description: &QString);
-        /// Shows or hides the icon, for a platform where the person chooses (macOS).
-        #[qinvokable]
-        #[cxx_name = "setShown"]
-        fn set_shown(self: Pin<&mut Tray>, shown: bool);
 
         /// A click on the icon.
         #[qsignal]
@@ -57,22 +41,18 @@ pub mod qobject {
         #[qsignal]
         #[cxx_name = "composeRequested"]
         fn compose_requested(self: Pin<&mut Tray>);
-        /// The person asked Mailbox to quit from outside its window: the tray's or the menu
-        /// bar item's Quit, or a quit from the system (the Dock menu's Quit on macOS). An
-        /// explicit quit: Main ends the app while it runs in the background.
+        /// The person asked Mailbox to quit from the tray menu. An explicit quit: Main ends the
+        /// app while it runs in the background.
         #[qsignal]
         #[cxx_name = "quitRequested"]
         fn quit_requested(self: Pin<&mut Tray>);
-        /// The person removed the icon from the bar themselves (macOS: a Command-drag out).
-        #[qsignal]
-        fn removed(self: Pin<&mut Tray>);
     }
     impl cxx_qt::Threading for Tray {}
 }
 
 use std::pin::Pin;
 
-use cxx_qt::{CxxQtThread, CxxQtType, Threading};
+use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 
 /// What the icon shows. The glyph is the status: paper inside the box while mail waits, an empty
@@ -103,47 +83,13 @@ pub enum Action {
     Open,
     Compose,
     Quit,
-    /// The person removed the item from the bar themselves.
-    Removed,
-}
-
-/// The icon's form on one platform. Every method runs on the GUI thread; a backend that talks
-/// to the desktop off it (over D-Bus) does so on its own task and comes back through the
-/// Tray's thread handle. A method with a body is what a platform without that part does.
-pub trait TrayBackend {
-    /// Shows the item. `tray` is the Qt object's thread: the backend sends the person's choices
-    /// to it ([`qobject::Tray::chose`]) and, when the item shows or goes later than this call, says
-    /// so ([`qobject::Tray::set_available`]). Returns whether the item shows now.
-    fn start(&mut self, tray: CxxQtThread<qobject::Tray>, words: Words, icon: Icon) -> bool;
-
-    fn set_icon(&mut self, icon: Icon);
-
-    /// The new-mail count on the app icon, where the platform has one (the Dock).
-    fn set_badge(&mut self, _count: u32) {}
-
-    /// The inbox state in words, where the item has a menu line and a spoken description.
-    fn set_status(&mut self, _state: &QString, _description: &QString) {}
-
-    /// Shows or hides the item, where the person chooses (elsewhere the desktop's panel does).
-    fn set_shown(&mut self, _shown: bool) {}
-}
-
-/// No tray on this platform: `available` stays false.
-pub struct NoTray;
-
-impl TrayBackend for NoTray {
-    fn start(&mut self, _tray: CxxQtThread<qobject::Tray>, _words: Words, _icon: Icon) -> bool {
-        false
-    }
-
-    fn set_icon(&mut self, _icon: Icon) {}
 }
 
 pub struct TrayRust {
     available: bool,
     started: bool,
     icon: Icon,
-    backend: Box<dyn TrayBackend>,
+    backend: crate::platform::linux::tray::StatusNotifier,
 }
 
 impl Default for TrayRust {
@@ -152,7 +98,7 @@ impl Default for TrayRust {
             available: false,
             started: false,
             icon: Icon::default(),
-            backend: crate::platform::current().tray(),
+            backend: crate::platform::linux::tray::StatusNotifier::default(),
         }
     }
 }
@@ -190,24 +136,6 @@ impl qobject::Tray {
         self.as_mut().rust_mut().backend.set_icon(icon);
     }
 
-    fn set_badge(mut self: Pin<&mut Self>, count: i32) {
-        self.as_mut()
-            .rust_mut()
-            .backend
-            .set_badge(count.max(0) as u32);
-    }
-
-    fn set_status(mut self: Pin<&mut Self>, state: &QString, description: &QString) {
-        self.as_mut()
-            .rust_mut()
-            .backend
-            .set_status(state, description);
-    }
-
-    fn set_shown(mut self: Pin<&mut Self>, shown: bool) {
-        self.as_mut().rust_mut().backend.set_shown(shown);
-    }
-
     /// Whether the desktop shows the item now. It can change during the session (a bar that
     /// starts after Mailbox, or restarts).
     pub fn set_available(mut self: Pin<&mut Self>, available: bool) {
@@ -225,7 +153,6 @@ impl qobject::Tray {
             Action::Open => self.open_requested(),
             Action::Compose => self.compose_requested(),
             Action::Quit => self.quit_requested(),
-            Action::Removed => self.removed(),
         }
     }
 }

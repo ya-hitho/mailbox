@@ -7,19 +7,10 @@
 
 use crate::scope::Scope::{self, *};
 
-/// The systems an action exists on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Platforms {
-    All,
-    /// Only where the system draws the menu bar (macOS): the action is a menu bar item there.
-    NativeMenuBar,
-}
-
 pub struct ActionDef {
     pub id: &'static str,
     pub scopes: &'static [Scope],
     pub keys: &'static [&'static str],
-    pub platforms: Platforms,
 }
 
 const fn action(
@@ -31,16 +22,6 @@ const fn action(
         id,
         scopes,
         keys,
-        platforms: Platforms::All,
-    }
-}
-
-const fn menu_bar(id: &'static str, keys: &'static [&'static str]) -> ActionDef {
-    ActionDef {
-        id,
-        scopes: &[MenuBar],
-        keys,
-        platforms: Platforms::NativeMenuBar,
     }
 }
 
@@ -58,8 +39,6 @@ pub const ACTIONS: &[ActionDef] = &[
     action("app.focusNext", &[App], &["F6"]),
     action("app.focusPrevious", &[App], &["Shift+F6"]),
     action("app.undo", &[Mail, Calendar, Compose], &["Z"]),
-    menu_bar("app.newMessage", &["Ctrl+N"]),
-    menu_bar("app.minimize", &["Ctrl+M"]),
     // Mail and Calendar alike.
     action("workspace.next", WORKSPACES, &["J"]),
     action("workspace.previous", WORKSPACES, &["K"]),

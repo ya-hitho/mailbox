@@ -45,7 +45,6 @@ fn main() {
 /// crate finds them.
 struct QtHeaders {
     headers: PathBuf,
-    libs: PathBuf,
     version: String,
 }
 
@@ -64,14 +63,12 @@ impl QtHeaders {
             .as_deref()
             .map_or(vec!["qmake6", "qmake"], |q| vec![q]);
         for qmake in candidates {
-            if let (Some(headers), Some(libs), Some(version)) = (
+            if let (Some(headers), Some(version)) = (
                 query(qmake, "QT_INSTALL_HEADERS"),
-                query(qmake, "QT_INSTALL_LIBS"),
                 query(qmake, "QT_VERSION"),
             ) {
                 return Self {
                     headers: PathBuf::from(headers),
-                    libs: PathBuf::from(libs),
                     version,
                 };
             }
@@ -79,26 +76,14 @@ impl QtHeaders {
         panic!("qmake not found: set QMAKE")
     }
 
-    /// The public headers of `module`: under the header root, or in the module's framework on
-    /// macOS.
+    /// The public headers of `module`.
     fn public(&self, module: &str) -> PathBuf {
-        let plain = self.headers.join(module);
-        if plain.is_dir() {
-            return plain;
-        }
-        self.libs.join(format!("{module}.framework/Headers"))
+        self.headers.join(module)
     }
 
-    /// The private headers of `module` (`<module>/<version>/`): under the header root, or in the
-    /// module's framework on macOS.
+    /// The private headers of `module` (`<module>/<version>/`).
     fn private(&self, module: &str) -> PathBuf {
-        let plain = self.headers.join(module).join(&self.version);
-        if plain.is_dir() {
-            return plain;
-        }
-        self.libs
-            .join(format!("{module}.framework/Headers"))
-            .join(&self.version)
+        self.headers.join(module).join(&self.version)
     }
 }
 

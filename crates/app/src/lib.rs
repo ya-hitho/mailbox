@@ -26,7 +26,6 @@ pub mod fold_rule;
 pub mod graphics;
 pub mod html;
 pub mod mailbox_file;
-pub mod install;
 pub mod instance;
 mod invitation_card;
 pub mod keyring;
@@ -62,9 +61,6 @@ pub mod themes;
 pub mod thread_list_model;
 pub mod thread_reader;
 pub mod tray;
-#[cfg(feature = "updater")]
-pub mod updater;
-pub mod updates;
 pub mod view;
 pub mod wheel;
 
@@ -125,12 +121,25 @@ pub fn exec(
     engine: cxx::UniquePtr<cxx_qt_lib::QQmlApplicationEngine>,
 ) -> i32 {
     let code = app.as_mut().map_or(1, |app| app.exec());
+    let quit = std::time::Instant::now();
     if let Some(service) = service::started() {
-        service.finish_changes(std::time::Duration::from_secs(3));
+        service.finish_changes(std::time::Duration::from_millis(500));
     }
+    let changes = quit.elapsed();
     drop(engine);
+    let engine_done = quit.elapsed();
     notifications::finish();
+    let notifications_done = quit.elapsed();
     drop(app);
+    let app_done = quit.elapsed();
+    log::debug!(
+        "quit after the event loop: changes {:.1} ms, engine {:.1} ms, notifications {:.1} ms, app {:.1} ms, total {:.1} ms",
+        changes.as_secs_f64() * 1000.0,
+        (engine_done - changes).as_secs_f64() * 1000.0,
+        (notifications_done - engine_done).as_secs_f64() * 1000.0,
+        (app_done - notifications_done).as_secs_f64() * 1000.0,
+        app_done.as_secs_f64() * 1000.0,
+    );
     code
 }
 

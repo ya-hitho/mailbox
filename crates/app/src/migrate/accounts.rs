@@ -27,7 +27,7 @@ pub(crate) fn apps_json(apps: &[FoundApp], home: Option<&Path>, accounts: &[Acco
                         Install::Native => "",
                         Install::Flatpak(_) => "flatpak",
                         Install::Snap(_) => "snap",
-                        Install::Store(_) => "store",
+
                     },
                     "place": place(&app.profile, home),
                     "profile_name": app.profile_name,

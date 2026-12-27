@@ -11,7 +11,7 @@
 
 use mailbox_core::contract::model::Security;
 use mailbox_migrate::{
-    AccountKind, Check, FoundAccount, Install, Platform, Roots, Server, SignIn, scan,
+    AccountKind, Check, FoundAccount, Install, Roots, Server, SignIn, scan,
 };
 use std::path::Path;
 
@@ -108,7 +108,7 @@ fn kmail_6_3_3() {
         let home = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/real/kmail")
             .join(name);
-        let apps = scan(&Roots::under(&home, Platform::Linux));
+        let apps = scan(&Roots::under(&home));
         assert_eq!(apps.len(), 1, "{name}: {apps:#?}");
         let kmail = &apps[0];
         assert_eq!((kmail.app.id, kmail.install), ("kmail", Install::Native));

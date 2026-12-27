@@ -15,12 +15,12 @@ uuid = { version = "1", features = ["v4"] }
 url = "2"
 # The editor command in Settings › Advanced, split as a shell splits it (already in the tree).
 shlex = "2"
-# A folder attached to a draft goes as one .zip (already in the tree through Velopack).
+# A folder attached to a draft goes as one .zip.
 zip = { version = "9", default-features = false, features = ["deflate"] }
-# Accent folding for the recipient suggestions (already in the tree through `url`).
+# Accent folding for the recipient suggestions.
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 mailbox-avatars = { path = "../avatars" }
-# The log facade that the engine crates, rustls, reqwest and Velopack write to; RUST_LOG syntax.
+# The log facade that the engine crates, rustls and reqwest write to; RUST_LOG syntax.
 log = "0.4"
 env_filter = { version = "2", default-features = false, features = ["std"] }
 mailbox-auth = { path = "../auth" }
@@ -59,15 +59,13 @@ cxx-qt-lib.workspace = true
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde = "1"
 serde_json = "1"
-# One request to GitHub's latest release for a package install (`updates.rs`).
+# Sender avatars and link redirect checks.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 lol_html = "2"
 encoding_rs = "0.8"
 # The AI run folders of the signature window.
 tempfile = "3"
-# Optional upstream AppImage updater; off in the Arch Linux tarball build.
-velopack = { version = "=1.3.39-g8d2844f", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 # A folder for a draft's zip is walked through open handles that never follow a link
@@ -95,9 +93,3 @@ path = "src/bin/mailbox-capture.rs"
 [[bin]]
 name = "mailbox-bench"
 path = "src/bin/mailbox-bench.rs"
-
-[features]
-# This fork ships only the Arch Linux tarball; no AppImage or self-updater.
-default = []
-# The upstream AppImage self-updater, off in the Arch build.
-updater = ["dep:velopack"]

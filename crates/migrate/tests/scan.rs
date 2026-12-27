@@ -1,12 +1,11 @@
 //! `scan` on fake homes that hold each app's real file layout (tests/fixtures/<app>).
 //!
-//! Unix only: The scan reads Linux and macOS homes only (docs/adr/0027); its fixtures use Unix links and modes.
+//! Unix only: the scan reads Linux homes (docs/adr/0027); fixtures use Unix links and modes.
 #![cfg(unix)]
 
 use mailbox_core::contract::model::Security;
 use mailbox_migrate::{
-    AccountKind, Check, FoundAccount, FoundApp, Install, Platform, Roots, ScanProblem, Server,
-    SignIn, scan,
+    AccountKind, Check, FoundAccount, FoundApp, Install, Roots, ScanProblem, Server, SignIn, scan,
 };
 use std::path::{Path, PathBuf};
 
@@ -17,7 +16,7 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn linux(name: &str) -> Roots {
-    Roots::under(&fixture(name), Platform::Linux)
+    Roots::under(&fixture(name))
 }
 
 fn server(host: &str, port: u16, security: Option<Security>, user: &str) -> Server {
@@ -192,7 +191,7 @@ fn a_config_file_that_does_not_read_is_a_problem() {
         // Running as root: permissions do not stop it, so there is nothing to see.
         return;
     }
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     assert_eq!(apps.len(), 1, "{apps:#?}");
     assert!(apps[0].accounts.is_empty());
     assert_eq!(
@@ -211,7 +210,7 @@ fn a_config_file_that_is_a_fifo_does_not_block_the_scan() {
         .status()
         .unwrap();
     assert!(made.success());
-    let roots = Roots::under(home.path(), Platform::Linux);
+    let roots = Roots::under(home.path());
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || send.send(scan(&roots)).unwrap());
     let apps = receive
@@ -424,57 +423,20 @@ fn claws_accounts() {
 }
 
 #[test]
-fn the_linux_apps_are_not_looked_for_on_a_mac() {
-    for name in ["geary", "kmail", "evolution"] {
-        assert!(scan(&Roots::under(&fixture(name), Platform::MacOs)).is_empty());
-    }
-}
-
-#[test]
-fn thunderbird_on_a_mac() {
-    let home = tempfile::tempdir().unwrap();
-    let base = home.path().join("Library/Thunderbird");
-    let from = fixture("thunderbird").join(".thunderbird");
-    std::fs::create_dir_all(base.join("abcd1234.default-release")).unwrap();
-    std::fs::copy(from.join("profiles.ini"), base.join("profiles.ini")).unwrap();
-    std::fs::copy(
-        from.join("abcd1234.default-release/prefs.js"),
-        base.join("abcd1234.default-release/prefs.js"),
-    )
-    .unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::MacOs));
-    assert_eq!(apps.len(), 1, "{apps:#?}");
-    assert_eq!(apps[0].app.id, "thunderbird");
-    assert_eq!(apps[0].accounts.len(), 4);
-}
-
-#[test]
 fn the_other_mozilla_installs() {
     // One profile in each base: its name is not shown.
     let profile = fixture("thunderbird").join(".var/app/org.mozilla.Thunderbird/.thunderbird");
-    for (os, base, app, install) in [
+    for (base, app, install) in [
+        (".mozilla/seamonkey", "seamonkey", Install::Native),
         (
-            Platform::Linux,
-            ".mozilla/seamonkey",
-            "seamonkey",
-            Install::Native,
-        ),
-        (
-            Platform::Linux,
             "snap/thunderbird/common/.thunderbird",
             "thunderbird",
             Install::Snap("thunderbird"),
         ),
-        (
-            Platform::MacOs,
-            "Library/Application Support/SeaMonkey",
-            "seamonkey",
-            Install::Native,
-        ),
     ] {
         let home = tempfile::tempdir().unwrap();
         copy(&profile, &home.path().join(base));
-        let apps = scan(&Roots::under(home.path(), os));
+        let apps = scan(&Roots::under(home.path()));
         assert_eq!(apps.len(), 1, "{base}: {apps:#?}");
         assert_eq!((apps[0].app.id, apps[0].install), (app, install), "{base}");
         assert_eq!(
@@ -505,7 +467,7 @@ fn kmail_sign_in_numbers() {
             text.replace("Authentication=1", &format!("Authentication={auth}")),
         )
         .unwrap();
-        let apps = scan(&Roots::under(home.path(), Platform::Linux));
+        let apps = scan(&Roots::under(home.path()));
         assert_eq!(apps.len(), 1, "{auth}: {apps:#?}");
         assert_eq!(
             (apps[0].app.id, apps[0].install),
@@ -522,9 +484,7 @@ fn kmail_sign_in_numbers() {
 #[test]
 fn an_empty_home_has_nothing() {
     let home = tempfile::tempdir().unwrap();
-    for platform in [Platform::Linux, Platform::MacOs] {
-        assert!(scan(&Roots::under(home.path(), platform)).is_empty());
-    }
+    assert!(scan(&Roots::under(home.path())).is_empty());
 }
 
 #[test]
@@ -555,7 +515,7 @@ fn grow(path: &Path, len: u64) {
 #[test]
 fn a_config_file_over_its_limit_is_a_problem() {
     let home = copy_home("claws");
-    let roots = Roots::under(home.path(), Platform::Linux);
+    let roots = Roots::under(home.path());
     let accountrc = home.path().join(".claws-mail/accountrc");
     grow(&accountrc, MAX_CONFIG);
     assert_eq!(
@@ -576,7 +536,7 @@ fn a_config_file_over_its_limit_is_a_problem() {
 #[test]
 fn a_small_config_file_over_its_limit_is_a_problem() {
     let home = copy_home("evolution");
-    let roots = Roots::under(home.path(), Platform::Linux);
+    let roots = Roots::under(home.path());
     let source = home.path().join(".config/evolution/sources/acct-1.source");
     grow(&source, MAX_SMALL);
     let apps = scan(&roots);
@@ -603,7 +563,7 @@ fn a_config_file_in_a_link_loop_is_a_problem() {
     std::fs::remove_file(&accountrc).unwrap();
     std::os::unix::fs::symlink(&other, &accountrc).unwrap();
     std::os::unix::fs::symlink(&accountrc, &other).unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     assert_eq!(apps.len(), 1, "{apps:#?}");
     assert!(apps[0].accounts.is_empty());
     assert_eq!(
@@ -624,7 +584,7 @@ fn a_profile_folder_in_a_link_loop_gives_no_account() {
     .unwrap();
     let profile = base.join("loop");
     std::os::unix::fs::symlink(&profile, &profile).unwrap();
-    let roots = Roots::under(home.path(), Platform::Linux);
+    let roots = Roots::under(home.path());
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || send.send(scan(&roots)).unwrap());
     let apps = receive
@@ -661,7 +621,7 @@ fn a_profile_folder_that_does_not_open_is_one_problem() {
         // Running as root: permissions do not stop it, so there is nothing to see.
         return;
     }
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     std::fs::set_permissions(&profile, std::fs::Permissions::from_mode(0o755)).unwrap();
     let problems: Vec<&ScanProblem> = apps.iter().flat_map(|a| &a.problems).collect();
     assert_eq!(
@@ -687,7 +647,7 @@ fn kmail_accounts_in_a_full_config_folder() {
     others(0);
     copy(&fixture("kmail").join(".config"), &config);
     others(2048);
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     assert_eq!(apps.len(), 1, "{apps:#?}");
     account(&apps[0], "alice@example.com");
     assert_eq!(apps[0].accounts.len(), 2, "{apps:#?}");
@@ -724,7 +684,7 @@ fn a_prefs_file_with_long_lists_scans_fast() {
     pref("mail.identity.i.useremail", "x@example.com");
     pref("mail.smtpservers", &many(&|k| format!("t{k}"), 200_000));
     std::fs::write(base.join("p/prefs.js"), prefs).unwrap();
-    let roots = Roots::under(home.path(), Platform::Linux);
+    let roots = Roots::under(home.path());
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || send.send(scan(&roots)).unwrap());
     // It takes well under a second. The limit is high so that a loaded machine does not fail it.
@@ -753,7 +713,7 @@ fn a_name_that_is_the_address_is_no_name() {
             text.replace("Name=Alex Example", &format!("Name={name}")),
         )
         .unwrap();
-        let apps = scan(&Roots::under(home.path(), Platform::Linux));
+        let apps = scan(&Roots::under(home.path()));
         assert_eq!(
             account(&apps[0], "alex@example.com").display_name,
             None,
@@ -773,7 +733,7 @@ fn a_name_that_is_the_address_is_no_name() {
         ),
     )
     .unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     assert_eq!(account(&apps[0], "ana@example.com").display_name, None);
     // A real name keeps its case and its inner spaces, and loses the spaces around it.
     let home = copy_home("evolution");
@@ -784,60 +744,12 @@ fn a_name_that_is_the_address_is_no_name() {
         text.replace("Name=Alex Example", "Name=  Alex  E. "),
     )
     .unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     assert_eq!(
         account(&apps[0], "alex@example.com")
             .display_name
             .as_deref(),
         Some("Alex  E.")
-    );
-}
-
-#[test]
-fn betterbird_and_claws_on_a_mac() {
-    // The folders the Mac apps write: Betterbird shares Thunderbird's (betterbird.eu/support),
-    // Claws Mail from Homebrew or MacPorts keeps its Linux folder (`get_rc_dir` in utils.c).
-    let home = tempfile::tempdir().unwrap();
-    let profile = home.path().join("Library/Thunderbird/bb.default");
-    copy(
-        &fixture("thunderbird").join(".var/app/org.mozilla.Thunderbird/.thunderbird"),
-        &home.path().join("Library/Thunderbird"),
-    );
-    let ini = home.path().join("Library/Thunderbird/profiles.ini");
-    let text = std::fs::read_to_string(&ini).unwrap();
-    let dir = text
-        .lines()
-        .find_map(|l| l.strip_prefix("Path="))
-        .unwrap()
-        .to_owned();
-    std::fs::rename(home.path().join("Library/Thunderbird").join(&dir), &profile).unwrap();
-    std::fs::write(
-        &ini,
-        text.replace(&format!("Path={dir}"), "Path=bb.default"),
-    )
-    .unwrap();
-    std::fs::write(
-        profile.join("compatibility.ini"),
-        "[Compatibility]\nLastAppDir=/Applications/Betterbird.app/Contents/MacOS\n",
-    )
-    .unwrap();
-    copy(&fixture("claws"), home.path());
-    let apps = scan(&Roots::under(home.path(), Platform::MacOs));
-    let found: Vec<(&str, Install, &Path)> = apps
-        .iter()
-        .map(|a| (a.app.id, a.install, a.profile.as_path()))
-        .collect();
-    assert_eq!(
-        found,
-        [
-            ("betterbird", Install::Native, profile.as_path()),
-            (
-                "claws",
-                Install::Native,
-                home.path().join(".claws-mail").as_path()
-            ),
-        ],
-        "{apps:#?}"
     );
 }
 
@@ -859,7 +771,7 @@ fn the_xdg_folders_follow_xdg_config_home() {
     );
     let roots = Roots {
         config_home: config.clone(),
-        ..Roots::under(home.path(), Platform::Linux)
+        ..Roots::under(home.path())
     };
     let apps = scan(&roots);
     let ids: Vec<&str> = apps.iter().map(|a| a.app.id).collect();
@@ -889,7 +801,7 @@ fn a_profile_reached_through_a_link_is_read_once() {
     let snap = home.path().join("snap/thunderbird/common/.thunderbird");
     copy(&fixture("thunderbird").join(".thunderbird"), &snap);
     std::os::unix::fs::symlink(&snap, home.path().join(".thunderbird")).unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     let found: Vec<(&str, Install)> = apps.iter().map(|a| (a.app.id, a.install)).collect();
     assert_eq!(
         found,
@@ -913,7 +825,7 @@ fn a_kmail_account_with_no_identity_key_is_its_login_s() {
         .replace("UseDefaultIdentity=false\n", "")
         .replace("AccountIdentity=1234567\n", "");
     std::fs::write(&rc, text).unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     let imap: Vec<&str> = (apps[0].accounts.iter())
         .filter(|a| matches!(&a.kind, AccountKind::Imap { imap, .. } if imap.host == "imap.example.com"))
         .map(|a| a.address.as_str())
@@ -939,7 +851,7 @@ fn an_address_that_is_not_an_address_is_not_offered() {
         text = text.replacen(&format!("address={old}\n"), &format!("address={new}\n"), 1);
     }
     std::fs::write(&accountrc, text).unwrap();
-    let apps = scan(&Roots::under(home.path(), Platform::Linux));
+    let apps = scan(&Roots::under(home.path()));
     let found: Vec<&str> = apps
         .iter()
         .flat_map(|a| &a.accounts)

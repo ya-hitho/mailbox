@@ -15,7 +15,7 @@ T.Control {
     property string label
     property string value
     property string hint
-    // The compact form for a value inside a row (updates.md P2, the update command): no label, a
+    // The compact form for a value inside a row: no label, a
     // 32 px box at the value's own width, a 24 px button whose focus ring stays inside the box.
     property bool compact: false
     property string action: qsTr("Copy link")

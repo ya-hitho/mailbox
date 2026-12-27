@@ -55,12 +55,7 @@ Item {
         input.mouseClick(c, c.width / 2, c.height / 2, which, Qt.NoModifier, -1)
     }
     function key(value, modifiers = Qt.NoModifier) { input.keyClick(value, modifiers, -1) }
-    // The palette's key. On macOS the menu bar's Command Palette item takes its first key and opens
-    // it as Main.openPalette does; a synthetic key never reaches the system's menu.
-    function paletteKey() {
-        if (!Platform.nativeMenuBar) key(Qt.Key_K, Qt.ControlModifier)
-        else if (commands.keysEnabled && !commands.commandPalette.visible) commands.open()
-    }
+    function paletteKey() { key(Qt.Key_K, Qt.ControlModifier) }
     function check(ok, detail) { if (!ok) console.error("FAIL: " + detail) }
 
     StepDriver {

@@ -1,3 +1,5 @@
+> This fork is Arch Linux only. Upstream measurements from macOS and other non-Linux runs are kept below as historical records only.
+
 # Bench baselines
 
 The latest measured numbers for speed and memory, on Linux and macOS. Compare a new run against these

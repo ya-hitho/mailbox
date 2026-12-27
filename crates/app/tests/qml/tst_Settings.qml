@@ -86,12 +86,12 @@ Item {
               then: () => {
                   check(!test.shell.visible, "the mail is hidden")
                   check(test.settings.section === "General", "General opens first, got " + test.settings.section)
-                  check(!test.pages.loginSwitch.checked, "Start at login is off by default")
+                  check(test.pages.loginSwitch.checked, "Start at login is on by default for a new profile")
                   test.click(test.pages.loginSwitch)
               } },
-            { what: "Start at login turns on", until: () => test.settings.notifications.login === true,
-              then: () => test.click(test.pages.loginSwitch) },
             { what: "Start at login turns off", until: () => test.settings.notifications.login === false,
+              then: () => test.click(test.pages.loginSwitch) },
+            { what: "Start at login turns on again", until: () => test.settings.notifications.login === true,
               then: () => test.nav("Appearance") },
             { what: "Appearance shows", until: () => test.settings.section === "Appearance" && test.pages.themeControl.visible && !test.pages.stack.busy,
               then: () => {
@@ -306,7 +306,7 @@ Item {
               } },
             { what: "Copy version says Copied", until: () => test.named("copyVersion").text === "Copied",
               then: () => {
-                  test.click(test.find(test.pages.aboutPage, "All release notes"))
+                  test.click(test.find(test.pages.aboutPage, "GitHub releases"))
                   test.click(test.find(test.pages.aboutPage, "github.com/ya-hitho/mailbox"))
                   test.click(test.find(test.pages.aboutPage, "New issue"))
                   test.click(test.named("starOnGitHub"))

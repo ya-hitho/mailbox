@@ -43,14 +43,8 @@ Item {
         windows: [window]
         steps: [
             { what: "the labels are the platform's", then: () => {
-                // Qt's native text; the words on a Linux keyboard, the symbols on a Mac keyboard.
-                if (Qt.platform.os === "linux") {
-                    check(KeyLabel.native("Ctrl+N") === "Ctrl+N", "native Ctrl+N: " + KeyLabel.native("Ctrl+N"))
-                    check(KeyLabel.caps("Shift Ctrl Enter").join("|") === "Ctrl|Shift|Enter", "caps in Qt's order: " + KeyLabel.caps("Shift Ctrl Enter"))
-                } else if (Qt.platform.os === "osx") {
-                    check(KeyLabel.native("Ctrl+N") === "⌘N", "native Ctrl+N: " + KeyLabel.native("Ctrl+N"))
-                    check(KeyLabel.caps("Shift Ctrl Enter").join("|") === "⇧|⌘|↵", "caps in Qt's order: " + KeyLabel.caps("Shift Ctrl Enter"))
-                }
+                check(KeyLabel.native("Ctrl+N") === "Ctrl+N", "native Ctrl+N: " + KeyLabel.native("Ctrl+N"))
+                check(KeyLabel.caps("Shift Ctrl Enter").join("|") === "Ctrl|Shift|Enter", "caps in Qt's order: " + KeyLabel.caps("Shift Ctrl Enter"))
                 check(KeyLabel.caps("Page Up").length === 1, "Page Up is one cap")
                 check(KeyLabel.caps("G I").join("|") === "G|I", "two keys stay two caps: " + KeyLabel.caps("G I"))
                 check(KeyLabel.text("Ctrl ,") === KeyLabel.caps("Ctrl ,").join(" "), "text joins the caps")

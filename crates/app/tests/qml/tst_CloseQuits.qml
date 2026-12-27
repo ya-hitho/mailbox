@@ -11,17 +11,12 @@ Item {
     readonly property bool busy: driver.busy
     property var shell
     property bool quitAsked: false
-    property int cancels: 0
     property string id
     readonly property var main: mainWindow.item
     readonly property var compose: shell?.compose ?? null
     readonly property var drafts: JSON.parse(Composer.draftsJson || "[]")
 
     Loader { id: mainWindow; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
-    Connections {
-        target: test.compose
-        function onQuitCancelled() { test.cancels++ }
-    }
 
     function shellOf(item) {
         if (item.compose && item.listPane) return item
@@ -61,7 +56,6 @@ Item {
             } },
             { what: "Cancel keeps Mailbox open", until: () => !compose.quitDialog.visible, then: () => {
                 check(main.visible && !compose.quitting && !test.quitAsked, "the window stays open")
-                check(test.cancels === 1, "the quit is cancelled once, got " + test.cancels)
                 compose.outbox = []
                 compose.windows[0].form.bodyEditor.insert(compose.windows[0].form.bodyEditor.length, "-closed")
                 main.close()

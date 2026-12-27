@@ -6,7 +6,6 @@ use crate::client::{Base, Files, Location, MailClient, Profile};
 use crate::config::ini::Ini;
 use crate::config::mailbox;
 use crate::found::{AccountKind, App, FoundAccount, Install, Server};
-use crate::roots::Platform::Linux;
 use mailbox_core::contract::model::Security;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -24,13 +23,11 @@ impl MailClient for Evolution {
     fn locations(&self) -> &'static [Location] {
         &[
             Location {
-                platform: Linux,
                 install: Install::Native,
                 base: Base::XdgConfig,
                 path: "evolution",
             },
             Location {
-                platform: Linux,
                 install: Install::Flatpak("org.gnome.Evolution"),
                 base: Base::XdgConfig,
                 path: "evolution",

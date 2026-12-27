@@ -9,7 +9,6 @@ Item {
     id: commands
     required property var host
     required property QtObject appearance
-    required property QtObject updates
     property Item mailShell: null
     property Item calendarPage: null
     property Item settings: null
@@ -23,19 +22,6 @@ Item {
     function copied(title) {
         if (onCalendar && calendarPage) calendarPage.bookingCopied(title)
         else mailShell?.compose.showToast({ message: qsTr("Copied the link to %1").arg(title) })
-    }
-    // updates.md, the palette: one of "Restart to update", "Update now", "Check for updates".
-    function updateItems() {
-        const u = commands.updates
-        if (u.status === "unsupported") return []
-        const version = u.newVersion
-        if (u.menuAction === "restart")
-            return [{ id: "update", label: qsTr("Restart to update"), hint: (u.status === "installed" ? qsTr("Mailbox %1 is installed") : qsTr("Mailbox %1 is ready")).arg(version), icon: "download", run: () => u.restart() }]
-        if (u.menuAction === "update")
-            return [{ id: "update", label: qsTr("Update now"), hint: qsTr("Mailbox %1 is available").arg(version), icon: "download", run: () => u.aboutRequested("updateNow") }]
-        if (["idle", "failed", "checkOff", "available"].includes(u.status))
-            return [{ id: "update", label: qsTr("Check for updates"), hint: qsTr("Opens Settings › About"), icon: "refresh", run: () => u.aboutRequested("check") }]
-        return []
     }
     // Booking (booking.md "Entry points"): the bookings list opens in Calendar, the rest in
     // Settings › Booking.
@@ -78,7 +64,7 @@ Item {
             const theme = [["system", qsTr("Mode: System")], ["dark", qsTr("Mode: Dark")], ["light", qsTr("Mode: Light")]]
                 .map(([value, label]) => ({ id: "mode:" + value, label, icon: "droplet", current: commands.appearance.mode === value,
                                             run: () => commands.appearance.mode = value }))
-            const groups = [{ title: qsTr("Workspace"), items: workspace.concat(commands.updateItems()) },
+            const groups = [{ title: qsTr("Workspace"), items: workspace },
                             { title: qsTr("Appearance"), items: theme },
                             { title: qsTr("Booking"), items: commands.bookingItems() }]
             if (!w.settingsOpen)

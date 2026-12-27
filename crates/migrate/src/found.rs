@@ -23,10 +23,6 @@ pub enum Install {
     Flatpak(&'static str),
     /// A Snap, by its name ("thunderbird"): its own folders are in `~/snap/<name>`.
     Snap(&'static str),
-    /// A Microsoft Store (MSIX) app, by its package family name
-    /// ("eMClient.20054CA46072C_veq4nz3ze5v72"): its own folders are in
-    /// `%LOCALAPPDATA%\Packages\<family>`.
-    Store(&'static str),
 }
 
 /// One profile of one app.

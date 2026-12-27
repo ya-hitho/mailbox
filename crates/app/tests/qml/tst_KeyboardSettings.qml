@@ -86,7 +86,7 @@ Item {
         steps: [
             { what: "the inbox loads", until: () => test.shell !== null && main.visible && JSON.parse(MailService.accountsJson).length > 0,
               then: () => {
-                  KeymapEngine.load(false, "", test.demo)
+                  KeymapEngine.load("", test.demo)
                   main.openSettingsSection(qsTr("Keyboard"))
               } },
             { what: "the Keyboard page shows its rows", until: () => test.page !== null && !!test.row("mail.toggleRead") && !test.pages.stack.busy,
@@ -209,7 +209,6 @@ Item {
                   check(test.hints("mail.goStarred") === '["G S","G G"]', "Go to Starred has its key again")
                   // With no key it needs, the preset changes at once: G E is its Go to Archive too.
                   check(Keymap.add("mail.goArchive", "G,E").ok, "a key of one's own that Superhuman has for the same action")
-                  // macOS moves Tab to a button only with its own keyboard navigation on.
                   check(test.page.presetControl.trigger.activeFocusOnTab, "Tab can reach the preset")
                   test.page.presetControl.trigger.forceActiveFocus(Qt.TabFocusReason)
                   test.key(Qt.Key_Down)

@@ -31,7 +31,7 @@ fn main() {
         // graphics do not start.
         let backend = std::env::var("MAILBOX_CAPTURE_BACKEND").unwrap_or_else(|_| "rhi".into());
         mailbox::platform::set_qt_env("QT_QUICK_BACKEND", backend);
-        if let Some(backend) = mailbox::platform::current().capture_rhi_backend() {
+        if let Some(backend) = mailbox::platform::capture_rhi_backend() {
             mailbox::platform::set_qt_env("QSG_RHI_BACKEND", backend);
         }
         mailbox::platform::set_qt_env("QT_FORCE_STDERR_LOGGING", "1");

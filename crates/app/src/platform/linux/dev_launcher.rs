@@ -2,14 +2,14 @@
 //! and the dev icon (the app icon with a "DEV" pill), under the profile's app ID. The desktop then
 //! shows the dev icon and the name "Mailbox (Devel)" in the launcher and the taskbar, and never
 //! the release app's. Each start writes what changed, so the entry runs the build that started
-//! last. The release app writes nothing here: its package or the AppImage installs its files.
+//! last. The release app writes nothing here: `scripts/install-local.sh` installs its files.
 
 use std::path::{Path, PathBuf};
 
 use mailbox_core::profile;
 use mailbox_desktop::notifications::APP_ID;
 
-use super::appimage::{Integration, install};
+use crate::platform::linux::launcher::{self, Integration};
 
 /// The dev icon in each size, from `crates/desktop/data/icons/build.py`.
 const ICONS: [(&str, &[u8]); 8] = [
@@ -53,7 +53,7 @@ pub fn integrate(data_home: &Path) -> Option<Integration> {
         return None;
     }
     let exe = std::env::current_exe().ok()?;
-    Some(install(&exe, icons(), data_home))
+    Some(launcher::install(&exe, icons(), data_home))
 }
 
 /// The icon files, as paths relative to `icons/hicolor`.

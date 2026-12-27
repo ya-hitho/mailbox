@@ -41,11 +41,9 @@ Item {
     }
     // The app's quit, which Main.qml does; here it only counts.
     property int quits: 0
-    property int cancels: 0
     Connections {
         target: shell.compose
         function onQuitRequested() { test.quits += 1 }
-        function onQuitCancelled() { test.cancels += 1 }
     }
     // The countdown's seconds when the warning held it.
     property int frozen: -1
@@ -193,7 +191,6 @@ Item {
             { what: "Enter cancels and keeps Mailbox open", until: () => !compose.quitDialog.visible,
               then: () => {
                   check(fakeWindow.closed === 0 && !compose.quitWhenSent, "nothing closes")
-                  check(test.cancels === 1, "the quit is cancelled once, got " + test.cancels)
                   check(compose.heldOutbox === -1 && toast.visible && toast.countdown, "the countdown starts again, with its toast")
                   check(toast.countdownTime <= test.frozen * 1000 && toast.remaining > 0.9,
                         "its toast counts the rest the warning held, got " + toast.countdownTime + " ms at " + toast.remaining)
@@ -280,11 +277,9 @@ Item {
                       "the warning counts the send on its way, got " + compose.quitDialog.title)
             } },
             { what: "the warning for the send on its way", until: () => quitDialogOpen() && test.outbox.length === 1, then: () => {
-                test.cancels = 0
                 compose.quitDialog.reject()
             } },
-            { what: "cancelled once", until: () => !compose.quitDialog.visible, then: () => {
-                check(test.cancels === 1, "quitCancelled once, got " + test.cancels)
+            { what: "cancelled", until: () => !compose.quitDialog.visible, then: () => {
                 compose.undo(test.outbox[0].id)
             } },
             { what: "the reply is back", until: () => compose.replying && test.outbox.length === 0 && !compose.sends.records.some(r => r.phase !== "sent"),
@@ -293,7 +288,6 @@ Item {
             { what: "Draft discarded", until: () => toast.visible && toast.message === "Draft discarded" && !compose.toastClosing,
               then: () => toast.close() },
             { what: "a refused send and a quit in one turn", until: () => !compose.replying && !toast.visible, then: () => {
-                test.cancels = 0
                 // The engine refuses it: it answers a message of this run that is gone.
                 compose.send({ key: 9001, kind: "reply", account: shell.accounts[0].id, message: -1000, thread: -1,
                                recipients: [{ name: "Lina Haddad", email: "lina@example.com", field: "to", invalid: false }],
@@ -303,7 +297,7 @@ Item {
                       "the warning counts it, got " + compose.quitDialog.title)
             } },
             { what: "the refusal ends the warning", until: () => !compose.quitDialog.visible && toast.visible && toast.error, then: () => {
-                check(test.cancels === 1 && test.quits === 2, "the quit is cancelled once, got " + test.cancels + ", quits " + test.quits)
+                check(test.quits === 2, "the quit is cancelled, quits " + test.quits)
                 check(toast.message === "The original message is gone." && !compose.sends.records.some(r => r.phase !== "sent"),
                       "the refusal shows, got " + toast.message)
             } },

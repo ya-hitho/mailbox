@@ -85,7 +85,7 @@ Item {
             { what: "the window is gone", until: () => mainWindow.item === null,
               then: () => {
                   // As a new start: the engine knows nothing until Main reads the file.
-                  KeymapEngine.load(false, "", "")
+                  KeymapEngine.load("", "")
                   check(Keymap.preset === "mailbox", "the default before the file is read")
                   mainWindow.active = true
               } },

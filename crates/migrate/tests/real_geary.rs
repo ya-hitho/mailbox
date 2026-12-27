@@ -8,7 +8,7 @@
 
 use mailbox_core::contract::model::Security;
 use mailbox_migrate::{
-    AccountKind, Check, FoundAccount, Install, Platform, Roots, Server, SignIn, scan,
+    AccountKind, Check, FoundAccount, Install, Roots, Server, SignIn, scan,
 };
 use std::path::Path;
 
@@ -31,7 +31,7 @@ fn imap(imap: Server, smtp: Server) -> AccountKind {
 #[test]
 fn geary_46_with_goa() {
     let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/real/geary/native");
-    let apps = scan(&Roots::under(&home, Platform::Linux));
+    let apps = scan(&Roots::under(&home));
     assert_eq!(apps.len(), 1, "{apps:#?}");
     let geary = &apps[0];
     assert_eq!((geary.app.id, geary.install), ("geary", Install::Native));

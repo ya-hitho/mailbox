@@ -8,9 +8,6 @@ import Mailbox.Ui
 QtObject {
     id: words
 
-    // "linux", "macos" or "windows" (KeymapEngine.os).
-    property string os: KeymapEngine.os
-
     // A key as KeyText markup: its presses (["G", "U"]), refused or not.
     function cap(presses, refused = false) {
         return "⟦" + (refused ? "!" : "") + presses.join("‖") + "⟧"
@@ -18,9 +15,8 @@ QtObject {
     function capOf(keys, refused = false) {
         return cap(Keymap.pressesOf(keys), refused)
     }
-    // The modifiers that make a key stop typing text: Ctrl or Alt; on macOS Command or Control.
-    readonly property string typingMods: os === "macos" ? cap(["Ctrl"]) + " " + qsTr("or") + " " + cap(["Meta"])
-        : cap(["Ctrl"]) + " " + qsTr("or") + " " + cap(["Alt"])
+    // The modifiers that make a key stop typing text: Ctrl or Alt.
+    readonly property string typingMods: cap(["Ctrl"]) + " " + qsTr("or") + " " + cap(["Alt"])
     // A key as a sentence says it, in the platform's words ("G then U").
     function spoken(presses) {
         return presses.map(p => KeyLabel.text(p)).join(" " + qsTr("then") + " ")
@@ -43,8 +39,6 @@ QtObject {
         { action: "app.focusNext", label: qsTr("Move the focus to the next pane"), note: qsTr("Sidebar, list, reader, then a toast.") },
         { action: "app.focusPrevious", label: qsTr("Move the focus to the previous pane") },
         { action: "app.undo", label: qsTr("Undo"), note: qsTr("Undoes the last change while its toast shows. It works in mail, in the calendar and in a message you write, when the focus is not in a text field.") },
-        { action: "app.newMessage", label: qsTr("New message"), note: qsTr("In the menu bar."), verb: qsTr("opens a new message") },
-        { action: "app.minimize", label: qsTr("Minimize"), note: qsTr("In the menu bar."), verb: qsTr("minimizes the window") },
         { action: "workspace.next", label: qsTr("Next") },
         { action: "workspace.previous", label: qsTr("Previous") },
         { action: "workspace.search", label: qsTr("Search") },
@@ -143,8 +137,6 @@ QtObject {
         // Notes with keys in them: the keys come from the keymap.
         if (action === "editor.link")
             return qsTr("Here %1 opens the link editor, not the command palette.").arg(cap(Keymap.presses("editor.link")))
-        if (action === "calendar.newEvent" && os === "macos")
-            return qsTr("In the calendar, the menu bar's New message takes %1 first.").arg(cap(Keymap.presses("app.newMessage")))
         return byAction[action]?.note ?? ""
     }
 
@@ -153,7 +145,7 @@ QtObject {
     readonly property var groups: [
         { name: qsTr("App"), word: qsTr("app"), sub: qsTr("In every page, unless a row says where."),
           actions: ["app.quit", "app.settings", "app.commandPalette", "app.goMail", "app.goCalendar", "app.back", "app.forward",
-                    "app.focusNext", "app.focusPrevious", "app.undo", "app.newMessage", "app.minimize"] },
+                    "app.focusNext", "app.focusPrevious", "app.undo"] },
         { name: qsTr("Mail and calendar"), word: qsTr("mail and calendar"), sub: qsTr("In both the mail and the calendar page."),
           actions: ["workspace.next", "workspace.previous", "workspace.search", "workspace.toggleSidebar", "workspace.shortcuts",
                     "view.zoomIn", "view.zoomOut", "view.zoomReset", "workspace.account1", "workspace.account2", "workspace.account3",
@@ -196,7 +188,7 @@ QtObject {
             editor: qsTr("in the text editor"), attachment: qsTr("on a focused attachment or in the previewer"),
             preview: qsTr("in the previewer"), dialog: qsTr("in a dialog"), signature: qsTr("in the signature editor"),
             original: qsTr("in the window of View original"),
-            booking: qsTr("in a booking form"), menuBar: qsTr("in the menu bar")
+            booking: qsTr("in a booking form")
         }
         return place[scopes[0]] ?? ""
     }
@@ -207,7 +199,6 @@ QtObject {
         if (scopes.includes("editor")) return qsTr("in the text editor")
         if (scopes.includes("preview")) return qsTr("in the previewer")
         if (scopes.includes("dialog")) return qsTr("in a dialog")
-        if (scopes.includes("menuBar")) return qsTr("in the menu bar")
         return runsPlace(action)
     }
     // The places that take one press, as the one-press line names them.
@@ -301,9 +292,7 @@ QtObject {
             return danger(qsTr("%1 belongs to text fields and lists.").arg(key) + " " + another)
         case "system": {
             const meta = presses.some(p => p.split(" ").includes("Meta"))
-            if (os === "macos") return danger(qsTr("macOS uses %1.").arg(key) + " " + another)
             if (meta) return danger(qsTr("Your desktop keeps keys with %1, such as %2.").arg(cap(["Meta"])).arg(key) + " " + another)
-            if (os === "windows") return danger(qsTr("Windows uses %1.").arg(key) + " " + another)
             return danger(qsTr("Your desktop uses %1.").arg(key) + " " + another)
         }
         case "types_text":
@@ -312,7 +301,7 @@ QtObject {
             const scopes = Keymap.actions[action]?.scopes ?? []
             const placeScope = scopes.find(s => onePressPlaces[s] !== undefined)
             const place = onePressPlaces[placeScope] ?? onePressPlaces.dialog
-            const steps = scopes.some(s => onePressPlaces[s] === undefined && s !== "menuBar")
+            const steps = scopes.some(s => onePressPlaces[s] === undefined)
             const next = place.types ? qsTr("Press one key with %1.").arg(typingMods) : qsTr("Press one key.")
             if (steps)
                 return danger(qsTr("%1 also works in %2, which takes one press, not %3.").arg(label(action)).arg(place.inner).arg(key) + " " + next)

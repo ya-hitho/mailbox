@@ -46,15 +46,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "stillRunning"]
         fn still_running(self: &DesktopNotifications);
-        /// A new version of Mailbox; `button` is the next step's label, or empty for none.
-        #[qinvokable]
-        #[cxx_name = "updateAvailable"]
-        fn update_available(
-            self: &DesktopNotifications,
-            title: &QString,
-            body: &QString,
-            button: &QString,
-        );
 
         #[qsignal]
         fn activated(
@@ -121,12 +112,9 @@ impl Preferences {
 /// `mailbox --test-notification`: one notification titled "Mailbox test" through the
 /// same notifier as new mail, to check the desktop shows Mailbox's notifications.
 pub fn send_test_notification() -> i32 {
-    let platform = crate::platform::current();
-    platform.prepare_process();
     match notify_once("Mailbox test", "Desktop notifications work.") {
         Ok(sent) => {
             println!("Sent a test notification ({sent}).");
-            std::thread::sleep(platform.notification_linger());
             0
         }
         Err(e) => {
@@ -206,7 +194,7 @@ static STOPPED: std::sync::Mutex<Option<std::sync::mpsc::Receiver<()>>> =
 
 pub(crate) fn finish() {
     if let Some(done) = STOPPED.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        let _ = done.recv_timeout(std::time::Duration::from_millis(300));
+        let _ = done.recv_timeout(std::time::Duration::from_millis(100));
     }
 }
 
@@ -268,15 +256,6 @@ impl qobject::DesktopNotifications {
 
     fn still_running(&self) {
         self.request(delivery::Request::StillRunning);
-    }
-
-    fn update_available(&self, title: &QString, body: &QString, button: &QString) {
-        let button = button.to_string();
-        self.request(delivery::Request::AppUpdate {
-            title: title.to_string(),
-            body: body.to_string(),
-            button: (!button.is_empty()).then_some(button),
-        });
     }
 
     fn request(&self, request: delivery::Request) {

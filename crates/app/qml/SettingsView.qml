@@ -25,8 +25,6 @@ AppFrame {
     required property QtObject compose
     // { enabled, tool, model } (QtCore Settings in Main.qml): Settings › AI › AI in Mailbox.
     required property QtObject ai
-    // UpdateFlow (Main.qml): Settings › General.
-    required property QtObject updates
     // SystemSetup (Main.qml): read again when Settings opens and each time the window comes to the
     // front, so a row changes as soon as the person comes back from the system's settings.
     property QtObject system: null
@@ -139,7 +137,6 @@ AppFrame {
         advanced: root.advanced
         compose: root.compose
         ai: root.ai
-        updates: root.updates
         themeState: root.themeState
         moved: root.moved
         onThemeEditRequested: (entry, copy) => root.themeEditRequested(entry, copy)

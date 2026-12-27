@@ -80,8 +80,6 @@ fn main() {
                     "qml/MailSearch.qml",
                     "qml/SearchAssistant.qml",
                     "qml/MailSidebarState.qml",
-                    "qml/UpdateFlow.qml",
-                    "qml/UpdateStatus.qml",
                     "qml/ReaderActions.qml",
                     "qml/ReaderState.qml",
                     "qml/ReaderWindow.qml",
@@ -205,7 +203,6 @@ fn main() {
                 "src/ai_backends.rs",
                 "src/booking.rs",
                 "src/app_info.rs",
-                "src/updates.rs",
                 "src/instance.rs",
                 "src/attachment_files.rs",
                 "src/clock.rs",
@@ -249,6 +246,10 @@ fn main() {
             .cc_builder(|cc| {
                 // Avoid a temporary assembly file for each generated QML source.
                 cc.flag_if_supported("-pipe");
+                // Release builds keep Rust line tables and skip debug info for generated C++.
+                if std::env::var("PROFILE").as_deref() == Ok("release") {
+                    cc.debug(false);
+                }
                 cc.include("cpp");
                 // QPA delivers platform wheel events and activates the existing Wayland surface.
                 if wayland {
@@ -267,7 +268,6 @@ fn main() {
 /// Where the Qt of this build keeps its headers (QMAKE, else qmake6, else qmake).
 struct QtHeaders {
     headers: PathBuf,
-    libs: PathBuf,
     version: String,
 }
 
@@ -286,14 +286,12 @@ impl QtHeaders {
             .as_deref()
             .map_or(vec!["qmake6", "qmake"], |q| vec![q]);
         for qmake in candidates {
-            if let (Some(headers), Some(libs), Some(version)) = (
+            if let (Some(headers), Some(version)) = (
                 query(qmake, "QT_INSTALL_HEADERS"),
-                query(qmake, "QT_INSTALL_LIBS"),
                 query(qmake, "QT_VERSION"),
             ) {
                 return Self {
                     headers: PathBuf::from(headers),
-                    libs: PathBuf::from(libs),
                     version,
                 };
             }

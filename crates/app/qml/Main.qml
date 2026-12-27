@@ -6,13 +6,9 @@ import Mailbox.Ui
 Window {
     id: window
 
-    // Where the app draws the window buttons, the flags name them: Qt's Alt+Space system menu
-    // (Windows) greys Minimize and Maximize for a window whose flags do not. Where it draws the
-    // frame too (Linux), the desktop gives the window none.
+    // Where the app draws the frame, the desktop gives the window no frame of its own.
     flags: !chrome.active ? Qt.Window
         : Qt.Window | (edge.active ? Qt.FramelessWindowHint : Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint)
-            | (chrome.appButtons ? Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint
-                | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint : 0)
     width: 1280
     height: 800
     // Shown when the desktop's appearance is applied, so the first frame is already in the System
@@ -149,8 +145,8 @@ Window {
         property bool matchHtmlMail: true
         // system (the desktop's setting) | full | reduced
         property string motion: "system"
-        // The app draws in the title bar's place, and the window buttons sit in the rail (macOS)
-        // or at the top right; false keeps the system's title bar (WindowChrome).
+        // The app draws in the title bar's place, with the window buttons at the top right;
+        // false keeps the system's title bar (WindowChrome).
         property bool hideTitleBar: true
         // false: a mouse wheel notch moves at once, with no easing (WheelScroller).
         property bool smoothScrolling: true
@@ -221,7 +217,7 @@ Window {
         category: "keyboard"
         property string preset: ""
         property string keymap: ""
-        Component.onCompleted: KeymapEngine.load(Platform.nativeMenuBar, value("preset", ""), value("keymap", ""))
+        Component.onCompleted: KeymapEngine.load(value("preset", ""), value("keymap", ""))
     }
     Connections {
         target: KeymapEngine
@@ -277,21 +273,12 @@ Window {
         // JSON: account key → that account's own choice; "Same as all accounts" has no entry.
         property string accountScopes: "{}"
         property bool login: false
-        // macOS: where Mailbox shows (Settings › General): "dockAndMenuBar", "dock" or "menuBar"
-        // (the Dock only while a window is open). Apple's guidelines let the person choose.
-        property string showIn: "dockAndMenuBar"
-        // The menu bar switch before version 2, which became `showIn`.
-        property bool menuBar: true
-        // macOS: what the Dock badge counts: "new" (the sidebar's new mail) or "unread" (all
-        // unread threads in the inboxes, as Mail counts).
-        property string dockCount: "new"
-        // What closing the main window does where the person chooses (Platform.closeCanQuit,
-        // Settings › General): "background" keeps Mailbox running, "quit" quits as Ctrl Q does.
+        // What closing the main window does (Settings › General): "background" keeps Mailbox
+        // running, "quit" quits as Ctrl Q does.
         property string closeAction: "background"
         property bool explainedBackground: false
         property bool explainedDenial: false
-        // Version 1 moved the old notification switches (`people`, `muted`) to the choices above;
-        // version 2 the menu bar switch to `showIn`.
+        // Version 1 moved the old notification switches (`people`, `muted`) to the choices above.
         property int version: 0
         property bool people: true
         property var muted: []
@@ -317,8 +304,9 @@ Window {
                 scope = people ? "people" : "nothing"
                 muted = []
             }
-            if (version < 2) showIn = menuBar ? "dockAndMenuBar" : "dock"
-            version = 2
+            // A new profile starts at login; existing profiles keep their saved choice.
+            if (version === 0) login = true
+            if (version < 3) version = 3
         }
     }
 
@@ -356,16 +344,11 @@ Window {
             window.openNotification(kind, account, target, detail)
         }
     }
-    // Ends the app, the platform's way: Qt's quit, except where the system's quit comes back
-    // as a new request while it waits for the flow (macOS). A seam for tests that walk a quit
-    // (tst_Updates: "Restart to update").
+    // Ends the app at the end of the quit flow. A seam for tests that walk a quit.
     property var quitApp: () => Platform.quit()
     Connections {
         target: shell.item?.compose ?? null
         function onQuitRequested() { window.quitApp() }
-        // The person kept working at the quit's question: a quit from the system that waits
-        // for the answer (macOS) gets it.
-        function onQuitCancelled() { Platform.cancelQuit() }
         // The main window was closed while a compose window or a thread's window stayed: the last of
         // them quits as the main window would have, and a question about unsent mail shows the
         // window again.
@@ -398,34 +381,10 @@ Window {
     function showTrayIcon() {
         if (!desktopStarted) return
         Tray.setIcon(trayMailWaits, DesktopTheme.dark)
-        Tray.setStatus(trayState, trayDescription)
     }
-    // The menu's header on macOS, in title case as macOS menus are; VoiceOver says the state as a
-    // sentence after the app's name. "Unified Inbox" is the count's name only with two accounts or more.
-    readonly property bool trayUnified: (shell.item?.accounts.length ?? 0) > 1
-    readonly property string trayState: badgeCount === 0 ? qsTr("Inbox Clear")
-        : trayUnified ? qsTr("%Ln New in Unified Inbox", "", badgeCount)
-        : qsTr("%Ln New in Inbox", "", badgeCount)
     // A dev build names its profile, so its item and the release app's are told apart.
     readonly property string trayName: AppInfo.profile ? qsTr("Mailbox %1").arg(AppInfo.profile) : qsTr("Mailbox")
-    readonly property string trayDescription: badgeCount === 0 ? qsTr("%1, inbox clear").arg(trayName)
-        : trayUnified ? qsTr("%1, %Ln new in Unified Inbox", "", badgeCount).arg(trayName)
-        : qsTr("%1, %Ln new in Inbox", "", badgeCount).arg(trayName)
-    onTrayStateChanged: showTrayIcon()
-    // The new-mail count on the Dock icon, where the platform has one (macOS), or all unread
-    // mail when the person chose it in Settings › Notifications.
-    readonly property int dockCount: notificationPrefs.dockCount === "unread" ? shell.item?.unreadTotal ?? 0 : badgeCount
-    onDockCountChanged: if (desktopStarted) Tray.setBadge(dockCount)
     readonly property int badgeCount: shell.item?.newTotal ?? 0
-    // The menu bar item shows unless the person chose the Dock only; with the menu bar only,
-    // Mailbox leaves the Dock while no window is open (the platform keeps it there while the
-    // item does not show).
-    readonly property string showIn: notificationPrefs.showIn
-    onShowInChanged: showWhereChosen()
-    function showWhereChosen() {
-        if (desktopStarted) Tray.setShown(showIn !== "dock")
-        Platform.setPresence(showIn)
-    }
     Connections {
         target: DesktopTheme
         function onDarkChanged() { window.showTrayIcon() }
@@ -442,10 +401,6 @@ Window {
             window.bringToFront()
             window.composeFromLaunch()
         }
-        // The person dragged the menu bar item out (macOS): Mailbox stays in the Dock only.
-        function onRemoved() { notificationPrefs.showIn = "dock" }
-        // The tray's or the menu bar item's Quit, the Dock menu's Quit and a quit from the
-        // system (macOS): an explicit quit.
         function onQuitRequested() { window.requestQuit() }
     }
     function explainDenial() {
@@ -459,12 +414,6 @@ Window {
     }
 
     function openNotification(kind, account, target, detail) {
-        // The update's button takes the step; a click on its text shows the toast again.
-        if (kind === "updateAction") return updateFlow.takeOffer()
-        if (kind === "update") {
-            updatePrefs.offerDismissed = 0
-            return
-        }
         if (!shell.item || kind === "open") return
         // A booking opens in the bookings list; a lost calendar opens Settings › Booking.
         if (kind === "booking") return openBookingAt("bookings", detail)
@@ -505,115 +454,6 @@ Window {
             settingsView.item?.nav.focusCurrent()
         })
     }
-    // Updates: the two switches of Settings › General, the last good
-    // check, and the versions that decide the toast at start (U8, U11).
-    Settings {
-        id: updatePrefs
-        location: AppInfo.settingsFile
-        category: "updates"
-        property bool checkAutomatically: true
-        property bool installAutomatically: true
-        property real lastChecked: 0
-        property string lastRunVersion: ""
-        // "Restart to update" was pressed for this version; cleared once it runs.
-        property string restartVersion: ""
-        // The "didn't install" toast showed for this version.
-        property string failToastFor: ""
-        // The release notes the feed gave, by version (UpdateFlow.installedNotes).
-        property string notesJson: "{}"
-        // The new version's toast was dismissed at this time (ms); it hides for a day.
-        property real offerDismissed: 0
-        // The desktop notification showed for this version and step ("0.3.0:update").
-        property string notifiedOffer: ""
-    }
-    readonly property alias updates: updateFlow
-    UpdateFlow {
-        id: updateFlow
-        prefs: updatePrefs
-        offline: window.mailOpen && MailService.status === "Offline"
-        // Through the normal quit path (C16 asks about the Outbox); the update applies only when
-        // the quit really happens. It waits for the popup that asked (More, the palette) to
-        // finish its exit: a window torn down during an exit transition crashes Qt.
-        onQuitRequested: restartAfterPopups.restart()
-    }
-    Timer {
-        id: restartAfterPopups
-        interval: Theme.duration.exit + 50
-        onTriggered: {
-            if (!shell.item) {
-                updateFlow.prepare()
-                return window.quitApp()
-            }
-            const compose = shell.item.compose
-            compose.restarting = true
-            compose.beforeRestart = () => updateFlow.prepare()
-            window.requestQuit()
-        }
-    }
-    Connections {
-        target: updateFlow
-        function onAboutRequested(focus) {
-            window.openSettingsSection(focus === "notes" ? qsTr("About") : qsTr("General"))
-            Qt.callLater(() => settingsView.item?.pages.focusUpdates(focus))
-        }
-    }
-    Connections {
-        target: shell.item?.compose ?? null
-        // Cancel in the quit dialog: no restart, and the version is not "tried".
-        function onRestartingChanged() { if (!shell.item.compose.restarting && !updateFlow.restarting) updateFlow.cancelRestart() }
-    }
-    // The toast at start (U8 "updated", U11 "didn't install"), once, when the window shows and
-    // no compose sheet is open.
-    Timer {
-        interval: 1200
-        repeat: true
-        running: updateFlow.startToast !== "" && !!shell.item && window.visible && window.lookingAtMail && !window.settingsOpen
-        onTriggered: {
-            const compose = shell.item.compose
-            if (compose.sheet.visible) return
-            if (updateFlow.startToast === "updated")
-                compose.showToast({ message: qsTr("Mailbox is updated to %1").arg(updateFlow.version), action: qsTr("What is new") },
-                                  () => updateFlow.aboutRequested("notes"))
-            else
-                compose.showToast({ message: qsTr("Mailbox %1 did not install").arg(updatePrefs.restartVersion), action: qsTr("Details"), tone: "error" },
-                                  () => updateFlow.aboutRequested("restart"))
-            updateFlow.startToastShown()
-        }
-    }
-    // A new version: the inverted toast with the next step ("Update now", "Restart to update"),
-    // while the person looks at mail and no other toast shows. Dismiss hides it for a day.
-    Timer {
-        interval: 1200
-        repeat: true
-        running: updateFlow.offer !== "" && updateFlow.startToast === "" && !!shell.item && window.visible
-            && window.lookingAtMail && !window.settingsOpen
-        onTriggered: {
-            const compose = shell.item.compose
-            if (compose.sheet.visible || compose.toast.visible || updateFlow.offerSnoozed(Date.now())) return
-            compose.showToast({ message: updateFlow.offerTitle, icon: "download", action: updateFlow.offerAction,
-                                tone: "inverse", onDismiss: () => updateFlow.dismissOffer() },
-                              () => updateFlow.takeOffer())
-        }
-    }
-    // The desktop notification: once for each version and step.
-    readonly property string updateOfferKey: updateFlow.offer === "" ? "" : updateFlow.newVersion + ":" + updateFlow.offer
-    onUpdateOfferKeyChanged: notifyUpdate()
-    function notifyUpdate() {
-        if (!desktopStarted || updateOfferKey === "" || updatePrefs.notifiedOffer === updateOfferKey) return
-        updatePrefs.notifiedOffer = updateOfferKey
-        desktop.updateAvailable(updateFlow.offerTitle, updateFlow.offerBody,
-                                updateFlow.offer === "details" ? "" : updateFlow.offerAction)
-    }
-    Connections {
-        target: updateFlow
-        // The step changed (the download started or ended): the toast shows the new one.
-        function onOfferChanged() {
-            const toast = shell.item?.compose.toast
-            if (toast && toast.visible && toast.inverse) toast.close()
-        }
-    }
-    // P4: a package manager may have installed a newer version while Mailbox ran.
-    onActiveChanged: if (active && updateFlow.packaged) updateFlow.source.refreshInstalled()
 
     Settings {
         id: bookingPrefs
@@ -649,7 +489,7 @@ Window {
         id: movedSettings
         stores: ({ appearance: appearanceSettings, compose: composeSettings, privacy: privacySettings,
                    notifications: notificationPrefs, booking: bookingPrefs, advanced: advancedSettings,
-                   keyboard: keyboardSettings, updates: updatePrefs, viewOptions: viewPrefs })
+                   keyboard: keyboardSettings, viewOptions: viewPrefs })
         onWritten: (category, name, value) => {
             const key = category + "/" + name
             if (key === "booking/notify") Booking.setNotify(value)
@@ -659,7 +499,7 @@ Window {
             else if (category === "compose") shell.item?.compose.showSetting(name, value)
         }
         onChanged: category => {
-            if (category === "keyboard") KeymapEngine.load(Platform.nativeMenuBar, keyboardSettings.preset, keyboardSettings.keymap)
+            if (category === "keyboard") KeymapEngine.load(keyboardSettings.preset, keyboardSettings.keymap)
             settingsView.item?.pages.reloadSettings(category)
         }
     }
@@ -827,7 +667,7 @@ Window {
     // seam for tests).
     property var runsInBackground: () => Tray.available || desktopStarted && desktop.liveProfile && desktop.backgroundAllowed
     // Closing the window quits, where the person chooses it (a seam for tests).
-    property var closeQuits: () => Platform.closeCanQuit && notificationPrefs.closeAction === "quit"
+    property var closeQuits: () => notificationPrefs.closeAction === "quit"
     // Hides the window while Mailbox runs on: the drafts are saved first, and the first time
     // the desktop says that Mailbox still runs.
     function keepInBackground() {
@@ -909,12 +749,11 @@ Window {
         readonly property Item page: window.displayingCalendar ? calendar.item : shell.item
         // The window buttons keep the rail on every page: its top is their room.
         readonly property bool railShown: window.mailReady && !!shell.item
-            && (chrome.buttonsInset > 0 || window.settingsOpen || (page?.railShown ?? true))
+            && (window.settingsOpen || (page?.railShown ?? true))
         readonly property real pageLeft: railShown ? Theme.railWidth : 0
         AppRail {
             id: windowRail
             z: 1
-            buttonsRoom: chrome.buttonsInset
             visible: stage.railShown
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
             calendar: window.calendarOpen && !window.settingsOpen
@@ -925,7 +764,6 @@ Window {
             scopeIndex: shell.item?.scopeIndex ?? -1
             panelShown: stage.page?.panelShown ?? true
             showToggle: !window.settingsOpen
-            moreNote: !updateFlow.dot ? "" : updateFlow.menuAction === "update" ? qsTr("update available") : qsTr("update ready")
             contextEnabled: !window.adding && !window.calendarPending
             profile: AppInfo.profile
             onMailRequested: reason => {
@@ -962,7 +800,6 @@ Window {
             sourceComponent: AppShell {
                 rememberMailbox: true
                 onSignatureWindowRequested: (account, tone, address, name) => window.editSignature(account, tone, address, name)
-                updates: updateFlow
                 windowHandlesClose: true
                 appRail: windowRail
                 frameWidth: stage.width - themeEditor.dockWidth
@@ -1105,7 +942,6 @@ Window {
             sourceComponent: SettingsView {
                 system: SystemSetup
                 appearance: appearanceSettings
-                updates: updateFlow
                 notifications: notificationPrefs
                 desktop: window.desktop
                 advanced: advancedSettings
@@ -1216,16 +1052,16 @@ Window {
         id: chrome
         z: -1
         content: window.contentItem
-        active: Platform.contentUnderTitleBar && appearanceSettings.hideTitleBar
+        active: Platform.appWindowFrame && appearanceSettings.hideTitleBar
     }
 
-    // Windows and Linux: the window buttons, drawn by the app at the window's top-right corner
-    // over the header there, which keeps their room (WindowFrame).
+    // The window buttons, drawn by the app at the window's top-right corner over the header
+    // there, which keeps their room (WindowFrame).
     WindowButtons {
         id: windowButtons
         z: 1000
         window: window
-        visible: chrome.active && chrome.appButtons
+        visible: chrome.active
         anchors { top: parent.top; right: parent.right }
         // The page at the corner, which sits in an island (6 px from the window's edges) in the
         // Islands layout, except in a narrow window.
@@ -1252,14 +1088,13 @@ Window {
     }
     Binding { target: WindowFrame; property: "buttonsRoom"; value: windowButtons.visible ? windowButtons.room : 0 }
 
-    // The one entry for every explicit quit: Ctrl Q, the app menu's Quit (macOS), the tray's
-    // or the menu bar item's Quit, the Dock menu's Quit and a quit from the system (Tray's
-    // quitRequested), the More menu's Quit. It asks about unsent mail, saves the drafts, then
-    // ends the app (`compose.quit`, which sets `quitting`): the window lets its close through
-    // while `quitting` is set, where a close of the window alone only hides it when Mailbox
-    // runs in the background (`onClosing`). The question shows in the window, which may be
-    // hidden (a quit from the Dock or the tray). The flow ends the app through `quitApp`,
-    // whether the window shows, hid or never showed (a start at login).
+    // The one entry for every explicit quit: Ctrl Q, the tray's Quit and the More menu's Quit.
+    // It asks about unsent mail, saves the drafts, then ends the app (`compose.quit`, which sets
+    // `quitting`): the window lets its close through while `quitting` is set, where a close of
+    // the window alone only hides it when Mailbox runs in the background (`onClosing`). The
+    // question shows in the window, which may be hidden (a quit from the tray). The flow ends
+    // the app through `quitApp`, whether the window shows, hid or never showed (a start at
+    // login).
     function requestQuit() {
         if (!shell.item) return window.quitApp()
         window.settingsOpen = false
@@ -1267,40 +1102,15 @@ Window {
         else window.bringToFront()
     }
     // The setup page covers the mail while it adds accounts (the queue of accounts from
-    // other apps too): the mail's own Ctrl Q cannot see the key there. On macOS the menu bar's
-    // Quit owns the key (MacMenuBar): a second Ctrl Q here makes the key ambiguous, and Qt then
-    // runs neither.
+    // other apps too): the mail's own Ctrl Q cannot see the key there.
     KeyAction {
         action: "app.quit"
-        enabled: !Platform.nativeMenuBar
-            && (!shell.item || window.setupShown || window.settingsOpen || window.calendarOpen)
+        enabled: !shell.item || window.setupShown || window.settingsOpen || window.calendarOpen
         onActivated: window.requestQuit()
-    }
-    // On macOS a menu bar item takes an action's first key (MacMenuBar); these take its others.
-    KeyAction { action: "app.quit"; firstKeyInMenu: true; enabled: Platform.nativeMenuBar; onActivated: window.requestQuit() }
-    KeyAction { action: "app.newMessage"; firstKeyInMenu: true; enabled: Platform.nativeMenuBar && window.mailReady; onActivated: window.composeFromLaunch() }
-    KeyAction { action: "app.minimize"; firstKeyInMenu: true; enabled: Platform.nativeMenuBar; onActivated: window.showMinimized() }
-    // The entry points of the native menu bar on macOS (MacMenuBar): what the rail, the keys and
-    // the palette do, from the menu.
-    // The menu bar is the app's: Edit and Window act on the window in front, which can be a compose
-    // window or a thread's own window.
-    function frontWindow() {
-        return shell.item?.compose.windows.concat(shell.item.readerWindows, shell.item.originalWindows).find(w => w.active) ?? window
     }
     function toggleSettings() {
         if (window.settingsOpen) window.closeSettings()
         else window.showSettings(Qt.TabFocusReason)
-    }
-    function showWorkspaceFromMenu(wantCalendar) {
-        window.settingsOpen = false
-        window.requestWorkspace(wantCalendar, Qt.TabFocusReason)
-    }
-    // The menu bar's Command Palette carries Ctrl K, and the native menu cannot tell its click
-    // from the key: both count as the shortcut.
-    function openPalette() { if (commandCenter.keysEnabled) commandCenter.open("shortcut") }
-    function openShortcuts(via) {
-        if (window.displayingCalendar) calendar.item.openShortcuts(via)
-        else shell.item?.openShortcutSheet(via)
     }
     function toggleNavigation() {
         if (window.displayingCalendar) calendar.item.toggleNavigation(Qt.TabFocusReason)
@@ -1315,7 +1125,6 @@ Window {
     // Ctrl , opens Settings, and closes it again (design-system page SettingsNav).
     KeyAction {
         action: "app.settings"
-        firstKeyInMenu: Platform.nativeMenuBar
         enabled: window.mailReady && !window.adding
         onActivated: window.toggleSettings()
     }
@@ -1403,7 +1212,6 @@ Window {
         id: globalCommands
         host: window
         appearance: appearanceSettings
-        updates: updateFlow
         mailShell: shell.item
         calendarPage: calendar.item
         settings: settingsView.item
@@ -1460,12 +1268,11 @@ Window {
     }
 
     Component.onCompleted: {
-        showWhereChosen()
-        if (updateFlow.startToast === "") updateFlow.firstRun()
         appTheme.migrate()
         // The colors of the last run, before the window shows.
         applyTheme()
         if (mailOpen) startMail()
+        if (DesktopTheme.ready) followDesktop()
     }
     onMailOpenChanged: if (mailOpen) startMail()
     // The parts that use the mail service, once the store is open.
@@ -1476,20 +1283,15 @@ Window {
         desktop.setForeground(lookingAtMail)
         desktop.setCalendarShown(lookingAtCalendar)
         configureNotifications()
-        // Read, not set: on macOS the person may have removed Mailbox from Login Items since.
         if (desktop.liveProfile) desktop.readBackground(notificationPrefs.login)
-        notifyUpdate()
         showTrayIcon()
-        Tray.setBadge(dockCount)
-        // The platform's word for a new message (macOS menus name it as File › New Message does).
-        Tray.start(trayName, qsTr("Open %1").arg(trayName), qsTr(Platform.composeWord), qsTr("Quit %1").arg(trayName))
-        showWhereChosen()
+        Tray.start(trayName, qsTr("Open %1").arg(trayName), qsTr("Compose"), qsTr("Quit %1").arg(trayName))
     }
 
     Timer {
         id: showAnyway
         running: true
-        interval: 500
+        interval: 100
         onTriggered: window.openAtStart()
     }
 }

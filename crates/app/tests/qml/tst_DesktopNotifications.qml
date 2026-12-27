@@ -36,6 +36,7 @@ Item {
         property var accounts: []
         property int firstClose: 0
         property int loginRequests: 0
+        property int requestsBeforeClick: 0
         property bool foreground: false
         signal activated(string kind, real account, real target, string detail, string token)
         function setForeground(value) { foreground = value }
@@ -117,9 +118,15 @@ Item {
                   test.settings.notifications.scope = "people"
                   test.click(test.control(test.settings.nav, "General"))
               } },
-            { what: "General shows", until: () => test.settings.section === "General" && !test.settings.pages.stack.busy,
-              then: () => test.click(test.control(test.settings, "Start Mailbox at login")) },
-            { what: "the desktop declines the login request", until: () => portal.backgroundReady && portal.loginRequests === 1,
+            { what: "General shows", until: () => test.settings.section === "General" && !test.settings.pages.stack.busy
+                  && portal.backgroundReady && test.settings.notifications.login === false,
+              then: () => {
+                  test.check(portal.loginRequests === 1, "a new profile asks the desktop once at start, got " + portal.loginRequests)
+                  test.check(!test.control(test.settings, "Start Mailbox at login").checked, "the denied start request leaves the switch off")
+                  portal.requestsBeforeClick = portal.loginRequests
+                  test.click(test.control(test.settings, "Start Mailbox at login"))
+              } },
+            { what: "the desktop declines the login request", until: () => portal.backgroundReady && portal.loginRequests === portal.requestsBeforeClick + 1,
               then: () => {
                   test.check(!test.control(test.settings, "Start Mailbox at login").checked, "a denied login request restores the switch")
                   main.close()

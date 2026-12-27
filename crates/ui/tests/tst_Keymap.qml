@@ -150,7 +150,7 @@ Item {
               } },
             { what: "a load keeps what works and lists the rest", then: () => {
                   test.saved = "unchanged"
-                  KeymapEngine.load(false, "", '[{"action":"mail.archive","keys":"Y"},{"action":"mail.later","keys":"Q"},{"action":"mail.star","keys":"E"}]')
+                  KeymapEngine.load("", '[{"action":"mail.archive","keys":"Y"},{"action":"mail.later","keys":"Q"},{"action":"mail.star","keys":"E"}]')
                   check(test.saved === "unchanged", "a load writes nothing back")
                   const problems = JSON.parse(KeymapEngine.table).problems
                   check(problems.length === 2 && problems[0].reason === "unknown_action" && problems[1].reason === "clash",
@@ -186,7 +186,7 @@ Item {
                   check(ran(() => key(Qt.Key_P, Qt.ControlModifier | Qt.ShiftModifier)) === "palette", "one's own key works again, got " + test.log)
                   check(tip.kbd === "Ctrl Shift Enter" && test.sheetKey("Pop out") === "Ctrl Shift Enter", "the hints are back")
                   check(!Keymap.setPreset("later"), "a preset there is not cannot be chosen")
-                  KeymapEngine.load(false, "superhuman", test.switched)
+                  KeymapEngine.load("superhuman", test.switched)
                   check(test.onlyPaletteAside(), "a restart after the change lists the same: " + JSON.stringify(Keymap.problems))
                   KeymapEngine.resetAll()
               } },
@@ -204,7 +204,7 @@ Item {
                   check(test.sheetKey("Reply all") === "A" && test.sheetKey("Mark as read or unread") === "Shift U", "the shortcut sheet follows, got " + test.sheetKey("Reply all"))
                   check(Keymap.hint("mail.selectAll") === "* A", "the two-step key's hint, got " + Keymap.hint("mail.selectAll"))
                   check(Keymap.undo() && Keymap.preset === "superhuman", "Undo goes back to Superhuman, not to the default, got " + Keymap.preset)
-                  KeymapEngine.load(false, "", "")
+                  KeymapEngine.load("", "")
               } }
         ]
     }

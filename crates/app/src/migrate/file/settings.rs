@@ -92,11 +92,6 @@ pub const KEYS: &[(&str, Kind)] = &[
     ("keyboard/keymap", Keymap),
     ("notifications/scope", Choice(NOTIFY)),
     ("notifications/accountScopes", Scopes),
-    (
-        "notifications/showIn",
-        Choice(&["dockAndMenuBar", "dock", "menuBar"]),
-    ),
-    ("notifications/dockCount", Choice(&["new", "unread"])),
     ("notifications/closeAction", Choice(&["background", "quit"])),
     ("privacy/blockRemoteImages", Bool),
     ("privacy/gravatar", Bool),
@@ -104,8 +99,6 @@ pub const KEYS: &[(&str, Kind)] = &[
     ("privacy/senderFaces", Choice(FACES)),
     ("privacy/imagesFrom", Senders),
     ("booking/notify", Bool),
-    ("updates/checkAutomatically", Bool),
-    ("updates/installAutomatically", Bool),
     ("viewOptions/views", Views),
 ];
 

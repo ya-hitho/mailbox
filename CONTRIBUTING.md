@@ -81,7 +81,7 @@ python3 tools/hb.py run --fresh             # first-run setup, in a temp folder 
 
 QML changes need no build: run the command again. Only Rust changes need a build. QML tests, captures and `hb.py run` use a private D-Bus session, so they never meet a Mailbox that runs on your desktop.
 
-The JMAP backend also has tests against a real server: Stalwart in Docker, with two test accounts and fixture mail. Without the server they do nothing.
+The JMAP backend also has tests against a real server: Stalwart in Podman, with two test accounts and fixture mail. Without the server they do nothing.
 
 ```sh
 eval "$(python3 tools/jmap_server.py up)"   # a fresh server, about 2 s; prints the test environment
@@ -108,7 +108,7 @@ A debug build (`cargo run`, `tools/hb.py run`) is the **Devel profile**: a separ
 | Home folder: settings, mail, caches, client files | `~/.mailbox` | `~/.mailbox-devel` |
 | Keyring items | `application=mailbox` | `application=mailbox-devel` |
 
-Each profile keeps every file in its home folder, on every platform (`%USERPROFILE%\.mailbox` on Windows):
+Each profile keeps every file in its home folder:
 
 ```
 ~/.mailbox/

@@ -34,15 +34,10 @@ Item {
         id: fakeSystem
         property string defaultMail: "ok"
         readonly property string mailHandler: "Mail"
-        property string login: "ok"
         readonly property bool loginItem: false
         property string notifications: "unknown"
-        property bool bannersOff: false
-        property string badge: "unknown"
-        readonly property string tray: "unknown"
         readonly property bool opensSettings: true
         function refresh() {}
-        function askNotifications() {}
         function makeDefaultMail() {}
         function openSettings(check) {}
     }
@@ -80,7 +75,7 @@ Item {
                   check(test.row.status === "", "on has no warning mark, got " + test.row.status)
                   check(test.row.description === "Your system shows Mailbox banners and plays their sound.",
                         "on description, got " + test.row.description)
-                  check(!test.named("systemAllowNotifications").visible, "no Allow button after the answer")
+                  check(test.named("systemNotificationSettings").visible, "System Settings stays available")
               } }
         ]
     }

@@ -48,7 +48,7 @@ Item {
         })
     }
     function findRail(item) {
-        if (item.moreNote !== undefined && item.profile !== undefined) return item
+        if (item.mailCount !== undefined && item.profile !== undefined) return item
         for (const child of item.children) {
             const found = findRail(child)
             if (found) return found

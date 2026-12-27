@@ -1,7 +1,6 @@
-//! What the system allows Mailbox, for Settings › General and › Notifications: the default
-//! email app, the login item, notifications and the badge. Each system reads what it can
-//! (`linux::system`, `macos::system`) and leaves the rest `None`, which Settings does not
-//! show; for each check the system can open its own settings page, or ask the person.
+//! What the Linux desktop allows Mailbox, for Settings › General and › Notifications: the
+//! default email app, the login item and notifications. A check the desktop cannot answer is
+//! `None`, which Settings does not show; it can also open its notification settings page.
 //!
 //! Every function blocks (D-Bus, processes, the notification center): call it off the GUI
 //! thread. No Qt.
@@ -17,8 +16,6 @@ pub struct State {
     pub login: Option<Login>,
     /// Banners for new mail.
     pub notifications: Option<Notifications>,
-    /// The new-mail count on the app icon.
-    pub badge: Option<Badge>,
 }
 
 /// The app that opens `mailto:` links.
@@ -29,59 +26,34 @@ pub enum MailHandler {
     Other(String),
 }
 
-/// The login item (macOS: System Settings › General › Login Items; Linux: the autostart entry
-/// the Background portal writes).
+/// The login item (the autostart entry the Background portal writes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Login {
     Off,
     On,
-    /// Registered, but the system runs it only after the person allows it in Login Items.
-    Approval,
 }
 
 /// The notification permission as the person sees it in the system's settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notifications {
-    /// The system did not say: a bare macOS binary has no notification center, or the center
-    /// did not answer.
+    /// The desktop did not answer.
     Unknown,
-    /// The system has not asked the person yet.
-    Unasked,
-    /// Allowed, with banners or alerts.
+    /// A notification service runs or can start.
     On,
-    /// Allowed, but with no banners: notifications go only to the system's notification list.
-    Quiet,
-    /// Not allowed, or no notification service runs.
-    Off,
-}
-
-/// The badge on the app icon.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Badge {
-    Unknown,
-    On,
+    /// No notification service runs.
     Off,
 }
 
 /// A page of the system's settings that Mailbox opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
-    /// Notifications for Mailbox (and its badge).
+    /// Notifications for Mailbox.
     Notifications,
-    /// Where the person approves the login item.
-    LoginItems,
-    /// Where the system can hide an app's menu bar item.
-    MenuBar,
 }
 
 /// Reads every check.
 pub fn read() -> State {
     imp::read()
-}
-
-/// Shows the system's own prompt for notifications and returns when the person answered.
-pub fn ask_notifications() {
-    imp::ask_notifications()
 }
 
 /// Makes Mailbox open `mailto:` links; the system may ask the person first.

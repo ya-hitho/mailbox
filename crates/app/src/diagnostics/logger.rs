@@ -16,12 +16,12 @@ use super::redact::redact;
 pub const FILE: &str = "mailbox.log";
 const CAP: u64 = 1024 * 1024;
 const KEPT: usize = 3;
-/// `RUST_LOG` replaces it. Velopack logs each step of its start at info. A debug build also
-/// shows Qt's debug lines (QML `console.log`), as Qt printed them before they came to the log.
+/// `RUST_LOG` replaces it. A debug build also shows Qt's debug lines (QML `console.log`), as Qt
+/// printed them before they came to the log.
 const DEFAULT_FILTER: &str = if mailbox_core::profile::RELEASE {
-    "info,velopack=warn"
+    "info"
 } else {
-    "info,velopack=warn,qt=debug"
+    "info,qt=debug"
 };
 
 thread_local! {

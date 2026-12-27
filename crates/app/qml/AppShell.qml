@@ -243,8 +243,6 @@ AppFrame {
     signal addAccount()
     // Opens Settings (Main.qml): the rail's settings button.
     signal openSettings(int reason)
-    // The update journey (UpdateFlow in Main.qml): More's update item and the palette's commands.
-    property QtObject updates: null
     signal openAccountSettings(real account)
 
     onAddedAccountChanged: announceAdded()
@@ -610,7 +608,6 @@ AppFrame {
         function onNotice(text) { compose.notify(text) }
     }
     // Over the reader, 24 px above its bottom (.hb-toast; artboards Offline and ImapFirstSync).
-    // The update offer is about the whole app, not the open thread: it centres in the window.
     SendToast {
         id: toast
         parent: inverse ? T.Overlay.overlay : root.readerArea
@@ -1892,21 +1889,6 @@ AppFrame {
         MenuItem { text: qsTr("Command palette"); icon.name: "command"; kbd: Keymap.hint("app.commandPalette"); onTriggered: { moreMenu.restoreOpener = false; Qt.callLater(() => root.openCommandPalette("sidebar")) } }
         MenuItem { text: qsTr("Keyboard shortcuts"); icon.name: "keyboard"; kbd: Keymap.hint("workspace.shortcuts"); onTriggered: { moreMenu.restoreOpener = false; Qt.callLater(() => moreMenu.workspacePage ? moreMenu.workspacePage.openShortcuts("sidebar") : root.openShortcutSheet("sidebar")) } }
         MenuSeparator {}
-        // updates.md: "Update now" (U15) or "Restart to update" (U5, U11, P4) above Quit.
-        MenuItem {
-            objectName: "moreUpdateItem"
-            readonly property string updateAction: root.updates?.menuAction ?? ""
-            visible: updateAction !== ""
-            height: visible ? implicitHeight : 0
-            text: updateAction === "update" ? qsTr("Update now") : qsTr("Restart to update")
-            icon.name: "download"
-            meta: root.updates?.newVersion ?? ""
-            onTriggered: {
-                moreMenu.restoreOpener = false
-                if (updateAction === "update") root.updates.aboutRequested("updateNow")
-                else root.updates.restart()
-            }
-        }
         MenuItem { text: qsTr("Quit"); kbd: Keymap.hint("app.quit"); onTriggered: if (compose.mayQuit()) compose.quit() }
     }
 

@@ -1,6 +1,6 @@
 # Brand files
 
-The brand is the "Mailbox brand · hand-off" artboard of the [Mailbox Brand](https://claude.ai/artifact/1eg3c19M1vYbHsxLLs1JNX) canvas. The rules for the logo:
+The brand is the "Mailbox brand · hand-off" design. The rules for the logo:
 
 - The wordmark is `mailbox`, always lowercase, in Space Grotesk 700 with −4.5 % letter spacing. Never another weight.
 - Lockup: the icon is 1.6 × the font size, the gap is 0.45 × the font size, and the icon is centred on the word.

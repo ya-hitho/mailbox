@@ -14,7 +14,7 @@
 - A test of a double click sends the second click in a later step, after the first one changed the screen. Two clicks in one step both land on the old rows, and the test cannot fail.
 
 ## Captures
-- Tests can pass while the screen is broken (a stretched empty state, panes that shift). After any UI change, capture the real screen in the states you touched and look at it. Capture every page and state, not only the ones with an artboard, at several window sizes and in both themes.
+- Tests can pass while the screen is broken (a stretched empty state, panes that shift). After any UI change, capture the real screen in the states you touched and look at it. Capture every page and state, not only the ones with an approved design, at several window sizes and in both themes.
 - `BookingApp.qml`, `SettingsApp.qml` and `WindowButtonsApp.qml` in `crates/app/tests/capture/` open every page at any window size and print `layout:` (or `under:`) lines for problems.
 - A capture of an overlay can catch its enter animation mid-fade, more often under CPU load. A driver waits for the overlay's `opened` or animation end; run a failing case again alone before you call it a regression.
 - A still capture shows the GUI thread's values: an `OpacityAnimator` runs on the render thread. Check an animator's look once with a static value, and its motion in the running app (25+ fps recordings, never still strips).

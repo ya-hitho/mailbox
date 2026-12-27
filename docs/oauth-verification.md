@@ -90,4 +90,4 @@ Google wants one video that shows the full consent flow and each scope in use. R
 | Publisher domain | `mailbox.email`, verified by `https://mailbox.email/.well-known/microsoft-identity-association.json` |
 | Publisher verification | Not possible now: it needs a company verified in the Microsoft partner program, and an app registered by a work account (this one was registered by a personal Microsoft account). |
 
-Effect for users: personal Outlook.com and Hotmail accounts sign in normally. In work and school tenants the consent screen says "unverified", and most tenants need an admin to approve the mail scopes (Microsoft's default consent policy since 2025, `docs/research/providers/provider-facts-microsoft.md`). The app already shows the admin-consent link for that case.
+Effect for users: personal Outlook.com and Hotmail accounts sign in normally. In work and school tenants the consent screen says "unverified", and most tenants need an admin to approve the mail scopes (Microsoft's default consent policy since 2025). The app already shows the admin-consent link for that case.

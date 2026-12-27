@@ -31,7 +31,7 @@ In scope, for example:
 - a mail that runs code, reads files, or loads remote content when the remote content switch blocks it,
 - mail parsing, the HTML engine (litehtml) and attachment handling,
 - the IMAP, SMTP, Gmail, Microsoft and CalDAV clients (TLS, redirects, untrusted server replies),
-- how Mailbox keeps passwords and tokens (the system keyring: the Secret Service on Linux, the Keychain on macOS, the Credential Manager on Windows),
+- how Mailbox keeps passwords and tokens in the freedesktop Secret Service,
 - the release tarball and local build scripts,
 - the booking pages.
 

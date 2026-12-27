@@ -48,17 +48,16 @@ The web domain is set in two places only: `MAILBOX_DOMAIN` in `.cargo/config.tom
 
 ## Build and run
 
-You need Rust 1.89 or later, Qt 6 with Qt Quick, Qt Multimedia (it plays attachments), and clang. On Arch Linux:
+You need Rust 1.89 or later, Qt 6 with Qt Quick, Qt Multimedia (it plays attachments), and clang. This fork targets Arch Linux:
 
 ```sh
-sudo pacman -S --needed base-devel git clang rustup sqlite \
-    qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia
-rustup default stable
+sudo pacman -S --needed base-devel git rust clang \
+    qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
 ```
 
-On other systems, install the same Qt 6 modules from your package manager. Optional: the `libebook-1.2` development files let Mailbox show photos from your Evolution address books.
+Optional: the `libebook-1.2` development files let Mailbox show photos from your Evolution address books.
 
-The build uses [sccache](https://github.com/mozilla/sccache) to share compiled crates between builds. Install it with `cargo install sccache --locked`, or build without it: `export CARGO_BUILD_RUSTC_WRAPPER=""`.
+The build uses plain `cargo`; no sccache wrapper is configured.
 
 Then:
 
@@ -132,7 +131,7 @@ Set `MAILBOX_PROFILE` in `.env` (or in the build environment) to choose another 
 
 ### Sign-in clients for source builds
 
-Google and Microsoft sign-in need an OAuth client. The release packages have one built in. For a source build, copy `.env.example` to `.env` and fill in your own client: the build reads it, and `tools/slot.py` copies it to each build slot. Rebuild after a change. Mailbox also reads the same names from the environment, or from a private file (mode 600) in the profile's home folder (`~/.mailbox/`, or `~/.mailbox-devel/` for a debug build), at run time; these come before the built-in client:
+Google and Microsoft sign-in need an OAuth client. For a source build, copy `.env.example` to `.env` and fill in your own client: every build reads it, and `tools/slot.py` copies it to each build slot. Rebuild after a change. Mailbox also reads the same names from the environment, or from a private file (mode 600) in the profile's home folder (`~/.mailbox/`, or `~/.mailbox-devel/` for a debug build), at run time; these come before the built-in client:
 
 | Provider | File | Keys |
 | --- | --- | --- |
@@ -163,7 +162,7 @@ The decisions behind the design are in [`docs/adr/`](docs/adr/), and the crate m
 ## What a good change looks like
 
 - **Small and focused.** One change per pull request, with a clear description and a screenshot for UI changes, in the dark and the light theme.
-- **`python3 tools/hb.py gate`** before you push. Your pull request gets fmt, clippy (`-D warnings`) and the plain Rust tests on GitHub's runner; the maintainers run the rest, the QML tests too, before it lands ([docs/ci.md](docs/ci.md)).
+- **`python3 tools/hb.py gate`** before you push. Local CI runs the configured checks and release build on the build machine; the full gate runs fmt, clippy (`-D warnings`), tests and QML tests locally ([docs/ci.md](docs/ci.md)).
 - **Tests that can fail.** Break the code once and see the new test fail.
 - **Untrusted input never panics.** Mail bytes, server JSON and search queries never reach SQL, headers or FTS syntax unescaped.
 - **Errors map to the contract.** `Auth`, `Offline`, `Server` (retry), `Rejected` (never retry), `CursorExpired` (full sync). A retried permanent error is a bug.
@@ -179,7 +178,7 @@ The decisions behind the design are in [`docs/adr/`](docs/adr/), and the crate m
 - **Colors come from tokens**, authored in OKLCH. Text meets 7:1 contrast on every surface; `python3 tools/hb.py test mailbox-tokens audit` checks it.
 - **Design every state**: hover, pressed, focus, selected, disabled, loading, empty, error.
 - **Full keyboard support**, but shortcuts show only in tooltips, menus, the command palette and the <kbd>?</kbd> sheet.
-- **Copy**: short sentences, no contractions, lowercase glossary words (CLAUDE.md, "Design rules").
+- **Copy**: short sentences, no contractions, lowercase glossary words (AGENTS.md, "Design rules").
 
 ## License
 

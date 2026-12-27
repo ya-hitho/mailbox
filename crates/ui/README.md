@@ -1,8 +1,8 @@
 # mailbox-ui: the `Mailbox.Ui` QML module
 
 The kit that every Mailbox screen is built from: the design tokens, the components, and the screen
-parts. The components follow the Mailbox UI design system (the claude.ai artifact; links in the root
-`CLAUDE.md`).
+parts. The components follow the design rules in the root `AGENTS.md` and
+`docs/adr/0003-qml-component-rules.md`.
 
 ```qml
 import Mailbox.Ui
@@ -77,8 +77,8 @@ Every component follows `docs/adr/0003-qml-component-rules.md`. In short:
 
 ## Add a component
 
-1. Read its README, React code and CSS in the Mailbox UI artifact (`components/<Name>/README.md`,
-   `components/bundle.js`, `components/bundle.css`).
+1. Read the closest existing component, its tests, `docs/adr/0003-qml-component-rules.md` and
+   `docs/agents/qml.md`.
 2. Write `qml/<folder>/<Name>.qml` by the rules above, with a short header comment and an example.
 3. Add exact checks to `tests/tst_Controls.qml` where pixels cannot prove a rule (color tokens per state).
 4. Run the checks:
@@ -91,7 +91,7 @@ python3 tools/hb.py qmltest tst_Controls
 ## Generated files
 
 `qml/foundation/Theme.qml` comes from `crates/tokens/data/tokens.json` and `qml/foundation/Icons.qml`
-from `crates/tokens/data/icons.js` (both copied from the Mailbox UI artifact). After a token or icon
+from `crates/tokens/data/icons.js`. These files are the source of truth. After a token or icon
 change:
 
 ```bash

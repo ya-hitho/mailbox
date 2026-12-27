@@ -25,12 +25,12 @@ See a message exactly as it was sent: open its **More actions** menu and choose 
 
 ## AI agents
 
-Mailbox has a built-in MCP server, so an AI agent on your computer (Claude Code, Codex, Cursor or another MCP client) can use your mail and calendar.
+Mailbox has a built-in MCP server, so an AI agent on your computer (Claude Code, Codex, OpenCode, Antigravity, Cursor or another MCP client) can use your mail and calendar.
 
 1. Open **Settings → AI** and turn on **Allow agents to connect**. It starts off.
-2. Choose **Connect an agent**, then the agent (Claude Code, Codex or Other).
+2. Choose **Connect an agent**, then the agent (Claude Code, Codex, OpenCode, Antigravity or Other).
 3. Choose its access in each account. Start with Read only: the agent's AI provider sees what the agent reads.
-4. Choose **Make command**. For Claude Code and Codex, run the command once in a terminal. For another agent, choose **Show as MCP settings** and paste them in the agent's MCP settings (in most agents, a file named `mcp.json`). Mailbox shows the key only once.
+4. Choose **Make command**. For Claude Code, Codex, OpenCode and Antigravity, run the command once in a terminal. For another agent, copy the MCP settings JSON into the agent's MCP settings (in most agents, a file named `mcp.json`); **Show as one command** gives the command form. Mailbox shows the key only once.
 
 The agent can then search and read mail, read the text of text and PDF attachments, save attachments to `Downloads/Mailbox`, organize threads, write drafts, and see and add events, as its access allows. For example: "Find this month's invoices and save the PDFs in a folder named Invoices." A saved file never replaces a file, and Mailbox does not save files that run code (programs, scripts, installers).
 

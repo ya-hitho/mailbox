@@ -42,7 +42,7 @@ Mailbox has no bundled runtime on this fork. It is built with the Arch Linux Qt 
 ### Arch Linux from source
 
 ```sh
-sudo pacman -S --needed base-devel git clang     qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
+sudo pacman -S --needed base-devel git rust clang qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
 git clone https://github.com/ya-hitho/mailbox.git && cd mailbox
 bash scripts/package-local.sh
 bash scripts/install-local.sh
@@ -54,8 +54,8 @@ D-Bus service in `~/.local/share`. To update, pull `main` and run the two script
 
 ### Release tarball
 
-Every push builds `mailbox-<version>-x86_64.tar.gz` containing only the `mailbox` binary on this
-machine and posts it to the [releases page](https://github.com/ya-hitho/mailbox/releases).
+The release step builds `mailbox-<version>-<arch>.tar.gz` containing only the `mailbox` binary on
+this machine and posts it to the [releases page](https://github.com/ya-hitho/mailbox/releases).
 Local CI also installs that build under `~/.local` on the build machine.
 
 ```sh
@@ -77,7 +77,7 @@ More: [install guide](docs/install.md) · [release and local CI](docs/release.md
     <td valign="top"><b>Calendar and booking links</b><br>Google, Microsoft 365 and CalDAV calendars, and one link where people book your free time.</td>
   </tr>
   <tr>
-    <td valign="top"><b>AI agents, on your terms</b><br>A built-in MCP server for Claude Code, Codex and Cursor, with access per account and Undo. <a href="docs/guide.md#ai-agents">Connect an agent</a></td>
+    <td valign="top"><b>AI agents, on your terms</b><br>A built-in MCP server for Claude Code, Codex, OpenCode, Antigravity and other MCP clients, with access per account and Undo. <a href="docs/guide.md#ai-agents">Connect an agent</a></td>
     <td valign="top"><b>Private by design</b><br>No scripts in mail, remote images blocked until you allow them, tokens in the system keyring.</td>
   </tr>
   <tr>
@@ -188,7 +188,7 @@ Press <kbd>?</kbd> in the app to see every shortcut. Settings › Keyboard chang
 | [Contributing](CONTRIBUTING.md) | The crates, the dev tools, and the rules for a good change. |
 | [Decisions](docs/adr/) | Architecture decision records. |
 | [Glossary](CONTEXT.md) | The words Mailbox uses in code and UI. |
-| [Agent rules](CLAUDE.md) | The rules for Claude Code agents, and [lessons by area](docs/agents/). |
+| [Agent rules](AGENTS.md) | The rules for OpenCode and every agent, and [lessons by area](docs/agents/). |
 
 ## Google security audit (CASA)
 
@@ -201,7 +201,7 @@ I paid for the audit with my own money. An authorized lab tests Mailbox's source
 - **Talk:** [Discord](https://discord.gg/SWndJDP7tn) · [Discussions](https://github.com/ya-hitho/mailbox/discussions) (questions and ideas)
 - **Report a bug:** [what to send](docs/bug-report.md)
 - **Contribute:** [CONTRIBUTING.md](CONTRIBUTING.md)
-- **How it is made:** by one developer with Claude Code agents, from written rules ([CLAUDE.md](CLAUDE.md)) and [decision records](docs/adr/)
+- **How it is made:** by one developer with AI agents, from written rules ([AGENTS.md](AGENTS.md)) and [decision records](docs/adr/)
 
 ## Credits
 

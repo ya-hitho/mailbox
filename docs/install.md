@@ -40,8 +40,8 @@ This puts `mailbox` at `~/.local/bin/mailbox`. `local-ci check` runs both steps 
 
 ## Release tarball
 
-Each push posts `mailbox-<version>-x86_64.tar.gz` and `SHA256SUMS` to the repository's GitHub
-releases from the local CI machine. Extract the binary into a directory on `PATH`:
+The release step posts `mailbox-<version>-x86_64.tar.gz` and `SHA256SUMS` to the repository's
+GitHub releases from the local CI machine. Extract the binary into a directory on `PATH`:
 
 ```sh
 mkdir -p ~/.local/bin

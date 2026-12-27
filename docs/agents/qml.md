@@ -45,6 +45,7 @@ Each lesson cost an agent time once. The rule comes first, then the reason.
 - A `ListView` with `reuseItems` that gets a new model drops its pool first (`ListPane.onModelChanged`: reuse off, set the model, reuse on). Qt 6.12 keeps the delegates of removed rows and gives them to the new model with the old one's roles, so its new roles are `undefined`.
 - The kit `Select` makes its list on the first open: `select.list` is null until then.
 - A Repeater whose array model is computed again on each choice makes all its rows again: the clicked box loses its focus, and the next click lands on an unplaced row. Give it a model that does not change with the choice (the keys), and let the row look up the rest.
+- Reused rows in a scrolling Repeater take weeks out of creation order. A row whose background draws a grid line between cells must paint in row order (`z: week`): at fractional scroll offsets a later-drawn row above covers the next row's 1 px top line (`tst_CalendarMonthGridLines`).
 - A window that unloads its content with a list on show sets the list's `model` to null first (`OriginalWindow.unload`). The list goes a turn later, and with rows still to make it warns "Cannot create delegate" now and then.
 - Rich text with a fixed `line-height` puts the glyphs at the foot of the line; `Label` puts them in its middle, as CSS does. Text beside a `Label` moves up by half of the free space (`SourceView.lift`).
 
@@ -65,7 +66,7 @@ Each lesson cost an agent time once. The rule comes first, then the reason.
 ## Scrolling and input
 - Qt's Flickable turns each wheel notch into a kinetic flick. Use `WheelScroller` (Mailbox.Ui foundation). Its WheelHandler needs `acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad` (Wayland touchpad events are synthesized-by-system).
 - A MouseArea overlay with `acceptedButtons: Qt.NoButton` still takes presses from the controls below; use an Item with a WheelHandler.
-- Never sort wheel input by its scroll phase or by its deltas, and never let a gesture state wait for one end event. Qt's Wayland plugin stamps ScrollUpdate until an `axis_stop` it may never get, and macOS gives a mouse wheel a pixel delta too. A mouse notch is an event with `source == NotSynthesized` (`WheelSource`). The overscroll stretch springs back on a notch, a press, a pointer move or a pause, not only on ScrollEnd.
+- Never sort wheel input by its scroll phase or by its deltas, and never let a gesture state wait for one end event. Qt's Wayland plugin stamps ScrollUpdate until an `axis_stop` it may never get. A mouse notch is an event with `source == NotSynthesized` (`WheelSource`). The view stops at its ends on Linux, so there is no overscroll stretch.
 - Synthetic QML events can pass while real input fails (real touchpads send phases and pixel deltas). Test scrolling and pointer work through the platform path (QWindowSystemInterface) or a nested Wayland compositor. Never move the owner's real pointer.
 
 ## Settings and stored values

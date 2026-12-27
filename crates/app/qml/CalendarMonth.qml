@@ -584,6 +584,10 @@ Item {
                 readonly property int focusTo: Math.max(0, Math.min(7, group.focusDays[1] - firstNumber + 1))
                 x: 0
                 y: (week - group.anchor) * month.unit
+                // A row's top line is its background above the cells. A later week sits over a
+                // fractional boundary of the row above, so paint rows in week order or the row
+                // above hides a line while the list scrolls.
+                z: week
                 width: group.width
                 height: month.unit
                 // The grid lines are the line color between the cells: one rectangle a row.

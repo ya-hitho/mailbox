@@ -78,7 +78,7 @@ The design sources live in the repo:
 - Copy: glossary words are lowercase (account, thread, folder, draft), except proper names (Unified Inbox, Outbox). No contractions. "Mailbox" is the subject when the app did or could not do something, never "we"; the provider by name when it did something ("Gmail asked Mailbox to wait."); "you" only for the person's own state or step. A toast is one short sentence with no final period; an error says what happened, then the next step. No em dashes.
 
 ## Engineering rules
-- Rust core, thin cxx-qt 0.10 bridge, QML UI, Cargo only. tokio + rusqlite (FTS5). New accounts use IMAP and SMTP; the Gmail API serves existing accounts. Edition 2024, rust-version 1.89. MIT.
+- Rust core, thin cxx-qt 0.10 bridge, QML UI, Cargo only. tokio + rusqlite (FTS5). New accounts use IMAP and SMTP; the Gmail API serves existing accounts. Edition 2024, rust-version 1.89. GPL-3.0-or-later.
 - Clean, modular, reusable code. No dead code, no speculative options, comments only where they say why.
 - **Contracts** (`crates/core/src/contract/`, docs/adr/0006) change only with the owner's approval. If one is wrong, stop and report; never work around it. A contract value that can mean two things is a bug: ask the owner to split it.
 - **Think Qt/QML, not web.** The React/CSS design system is the reference only.

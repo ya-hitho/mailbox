@@ -9,7 +9,7 @@ members = ["crates/avatars", "crates/core", "crates/store", "crates/tokens", "cr
 # every crate, and each release would compile the whole workspace again (docs/release.md).
 version = "0.0.0-dev"
 edition = "2024"
-license = "MIT"
+license = "GPL-3.0-or-later"
 rust-version = "1.89"
 
 [workspace.dependencies]

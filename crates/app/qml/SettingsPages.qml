@@ -1666,7 +1666,7 @@ Item {
             SettingCard {
                 SettingRow {
                     title: qsTr("Free software")
-                    description: qsTr("Mailbox is free software under the MIT License.")
+                    description: qsTr("Mailbox is under the GNU General Public License, version 3 or later.")
                     leading: RowIcon { name: "code" }
                     ExternalLink {
                         logo: "github"

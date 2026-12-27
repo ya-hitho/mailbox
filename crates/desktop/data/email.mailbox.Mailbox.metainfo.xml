@@ -4,7 +4,7 @@
 <component type="desktop-application">
   <id>email.mailbox.Mailbox</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Mailbox</name>
   <summary>Hyper fast email client for the modern human, written in Rust</summary>
   <developer id="email.mailbox">

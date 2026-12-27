@@ -35,6 +35,11 @@ After a push, `.lazygit.post-push.sh` runs `local-ci ship`.
 `rust:build` packs only the `mailbox` binary into the Arch Linux tarball. `rust:install` installs
 that build under `~/.local` (binary, desktop entry, icons and D-Bus service) on this machine.
 
+`local-ci` runs the stages one at a time. `.ci.jsonc` limits Cargo to two jobs, test threads to
+two and Rayon to two threads. It enables Cargo incremental compilation and keeps Cargo's target
+directory between runs, so builds reuse unchanged crates and do not occupy every CPU core. The
+stage commands also run at a lower CPU priority.
+
 The deploy target is the command `bash scripts/release.sh`. It builds the release tarball for
 this machine if needed and creates or updates the GitHub release. `local-ci` reports live under
 `.git/local-ci/`.

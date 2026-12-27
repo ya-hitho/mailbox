@@ -5,41 +5,47 @@
   // posts the GitHub release.
   "install": "never",
   "requireTests": true,
+  // Keep local CI to two worker threads and reuse Cargo's target and incremental
+  // caches, so a check does not occupy every CPU core.
   "env": {
-    "CARGO_BUILD_JOBS": "4",
+    "CARGO_BUILD_JOBS": "2",
+    "CARGO_INCREMENTAL": "1",
     "CARGO_BUILD_RUSTC_WRAPPER": "",
-    "RUSTC_WRAPPER": ""
+    "RUSTC_WRAPPER": "",
+    "RUST_TEST_THREADS": "2",
+    "RAYON_NUM_THREADS": "2",
+    "NUM_JOBS": "2"
   },
   "stages": [
     {
       "id": "rust:fmt",
       "kind": "format",
-      "run": "cargo fmt --all -- --check",
+      "run": "nice -n 5 cargo fmt --all -- --check",
       "timeout": "2m",
       "optional": true
     },
     {
       "id": "docs:check",
       "kind": "test",
-      "run": "python3 scripts/check-docs.py",
+      "run": "nice -n 5 python3 scripts/check-docs.py",
       "timeout": "1m"
     },
     {
       "id": "rust:test",
       "kind": "test",
-      "run": "cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins",
+      "run": "nice -n 5 cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins",
       "timeout": "20m"
     },
     {
       "id": "rust:build",
       "kind": "build",
-      "run": "bash scripts/package-local.sh",
+      "run": "nice -n 5 bash scripts/package-local.sh",
       "timeout": "45m"
     },
     {
       "id": "rust:install",
       "kind": "pipeline",
-      "run": "bash scripts/install-local.sh",
+      "run": "nice -n 5 bash scripts/install-local.sh",
       "timeout": "2m"
     }
   ],

@@ -11,12 +11,15 @@ version=${MAILBOX_VERSION:-0.2.$(git rev-list --count HEAD~1)}
 arch=$(uname -m)
 out=${OUT:-dist}
 
-# The repository and this machine do not use sccache or a wrapper.
+# The repository and this machine do not use sccache or a wrapper. Cargo keeps its
+# build cache in target/, and incremental compilation reuses the changed crate's work.
+# Two jobs keep a release build from occupying every CPU core on this machine.
 export MAILBOX_VERSION=$version
 export MAILBOX_BUILD_COMMIT=$sha
 export CARGO_BUILD_RUSTC_WRAPPER=${CARGO_BUILD_RUSTC_WRAPPER:-}
 export RUSTC_WRAPPER=${RUSTC_WRAPPER:-}
-export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
+export CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-1}
 
 cargo build --release --locked -p mailbox --bin mailbox
 

@@ -24,13 +24,15 @@ The pre-push hook runs `local-ci check` from the committed tree. A red check sto
 | `rust:build` | build | `bash scripts/package-local.sh` | Release build and single-binary tarball |
 | `rust:install` | pipeline | `bash scripts/install-local.sh` | Install the build on this machine under `~/.local` |
 
-`local-ci check` runs those stages without deploying. `bun run ci` is an alias.
+`local-ci check` runs those stages without deploying. `bun run ci` is an alias. The stages run
+one at a time with two Cargo jobs, two test threads and Cargo's target and incremental caches, so
+a check does not occupy all CPU cores.
 
 ## Push and release
 
 1. Commit the change on `main`.
 2. Push. The pre-push hook runs `local-ci check`, which builds and installs Mailbox locally.
-3. `.lazygit.post-push.sh` runs `local-ci ship`.
+3. `.lazygit.post-push.sh` pushes `main` to the public `github` remote, then runs `local-ci ship`.
 4. `ship` repeats the checks (including the local install), runs `scripts/release.sh` as the raw
    deploy step, then finishes.
 

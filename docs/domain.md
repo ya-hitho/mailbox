@@ -1,6 +1,8 @@
 # The domain: mailbox.email
 
-The owner bought `mailbox.email` at Namecheap on 2026-11-29 (WHOIS privacy on, auto-renew on). Namecheap is the registrar only: its nameservers are `arya.ns.cloudflare.com` and `pete.ns.cloudflare.com`. Make all DNS changes in Cloudflare (the owner's personal account, Free plan, zone id `9a4eba05ee354ee8e2e9d3a1b17f72e4`), never in Namecheap. The old "Redirect Domain" entry at Namecheap has no effect.
+This is the upstream domain and Cloudflare DNS record. This personal home fork does not run these upstream services unless the build sets `MAILBOX_DOMAIN` in `.cargo/config.toml` to another domain.
+
+The upstream owner bought `mailbox.email` at Namecheap on 2026-11-29 (WHOIS privacy on, auto-renew on). Namecheap is the registrar only: its nameservers are `arya.ns.cloudflare.com` and `pete.ns.cloudflare.com`. Make all DNS changes in Cloudflare (the upstream owner's personal account, Free plan, zone id `9a4eba05ee354ee8e2e9d3a1b17f72e4`), never in Namecheap. The old "Redirect Domain" entry at Namecheap has no effect.
 
 ## Names
 
@@ -12,7 +14,7 @@ The owner bought `mailbox.email` at Namecheap on 2026-11-29 (WHOIS privacy on, a
 | `r2.mailbox.email` | The image host: logos and link icons of signatures | Custom domain of the Worker `mailbox-images` (`routes` in `services/images/wrangler.jsonc`), R2 bucket `mailbox-images` |
 | `mailbox-booking.hossam-saraya.workers.dev` | The same Worker | Stays on: app builds from before the domain call it |
 
-The old Worker `hushbox-booking` and the D1 database `hushbox-booking` are not used by the domain. Do not remove them without the owner.
+The old Worker `hushbox-booking` and the D1 database `hushbox-booking` are not used by the domain. Do not remove them without the upstream owner.
 
 ## DNS records
 
@@ -31,27 +33,27 @@ The old Worker `hushbox-booking` and the D1 database `hushbox-booking` are not u
 | TXT | `cf-bounce.notify` | `v=spf1 include:_spf.mx.cloudflare.net ~all` | – | Email Sending | SPF of that return path |
 | TXT | `cf-bounce._domainkey.notify` | `v=DKIM1; h=sha256; k=rsa; p=…` | – | Email Sending | DKIM of booking mail (`d=notify.mailbox.email`), so DMARC aligns |
 | TXT | `_dmarc.notify` | `v=DMARC1; p=reject;` | – | Email Sending | DMARC of the booking subdomain. It replaces the apex record for `notify`: stricter, and it asks for no reports |
-| TXT | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@mailbox.email` | – | by hand | DMARC; reports come to the `dmarc@` alias. Email Sending suggests `v=DMARC1; p=reject;`: we keep ours, because it also asks for reports |
+| TXT | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@mailbox.email` | – | by hand | DMARC; reports come to the `dmarc@` alias. Email Sending suggests `v=DMARC1; p=reject;`: the upstream record keeps this value because it also asks for reports |
 | TXT | `mailbox.email` | `google-site-verification=…` | – | Google verification session | Google Search Console owns the domain with it. Never change or delete it |
 
 Email Routing and Email Sending make and keep their own records. To see them: `./deploy.sh email routing dns get mailbox.email` and `./deploy.sh email sending dns get mailbox.email` (in `services/booking`).
 
 ## Mail
 
-**Email Routing** (on since 2026-11-29). Each alias forwards to the owner's address `the owner’s personal address`, a destination address that was verified on 2026-02-20. The catch-all is off (it drops). There is no `noreply@`.
+**Email Routing** (on since 2026-11-29). Each alias forwards to the upstream owner's address `the upstream owner’s personal address`, a destination address that was verified on 2026-02-20. The catch-all is off (it drops). There is no `noreply@`.
 
 | Alias | Rule name |
 | --- | --- |
-| `support@mailbox.email` | `support@ to owner` |
-| `security@mailbox.email` | `security@ to owner` (the contact in `/.well-known/security.txt`) |
-| `hello@mailbox.email` | `hello@ to owner` |
-| `privacy@mailbox.email` | `privacy@ to owner` |
-| `legal@mailbox.email` | `legal@ to owner` |
-| `abuse@mailbox.email` | `abuse@ to owner` |
-| `postmaster@mailbox.email` | `postmaster@ to owner` |
-| `dmarc@mailbox.email` | `dmarc@ to owner` (DMARC reports) |
+| `support@mailbox.email` | `support@ to upstream owner` |
+| `security@mailbox.email` | `security@ to upstream owner` (the contact in `/.well-known/security.txt`) |
+| `hello@mailbox.email` | `hello@ to upstream owner` |
+| `privacy@mailbox.email` | `privacy@ to upstream owner` |
+| `legal@mailbox.email` | `legal@ to upstream owner` |
+| `abuse@mailbox.email` | `abuse@ to upstream owner` |
+| `postmaster@mailbox.email` | `postmaster@ to upstream owner` |
+| `dmarc@mailbox.email` | `dmarc@ to upstream owner` (DMARC reports) |
 
-To add an alias: `./deploy.sh email routing rules create mailbox.email --match-type literal --match-field to --match-value <alias>@mailbox.email --action-type forward --action-value the owner’s personal address --name "<alias>@ to owner"`.
+To add an alias: `./deploy.sh email routing rules create mailbox.email --match-type literal --match-field to --match-value <alias>@mailbox.email --action-type forward --action-value the upstream owner’s personal address --name "<alias>@ to upstream owner"`.
 
 **Email Sending** (on since 2026-11-29 for the apex, since 2026-11-30 for `notify.mailbox.email`). The booking Worker sends from `book@notify.mailbox.email` through its `EMAIL` binding (`send_email` and `MAIL_FROM` in `services/booking/wrangler.jsonc`). It is transactional mail only. Booking mail has its own subdomain, so a host who abuses it hurts the reputation of `notify` only, never the mail of the apex aliases. On the Workers Free plan, Email Sending delivers only to verified destination addresses of the account; mail to any other person needs the Workers Paid plan (3,000 mails a month included, then $0.35 per 1,000). A refused mail is a failed job that `cron.ts` retries a few times and then stops.
 

@@ -14,6 +14,7 @@
     <p>
       Mailbox is a free and open source mail and calendar app. Every account is in one window,
       with a calendar and booking links beside your mail. Your mail stays on your computer.
+      This is my personal home fork for Arch Linux on Hyprland, tuned for my own workflow.
     </p>
     <ul>
       <li>One inbox for every account: Gmail, Outlook, Fastmail, iCloud, Proton and any IMAP server</li>
@@ -31,9 +32,7 @@
     <mediatype>x-scheme-handler/mailto</mediatype>
   </provides>
   <url type="homepage">https://github.com/ya-hitho/mailbox</url>
-  <url type="bugtracker">https://github.com/ya-hitho/mailbox/issues</url>
   <url type="vcs-browser">https://github.com/ya-hitho/mailbox</url>
-  <url type="contribute">https://github.com/ya-hitho/mailbox/blob/main/CONTRIBUTING.md</url>
   <categories>
     <category>Network</category>
     <category>Email</category>

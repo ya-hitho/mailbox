@@ -1,7 +1,8 @@
 # Release and local CI
 
-Mailbox on this fork is built, installed and released on an Arch Linux machine with `local-ci`.
-There are no GitHub Actions workflows, no remote runners and no AppImage or other release forms.
+This is my personal home fork of Mailbox for my Arch Linux + Hyprland machine, built, installed
+and released on this machine with `local-ci`. There are no GitHub Actions workflows, no remote
+runners and no AppImage or other release forms.
 
 ## One-time setup
 
@@ -13,11 +14,12 @@ The pre-push hook runs `local-ci check` from the committed tree. A red check sto
 
 ## What runs
 
-`.ci.jsonc` defines four checks:
+`.ci.jsonc` defines five checks:
 
 | Stage | Kind | Command | Purpose |
 | --- | --- | --- | --- |
 | `rust:fmt` | format | `cargo fmt --all -- --check` | Formatting (optional, reports warnings) |
+| `docs:check` | test | `python3 scripts/check-docs.py` | Active docs and UI metadata stay free of upstream community and website redirects |
 | `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins` | Core tests |
 | `rust:build` | build | `bash scripts/package-local.sh` | Release build and single-binary tarball |
 | `rust:install` | pipeline | `bash scripts/install-local.sh` | Install the build on this machine under `~/.local` |

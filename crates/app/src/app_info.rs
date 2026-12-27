@@ -31,8 +31,6 @@ pub mod qobject {
         /// The settings file, for every QtCore `Settings`: in the profile's home folder, so
         /// settings never go to Qt's place for the platform (a registry or a plist).
         #[qproperty(QUrl, settings_file, READ, CONSTANT, cxx_name = "settingsFile")]
-        /// The bug report form, with the version and the system filled in.
-        #[qproperty(QUrl, report_url, READ, CONSTANT, cxx_name = "reportUrl")]
         /// The folder of the log files and the crash and hang reports, as a person types it.
         #[qproperty(QString, logs_folder, READ, CONSTANT, cxx_name = "logsFolder")]
         type AppInfo = super::AppInfoRust;
@@ -49,7 +47,6 @@ pub struct AppInfoRust {
     logo_dev_available: bool,
     start_hidden: bool,
     settings_file: QUrl,
-    report_url: QUrl,
     logs_folder: QString,
 }
 
@@ -66,7 +63,6 @@ impl Default for AppInfoRust {
                     .to_string_lossy()
                     .as_ref(),
             )),
-            report_url: QUrl::from(crate::diagnostics::report_url().as_str()),
             logs_folder: QString::from(crate::diagnostics::logs_folder()),
         }
     }

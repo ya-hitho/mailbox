@@ -33,7 +33,7 @@ Each lesson cost an agent time once. The rule comes first, then the reason.
 ## Making parts and keeping them
 - A Popup (ToolTip, Menu, Drawer) makes its `contentItem` and `background` when the popup is made, not when it opens. A part that every control holds goes in a Loader with `active: control.visible`; a costly hidden part is made only while visible.
 - A part made only while it shows (`active: visible`) is destroyed and made again each time its page hides and shows (100 to 450 ms per page change). Make it the first time it shows, then keep it (`Icon.shown`, `ListEnd.skeletonMade`). Keep `visible` last in a binding that does not need it.
-- A part made before it shows costs its memory in every session (see `memory.md`). The owner decides each trade of memory for speed.
+- A part made before it shows costs its memory in every session (see `memory.md`). I decide each trade of memory for speed.
 - A Repeater whose model is a JS array makes every delegate again when the array is built again. A delegate that animates gets a count model and reads its data by index (`Sidebar.qml` groups).
 - An object made from a `Component` keeps the context it was made in, and `createObject(parent)` makes `parent` its QObject parent (a later `parent` change moves only the visual parent). An object that must outlive its host is made with a longer-lived owner.
 - A QML singleton is made on first use. Touch it at load if it starts work (`tst_DesktopTheme.qml`).
@@ -67,7 +67,7 @@ Each lesson cost an agent time once. The rule comes first, then the reason.
 - Qt's Flickable turns each wheel notch into a kinetic flick. Use `WheelScroller` (Mailbox.Ui foundation). Its WheelHandler needs `acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad` (Wayland touchpad events are synthesized-by-system).
 - A MouseArea overlay with `acceptedButtons: Qt.NoButton` still takes presses from the controls below; use an Item with a WheelHandler.
 - Never sort wheel input by its scroll phase or by its deltas, and never let a gesture state wait for one end event. Qt's Wayland plugin stamps ScrollUpdate until an `axis_stop` it may never get. A mouse notch is an event with `source == NotSynthesized` (`WheelSource`). The view stops at its ends on Linux, so there is no overscroll stretch.
-- Synthetic QML events can pass while real input fails (real touchpads send phases and pixel deltas). Test scrolling and pointer work through the platform path (QWindowSystemInterface) or a nested Wayland compositor. Never move the owner's real pointer.
+- Synthetic QML events can pass while real input fails (real touchpads send phases and pixel deltas). Test scrolling and pointer work through the platform path (QWindowSystemInterface) or a nested Wayland compositor. Never move my real pointer.
 
 ## Settings and stored values
 - QtCore `Settings` writes a changed property later, on a timer, and `sync()` does not write it. Code that sets values before it loads Main uses `setValue()`.

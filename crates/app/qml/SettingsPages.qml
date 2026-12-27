@@ -1674,43 +1674,6 @@ Item {
                         onClicked: root.openUrl("https://github.com/ya-hitho/mailbox")
                     }
                 }
-                SettingRow {
-                    title: qsTr("Report a problem")
-                    description: qsTr("Mailbox opens a GitHub page where you can report the problem. Attach the log files from %1.").arg(AppInfo.logsFolder)
-                    leading: RowIcon { name: "alert" }
-                    ExternalLink {
-                        text: qsTr("New issue")
-                        onClicked: root.openUrl(AppInfo.reportUrl.toString())
-                    }
-                }
-            }
-        }
-        SettingGroup {
-            title: qsTr("Community")
-            SettingCard {
-                SettingRow {
-                    title: qsTr("Star Mailbox on GitHub")
-                    description: qsTr("Mailbox is free and open source. A star helps more people find it.")
-                    leading: RowIcon { name: "star-fill" }
-                    Button {
-                        objectName: "starOnGitHub"
-                        icon.name: "star"
-                        trailingIcon: "external"
-                        text: qsTr("Star")
-                        onClicked: root.openUrl("https://github.com/ya-hitho/mailbox")
-                    }
-                }
-                SettingRow {
-                    title: qsTr("Discord")
-                    description: qsTr("Ask a question, or talk with other people who use Mailbox.")
-                    leading: RowIcon { name: "discord" }
-                    Button {
-                        objectName: "joinDiscord"
-                        trailingIcon: "external"
-                        text: qsTr("Join")
-                        onClicked: root.openUrl("https://discord.gg/SWndJDP7tn")
-                    }
-                }
             }
         }
     }
@@ -1740,7 +1703,7 @@ Item {
         Icon { name: "external"; size: 12; color: Theme.accent }
     }
 
-    // Settings › Booking (owner, 2026-11-28): off, the setup, the booking settings and their
+    // Settings › Booking: off, the setup, the booking settings and their
     // pages (BookingSettingsPage). The page is made only while it shows; what must stay (the
     // setup's choices, the copy) is in the booking service. `open()` before it shows names the
     // page it starts on.

@@ -21,7 +21,7 @@ Main adds around it (the rail, the calendar page, Settings) was in no number her
 
 - **The hidden calendar page is 95 MB.** Made after the mail for a first visit that shows at once, it
   holds 10,934 of the window's 14,065 items (the month grid 7,879, the mini month 1,664). Made at the
-  first visit, the wait showed, so the page is made after the mail again (owner, 2026-12-21). The
+  first visit, the wait showed, so the page is made after the mail again (upstream owner, 2026-12-21). The
   way to both is a lighter page: the month grid has about 190 items per day. `crates/app/tests/capture/ItemTree.qml` prints the items of each part of the
   window; `tools/qml_objects.py --by file` counts the QML objects that each file declares (at start:
   86,000 or more with the calendar page, 34,900 without).
@@ -152,7 +152,7 @@ What it runs:
 - The release `mailbox-bench` in a headless Weston on the GPU, on a private D-Bus with a GNOME keyring
   of its own, with an empty data folder. It adds the accounts as the setup screen does
   (`AccountSetup.save`; the run's certificate is trusted by fingerprint, as for a server on this computer)
-  and syncs them. The owner's profile, keyring and session bus are not used. The only app change: the
+  and syncs them. The upstream owner's profile, keyring and session bus are not used. The only app change: the
   bench syncs when `MAILBOX_BENCH_SYNC=1` (it stays offline otherwise).
 - The bench's `soak` scenario, a 6-minute cycle until the end: read (the next thread every 3 s, 2 min),
   search (a word, open two results, 30 s), switch (the Unified Inbox and each account's Inbox, Archive,
@@ -178,7 +178,7 @@ there; the thread arenas from 24 to 39 MB. After the first cycle the total staye
 The flat line passed: rest level 397 MB at 12 min, 390 MB at 30 min (-5.8% per hour). 93 new messages
 arrived during the run.
 
-So this soak does not show the owner's 1 GB after hours. The growth that the owner sees is not in sync
+So this soak does not show the upstream owner's 1 GB after hours. The growth that the upstream owner sees is not in sync
 of small new mail, reading the same kind of made-up mail, search or mailbox changes. What the soak does
 not have yet: real mail (large HTML, many different senders and pictures), the start sync of a large
 real account (thousands of messages with bodies), and the parts of `Main.qml` that the bench does not
@@ -228,9 +228,9 @@ installed app's items. It needs a keychain of its own for the run first.
 
 ## Where the heap goes, Linux (2026-12-09)
 
-The owner's release reaches 1 GB and more after hours, and was at 531 MB 1 minute and 654 MB 2 minutes
+The upstream owner's release reaches 1 GB and more after hours, and was at 531 MB 1 minute and 654 MB 2 minutes
 after a start with real accounts. The made-up soak above stays near 400 MB. This section finds which
-setup grows like the owner's app, what of the growth is holes in the heap and what is live data, and
+setup grows like the upstream owner's app, what of the growth is holes in the heap and what is live data, and
 who holds the live data. Build: release, this branch on 2bcfa2ca; headless Weston on the GPU (NVIDIA
 RTX 5080, 60 Hz); PSS of the process tree in MB. The tools: `tools/soak.py --trim --maildir --wrap`,
 `tools/mem/trimhook.c`, `trimsplit.py`, `heapclass.py`, `export_maildir.py` (see `tools/mem/README.md`).
@@ -249,14 +249,14 @@ served by a local Dovecot); no mail, sender or subject is in this repo.
 | Real-mail soak, Dovecot with its index from an earlier run (run 2, 19 min) | 393 | 401 | 495 | 505 | 515 | 232 / 241 |
 | The same, with 12 busy CPU cores beside it (run 3, 13 min) | 362 | 398 | 422 | 426 | 461 | 227 / 238 |
 
-The setup that grows like the owner's app is **real mail with its first sync from a server that answers
+The setup that grows like the upstream owner's app is **real mail with its first sync from a server that answers
 slowly**: Dovecot building its index for the first time, as a remote server does. Both runs with a new
 Dovecot reached 530 to 560 MB at 2 minutes and 600 MB at 5 minutes, and their live data grew by 85 to
 90 MB between the first and the second rest (283 to 375, 278 to 362 MB). With a warm server the same mail
 stays near 400 to 500 MB and its live data grows by 10 MB in the same time. Made-up mail, the offline
 bench and the full app with no sync never reach it. Machine load did not cause it (run 3). The full app
 offline adds about 30 MB to the bench (the rail, the sidebar, the tray, notifications) and nothing that
-grows. The Gmail API path (the owner's largest account) was not run: the soak serves IMAP only.
+grows. The Gmail API path (the upstream owner's largest account) was not run: the soak serves IMAP only.
 
 ### Holes or live data: malloc_trim(0)
 
@@ -345,7 +345,7 @@ The release used 5 to 6% of one core at idle in the headless Weston at 60 Hz: 5%
 spinner in the list footer (`SyncActivity`, a kit `Spinner` with a `RotationAnimator`): while any
 account reports `syncing` or a folder page is pending, it turns, and an animator makes the threaded
 render loop draw the whole window at the display's refresh rate. With the spinner hidden, the same window
-drew 1.5 frames per second. On the owner's 240 Hz display that is four times the frames, which fits the
+drew 1.5 frames per second. On the upstream owner's 240 Hz display that is four times the frames, which fits the
 11 to 15% seen right after a start, while the start sync runs. Offline (`MAILBOX_OFFLINE=1`) the accounts
 stay at "Preparing to sync" for good, so there the spinner never stops.
 
@@ -449,10 +449,10 @@ glibc's heap grew from rest to rest, and a trim gave back 90 to 110 MB. What the
   on each frame, and with a gate of 10 wakes per second no trim ran in the soak's rests.
 - **Two arenas** (`M_ARENA_MAX`). One arena held only 2 to 7 MB less, and the GUI and render threads
   then wait on one heap lock while the list scrolls (the first release with one arena felt less snappy,
-  owner 2026-12-09).
+  upstream owner 2026-12-09).
 - **In the background**: when every window was hidden (hidden, minimized or not exposed) for 5 min (a
   window on another workspace is not exposed on Wayland; at 30 s the release ran every few minutes of
-  the owner's day and the app came back cold), every
+  the upstream owner's day and the app came back cold), every
   mail page whose textures exist drops its decoded images, the pages on the reader's shelf go (the next
   open makes them again), Qt's pixmap cache goes, and each window releases its cached graphics
   resources; then a trim. The page on show keeps its document and drawing, so nothing changes when the

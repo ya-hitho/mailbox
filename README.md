@@ -8,7 +8,6 @@
   <img src="https://img.shields.io/badge/platform-Arch%20Linux-5a49f0?style=flat-square" alt="Platform: Arch Linux">
   <img src="https://img.shields.io/badge/Rust-2024-5a49f0?style=flat-square&logo=rust&logoColor=white" alt="Rust 2024 edition">
   <img src="https://img.shields.io/badge/Qt-6%20%C2%B7%20QML-5a49f0?style=flat-square&logo=qt&logoColor=white" alt="Qt 6 and QML">
-  <a href="https://discord.gg/SWndJDP7tn"><img src="https://img.shields.io/badge/Discord-community-5a49f0?style=flat-square&logo=discord&logoColor=white" alt="Discord: the Mailbox community"></a>
 </p>
 
 <p align="center">
@@ -16,8 +15,7 @@
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#how-mailbox-compares">Compare</a> ·
-  <a href="#documentation">Docs</a> ·
-  <a href="https://discord.gg/SWndJDP7tn">Discord</a>
+  <a href="#documentation">Docs</a>
 </p>
 
 <br>
@@ -25,7 +23,9 @@
 <img src="docs/images/dark-film.webp#gh-dark-mode-only" alt="The first start of Mailbox: Add your first account, the address, the provider found, the app password, the checks, Getting your mail, and the Unified Inbox with three accounts.">
 <img src="docs/images/light-film.webp#gh-light-mode-only" alt="The first start of Mailbox: Add your first account, the address, the provider found, the app password, the checks, Getting your mail, and the Unified Inbox with three accounts.">
 
-<p align="center"><b>Mailbox</b> is an email client for Arch Linux.<br>Every account in one calm window. A calendar and booking links beside your mail.<br>Your mail stays on your computer.</p>
+<p align="center"><b>Mailbox</b> is my personal home fork of the email client for <b>Arch Linux on Hyprland</b>.<br>Every account in one calm window. A calendar and booking links beside your mail.<br>Your mail stays on your computer.</p>
+
+> **Personal home fork.** This repository is my personal home copy of Mailbox, tuned for my Arch Linux + Hyprland machine and workflow. It is not a general-purpose distribution, and I do not provide support for other systems.
 
 <table align="center">
   <tr>
@@ -43,7 +43,7 @@ Mailbox has no bundled runtime on this fork. It is built with the Arch Linux Qt 
 
 ```sh
 sudo pacman -S --needed base-devel git rust clang qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
-git clone https://github.com/ya-hitho/mailbox.git && cd mailbox
+git clone https://tea.brkh.work/centira/mailbox.git && cd mailbox
 bash scripts/package-local.sh
 bash scripts/install-local.sh
 ~/.local/bin/mailbox --demo
@@ -136,7 +136,7 @@ Most others show mail in a browser engine. Mailbox lays it out with [litehtml](h
 | Notion Calendar | | ❌ Electron | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | Morgen | | ❌ Electron | ❌ | ✅ | paid | ❌ | ✅ | ✅ | ✅ | ❌ |
 
-<sub>Mailbox on this fork is Arch Linux only. The other rows are the upstream comparison. Checked on 2026-12-07 against each app's own site, docs or package; the Windows column and the Nimbra, Penguin Mail and Flectar Mail rows on 2026-12-17. ¹ The public booking page runs on a hosted service that reads the calendars you connect; your mail never goes there. ² Godwit's main window is drawn by its own toolkit; its reader and compose window are web pages. ³ Superhuman keeps the inbox on your computer, but needs its paid account and keeps some data on its servers. ⁴ Spark keeps your sign-in on its servers. A cell is wrong? [Open an issue](https://github.com/ya-hitho/mailbox/issues).</sub>
+<sub>Mailbox on this home fork is Arch Linux on Hyprland only. The other rows are the upstream comparison. Checked on 2026-12-07 against each app's own site, docs or package; the Windows column and the Nimbra, Penguin Mail and Flectar Mail rows on 2026-12-17. ¹ The public booking page runs on a hosted service that reads the calendars you connect; your mail never goes there. ² Godwit's main window is drawn by its own toolkit; its reader and compose window are web pages. ³ Superhuman keeps the inbox on your computer, but needs its paid account and keeps some data on its servers. ⁴ Spark keeps your sign-in on its servers.</sub>
 
 ## More
 
@@ -192,20 +192,17 @@ Press <kbd>?</kbd> in the app to see every shortcut. Settings › Keyboard chang
 
 ## Google security audit (CASA)
 
-To let you sign in to Gmail with Google, an app that reads your mail must pass Google's verification, and that includes an independent security audit: [CASA](https://appdefensealliance.dev/casa) (Cloud Application Security Assessment). Until it passes, Google limits the app to 100 people.
+The upstream Mailbox project reports that to let you sign in to Gmail with Google, an app that reads your mail must pass Google's verification, and that includes an independent security audit: [CASA](https://appdefensealliance.dev/casa) (Cloud Application Security Assessment). Until it passes, Google limits the upstream app to 100 people.
 
-I paid for the audit with my own money. An authorized lab tests Mailbox's source code against the CASA requirements, and Google then reviews its report. The audit is in progress now. Until then, new Gmail and Google Workspace accounts connect with an [app password](https://myaccount.google.com/apppasswords); after it passes, Google sign-in comes back for everyone.
+The upstream maintainer paid for that audit with their own money. An authorized lab tests the upstream source code against the CASA requirements, and Google then reviews its report. This home fork does not maintain its own Google verification. Until the upstream audit passes, new Gmail and Google Workspace accounts connect with an [app password](https://myaccount.google.com/apppasswords).
 
-## Community and support
+## Support
 
-- **Talk:** [Discord](https://discord.gg/SWndJDP7tn) · [Discussions](https://github.com/ya-hitho/mailbox/discussions) (questions and ideas)
-- **Report a bug:** [what to send](docs/bug-report.md)
-- **Contribute:** [CONTRIBUTING.md](CONTRIBUTING.md)
-- **How it is made:** by one developer with AI agents, from written rules ([AGENTS.md](AGENTS.md)) and [decision records](docs/adr/)
+This personal home fork has no community channels, discussion forum or public support. [docs/bug-report.md](docs/bug-report.md) explains where the local log and crash files are and what to remove from them.
 
 ## Credits
 
-Mailbox is based on [Hyperbox](https://github.com/daedlock/hyperbox), originally created by Hossam Saraya.
+Mailbox is based on [Hyperbox](https://github.com/daedlock/hyperbox), originally created by Hossam Saraya. This personal home fork is maintained by me for my Arch Linux + Hyprland machine.
 
 ## License
 

@@ -1,8 +1,9 @@
-# Install on Arch Linux
+# Install on Arch Linux on Hyprland
 
-Mailbox builds and runs on Arch Linux with the distribution's Qt 6 packages. This fork releases
-only the Arch Linux tarball with the single `mailbox` binary. There are no macOS, Windows,
-AppImage, Nix, Homebrew, scoop or AUR packages.
+Mailbox builds and runs on Arch Linux with the distribution's Qt 6 packages. This is my personal
+home fork for my Arch Linux + Hyprland machine, and it releases only the Arch Linux tarball with
+the single `mailbox` binary. There are no macOS, Windows, AppImage, Nix, Homebrew, scoop or AUR
+packages, and I do not support other desktops, distributions or workflows.
 
 ## Packages
 

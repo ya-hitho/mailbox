@@ -1,10 +1,10 @@
 # Report a bug
 
-Thank you for your report. This page tells you what to put in it, where Mailbox keeps its log and crash files, and what to remove from them before you attach them.
+This page tells you what to put in a bug report, where Mailbox keeps its log and crash files, and what to remove from them before you send them.
 
-Open the report on [GitHub](https://github.com/ya-hitho/mailbox/issues/new?template=bug_report.yml), or use **Settings → About → Report a problem**: then the form already has your version, install type and system. Issues are public: everybody can read what you attach.
+This personal home fork has no public issue tracker or discussion forum. Keep the report private and send it directly to me when asked. Never post logs or screenshots with personal data publicly.
 
-## What to tell us
+## What to include
 
 - The Mailbox version. Open **Settings → About**. The first line of the log also shows it.
 - How you installed Mailbox: the Arch Linux tarball (`~/.local/bin/mailbox` or `/usr/local/bin/mailbox`) or a source build.
@@ -60,4 +60,4 @@ Before Mailbox writes a line, it removes mail addresses, the path and query of w
 - the name of your company's mail server, if you do not want to show it;
 - anything else that you do not want to make public.
 
-Replace a removed value with a word such as `<removed>`, so that we can see that a value was there.
+Replace a removed value with a word such as `<removed>`, so that I can see that a value was there.

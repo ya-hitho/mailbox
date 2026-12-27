@@ -1,16 +1,16 @@
 # Google and Microsoft app verification
 
-Status: 2026-12-02. This is the record of the provider apps that Mailbox signs in with, and the text for Google's verification form. Update it when a console setting changes.
+Status: 2026-12-02. This is the upstream record of the provider apps that Mailbox signs in with, and the text for Google's verification form. This personal home fork does not operate its own Google or Microsoft verification; use an app password or your own OAuth client (`CONTRIBUTING.md`). Update this file when an upstream console setting changes.
 
 ## Publisher
 
-The owner, Hossam Saraya, publishes Mailbox as an individual (owner, 2026-11-29). There is no company. The privacy policy and the terms say so: https://mailbox.email/privacy, https://mailbox.email/terms (repo `daedlock/hushbox-site`).
+The upstream owner, Hossam Saraya, publishes upstream Mailbox as an individual (upstream owner, 2026-11-29). There is no company. The upstream privacy policy and terms are at https://mailbox.email/privacy and https://mailbox.email/terms (repo `daedlock/hushbox-site`).
 
 ## Google
 
 | Setting | Value |
 | --- | --- |
-| Project | `mailbox-email` ("Mailbox"). The old project `hushbox-514416` stays until every sign-in uses the new client; delete it only with the owner's yes. |
+| Project | `mailbox-email` ("Mailbox"). The old project `hushbox-514416` stays until every sign-in uses the new client; delete it only with the upstream owner's yes. |
 | APIs | Gmail API, Google Calendar API |
 | Consent screen | App name Mailbox; External; In production, not verified: the verification is in Google's review (2026-12-02) |
 | Home, privacy, terms | https://mailbox.email/, /privacy, /terms |
@@ -37,19 +37,19 @@ Google asks for an annual assessment when restricted data is reachable "from or 
 - The booking service is the only server. It receives the separate **calendar** grant (ADR 0011: the calendar grant has its own refresh token), never the mail grant. Calendar scopes are sensitive, not restricted.
 - Mailbox sends no usage analytics or crash reports to a server. Local crash and hang reports stay on the computer.
 
-If Google still asks for CASA, the owner decides about the cost before we start one.
+If Google still asks for CASA, the upstream owner decides about the cost before starting one.
 
-### Decision: unverified for now (owner, 2026-12-02)
+### Decision: unverified for now (upstream owner, 2026-12-02)
 
-Mailbox launches with the Google app unverified. The app is in production, and its verification is in Google's review. The project has no revenue, so the owner pays for no assessment now.
+Mailbox launches with the Google app unverified. The app is in production, and its verification is in Google's review. The upstream project has no revenue, so the upstream owner pays for no assessment now.
 
 - While the app is not verified, a person sees Google's "unverified app" screen, and Google sign-in stops at 100 users. The console shows the count (Audience → OAuth user cap).
 - After the cap, a Gmail account connects with an app password or with the person's own Google app. The app shows both paths.
-- If Google's review asks for the assessment, the owner orders none until the 100 users are reached. The cost is decided then; the labs' AL1 (Tier 2) prices were about $540 to $800 a year in 2026-12.
+- If Google's review asks for the assessment, the upstream owner orders none until the 100 users are reached. The cost is decided then; the labs' AL1 (Tier 2) prices were about $540 to $800 a year in 2026-12.
 
 ### Form text as sent (2026-11-29)
 
-The owner wants these in a plain, first-person voice. Paste them as they are; the boxes take 1,000 characters.
+The upstream owner wrote these in a plain, first-person upstream voice. Keep them as the upstream record.
 
 **Gmail use:** Email client.
 

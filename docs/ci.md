@@ -27,6 +27,7 @@ After a push, `.lazygit.post-push.sh` runs `local-ci ship`.
 | Stage | Kind | Command |
 | --- | --- | --- |
 | `rust:fmt` | format | `cargo fmt --all -- --check` (optional) |
+| `docs:check` | test | `python3 scripts/check-docs.py` |
 | `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins` |
 | `rust:build` | build | `bash scripts/package-local.sh` |
 | `rust:install` | pipeline | `bash scripts/install-local.sh` |

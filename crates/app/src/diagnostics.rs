@@ -86,28 +86,6 @@ fn system() -> String {
     )
 }
 
-/// The bug report form on GitHub, with the version, the install type and the system filled in
-/// (`.github/ISSUE_TEMPLATE/bug_report.yml`: a field takes the query value of its id).
-pub fn report_url() -> String {
-    let install = if is_release_tarball() {
-        "Release tarball (GitHub release)"
-    } else {
-        "Arch Linux source build"
-    };
-    let (desktop, session) = info::desktop_session();
-    let mut url =
-        url::Url::parse("https://github.com/ya-hitho/mailbox/issues/new").expect("a valid URL");
-    url.query_pairs_mut()
-        .append_pair("template", "bug_report.yml")
-        .append_pair("version", mailbox_core::version())
-        .append_pair("install", install)
-        .append_pair(
-            "system",
-            &format!("{}, {desktop} on {session}", info::os_name()),
-        );
-    url.into()
-}
-
 /// The logs folder as a person types it (`~/.mailbox/logs`).
 pub fn logs_folder() -> String {
     typed_path(&profile::logs())

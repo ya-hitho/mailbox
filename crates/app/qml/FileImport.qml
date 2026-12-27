@@ -120,8 +120,7 @@ Rectangle {
         switch (shownView) {
         case "locked": return unlock()
         case "newer":
-            if (firstRun) root.openUrl("https://mailbox.email")
-            else root.openUrl("https://github.com/ya-hitho/mailbox/releases")
+            root.openUrl("https://github.com/ya-hitho/mailbox/releases")
             close()
             return
         case "damaged":
@@ -373,7 +372,7 @@ Rectangle {
                         loadingLabel: qsTr("Unlocking…")
                         text: ({
                             locked: qsTr("Unlock"),
-                            newer: root.firstRun ? qsTr("Open mailbox.email") : qsTr("Open releases"),
+                            newer: qsTr("Open releases"),
                             damaged: qsTr("Choose another file"),
                             unreadable: qsTr("Choose another file"),
                             room: qsTr("Try again"),

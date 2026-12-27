@@ -17,7 +17,7 @@ Before this decision, Mailbox wrote its reports only to stderr. A person who sta
 - **Tool binaries** (`mailbox-capture`, `mailbox-bench`) log to stderr only. Command-line output (`--register`, `--apparmor-profile`, `--test-notification`, usage lines) stays on stderr as plain text: it is the command's answer, not a log.
 
 ## Consequences
-- docs/bug-report.md tells a person where the files are, how to get more detail, and what to remove before they attach them. The bug report form (`.github/ISSUE_TEMPLATE/bug_report.yml`) asks for them.
+- docs/bug-report.md tells a person where the files are, how to get more detail, and what to remove before they attach them. The original bug report form asked for them; this personal home fork has no public issue tracker or community template (0031).
 - The redaction can remove a useful value (a long id in an error). Then a developer runs the case again with a test account.
-- **Settings → About → Report a problem** opens the bug report form with the version, the install type and the system filled in (`diagnostics::report_url`), and names the logs folder.
+- **Settings → About → Report a problem** opened the upstream bug report form in the original tree. On this personal home fork (0031) About has no bug report or community link. `docs/bug-report.md` remains the local record of logs and crash files.
 - A "Copy diagnostics" action in the app needs an artboard first; it can use `redact` and the same system text.

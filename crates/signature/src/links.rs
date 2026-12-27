@@ -130,7 +130,7 @@ pub fn kind_of(address: &str) -> LinkKind {
         .strip_prefix("https://")
         .or_else(|| a.strip_prefix("http://"))
         .unwrap_or(&a);
-    let (host, path) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let (host, _) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
     let host = host.rsplit('@').next().unwrap_or(host);
     let host = host.split(':').next().unwrap_or(host);
     let host = host.strip_prefix("www.").unwrap_or(host);
@@ -159,7 +159,6 @@ pub fn kind_of(address: &str) -> LinkKind {
         || is("savvycal.com")
         || host.starts_with("cal.")
         || host.starts_with("book.")
-        || (is("mailbox.email") && path.starts_with("/b/"))
     {
         LinkKind::Booking
     } else {
@@ -242,7 +241,7 @@ mod tests {
             ("@lina@fosstodon.org", LinkKind::Mastodon),
             ("cal.com/lina", LinkKind::Booking),
             ("calendly.com/lina/30min", LinkKind::Booking),
-            ("mailbox.email/b/lina", LinkKind::Booking),
+            ("book.example.com/b/lina", LinkKind::Booking),
             ("acme.example.com", LinkKind::Website),
             ("https://example.com/about", LinkKind::Website),
             ("mailto:lina@example.com", LinkKind::Other),

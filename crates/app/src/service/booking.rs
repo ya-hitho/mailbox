@@ -3,8 +3,7 @@
 //! while it runs. The screens read [`Snapshot`]s; every call to the service runs on the mail
 //! runtime, never on the GUI thread (docs/adr/0008).
 //!
-//! - Real mode: the service at `MAILBOX_BOOKING_URL` (else `wire::DEFAULT_URL`); the copy is
-//!   `booking.json` in the data folder.
+//! - Real mode: the service at `MAILBOX_BOOKING_URL`; the copy is `booking.json` in the data folder.
 //! - Offline mode (`MAILBOX_OFFLINE=1`): the copy shows, and every call waits for the network.
 //! - Demo mode: the in-memory [`DemoService`]; `MAILBOX_DEMO_BOOKING=off` starts with booking off.
 
@@ -808,7 +807,7 @@ fn on_in_demo() -> bool {
     std::env::var("MAILBOX_DEMO_BOOKING").ok().as_deref() != Some("off")
 }
 
-/// What booking links start with: the demo's `book.<domain>`, else the service's host.
+/// What booking links start with: the demo's reserved address, else the configured service host.
 pub(crate) fn link_base() -> String {
     if service().is_demo() && !matches!(MODE.get(), Some(Mode::Real { offline: true, .. })) {
         return mailbox_booking::wire::link_base(mailbox_booking::demo::DEMO_BASE);

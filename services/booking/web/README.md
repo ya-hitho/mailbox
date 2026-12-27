@@ -1,6 +1,6 @@
 # Mailbox Booking — Public Web Pages
 
-Zero-dependency, zero-build ES module frontend for Mailbox Booking (`book.mailbox.email`). Built against [services/booking/API.md](../API.md).
+Zero-dependency, zero-build ES module frontend for Mailbox Booking (`book.example.com`). Built against [services/booking/API.md](../API.md).
 
 ## Structure
 
@@ -87,16 +87,16 @@ Listens on `http://127.0.0.1:8787` by default (override with `PORT=3000 node ser
 
 ```html
 <!-- Inline auto-height embed -->
-<div data-mailbox-inline="https://book.mailbox.email/sam/intro-call"></div>
-<script src="https://book.mailbox.email/embed.js" async></script>
+<div data-mailbox-inline="https://book.example.com/sam/intro-call"></div>
+<script src="https://book.example.com/embed.js" async></script>
 
 <!-- Pop-up text link -->
-<a href="https://book.mailbox.email/sam/intro-call" data-mailbox-popup="https://book.mailbox.email/sam/intro-call">
+<a href="https://book.example.com/sam/intro-call" data-mailbox-popup="https://book.example.com/sam/intro-call">
   Book a time
 </a>
 
 <!-- Floating pop-up widget button -->
-<script src="https://book.mailbox.email/embed.js"
-        data-mailbox-badge="https://book.mailbox.email/sam/intro-call"
+<script src="https://book.example.com/embed.js"
+        data-mailbox-badge="https://book.example.com/sam/intro-call"
         data-mailbox-text="Book a time" async></script>
 ```

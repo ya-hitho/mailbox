@@ -73,7 +73,7 @@ How a Signature looks: one of Mailbox's three designs (plain, logo beside, logo 
 _Avoid_: Template, layout, theme
 
 **Image host**:
-Mailbox's public store for the images of a Signature (the logo and the link icons) at `r2.mailbox.email`, so every mail program can show them; an image's address is the hash of its bytes.
+Mailbox's public store for the images of a Signature (the logo and the link icons), so every mail program can show them; an image's address is the hash of its bytes.
 _Avoid_: CDN, upload server, image proxy
 
 **Snippet**:
@@ -117,7 +117,7 @@ _Avoid_: Alarm, alert, notification (the notification is how a Reminder is shown
 ### Booking
 
 **Booking page**:
-The public web page where other people pick a time with the Host (`book.<domain>/<name>/<event type>`; the domain is `MAILBOX_DOMAIN` in `.cargo/config.toml` and the Worker's vars).
+The public web page where other people pick a time with the Host (`<booking-host>/<name>/<event type>`; the host is `MAILBOX_BOOKING_URL` in the app and the Worker's vars).
 _Avoid_: Scheduling page, booking link page
 
 **Event type**:

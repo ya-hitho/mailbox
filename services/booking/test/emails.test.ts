@@ -90,7 +90,7 @@ test("host text in invitee mail has no link; the service's own links and the abu
     for (const part of [m.subject, m.fromName, m.text, m.html, ...m.attachments.map((a) => a.content)]) {
       assert.ok(!/evil\.example|https:\/\/evil/.test(part), `${template}: ${part.slice(0, 200)}`);
     }
-    assert.match(m.text, /report it to abuse@mailbox\.email/);
+    assert.match(m.text, /report it to abuse@example\.com/);
   }
   const m = render("confirmation", "invitee", { env, host: badHost, et: bad, booking, extra: {} });
   assert.match(m.text, /Manage: https:\/\/book\.example\.com\/booking\/tok_123456789/);

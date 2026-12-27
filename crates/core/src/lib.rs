@@ -11,10 +11,6 @@ pub mod mail;
 pub mod private_fs;
 pub mod profile;
 
-/// The product's web domain, set at build time (`MAILBOX_DOMAIN` in `.cargo/config.toml` or
-/// the environment): the site, and booking links at `book.<domain>`.
-pub const DOMAIN: &str = env!("MAILBOX_DOMAIN");
-
 /// The Mailbox version: the one the app binary set (`set_version`; the release build compiles
 /// it into `main.rs` from `MAILBOX_VERSION`), else the workspace manifest's placeholder, which a
 /// build by hand, a test and a tool binary report.

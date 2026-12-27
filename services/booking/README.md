@@ -1,6 +1,6 @@
 # Booking service
 
-The Cloudflare Worker behind `book.mailbox.email` (a custom domain; its workers.dev address also stays on; the domain is only in `wrangler.jsonc`, and the zone set-up is in [`docs/domain.md`](../../docs/domain.md)): booking pages, the public booking API, the desktop API that Mailbox uses, emails, reminders and webhooks. The contract is [`API.md`](API.md).
+The Cloudflare Worker for Mailbox Booking (set your deployment's custom domain in `wrangler.jsonc`; the `example.com` values there are placeholders): booking pages, the public booking API, the desktop API that Mailbox uses, emails, reminders and webhooks. The contract is [`API.md`](API.md).
 
 Zero dependencies: TypeScript that `wrangler` bundles and that `node` (v23.6+) runs directly for the tests.
 
@@ -61,7 +61,7 @@ First time:
 1. Sign in: `./deploy.sh login`
 2. Make the database, then copy the printed `database_id` into `wrangler.jsonc` (`d1_databases[0].database_id`):
    `./deploy.sh d1 create mailbox-booking`
-3. Email Service (the sender `MAIL_FROM`, `book@notify.mailbox.email`; `<domain>` is its sending domain, `notify.mailbox.email`, and the zone `mailbox.email` must be on the same account):
+3. Email Service (set `MAIL_FROM` to the sender on your sending domain, for example `book@notify.example.com`; the zone for `<domain>` must be on the same account):
    - `./deploy.sh email sending enable <domain>`
    - `./deploy.sh email sending dns get <domain>`: check that the SPF and DKIM records exist in the zone.
    - Add a DMARC record if the zone has none: TXT `_dmarc.<domain>` = `v=DMARC1; p=quarantine; rua=mailto:<your report address>`.
@@ -72,14 +72,14 @@ First time:
    head -c 32 /dev/urandom | base64 | wrangler secret put MASTER_KEY
    ```
    On the first secret, wrangler offers to create the Worker: say yes. Never rotate `MASTER_KEY`: every stored credential becomes unreadable (hosts must then upload their calendar access again).
-5. Bounces and complaints (`src/email/events.ts`): make the queues and subscribe the first one to the sending domain (the zone id is in `docs/domain.md`):
+5. Bounces and complaints (`src/email/events.ts`): make the queues and subscribe the first one to the sending domain (use the zone id from your Cloudflare dashboard):
    ```sh
    ./deploy.sh queues create mailbox-mail-events
    ./deploy.sh queues create mailbox-mail-events-dlq
    ./deploy.sh queues subscription create mailbox-mail-events --source email.sending --zone-id <zone id> \
-     --domain notify.mailbox.email --events message.bounced,message.complained --name booking-bounces
+     --domain notify.example.com --events message.bounced,message.complained --name booking-bounces
    ```
-6. Deploy: `./deploy.sh`. It applies the migrations (`wrangler d1 migrations apply mailbox-booking --remote`) and runs `wrangler deploy`. The `routes` entry attaches the custom domain `book.<domain>`.
+6. Deploy: `./deploy.sh`. It applies the migrations (`wrangler d1 migrations apply mailbox-booking --remote`) and runs `wrangler deploy`. Add your custom domain route in `wrangler.jsonc` if you use one.
 
 Later deploys: `./deploy.sh`. Logs: `./deploy.sh tail`.
 
@@ -89,7 +89,7 @@ Anyone can make a host, so the service guards its mail (`src/email/guard.ts`, `s
 
 - An address that bounced (hard) or reported spam goes into `suppressed`: no host mails it again.
 - One spam report, or more than 10% bounces over at least 10 mails in 7 days, stops all mail of the host (`hosts.mail_suspended_at`). The service then mails `ABUSE_ADDRESS` (the owner) and tells the host. Bookings still work.
-- Invitee mail ends with a line that names `abuse@mailbox.email`.
+- Invitee mail ends with a line that names `abuse@example.com` (a placeholder; change it with the other service vars).
 - "Book" needs a Cloudflare Turnstile token (`src/turnstile.ts`, `web/lib/turnstile.js`), besides the per-IP limit and the honeypot field. The widget shows only when Cloudflare asks for a click. It is off in dev. The site key is `TURNSTILE_SITE_KEY` in `wrangler.jsonc`; the secret is `TURNSTILE_SECRET` (`wrangler secret put`). A new widget: Cloudflare dashboard → Turnstile, mode Managed, the hostnames of the booking pages.
 
 Look at a stop, then lift it when the host is real (the owner only):

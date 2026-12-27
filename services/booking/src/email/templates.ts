@@ -147,7 +147,7 @@ export function render(template: Exclude<Template, "calendar_error">, to: "invit
   if (et.config.allowInviteeCancel) changeButtons.push(["Cancel", `${manage}?action=cancel`]);
   const rebook: [string, string][] = et.active && !et.deleted && et.kind === "standard" ? [["Book another time", eventUrl(env, host.slug, et.slug)]] : [];
   const invite = () => `${et.title} with ${host.name}, ${short(b.start, zone)}`;
-  const footerInvitee = `Sent by Mailbox for ${host.name}. Reply to this email to reach ${host.name}. If you did not expect this email, report it to abuse@mailbox.email.`;
+  const footerInvitee = `Sent by Mailbox for ${host.name}. Reply to this email to reach ${host.name}. If you did not expect this email, report it to abuse@example.com.`;
   const footerHost = "Sent by Mailbox Booking. Manage your bookings in Mailbox.";
   const message = extra.message ? [plain(extra.message)] : [];
 
@@ -300,7 +300,7 @@ export function renderHostNotice(kind: "calendar_error" | "recovery" | "mail_lim
           heading: "Your booking emails are stopped",
           paragraphs: [
             "A recipient reported a booking email as spam, or too many booking emails bounced. Mailbox stopped all emails from your booking link to protect the people who get them.",
-            "Bookings still work, but invitees get no confirmations or reminders. To start the emails again, write to support@mailbox.email.",
+            "Bookings still work, but invitees get no confirmations or reminders. To start the emails again, write to support@example.com.",
           ],
           details: [],
           buttons: [],
@@ -312,7 +312,7 @@ export function renderHostNotice(kind: "calendar_error" | "recovery" | "mail_lim
           heading: "Your booking link reached its daily email limit",
           paragraphs: [
             `Mailbox sends at most ${extra.cap} emails to invitees each day (UTC) for one booking link. The other emails go out tomorrow.`,
-            "Bookings still work. For a higher limit, write to support@mailbox.email.",
+            "Bookings still work. For a higher limit, write to support@example.com.",
           ],
           details: [],
           buttons: [],

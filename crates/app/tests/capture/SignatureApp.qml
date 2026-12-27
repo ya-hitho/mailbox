@@ -95,7 +95,7 @@ Item {
         e.setField("title", "Head of Design")
         e.setField("company", "Acme")
         e.setField("phone", "+1 555 0142")
-        const urls = ["acme.example.com", "mailbox.email/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"]
+        const urls = ["acme.example.com", "book.example.com/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"]
         urls.forEach((u, i) => { e.addLink(); e.setLink(i, u) })
         e.chooseLogo(test.logoFile)
     }

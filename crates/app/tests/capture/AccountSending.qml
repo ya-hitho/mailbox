@@ -26,8 +26,8 @@ Rectangle {
              signIn: "google", server: "", mailHost: "imap.gmail.com", sendHost: "smtp.gmail.com", calendar: true,
              addresses: [
                  { address: "sam@example.com", name: "Sam Rivera", own: true,
-                   signature: { stored: { html: "<p><b>Sam Rivera</b></p><p>Product, Mailbox · <a href=\"https://mailbox.email\">mailbox.email</a></p>" },
-                                design: "custom", text: "Sam Rivera\nProduct, Mailbox · mailbox.email", forNew: true, forReplies: true, aboveQuote: true } },
+                   signature: { stored: { html: "<p><b>Sam Rivera</b></p><p>Product, Mailbox · <a href=\"https://example.com\">example.com</a></p>" },
+                                design: "custom", text: "Sam Rivera\nProduct, Mailbox · example.com", forNew: true, forReplies: true, aboveQuote: true } },
                  { address: "help@example.com", name: "Mailbox help", own: false, signature: null },
                  { address: "press@example.com", name: "", own: false, signature: null }
              ] })

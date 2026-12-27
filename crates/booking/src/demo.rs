@@ -17,11 +17,11 @@ use crate::error::{Failure, Result};
 use crate::model::*;
 use crate::wire::{Reply, Request, Wire};
 
-/// The demo's links: `book.<domain>/<slug>` ([`mailbox_core::DOMAIN`]).
+/// The demo's links use the reserved documentation domain `book.example.com`.
 pub const DEMO_BASE: &str = BASE;
 /// The key the demo service gives at sign-up.
 pub const DEMO_KEY: &str = "demo-key";
-const BASE: &str = concat!("https://book.", env!("MAILBOX_DOMAIN"));
+const BASE: &str = "https://book.example.com";
 /// Links nobody can have in the demo.
 const RESERVED: [&str; 7] = ["admin", "api", "book", "lina", "meet", "support", "team"];
 

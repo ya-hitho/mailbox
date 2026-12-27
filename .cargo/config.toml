@@ -1,6 +1,0 @@
-# The product's web domain (owner, 2026-11-28): the site, and booking links at book.<domain> (the
-# demo's links, Qt's organization domain). The app ID email.mailbox.Mailbox is its reverse.
-# Change it here, or build with MAILBOX_DOMAIN=<domain> in the environment, which wins. The
-# booking service has its own copy in services/booking/wrangler.jsonc ("vars").
-[env]
-MAILBOX_DOMAIN = { value = "mailbox.email", force = false }

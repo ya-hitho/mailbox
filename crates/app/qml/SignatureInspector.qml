@@ -818,7 +818,7 @@ Rectangle {
                     style: Theme.text.caption
                     color: Theme.fgMuted
                     wrapMode: Text.WordWrap
-                    text: qsTr("Mailbox keeps the logo at r2.mailbox.email, so every mail program can show it. Anyone with the link can see it.")
+                    text: qsTr("Mailbox keeps the logo on its image host, so every mail program can show it. Anyone with the link can see it.")
                 }
             }
         }

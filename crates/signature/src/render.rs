@@ -246,7 +246,7 @@ pub(crate) mod tests {
 
     pub(crate) fn hosted(n: char) -> String {
         format!(
-            "https://r2.mailbox.email/i/{}.png",
+            "https://images.example.com/i/{}.png",
             n.to_string().repeat(64)
         )
     }

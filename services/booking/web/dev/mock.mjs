@@ -32,7 +32,7 @@ const EVENT_TYPES = [
   {
     slug: "intro-call",
     title: "Intro call",
-    description: "A quick conversation about your project, goals, and how we might work together.\nLearn more at https://mailbox.email before we meet.",
+    description: "A quick conversation about your project, goals, and how we might work together.\nLearn more at https://example.com before we meet.",
     durations: [15, 30, 60],
     defaultDuration: 30,
     color: 1,
@@ -509,7 +509,7 @@ function makeIcs(b) {
     "VERSION:2.0",
     "PRODID:-//Mailbox//Booking//EN",
     "BEGIN:VEVENT",
-    `UID:${b.token}@book.mailbox.email`,
+    `UID:${b.token}@book.example.com`,
     `DTSTAMP:${icsStamp(new Date().toISOString())}`,
     `DTSTART:${icsStamp(b.start)}`,
     `DTEND:${icsStamp(b.end)}`,

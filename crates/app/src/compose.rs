@@ -1639,19 +1639,19 @@ mod tests {
         let mut new = request(Kind::New, "");
         new.message = -1;
         new.html = Some(
-            "<p>See <img src=\"cid:shot@mailbox.email\" style=\"max-width:240px\">\
-             <img src=\"cid:gone@mailbox.email\"><img src=\"https://tracker.example.com/p.gif\"></p>"
+            "<p>See <img src=\"cid:shot@example.test\" style=\"max-width:240px\">\
+             <img src=\"cid:gone@example.test\"><img src=\"https://tracker.example.com/p.gif\"></p>"
                 .into(),
         );
         new.inline_files = vec![InlineFile {
-            content_id: "shot@mailbox.email".into(),
+            content_id: "shot@example.test".into(),
         }];
         let mut draft = new.draft(None, 0).unwrap();
         draft.attachments = vec![DraftAttachment {
             name: "image.png".into(),
             mime_type: "image/png".into(),
             data: vec![0x89, b'P', b'N', b'G'],
-            content_id: Some("shot@mailbox.email".into()),
+            content_id: Some("shot@example.test".into()),
         }];
         let (raw, mail, parsed) = sent(draft);
         assert!(
@@ -1661,13 +1661,13 @@ mod tests {
         let html = mail.html.unwrap();
         assert!(
             html.contains(
-                "<img src=\"cid:shot@mailbox.email\" alt=\"\" style=\"max-width:240px;height:auto\">"
+                "<img src=\"cid:shot@example.test\" alt=\"\" style=\"max-width:240px;height:auto\">"
             ) && !html.contains("gone@") && !html.contains("tracker"),
             "{html}"
         );
         assert_eq!(
             parsed.attachments[0].content_id.as_deref(),
-            Some("shot@mailbox.email")
+            Some("shot@example.test")
         );
         // In plain text mode the image is an attached file.
         new.plain = true;

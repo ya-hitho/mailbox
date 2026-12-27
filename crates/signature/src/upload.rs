@@ -1,4 +1,4 @@
-//! The image host client: uploads a signature's logo and link icons to `r2.mailbox.email`
+//! The image host client: uploads a signature's logo and link icons to `images.example.com`
 //! (`services/images/README.md`) and gives their public addresses.
 //!
 //! The one network part of this crate, behind [`ImageHost`], so tests use a fake. The client
@@ -18,7 +18,7 @@ use serde::Deserialize;
 use crate::sanitize::is_hosted_image;
 
 /// The image host.
-pub const HOST: &str = "https://r2.mailbox.email";
+pub const HOST: &str = "https://images.example.com";
 /// The largest image the host takes.
 pub const MAX_IMAGE_BYTES: usize = 1 << 20;
 
@@ -195,7 +195,7 @@ mod tests {
     }
 
     fn hosted() -> String {
-        format!("https://r2.mailbox.email/i/{}.png", "b".repeat(64))
+        format!("https://images.example.com/i/{}.png", "b".repeat(64))
     }
 
     async fn host(status: u16, body: serde_json::Value) -> (MockServer, HttpImageHost) {

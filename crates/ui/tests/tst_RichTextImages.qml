@@ -12,7 +12,7 @@ Item {
     width: 560
     height: 600
     readonly property bool busy: driver.busy
-    readonly property string id: "one@mailbox.email"
+    readonly property string id: "one@example.test"
     readonly property url wide: Qt.resolvedUrl("fixtures/wide-image.png")
     function check(value, message) { if (!value) console.warn("images: " + message) }
     TestEvent { id: input }

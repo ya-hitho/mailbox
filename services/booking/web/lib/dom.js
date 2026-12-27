@@ -218,7 +218,7 @@ export function renderRichText(text) {
   return frag;
 }
 
-/** "mailbox.email/pricing" for https://mailbox.email/pricing/ */
+/** "example.com/pricing" for https://example.com/pricing/ */
 function linkText(u) {
   const path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
   return `${u.host.replace(/^www\./, "")}${path}${u.search}`;

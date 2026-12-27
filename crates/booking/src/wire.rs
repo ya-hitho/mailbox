@@ -13,21 +13,17 @@ use url::Url;
 
 use crate::error::{Failure, Result};
 
-/// The service the app talks to when `MAILBOX_BOOKING_URL` is not set: `book.<domain>`, the
-/// Worker's custom domain. Its workers.dev address stays on for builds made before the domain.
-pub const DEFAULT_URL: &str = concat!("https://book.", env!("MAILBOX_DOMAIN"));
-
-/// The base URL: `MAILBOX_BOOKING_URL`, else [`DEFAULT_URL`].
+/// The base URL from `MAILBOX_BOOKING_URL`. It is empty when the booking service is not set.
 pub fn base_url() -> String {
     std::env::var("MAILBOX_BOOKING_URL")
         .ok()
         .map(|v| v.trim().trim_end_matches('/').to_owned())
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| DEFAULT_URL.to_owned())
+        .unwrap_or_default()
 }
 
 /// The host and path that booking links start with, without the scheme
-/// (`book.mailbox.email`).
+/// (for example `book.example.com`).
 pub fn link_base(url: &str) -> String {
     url.trim_end_matches('/')
         .trim_start_matches("https://")

@@ -1,4 +1,4 @@
-// The image host behind r2.mailbox.email: Mailbox uploads the logos and link icons of
+// The image host: Mailbox uploads the logos and link icons of
 // signatures, so every mail program can show them. Images are public and never change: the name is
 // the SHA-256 of the bytes. README.md has the API.
 

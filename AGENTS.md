@@ -7,7 +7,7 @@ Every agent reads this file at the start. A rule that matters to more than one t
 - Upstream material is for reading and attribution only. Do not add upstream community links, chat invites, discussion forums, website links or redirects to this repository, the app or its docs.
 
 ## Name and slogan
-- The product is **Mailbox**. Write "Mailbox" in sentences; lowercase `mailbox` is the logo only. App ID `email.mailbox.Mailbox`; the build-time web domain is `MAILBOX_DOMAIN` in `.cargo/config.toml`.
+- The product is **Mailbox**. Write "Mailbox" in sentences; lowercase `mailbox` is the logo only. App ID `email.mailbox.Mailbox`.
 - Only these external names keep the old name: the D1 database `hushbox-booking`, the site repo `daedlock/hushbox-site` and the git history. Do not add the old name anywhere else.
 - The only slogan: "Hyper fast email client for the modern human, written in Rust." Use these words, unchanged, wherever a tagline goes. The platform (Arch Linux on Hyprland) goes in a separate line.
 
@@ -86,7 +86,7 @@ The design sources live in the repo:
 - **GPU and frame rate**: everything renders through RHI with the threaded render loop; every frame fits the display refresh (240 Hz on the dev machine: 4.17 ms). docs/adr/0002, 0004.
 - **No blocking work on the GUI thread** (D-Bus, files, network, SQLite): use a thread and `cxx_qt::Threading`.
 - **Platform code lives in platform modules**: this fork is Arch Linux on Hyprland only. A `target_os` cfg in the app crate is written only in `crates/app/src/platform/`. Other code calls the `platform` module functions directly. The lint test `crates/app/tests/platform_cfg.rs` enforces the module boundary. A system choice that QML needs goes through the QML `Platform` singleton, never `Qt.platform.os`.
-- **Docs stay local**: `python3 scripts/check-docs.py` checks for removed upstream community links, website redirects and owner phrasing that do not belong in this home fork.
+- **Docs stay local**: `python3 scripts/check-docs.py` checks every repository file for the retired upstream domains and checks active docs for removed community links and redirects.
 - **Keys come from the keymap** (docs/adr/0029): never write a key in QML. A shortcut is a `KeyAction { action: "<area>.<action>" }`; a new key is a new action in `crates/keymap/src/actions.rs`. `qml_literals.rs` fails on a key written anywhere else.
 - **No real accounts, passwords, tokens or mail** in code, tests or tool runs. Tests use fakes and example.com addresses.
 - **Done means verified**: the checks ran, and you saw the result in the running app when the change is visual. A check that did not run is not ticked.

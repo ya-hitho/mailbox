@@ -6,10 +6,8 @@
   // Run the Worker next to D1: a page makes about ten queries, and each one is a round trip.
   "placement": { "mode": "smart" },
   "account_id": "d1ece8e0b7b6b95fc45b6b9de46cb192",
-  // book.mailbox.email is the public address (docs/domain.md). The workers.dev address stays on:
-  // app builds from before the domain still call it.
+  // The workers.dev address stays on. Add your own custom domain route here when you deploy.
   "workers_dev": true,
-  "routes": [{ "pattern": "book.mailbox.email", "custom_domain": true }],
 
   "d1_databases": [
     {
@@ -39,25 +37,25 @@
     "run_worker_first": ["/", "/api/*", "/booking/*", "/s/*", "/embed.js", "/__dev/*"]
   },
 
-  // Email Sending: notify.mailbox.email is onboarded on the account (docs/domain.md), so MAIL_FROM can
-  // send. Booking mail has its own subdomain, so its reputation is apart from the domain's own mail.
+  // Email Sending: onboard your sending domain on the account so MAIL_FROM can send. Use a
+  // subdomain for booking mail so its reputation stays apart from your main mail.
   "send_email": [{ "name": "EMAIL" }],
 
-  // Bounces and spam complaints of mail from notify.mailbox.email: the Email Sending event
-  // subscription "booking-bounces" puts them on this queue (src/email/events.ts).
+  // Bounces and spam complaints of booking mail: the Email Sending event subscription
+  // "booking-bounces" puts them on this queue (src/email/events.ts).
   "queues": {
     "consumers": [{ "queue": "mailbox-mail-events", "max_batch_size": 10, "max_retries": 3, "dead_letter_queue": "mailbox-mail-events-dlq" }]
   },
 
-  // The domain lives only here for the service: mailbox.email (owner, 2026-11-28).
+  // Replace the example.com values with the deployment's own domain and addresses.
   "vars": {
     "ENV": "production",
-    "PUBLIC_URL": "https://book.mailbox.email",
-    "MAIL_FROM": "book@notify.mailbox.email",
-    "ABUSE_ADDRESS": "abuse@mailbox.email",
-    // Turnstile widget "Mailbox Booking" (managed; book.mailbox.email and the workers.dev address).
+    "PUBLIC_URL": "https://book.example.com",
+    "MAIL_FROM": "book@notify.example.com",
+    "ABUSE_ADDRESS": "abuse@example.com",
+    // Turnstile widget "Mailbox Booking" (managed; book.example.com and the workers.dev address).
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGaLjPFU4jiw5sY4",
-    "SITE_URL": "https://mailbox.email",
+    "SITE_URL": "https://example.com",
     "GOOGLE_API_BASE": "https://www.googleapis.com",
     "GOOGLE_TOKEN_URL": "https://oauth2.googleapis.com/token"
   }

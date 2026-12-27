@@ -390,7 +390,7 @@ mod tests {
         OutboxItem {
             id: OutboxId(7),
             account: AccountId(2),
-            message_id: "a1b2@mailbox.email".into(),
+            message_id: "a1b2@example.test".into(),
             reply: Some(MessageId(40)),
             subject: "Re: Flight change".into(),
             to: vec![Address {
@@ -448,7 +448,7 @@ mod tests {
         assert_eq!(
             queued,
             json!({
-                "id": 7, "account": 2, "messageId": "a1b2@mailbox.email", "reply": 40,
+                "id": 7, "account": 2, "messageId": "a1b2@example.test", "reply": 40,
                 "subject": "Re: Flight change", "to": ["Lina Haddad"], "sendAt": 1_800_000_010_i64,
                 "sendAtMs": 1_800_000_010_250_i64, "undoWindow": true, "heldMs": 4200,
                 "sentDate": 1_800_000_011_i64, "state": "queued", "reason": "", "failure": null,
@@ -485,7 +485,7 @@ mod tests {
         let outcome = |how, copy| OutboxOutcome {
             id: OutboxId(3),
             account: AccountId(1),
-            message_id: "c3@mailbox.email".into(),
+            message_id: "c3@example.test".into(),
             replied_message_id: Some("lina-1@example.com".into()),
             how,
             copy,
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(
             view(&sent),
             json!({
-                "id": 3, "account": 1, "messageId": "c3@mailbox.email", "how": "sent",
+                "id": 3, "account": 1, "messageId": "c3@example.test", "how": "sent",
                 "atMs": 1_800_000_020_500_i64, "date": 1_800_000_020_i64,
                 "copy": { "message": 91, "thread": 12, "loading": true },
             })
@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(
             view(&undone),
             json!({
-                "id": 3, "account": 1, "messageId": "c3@mailbox.email", "how": "undone",
+                "id": 3, "account": 1, "messageId": "c3@example.test", "how": "undone",
                 "atMs": 1_800_000_030_000_i64, "date": null, "copy": null,
             })
         );

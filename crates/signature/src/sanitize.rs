@@ -16,7 +16,7 @@ use crate::links;
 pub const MAX_BYTES: usize = 64 * 1024;
 
 /// The image host's address for a stored image.
-pub const IMAGE_HOST: &str = "https://r2.mailbox.email/i/";
+pub const IMAGE_HOST: &str = "https://images.example.com/i/";
 
 /// The field marks a signature's HTML may hold (`data-hb`).
 pub const MARKS: &[&str] = &["name", "title", "company", "role", "phone", "links", "logo"];
@@ -67,7 +67,7 @@ pub fn sanitize(input: &str, policy: &Policy) -> Result<Clean, SanitizeError> {
     Ok(Clean { html, removed })
 }
 
-/// True for an image on the image host: `https://r2.mailbox.email/i/<sha256>.<png|jpg|gif>`.
+/// True for an image on the image host: `https://images.example.com/i/<sha256>.<png|jpg|gif>`.
 pub fn is_hosted_image(url: &str) -> bool {
     let Some(name) = url.strip_prefix(IMAGE_HOST) else {
         return false;
@@ -406,7 +406,7 @@ mod tests {
             "f".repeat(64)
         )));
         assert!(!is_hosted_image(&format!(
-            "https://r2.mailbox.email.example.com/i/{}.png",
+            "https://images.example.com.example.com/i/{}.png",
             "f".repeat(64)
         )));
     }
@@ -463,7 +463,7 @@ mod tests {
             "<p>",
             "<iframe>",
             "expression(",
-            "https://r2.mailbox.email/i/",
+            "https://images.example.com/i/",
             "<textarea>",
             "</textarea >",
             "<math>",

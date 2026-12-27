@@ -185,7 +185,6 @@ Press <kbd>?</kbd> in the app to see every shortcut. Settings › Keyboard chang
 | [Release](docs/release.md) | How local CI checks each push, builds this machine and posts the release. |
 | [Report a bug](docs/bug-report.md) | What to put in a bug report, where the log and crash files are, and what to remove first. |
 | [Security](SECURITY.md) | How to report a vulnerability in private, and what is in scope. |
-| [Contributing](CONTRIBUTING.md) | The crates, the dev tools, and the rules for a good change. |
 | [Decisions](docs/adr/) | Architecture decision records. |
 | [Glossary](CONTEXT.md) | The words Mailbox uses in code and UI. |
 | [Agent rules](AGENTS.md) | The rules for OpenCode and every agent, and [lessons by area](docs/agents/). |

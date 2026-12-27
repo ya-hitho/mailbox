@@ -340,7 +340,7 @@ mod tests {
                     },
                 ],
                 logo: Some(Logo {
-                    url: format!("https://r2.mailbox.email/i/{}.png", "a".repeat(64)),
+                    url: format!("https://images.example.com/i/{}.png", "a".repeat(64)),
                     width: 256,
                     height: 256,
                     size: LogoSize::L,

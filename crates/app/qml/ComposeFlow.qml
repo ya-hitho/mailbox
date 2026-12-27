@@ -973,7 +973,7 @@ Item {
         editor.forceActiveFocus()
         let at = position ?? editor.cursorPosition
         for (const url of urls) {
-            const id = Composer.newDraftId() + "@mailbox.email"
+            const id = Composer.newDraftId() + "@mailbox.local"
             pastedImages[id] = { sourceUrl: String(url), name: fileName(url) }
             editor.insertImage(id, url, at)
             at = editor.cursorPosition

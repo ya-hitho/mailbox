@@ -4,9 +4,8 @@
   "compatibility_date": "2026-10-18",
   "observability": { "enabled": true },
   "account_id": "d1ece8e0b7b6b95fc45b6b9de46cb192",
-  // r2.mailbox.email is the only address (owner, 2026-12-07): signatures link their images there.
-  "workers_dev": false,
-  "routes": [{ "pattern": "r2.mailbox.email", "custom_domain": true }],
+  // Add your own custom domain route here when you deploy. The example.com values are placeholders.
+  "workers_dev": true,
 
   // `wrangler r2 bucket create mailbox-images` (README.md).
   "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "mailbox-images" }],
@@ -17,5 +16,5 @@
     { "name": "IP_LIMIT", "namespace_id": "2002", "simple": { "limit": 40, "period": 60 } }
   ],
 
-  "vars": { "PUBLIC_URL": "https://r2.mailbox.email" }
+  "vars": { "PUBLIC_URL": "https://images.example.com" }
 }

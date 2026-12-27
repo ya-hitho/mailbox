@@ -66,7 +66,7 @@ Item {
             v: 2, design: "side", accent: "indigo", linkStyle: "icons", forReplies: true, aboveQuote: true,
             fields: {
                 name: "Lina Haddad", title: "Head of Design", company: "Acme", phone: "+1 555 0142",
-                links: ["acme.example.com", "mailbox.email/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"].map(url => ({ url })),
+                links: ["acme.example.com", "book.example.com/b/lina", "linkedin.com/in/linahaddad", "x.com/linahaddad", "github.com/lina"].map(url => ({ url })),
                 logo: { url: test.logoData, width: 256, height: 256, size: "m" }
             }
         }

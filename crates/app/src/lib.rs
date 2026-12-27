@@ -72,8 +72,6 @@ pub fn set_identity(app: std::pin::Pin<&mut cxx_qt_lib::QGuiApplication>) {
     app.as_mut()
         .set_organization_name(&QString::from(mailbox_core::profile::FOLDER));
     app.as_mut()
-        .set_organization_domain(&QString::from(mailbox_core::DOMAIN));
-    app.as_mut()
         .set_application_name(&QString::from(mailbox_core::profile::FOLDER));
 }
 

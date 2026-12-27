@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn the_website_fills_the_start_only() {
         let logo = Logo {
-            url: "https://r2.mailbox.email/i/a.png".into(),
+            url: "https://images.example.com/i/a.png".into(),
             width: 180,
             height: 180,
             size: LogoSize::M,
@@ -518,6 +518,6 @@ mod tests {
         assert_eq!(link_type(""), "Link");
         assert_eq!(link_type("linkedin.com/in/lina"), "LinkedIn");
         assert_eq!(link_type("acme.example.com"), "Website");
-        assert_eq!(link_type("mailbox.email/b/lina"), "Booking link");
+        assert_eq!(link_type("book.example.com/b/lina"), "Booking link");
     }
 }

@@ -604,6 +604,7 @@ Item {
                             property var occurrence: null
                             readonly property real dayNumber: row.firstNumber + index
                             readonly property date date: new Date(row.start.getFullYear(), row.start.getMonth(), row.start.getDate() + index, 12)
+                            readonly property int hijriDay: Format.hijriDay(date)
                             readonly property var entries: row.days[index]
                             readonly property int slots: Math.max(0, Math.floor((height - 30) / 21))
                             readonly property int shown: entries.length > slots ? Math.max(0, slots - 1) : entries.length
@@ -614,10 +615,19 @@ Item {
                             ColumnLayout {
                                 anchors { fill: parent; leftMargin: 3; rightMargin: 3; topMargin: 3 }
                                 spacing: 1
-                                Button {
-                                    size: "sm"; variant: cell.dayNumber === month.todayNumber ? "primary" : "ghost"
-                                    text: cell.date.getDate(); Accessible.name: Format.locale.toString(cell.date, Locale.LongFormat)
-                                    onClicked: month.openDay(cell.date)
+                                RowLayout {
+                                    spacing: 4
+                                    Button {
+                                        size: "sm"; variant: cell.dayNumber === month.todayNumber ? "primary" : "ghost"
+                                        text: cell.date.getDate(); Accessible.name: Format.locale.toString(cell.date, Locale.LongFormat)
+                                        onClicked: month.openDay(cell.date)
+                                    }
+                                    Label {
+                                        objectName: "monthHijri_" + cell.dayNumber
+                                        Layout.alignment: Qt.AlignVCenter
+                                        style: Theme.text.micro; color: Theme.fgMuted
+                                        text: cell.hijriDay > 0 ? cell.hijriDay : ""
+                                    }
                                 }
                                 Repeater {
                                     model: cell.shown

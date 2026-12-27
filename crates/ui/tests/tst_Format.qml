@@ -93,5 +93,31 @@ Item {
             check(got === want, "count " + n + ": want " + want + ", got " + got)
         }
         check(Format.exactCount(999) === "999" && Format.exactCount(14321) === "14,321", "the exact count, got " + Format.exactCount(14321))
+
+        // Umm al-Qura Hijri dates, including the table's first and last days.
+        const hijri = [
+            [new Date(2024, 6, 7, 12), 1446, 1, 1, "1 Muharram 1446"],
+            [new Date(2025, 2, 1, 12), 1446, 9, 1, "1 Ramadan 1446"],
+            [new Date(2025, 2, 30, 12), 1446, 10, 1, "1 Shawwal 1446"],
+            [new Date(2026, 1, 18, 12), 1447, 9, 1, "1 Ramadan 1447"],
+            [new Date(2026, 5, 16, 12), 1448, 1, 1, "1 Muharram 1448"],
+            [new Date(2026, 10, 10, 12), 1448, 5, 30, "30 Jumada al-Awwal 1448"],
+            [new Date(2026, 10, 11, 12), 1448, 6, 1, "1 Jumada al-Thani 1448"],
+            [new Date(2026, 11, 27, 12), 1448, 7, 18, "18 Rajab 1448"],
+            [new Date(1882, 10, 12, 12), 1300, 1, 1, "1 Muharram 1300"],
+            [new Date(2174, 10, 25, 12), 1600, 12, 30, "30 Dhu al-Hijjah 1600"],
+        ]
+        for (const [date, year, month, day, what] of hijri) {
+            const got = Format.hijri(date)
+            check(got.year === year && got.month === month && got.day === day,
+                  "hijri " + what + ": want " + year + "-" + month + "-" + day + ", got " + got.year + "-" + got.month + "-" + got.day)
+            check(Format.hijriDay(date) === day, "hijri day " + what + ", got " + Format.hijriDay(date))
+        }
+        // Outside the table the tabular civil calendar keeps a valid Hijri day.
+        for (const date of [new Date(1800, 0, 1, 12), new Date(2174, 10, 26, 12)]) {
+            const got = Format.hijri(date)
+            check(got.year > 0 && got.month >= 1 && got.month <= 12 && got.day >= 1 && got.day <= 30,
+                  "civil fallback for " + date.toISOString() + ", got " + JSON.stringify(got))
+        }
     }
 }

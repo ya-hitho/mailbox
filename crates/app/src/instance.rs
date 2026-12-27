@@ -21,7 +21,6 @@ use std::time::{Duration, Instant};
 use mailbox_core::ipc::SocketPath;
 use mailbox_desktop::launch::Launch;
 
-
 /// The launcher socket's file name in the profile's data folder (on Windows, the name of its
 /// pipe, `ipc::pipe_name`).
 const SOCKET: &str = "launcher.sock";
@@ -46,7 +45,7 @@ mod ffi {
 pub fn launch(token: &str, launch: &Launch) {
     let mailto = match launch {
         Launch::Mailto(fields) => fields.to_json(),
-        Launch::Open | Launch::Compose => String::new(),
+        Launch::Open | Launch::Compose | Launch::Toggle => String::new(),
     };
     ffi::mailbox_app_launch(
         &cxx_qt_lib::QString::from(token),
@@ -68,12 +67,13 @@ pub fn notification_activated() {
 /// A launch for the owner's socket, before the activation token (empty without one):
 /// `compose\n` for a new message, `mailto\n` and the link's fields as one JSON line for a
 /// `mailto:` link (at most about 33 KiB: a link is at most `MAX_LINK` bytes, and JSON at most
-/// doubles it), nothing to show the window (`instance.cpp` reads it).
+/// doubles it), `toggle\n` for `--toggle`, nothing to show the window (`instance.cpp` reads it).
 fn payload(launch: &Launch) -> Vec<u8> {
     match launch {
         Launch::Open => Vec::new(),
         Launch::Compose => b"compose\n".to_vec(),
         Launch::Mailto(fields) => format!("mailto\n{}\n", fields.to_json()).into_bytes(),
+        Launch::Toggle => b"toggle\n".to_vec(),
     }
 }
 
@@ -90,6 +90,12 @@ impl Instance {
     /// Returns None once the owner has an activation request in its socket buffer.
     /// `launch`: what this start asks for (`--compose`, a `mailto:` link).
     pub fn acquire(data: &Path, launch: &Launch) -> io::Result<Option<Self>> {
+        Self::acquire_with(data, launch, false)
+    }
+
+    /// [`acquire`] with `silent`: a start without a window. When an owner runs, it gets no
+    /// request, so a silent start never raises a hidden window.
+    pub fn acquire_with(data: &Path, launch: &Launch, silent: bool) -> io::Result<Option<Self>> {
         fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
@@ -121,7 +127,11 @@ impl Instance {
                     }));
                 }
                 Err(fs::TryLockError::Error(e)) => return Err(e),
-                Err(fs::TryLockError::WouldBlock) => {}
+                Err(fs::TryLockError::WouldBlock) => {
+                    if silent && matches!(launch, Launch::Open) {
+                        return Ok(None);
+                    }
+                }
             }
             let mut payload = payload(launch);
             if token.len() <= 4096 {
@@ -230,6 +240,34 @@ mod tests {
         let size = payload(&Launch::Mailto(link)).len();
         assert!(size + 4096 <= 64 * 1024, "{size}");
         assert_eq!(payload(&Launch::Compose), b"compose\n");
+        assert_eq!(payload(&Launch::Toggle), b"toggle\n");
         assert!(payload(&Launch::Open).is_empty());
+    }
+
+    /// `--toggle` reaches the owner as its own command; `--silent` with an owner does nothing.
+    #[test]
+    fn a_toggle_reaches_the_owner_and_a_silent_start_does_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let owner = Instance::acquire(dir.path(), &Launch::Open)
+            .unwrap()
+            .expect("the first start owns the profile");
+        assert!(
+            Instance::acquire_with(dir.path(), &Launch::Open, true)
+                .unwrap()
+                .is_none()
+        );
+        owner.socket.set_nonblocking(true).unwrap();
+        let mut buffer = [0; 64];
+        assert_eq!(
+            owner.socket.recv(&mut buffer).unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        assert!(
+            Instance::acquire(dir.path(), &Launch::Toggle)
+                .unwrap()
+                .is_none()
+        );
+        let n = owner.socket.recv(&mut buffer).unwrap();
+        assert!(buffer[..n].starts_with(b"toggle\n"));
     }
 }

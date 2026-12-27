@@ -35,13 +35,20 @@ fn main() {
     }
     // Real mail by default; `--demo` shows the demo Accounts (never touching real data).
     let demo = std::env::args().any(|a| a == "--demo");
+    let silent = args
+        .iter()
+        .any(|a| mailbox_desktop::notifications::is_silent(a));
     // The desktop entry's Compose action, or a `mailto:` link it opens (`%u`), without D-Bus
-    // activation.
+    // activation. `--toggle` asks the running Mailbox to hide or show its window.
     let launch = {
         use mailbox_desktop::launch::Launch;
-        match Launch::of_links(args.iter().map(String::as_str)) {
-            Launch::Open if args.iter().any(|a| a == "--compose") => Launch::Compose,
-            launch => launch,
+        if args.iter().any(|a| a == "--toggle") {
+            Launch::Toggle
+        } else {
+            match Launch::of_links(args.iter().map(String::as_str)) {
+                Launch::Open if args.iter().any(|a| a == "--compose") => Launch::Compose,
+                launch => launch,
+            }
         }
     };
     // The launcher files of a dev profile; the release app's launcher files come from
@@ -54,7 +61,7 @@ fn main() {
     };
     let instance = match &mode {
         mailbox::service::Mode::Real { data, .. } => {
-            match mailbox::instance::Instance::acquire(data, &launch) {
+            match mailbox::instance::Instance::acquire_with(data, &launch, silent) {
                 Ok(Some(primary)) => Some(primary),
                 Ok(None) => return,
                 Err(error) => {
@@ -97,7 +104,9 @@ fn main() {
         if let Some(primary) = &instance {
             primary.watch(engine);
             mailbox::platform::serve_launches();
-            if launch != mailbox_desktop::launch::Launch::Open {
+            if launch != mailbox_desktop::launch::Launch::Open
+                && launch != mailbox_desktop::launch::Launch::Toggle
+            {
                 mailbox::instance::launch("", &launch);
             }
         }

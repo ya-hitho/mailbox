@@ -26,6 +26,13 @@ pub const APP_ID: &str = mailbox_core::profile::APP_ID;
 pub const ICON_NAME: &str = "email.mailbox.Mailbox";
 /// The command-line flag for a start without a window, as start at login uses it.
 pub const BACKGROUND_FLAG: &str = "--background";
+/// The command-line flag for a silent start: load Mailbox without showing its window.
+pub const SILENT_FLAG: &str = "--silent";
+
+/// Whether `arg` starts Mailbox without a window: `--silent`, or the portal's `--background`.
+pub fn is_silent(arg: &str) -> bool {
+    arg == SILENT_FLAG || arg == BACKGROUND_FLAG
+}
 pub(crate) static ICON: LazyLock<image::RgbaImage> = LazyLock::new(|| {
     image::load_from_memory(include_bytes!("../../ui/images/mailbox-icon@2x.png"))
         .expect("bundled app icon is a PNG")
@@ -201,6 +208,13 @@ pub fn debug(message: impl FnOnce() -> String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn silent_flags_start_without_a_window() {
+        assert!(is_silent(SILENT_FLAG));
+        assert!(is_silent(BACKGROUND_FLAG));
+        assert!(!is_silent("--demo"));
+    }
 
     #[test]
     fn test_notification_separates_allowed_denied_and_unknown_permissions() {

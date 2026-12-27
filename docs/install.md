@@ -39,6 +39,33 @@ bash scripts/install-local.sh
 
 This puts `mailbox` at `~/.local/bin/mailbox`. `local-ci check` runs both steps on every push.
 
+## Start hidden on Hyprland
+
+Add this to the `hl.on("hyprland.start", function() ... end)` handler in `~/.config/hypr/conf/autostart.lua`:
+
+```lua
+hl.exec_cmd("~/.local/bin/mailbox --silent")
+```
+
+Bind `SUPER + 2` to toggle the window in `~/.config/hypr/conf/keybinding.lua`:
+
+```lua
+hl.bind("SUPER + 2", hl.dsp.exec_cmd("~/.local/bin/mailbox --toggle"))
+```
+
+`--silent` loads Mailbox without showing the window. `--toggle` hides an active window or shows the hidden window. A bind that closes the visible window first also works while another window has the focus:
+
+```lua
+hl.bind("SUPER + 2", function()
+    local window = hl.get_window("class:email.mailbox.Mailbox")
+    if window then
+        hl.dispatch(hl.dsp.window.close({ window = window }))
+    else
+        hl.dispatch(hl.dsp.exec_cmd("~/.local/bin/mailbox --toggle"))
+    end
+end)
+```
+
 ## Release tarball
 
 The release step posts `mailbox-<version>-x86_64.tar.gz` and `SHA256SUMS` to the repository's

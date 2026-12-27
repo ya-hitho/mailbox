@@ -98,9 +98,10 @@ fn simultaneous_launches_activate_one_engine_and_allow_restart() {
     // Each launch logs to its own file, so a failed check can show why that launch ended.
     let log = |name: &str| temp.path().join(format!("{name}.log"));
     let output = |name: &str| fs::read_to_string(log(name)).unwrap_or_default();
-    let launch = |folder: &Path, platform: &str, name: &str| {
+    let launch = |folder: &Path, platform: &str, name: &str, args: &[&str]| {
         Process(
             Command::new(env!("CARGO_BIN_EXE_mailbox"))
+                .args(args)
                 .env("DISPLAY", &display)
                 .env("QT_QPA_PLATFORM", platform)
                 .env("QT_QUICK_BACKEND", "software")
@@ -121,8 +122,8 @@ fn simultaneous_launches_activate_one_engine_and_allow_restart() {
                 .unwrap(),
         )
     };
-    let mut a = launch(&data, "xcb", "a");
-    let mut b = launch(&alias, "xcb", "b");
+    let mut a = launch(&data, "xcb", "a", &[]);
+    let mut b = launch(&alias, "xcb", "b", &[]);
     let first_won = wait_for("one of the racing launches exits", || {
         if let Some(status) = b.0.try_wait().unwrap() {
             assert!(status.success(), "launch b: {status}\n{}", output("b"));
@@ -163,13 +164,31 @@ fn simultaneous_launches_activate_one_engine_and_allow_restart() {
         .check()
         .unwrap();
     assert_eq!(x.get_input_focus().unwrap().reply().unwrap().focus, root);
-    let mut forwarded = launch(&alias, "no-such-platform", "forwarded");
+    let mut forwarded = launch(&alias, "no-such-platform", "forwarded", &[]);
     let status = wait_for("the second launch returns", || {
         forwarded.0.try_wait().unwrap()
     });
     assert!(status.success(), "{status}\n{}", output("forwarded"));
     wait_for("the same window regains the focus", || {
         (x.get_input_focus().unwrap().reply().unwrap().focus == window).then_some(())
+    });
+
+    // `--toggle` reaches the running owner through the profile socket: it hides the active
+    // window, then shows the hidden window again.
+    let toggle = |name: &str| {
+        let mut child = launch(&alias, "no-such-platform", name, &["--toggle"]);
+        let status = wait_for("the toggle launch returns", || child.0.try_wait().unwrap());
+        assert!(status.success(), "{status}\n{}", output(name));
+    };
+    toggle("toggle-hide");
+    wait_for("the toggle hides the window", || {
+        visible_window(&x, root, owner.0.id())
+            .is_none()
+            .then_some(())
+    });
+    toggle("toggle-show");
+    wait_for("the toggle shows the window again", || {
+        visible_window(&x, root, owner.0.id())
     });
 
     let atom = |name: &[u8]| x.intern_atom(false, name).unwrap().reply().unwrap().atom;
@@ -189,13 +208,13 @@ fn simultaneous_launches_activate_one_engine_and_allow_restart() {
     assert!(status.success(), "{status}\n{}", output(name));
     assert!(!data.join("launcher.sock").exists());
 
-    let mut restart = launch(&data, "xcb", "restart");
+    let mut restart = launch(&data, "xcb", "restart", &[]);
     wait_for("restart after clean exit", || {
         visible_window(&x, root, restart.0.id())
     });
     restart.0.kill().unwrap();
     restart.0.wait().unwrap();
-    let recovery = launch(&data, "xcb", "recovery");
+    let recovery = launch(&data, "xcb", "recovery", &[]);
     wait_for("restart after a killed owner", || {
         visible_window(&x, root, recovery.0.id())
     });

@@ -12,6 +12,8 @@ pub enum Launch {
     Compose,
     /// Show the window and start a new message from a `mailto:` link.
     Mailto(Mailto),
+    /// Hide the active window, or show the window (`mailbox --toggle`).
+    Toggle,
 }
 
 impl Launch {

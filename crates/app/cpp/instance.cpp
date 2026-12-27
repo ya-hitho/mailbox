@@ -54,7 +54,8 @@ void mailbox_app_activate_window(const QString &token)
     if (!mailWindow)
         return;
     auto *window = mailWindow.data();
-    // A window that started hidden (--background) restores its saved size first (Main.qml).
+    // A window that started hidden (--silent / --background) restores its saved size first
+    // (Main.qml).
     QMetaObject::invokeMethod(window, "openWindow");
     window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
     window->setVisible(true);
@@ -75,6 +76,24 @@ void mailbox_app_activate_window(const QString &token)
     window->requestActivate();
 }
 
+// `mailbox --toggle`: hides the active main window, or shows a hidden window again. The QML
+// window decides between hiding and bringing itself to the front.
+void mailbox_app_toggle_window(const QString &token)
+{
+    if (!qApp)
+        return;
+    QMetaObject::invokeMethod(qApp, [token] {
+        if (!mailWindow)
+            return;
+        auto *window = mailWindow.data();
+        if (!window->isVisible()) {
+            mailbox_app_activate_window(token);
+            return;
+        }
+        QMetaObject::invokeMethod(window, "toggleWindow");
+    }, Qt::QueuedConnection);
+}
+
 void mailbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
 {
     auto *window = qobject_cast<QWindow *>(engine.rootObjects().value(0));
@@ -91,16 +110,19 @@ void mailbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
 #else
     auto *notifier = new QSocketNotifier(socket, QSocketNotifier::Read, window);
     QObject::connect(notifier, &QSocketNotifier::activated, window, [socket] {
-        // "compose\n" (the desktop entry's Compose action) or "mailto\n" and a JSON line (a
-        // mailto: link, instance.rs), then the activation token.
+        // "compose\n" (the desktop entry's Compose action), "mailto\n" and a JSON line (a mailto:
+        // link, instance.rs), or "toggle\n" (`mailbox --toggle`), then the activation token.
         QByteArray payload(64 * 1024, Qt::Uninitialized);
         const auto size = recv(socket, payload.data(), payload.size(), MSG_DONTWAIT);
         if (size < 0)
             return;
         payload.truncate(size);
-        const auto compose = payload.startsWith("compose\n");
+        const auto toggle = payload.startsWith("toggle\n");
+        const auto compose = !toggle && payload.startsWith("compose\n");
         QString mailto;
-        if (compose) {
+        if (toggle) {
+            payload.remove(0, 7);
+        } else if (compose) {
             payload.remove(0, 8);
         } else if (payload.startsWith("mailto\n")) {
             const auto end = payload.indexOf('\n', 7);
@@ -109,7 +131,10 @@ void mailbox_app_watch_launcher(QQmlApplicationEngine &engine, int socket)
             mailto = QString::fromUtf8(payload.mid(7, end - 7));
             payload.remove(0, end + 1);
         }
-        mailbox_app_launch(QString::fromUtf8(payload), compose, mailto);
+        if (toggle)
+            mailbox_app_toggle_window(QString::fromUtf8(payload));
+        else
+            mailbox_app_launch(QString::fromUtf8(payload), compose, mailto);
     });
 #endif
 }

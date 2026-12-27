@@ -392,10 +392,7 @@ Window {
     Connections {
         target: Tray
         // A click hides the window to the tray, whatever closing the window does.
-        function onClicked() {
-            if (window.visible && window.active) window.keepInBackground()
-            else window.bringToFront()
-        }
+        function onClicked() { window.toggleWindow() }
         function onOpenRequested() { window.bringToFront() }
         function onComposeRequested() {
             window.bringToFront()
@@ -590,8 +587,8 @@ Window {
         property bool maximized: false
     }
 
-    // A start at login (--background) loads the window and waits: the tray, a launch or a
-    // notification opens it.
+    // A silent start (--silent or --background) loads the window and waits: the tray, a launch,
+    // a notification or `mailbox --toggle` opens it.
     function openAtStart() {
         // A desktop theme change calls this again: it must not move or resize an open window.
         if (AppInfo.startHidden || opened) return
@@ -611,11 +608,21 @@ Window {
         try { link = JSON.parse(fields) } catch (e) { return }
         onMail(() => shell.item?.compose.open("new", -1, link.to, link, "", "link"))
     }
-    // Shows the window in front, from the tray.
+    // Shows the window in front, from the tray or `mailbox --toggle`.
     function bringToFront() {
         openWindow()
         raise()
         requestActivate()
+    }
+    // A tray click or `mailbox --toggle`: hide an active window, else bring it to the front.
+    // Before the mail page loads there are no drafts to save, so hide without closing.
+    function toggleWindow() {
+        if (window.visible && window.active) {
+            if (shell.item) window.keepInBackground()
+            else window.hide()
+        } else {
+            window.bringToFront()
+        }
     }
 
     property bool opened: false

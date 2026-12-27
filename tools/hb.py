@@ -21,8 +21,6 @@ owns the app's bus name, and a second copy waited for it until its time limit (3
 They read QML from crates/*/qml (MAILBOX_QML_SOURCE=1, debug builds), so a QML edit needs
 no build: run the command again. They build the binary once if it is missing. Rust edits need
 `hb build`. Every cargo run is niced and uses 4 jobs, and prints its time.
-On macOS there is no bus, and `hb run` starts the binary inside its dev app bundle
-(target/debug/Mailbox Devel.app), so notifications, the Keychain and the Dock work as installed.
 
 Every command first compares Qt's version with target/qt-version: after a Qt upgrade it cleans
 the packages that compile Qt's headers, so no build links C++ of two Qt versions.

@@ -2,7 +2,7 @@
 """Build slots: a fixed set of worktrees that keep their warm target/ from task to task.
 
 A new worktree compiles every crate and all cxx-qt C++ again (minutes). A slot keeps its path, so
-cargo and sccache reuse almost everything and a new task builds in about the time of a rebuild.
+cargo reuses almost everything and a new task builds in about the time of a rebuild.
 
     python3 tools/slot.py claim <task-branch>   # print the path of a free slot, on a new branch from origin/main
     python3 tools/slot.py join <task-branch>    # print the slot that holds this branch (review, fix rounds)
@@ -32,7 +32,7 @@ def repo_root():
 
 
 def slot_paths(repo):
-    return [repo / ".claude" / "worktrees" / f"slot-{n}" for n in range(1, SLOTS + 1)]
+    return [repo / ".opencode" / "worktrees" / f"slot-{n}" for n in range(1, SLOTS + 1)]
 
 
 def claim_file(path):

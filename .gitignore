@@ -1,7 +1,7 @@
 /.env
 /target/
 __pycache__/
-.claude/worktrees/
+.opencode/worktrees/
 
 # Booking web screenshots (local only)
 services/booking/web/dev/shots/

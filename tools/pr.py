@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a pull request in the app, fast: `python3 tools/pr.py <number> [app args]`.
 
-The PR runs in one fixed review worktree (.claude/worktrees/review) that keeps a warm target/.
+The PR runs in one fixed review worktree (.opencode/worktrees/review) that keeps a warm target/.
 A debug app reads its QML from the source tree it was built in (MAILBOX_QML_SOURCE), so a PR
 that changes only QML starts in seconds with the binary that is already there: no build. A PR
 that changes what goes into the binary (Rust, C++, build scripts, Cargo) gets an incremental
@@ -30,7 +30,7 @@ BUILD_CODE = ("build.rs", "Cargo.toml", "Cargo.lock", ".cargo/")
 
 
 def review_path(repo):
-    return repo / ".claude" / "worktrees" / "review"
+    return repo / ".opencode" / "worktrees" / "review"
 
 
 def needs_build(path):

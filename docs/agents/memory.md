@@ -4,7 +4,7 @@ Numbers and baselines are in `docs/bench/README.md`. The owner's goal is memory 
 
 ## How to measure
 - Measure the whole process tree's PSS from `smaps_rollup` (the main process's `Pss_Anon` apart), never RSS: `tools/mem/memtree.py`, and `tools/bench.py --compare` against the baseline in `docs/bench/`.
-- Compare clients with the same mail on the same compositor. The harness is in `~/.cache/mailbox-mem/README.md`: a nested `kwin_wayland --virtual`, input through its fake-input protocol, the store exported as Maildir to a Dovecot in Docker, `mailbox-bench 10000 read,rest` on a copy of the store.
+- Compare clients with the same mail on the same compositor. The harness is in `~/.cache/mailbox-mem/README.md`: a nested `kwin_wayland --virtual`, input through its fake-input protocol, the store exported as Maildir to a Dovecot in Podman, `mailbox-bench 10000 read,rest` on a copy of the store.
 - `bench.py` and `soak.py` load the mail shell alone, not Main: they do not see parts that Main makes. Measure the real window with `python3 tools/mem/window.py`.
 - Find what holds items with `crates/app/tests/capture/ItemTree.qml` and `tools/qml_objects.py --by file`. Group anonymous mappings with `tools/mem/anonclass.py`.
 - The first run of a build in a new worktree holds about 50 MB more (the GPU driver compiles its shaders): measure the second run. Change one thing per measurement and run it twice.

@@ -8,7 +8,7 @@ Writes target/bench/<label>.soak.json and target/bench/<label>.soak.md, prints t
 FAIL line per limit the run is over, and exits with code 1 when there is one.
 
 What runs (Linux):
-- A Dovecot in Docker on 127.0.0.1 with TLS (a certificate made for the run), one user per Account,
+- A Dovecot in Podman on 127.0.0.1 with TLS (a certificate made for the run), one user per Account,
   each seeded over IMAP with `--messages` made-up messages (example.com addresses, a third of them
   HTML with inline images, some replies, some in Archive and Sent). Its mail is in a tmpfs: nothing
   stays on disk.
@@ -218,12 +218,12 @@ def free_port():
 
 
 class Server:
-    """Dovecot in Docker on 127.0.0.1 with TLS; users soak1…soakN with the mail in a tmpfs, or the
+    """Dovecot in Podman on 127.0.0.1 with TLS; users soak1…soakN with the mail in a tmpfs, or the
     users of a Maildir++ tree (`maildir`: one folder per user)."""
 
     def __init__(self, work, accounts, maildir=None):
-        if not shutil.which('docker'):
-            sys.exit('soak: needs docker (the local IMAP server)')
+        if not shutil.which('podman'):
+            sys.exit('soak: needs podman (the local IMAP server)')
         self.work, self.port = work, free_port()
         self.name = f'mailbox-soak-{os.getpid()}'
         if maildir:
@@ -244,7 +244,7 @@ class Server:
         (work / 'zz-soak.conf').write_text(DOVECOT_CONF)
         der = ssl.PEM_cert_to_DER_cert((certs / 'tls.crt').read_text())
         self.fingerprint = hashlib.sha256(der).hexdigest()
-        subprocess.run(['docker', 'run', '-d', '--rm', '--name', self.name, '-e', f'USER_PASSWORD={PASSWORD}',
+        subprocess.run(['podman', 'run', '-d', '--rm', '--name', self.name, '-e', f'USER_PASSWORD={PASSWORD}',
                         '-p', f'127.0.0.1:{self.port}:31993', *store,
                         '-v', f'{work / "zz-soak.conf"}:/etc/dovecot/conf.d/zz-soak.conf:ro',
                         # The image's ssl.conf reads its certificate from here.
@@ -288,7 +288,7 @@ class Server:
             conn.logout()
 
     def stop(self):
-        subprocess.run(['docker', 'rm', '-f', self.name], capture_output=True)
+        subprocess.run(['podman', 'rm', '-f', self.name], capture_output=True)
 
 
 def _aware(struct):

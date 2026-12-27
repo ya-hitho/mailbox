@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A real JMAP server on this machine for tests: Stalwart in Docker, with test accounts and mail.
+"""A real JMAP server on this machine for tests: Stalwart in Podman, with test accounts and mail.
 
     python3 tools/jmap_server.py up       # a fresh server: accounts and fixture mail, then the env
     python3 tools/jmap_server.py env      # the environment the JMAP tests read
@@ -54,8 +54,8 @@ CORE = "urn:ietf:params:jmap:core"
 MAILCAP = "urn:ietf:params:jmap:mail"
 
 
-def docker(*args, check=True, capture=True):
-    return subprocess.run(["docker", *args], check=check, text=True, capture_output=capture)
+def podman(*args, check=True, capture=True):
+    return subprocess.run(["podman", *args], check=check, text=True, capture_output=capture)
 
 
 def call(auth, calls, using=(CORE, MAILCAP)):
@@ -85,14 +85,14 @@ def wait_ready():
             return
         except (urllib.error.URLError, ConnectionError):
             time.sleep(0.25)
-    logs = docker("logs", CONTAINER, check=False).stderr
+    logs = podman("logs", CONTAINER, check=False).stderr
     sys.exit(f"jmap_server: Stalwart did not answer in 30 s\n{logs[-2000:]}")
 
 
 def start():
-    docker("rm", "-f", CONTAINER, check=False)
+    podman("rm", "-f", CONTAINER, check=False)
     ports = [a for host, inner in PORTS.values() for a in ("-p", f"127.0.0.1:{host}:{inner}")]
-    docker(
+    podman(
         "create", "--name", CONTAINER, "--hostname", JMAP_HOST, *ports,
         "-e", f"STALWART_RECOVERY_ADMIN={ADMIN[0]}:{ADMIN[1]}", IMAGE,
     )
@@ -101,8 +101,8 @@ def start():
         config = os.path.join(tmp, "config.json")
         with open(config, "w") as f:
             json.dump({"@type": "RocksDb", "path": "/var/lib/stalwart/"}, f)
-        docker("cp", config, f"{CONTAINER}:/etc/stalwart/config.json")
-    docker("start", CONTAINER)
+        podman("cp", config, f"{CONTAINER}:/etc/stalwart/config.json")
+    podman("start", CONTAINER)
     wait_ready()
 
 
@@ -177,7 +177,7 @@ def main():
     elif command == "env":
         env()
     elif command == "down":
-        docker("rm", "-f", CONTAINER, check=False)
+        podman("rm", "-f", CONTAINER, check=False)
     else:
         sys.exit(__doc__)
 

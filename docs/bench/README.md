@@ -2,7 +2,7 @@
 
 # Bench baselines
 
-The latest measured numbers for speed and memory, on Linux and macOS. Compare a new run against these
+The latest measured numbers for speed and memory on Linux. Rows for macOS below are historical records. Compare a new run against these
 before you merge a change to lists, the reader, the render path, caches or threads. A new run that is
 the new baseline replaces the table here, in the same PR, with its date and build.
 
@@ -146,7 +146,7 @@ network: `tools/soak.py` (one command, below). Raw data of the run here:
 
 What it runs:
 
-- A Dovecot in Docker on 127.0.0.1 with TLS (a certificate made for the run, in a tmpfs). It has 2
+- A Dovecot container on 127.0.0.1 with TLS (a certificate made for the run, in a tmpfs). It has 2
   accounts with 1,500 made-up messages each (example.com addresses; a third of them HTML with 1 to 3
   inline images; some replies; Inbox, Archive and Sent), over the last 60 days.
 - The release `mailbox-bench` in a headless Weston on the GPU, on a private D-Bus with a GNOME keyring
@@ -214,7 +214,7 @@ installed app's items. It needs a keychain of its own for the run first.
 ### How to run it
 
 - The 2-hour soak (about 2 h 5 min: a release build if needed, about 30 s to seed the server, 2 h of
-  soak), solo, with Docker, Weston and GNOME Keyring installed:
+  soak), solo, with Podman, Weston and GNOME Keyring installed:
   `python3 tools/soak.py --label <name>`
 - A short try: `python3 tools/soak.py --minutes 30 --label <name>`.
 - It writes `target/bench/<name>.soak.json` and `.soak.md` (every sample with a bar, the phases with
@@ -625,7 +625,5 @@ heap of 268 MB at 2 min.
   A change that is meant to use more memory or to cost frames replaces the baseline in the same PR, with the reason.
 - On the real display, leave out `--headless` (the refresh then comes from hyprctl); the numbers do not
   compare with a headless baseline.
-- macOS: run the same command in a terminal of the GUI session, with no `--headless`; memory is the
-  footprint, and the refresh comes from the idle frames. There is no macOS baseline yet.
 - Hours of use with sync: the soak (see "Soak, Linux").
 - Memory of any running client, and where it is: `tools/mem/README.md`.

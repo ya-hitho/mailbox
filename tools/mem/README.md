@@ -8,8 +8,6 @@ Measure how much memory a running Mailbox (or any client) uses, and where it is.
 - Measure PSS on Linux, never RSS: RSS counts a shared library once in each process, PSS shares it out.
   Sum the PSS of the whole process tree; keep the main process's anonymous PSS (`Pss_Anon`) apart, as
   most growth is there.
-- Measure `phys_footprint` on macOS (`footprint`): it is what Activity Monitor shows, and it counts GPU
-  surfaces (IOSurface) that RSS does not.
 - Compare clients and builds with the same mail, the same scenario, the same display and at the same
   times. Run solo: a build or a capture on the same machine changes the numbers.
 
@@ -36,9 +34,8 @@ python3 tools/mem/memtree.py <pid> --every 60      # a sample each minute until 
 python3 tools/mem/memtree.py <pid> --every 60 --json > run.jsonl
 ```
 
-A text line is `t=<s> total=<MB> main[...] :: <process>=<MB> ...`. On Linux `main` holds the main
-process's `rss`, `pss`, `pss_anon`, `pss_file` and `pss_shmem`; on macOS its `footprint` and
-`footprint_peak` (the highest footprint since start). `memtree.sample(pid)` gives the same as a dict.
+A text line is `t=<s> total=<MB> main[...] :: <process>=<MB> ...`. `main` holds the main process's
+`rss`, `pss`, `pss_anon`, `pss_file` and `pss_shmem`. `memtree.sample(pid)` gives the same as a dict.
 
 ## anonclass.py: where one process's memory is (Linux)
 
@@ -51,9 +48,6 @@ The classes come from the shape of each mapping (see the script's help): the gli
 (`[heap]`), glibc thread arenas (64 MiB aligned; `crates/app/src/memory.rs` limits them), thread
 stacks, large 2 MiB spans, large reservations and the rest. A growth in the main heap or an arena is
 malloc memory; to find its owners, record the process with `heaptrack` and group the stacks.
-
-On macOS use `vmmap --summary <pid>` (malloc zones, IOSurface, IOAccelerator) and `footprint <pid>`
-(the categories).
 
 ## trimhook.c and trimsplit.py: holes or live data (Linux, glibc)
 
@@ -97,7 +91,7 @@ It writes a store copy's messages (text and HTML parts, folders, seen flags) so 
 Dovecot serves them and the app's first sync fetches them. Make a new export for each run you compare:
 Dovecot keeps its index in the export, and a second run then measures a warm server (lower all the way). The output is real mail: keep it outside
 the repo, never commit or print it, and delete it after the run (Dovecot writes its index files into
-it as another user: `docker run --rm -v <dir>:/d alpine rm -rf /d/acct1 …` if a plain `rm` fails).
+it as another user: `podman run --rm -v <dir>:/d alpine rm -rf /d/acct1 …` if a plain `rm` fails).
 
 ## Where to run
 
@@ -109,5 +103,3 @@ it as another user: `docker run --rm -v <dir>:/d alpine rm -rf /d/acct1 …` if 
   real mail (export_maildir.py), `--trim` adds the trim splits, `--wrap` runs the bench under heaptrack.
 - A store copy is a copy of `mail.sqlite` made with `sqlite3 <store>/mail.sqlite ".backup <copy>/mail.sqlite"`
   (consistent while the app runs). Keep it outside the repo and never commit it.
-- macOS: run the bench from a terminal in the GUI session (Terminal on the Mac, or
-  `launchctl asuser <uid> …`): a shell over SSH has no window server.

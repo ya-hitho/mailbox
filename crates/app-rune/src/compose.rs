@@ -2445,22 +2445,44 @@ fn suggestion_strip<S: ComposeHost>(
         .items_center();
     for (index, person) in people.iter().enumerate() {
         let person = person.clone();
-        let label = if person.name.trim().is_empty()
+        let full = if person.name.trim().is_empty()
             || person.name.trim().eq_ignore_ascii_case(person.email.trim())
         {
             person.email.clone()
         } else {
             format!("{} <{}>", person.name.trim(), person.email.trim())
         };
+        let label = if full.chars().count() > 38 {
+            format!("{}...", full.chars().take(35).collect::<String>())
+        } else {
+            full.clone()
+        };
         strip = strip.child(
-            primitives::button(
-                p,
-                label,
-                ButtonVariant::Ghost,
-                ButtonSize::Sm,
-                move |state: &mut S| state.accept_compose_suggestion(field, person.clone()),
-            )
-            .key(format!("compose-suggestion-{}-{}", field_key(field), index)),
+            row()
+                .key(format!("compose-suggestion-{}-{}", field_key(field), index))
+                .h(28.0)
+                .max_w(260.0)
+                .px(metrics::space::S3)
+                .gap(metrics::space::S1)
+                .center_y()
+                .radius(metrics::radius::SM)
+                .fill(p.surface())
+                .border(1.0, p.line())
+                .role(a11y::BUTTON)
+                .label(format!("Use {full}"))
+                .focus_ring(2.0, 2.0, p.focus_color())
+                .focusable(true)
+                .hover_fill(p.surface_hover())
+                .press_fill(p.surface_pressed())
+                .on_press(move |state: &mut S| {
+                    state.accept_compose_suggestion(field, person.clone());
+                })
+                .child(
+                    text(label)
+                        .font(typography::style("text-caption", scale))
+                        .color(p.fg())
+                        .truncate(),
+                ),
         );
     }
     strip

@@ -809,6 +809,32 @@ impl ComposeState {
         .collect()
     }
 
+    /// Puts a chosen person into the recipient field as a valid address.
+    pub fn accept_suggestion(&mut self, field: Field, person: &Person) {
+        if self.is_locked() {
+            return;
+        }
+        let edit = match field {
+            Field::To => &mut self.to,
+            Field::Cc => &mut self.cc,
+            Field::Bcc => &mut self.bcc,
+        };
+        let text = edit.text.trim_end();
+        let prefix = match text.rfind(',') {
+            Some(index) => format!("{}, ", text[..index].trim_end_matches(',').trim_end()),
+            None => String::new(),
+        };
+        let formatted = if person.name.trim().is_empty()
+            || person.name.trim().eq_ignore_ascii_case(person.email.trim())
+        {
+            person.email.trim().to_string()
+        } else {
+            format!("{} <{}>", person.name.trim(), person.email.trim())
+        };
+        set_edit(edit, &format!("{prefix}{formatted}, "));
+        self.edited();
+    }
+
     pub fn recipient_suggestions(
         &self,
         contacts: &Contacts,
@@ -1907,6 +1933,12 @@ pub trait ComposeHost: 'static {
     fn pick_attachments(&mut self) {
         self.compose_mut().add_next_placeholder();
     }
+    /// People from the store ranked for the partial recipient text, empty when none are known.
+    fn compose_suggestions(&self, _field: Field, _query: &str) -> Vec<Person> { Vec::new() }
+    /// Takes one suggestion for the given recipient field.
+    fn accept_compose_suggestion(&mut self, field: Field, person: Person) {
+        self.compose_mut().accept_suggestion(field, &person);
+    }
     /// Called when the field menu turns native spell check on or off.
     fn set_compose_spellcheck(&mut self, on: bool) {
         self.compose_mut().spellcheck = on;
@@ -2040,6 +2072,15 @@ pub fn view<S: ComposeHost>(host: &S, ctx: ComposeContext<'_>) -> El {
             .key("compose-reveal-bcc"),
         );
     form = form.child(to_row);
+    if !locked {
+        let query = active_query(&s.to.text);
+        if !query.is_empty() {
+            let people = host.compose_suggestions(Field::To, query);
+            if !people.is_empty() {
+                form = form.child(suggestion_strip::<S>(ctx, Field::To, &people));
+            }
+        }
+    }
     if s.show_cc || !s.cc.text.is_empty() {
         let cc_recipients = parse_field(&s.cc.text, Field::Cc);
         form = form.child(recipient_row::<S>(
@@ -2047,6 +2088,15 @@ pub fn view<S: ComposeHost>(host: &S, ctx: ComposeContext<'_>) -> El {
             has_invalid_in(&s.cc.text), &s.internal_domains, locked,
             move |state: &mut S| &mut state.compose_mut().cc,
         ));
+        if !locked {
+            let query = active_query(&s.cc.text);
+            if !query.is_empty() {
+                let people = host.compose_suggestions(Field::Cc, query);
+                if !people.is_empty() {
+                    form = form.child(suggestion_strip::<S>(ctx, Field::Cc, &people));
+                }
+            }
+        }
     }
     if s.show_bcc || !s.bcc.text.is_empty() {
         let bcc_recipients = parse_field(&s.bcc.text, Field::Bcc);
@@ -2055,6 +2105,15 @@ pub fn view<S: ComposeHost>(host: &S, ctx: ComposeContext<'_>) -> El {
             has_invalid_in(&s.bcc.text), &s.internal_domains, locked,
             move |state: &mut S| &mut state.compose_mut().bcc,
         ));
+        if !locked {
+            let query = active_query(&s.bcc.text);
+            if !query.is_empty() {
+                let people = host.compose_suggestions(Field::Bcc, query);
+                if !people.is_empty() {
+                    form = form.child(suggestion_strip::<S>(ctx, Field::Bcc, &people));
+                }
+            }
+        }
     }
     form = form
         .child(labeled_field::<S>(ctx, "Subject", "compose-subject", "", &s.subject, false, locked,
@@ -2361,6 +2420,52 @@ fn body_field<S: ComposeHost>(ctx: ComposeContext<'_>, edit: &TextEdit, locked: 
         .on_spellcheck(spellcheck, move |state: &mut S, on, _| state.set_compose_spellcheck(on))
         .child(input)
 }
+fn active_query(text: &str) -> &str {
+    let last = text.rsplit(',').next().unwrap_or("").trim();
+    if last.len() < 2 || last.contains('>') {
+        ""
+    } else {
+        last
+    }
+}
+
+fn suggestion_strip<S: ComposeHost>(
+    ctx: ComposeContext<'_>,
+    field: Field,
+    people: &[Person],
+) -> El {
+    let p = ctx.palette;
+    let scale = ctx.text_scale;
+    let mut strip = row()
+        .key(format!("compose-suggestions-{}", field_key(field)))
+        .w_full()
+        .px(metrics::space::S6)
+        .py(metrics::space::S2)
+        .gap(metrics::space::S2)
+        .items_center();
+    for (index, person) in people.iter().enumerate() {
+        let person = person.clone();
+        let label = if person.name.trim().is_empty()
+            || person.name.trim().eq_ignore_ascii_case(person.email.trim())
+        {
+            person.email.clone()
+        } else {
+            format!("{} <{}>", person.name.trim(), person.email.trim())
+        };
+        strip = strip.child(
+            primitives::button(
+                p,
+                label,
+                ButtonVariant::Ghost,
+                ButtonSize::Sm,
+                move |state: &mut S| state.accept_compose_suggestion(field, person.clone()),
+            )
+            .key(format!("compose-suggestion-{}-{}", field_key(field), index)),
+        );
+    }
+    strip
+}
+
 #[allow(clippy::too_many_arguments)]
 fn recipient_row<S: ComposeHost>(
     ctx: ComposeContext<'_>,
@@ -3408,6 +3513,31 @@ mod tests {
         assert_eq!(s.undo_seconds(), 8);
         s.tick(1_000);
         assert_eq!(s.undo_left_ms, 7_000);
+    }
+
+    #[test]
+    fn accepting_a_contact_suggestion_completes_the_recipient() {
+        let contacts = Contacts::new(
+            &[mailbox_store::Correspondent {
+                email: "alice@example.com".into(),
+                name: "Alice Ng".into(),
+                sent: 2,
+                last_sent: 10,
+                sent_weight: 2.0,
+                received: 1,
+                last_received: 5,
+                received_weight: 1.0,
+            }],
+            &[],
+            &[],
+        );
+        let person = contacts.suggest("ali", &[], 1)[0].clone();
+        let mut s = ComposeState::new();
+        s.accept_suggestion(Field::To, &person);
+        assert_eq!(s.to.text, "Alice Ng <alice@example.com>, ");
+        assert_eq!(s.recipients().len(), 1);
+        assert_eq!(s.recipients()[0].email, "alice@example.com");
+        assert_eq!(active_query(&s.to.text), "");
     }
 
     #[test]

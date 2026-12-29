@@ -226,6 +226,7 @@ pub struct State {
     pub(crate) backup_locked_path: Option<std::path::PathBuf>,
     pub backup_password: rune::TextEdit,
     pub(crate) backup_password_error: Option<String>,
+    contacts: Arc<Mutex<mailbox_app_core::compose::contacts::Contacts>>,
 }
 
 /// Process-level hooks the launcher gives the state.
@@ -398,6 +399,7 @@ impl State {
             backup_locked_path: None,
             backup_password: rune::TextEdit::new("").secure(),
             backup_password_error: None,
+            contacts: Arc::new(Mutex::new(mailbox_app_core::compose::contacts::Contacts::default())),
         };
         if !demo {
             if let Some(store) = keyboard_store {
@@ -1646,7 +1648,42 @@ impl State {
         self.open_compose_for_mode(crate::compose::Mode::Forward);
     }
 
+    fn load_contacts(&self) {
+        if !self.adapter.is_real() {
+            return;
+        }
+        let Some(service) = mailbox_app_core::service::started() else {
+            return;
+        };
+        let own: Vec<String> = service
+            .accounts()
+            .into_iter()
+            .flat_map(|account| {
+                std::iter::once(account.address).chain(
+                    account
+                        .identities
+                        .into_iter()
+                        .map(|identity| identity.address.email),
+                )
+            })
+            .collect();
+        let now = jiff::Timestamp::now().as_second();
+        let slot = Arc::clone(&self.contacts);
+        service.spawn(async move {
+            let own_read = own.clone();
+            let read = service
+                .store_read(move |store| store.correspondents(&own_read, now))
+                .await;
+            if let Some(Ok(mail)) = read
+                && let Ok(mut guard) = slot.lock()
+            {
+                *guard = mailbox_app_core::compose::contacts::Contacts::new(&mail, &[], &own);
+            }
+        });
+    }
+
     fn configure_open_compose(&mut self) {
+        self.load_contacts();
         self.compose.set_internal_domains(self.internal_domains.clone());
         self.compose.set_snippets(&self.snippets);
         self.compose.set_undo_window_seconds(self.undo_seconds);
@@ -1958,6 +1995,17 @@ impl compose::ComposeHost for State {
 
     fn pick_attachments(&mut self) {
         self.pending_pick_attachments = true;
+    }
+
+    fn compose_suggestions(
+        &self,
+        field: mailbox_app_core::compose::Field,
+        query: &str,
+    ) -> Vec<mailbox_app_core::compose::contacts::Person> {
+        let Ok(contacts) = self.contacts.lock() else {
+            return Vec::new();
+        };
+        self.compose.recipient_suggestions(&contacts, field, query, 5)
     }
 
     fn set_compose_spellcheck(&mut self, on: bool) {

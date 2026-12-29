@@ -369,6 +369,14 @@ impl BookingFlowState {
         if self.demo || self.service.is_none() {
             return false;
         }
+        let now = std::time::Instant::now();
+        if self
+            .last_poll
+            .is_some_and(|last| now.duration_since(last) < std::time::Duration::from_millis(500))
+        {
+            return false;
+        }
+        self.last_poll = Some(now);
         let mut changed = false;
         let mut refusals = Vec::new();
         if let Some(receiver) = self.refusals.as_mut() {

@@ -127,9 +127,6 @@ fn main() {
         .titlebar(Titlebar::new(0.0).own_frame(true))
         .keep_running();
     let handle = app.handle();
-    if cli.silent && !headless {
-        app = app.on_ready(|window| window.hide());
-    }
     if let Some(owner) = instance.as_ref() {
         let wake = handle.clone();
         owner.set_wake(move || wake.wake());
@@ -195,6 +192,7 @@ fn main() {
     app = app
         .on_close_request(|s, _| s.close_request())
         .on_close(|s, tx| {
+            s.window_shown = false;
             if s.close_action == settings::CloseAction::Quit {
                 tx.quit();
             }

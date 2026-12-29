@@ -216,6 +216,8 @@ pub struct State {
     pending_pick_attachments: bool,
     pub link_confirm: crate::mail::links::LinkConfirmation,
     pub pending_server_search: Option<String>,
+    pub window_shown: bool,
+    hide_frames: u8,
 }
 
 /// Process-level hooks the launcher gives the state.
@@ -251,7 +253,7 @@ impl State {
         };
         let startup_status = if demo { StartupStatus::Ready } else { StartupStatus::Opening };
         let desktop = mailbox_desktop::read();
-        let desktop_seed = desktop.accent.map(|_| desktop.seed());
+        let desktop_seed = Some(desktop.seed());
         let theme_editor = if demo {
             theme_editor::ThemeEditorState::demo()
         } else {
@@ -362,6 +364,8 @@ impl State {
             pending_pick_attachments: false,
             link_confirm: crate::mail::links::LinkConfirmation::new(),
             pending_server_search: None,
+            window_shown: !(options.start_hidden && !demo),
+            hide_frames: if options.start_hidden && !demo { 2 } else { 0 },
         };
         if !demo {
             if let Some(store) = keyboard_store {
@@ -389,7 +393,8 @@ impl State {
     }
 
     /// Shows and activates the main window, with the compositor activation token if present.
-    pub fn show_main_window(&self, token: &str) {
+    pub fn show_main_window(&mut self, token: &str) {
+        self.window_shown = true;
         if let Some(handle) = &self.handle {
             handle.open();
             if !token.is_empty() {
@@ -437,15 +442,13 @@ impl State {
                 self.dialog = Some(DialogKind::Compose);
             }
             Launch::Toggle => {
-                if let Some(handle) = &self.handle {
-                    if handle.is_visible() {
+                if self.window_shown {
+                    if let Some(handle) = &self.handle {
                         handle.hide();
-                    } else {
-                        handle.open();
-                        if !token.is_empty() {
-                            handle.activate(token.to_owned());
-                        }
                     }
+                    self.window_shown = false;
+                } else {
+                    self.show_main_window(token);
                 }
             }
         }
@@ -458,6 +461,7 @@ impl State {
                 if let Some(handle) = &self.handle {
                     handle.hide();
                 }
+                self.window_shown = false;
                 rune::CloseResponse::Defer
             }
             settings::CloseAction::Quit => rune::CloseResponse::Close,
@@ -2398,6 +2402,15 @@ impl State {
 pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     let dt = if now >= s.last_poll { now - s.last_poll } else { 0.0 };
     s.last_poll = now;
+    if s.hide_frames > 0 {
+        s.hide_frames -= 1;
+        if s.hide_frames == 0 {
+            if let Some(handle) = &s.handle {
+                handle.hide();
+            }
+            s.window_shown = false;
+        }
+    }
     if s.drain_launches() {
         return true;
     }
@@ -2434,11 +2447,13 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
         if s.drain_account_effects() {
             changed = true;
         }
-        if s.calendar.apply_service_refresh(service) {
-            changed = true;
-        }
-        if s.booking_flow.apply_service_refresh(service) {
-            changed = true;
+        if matches!(s.screen, Screen::Calendar | Screen::BookingFlow) {
+            if s.calendar.apply_service_refresh(service) {
+                changed = true;
+            }
+            if s.booking_flow.apply_service_refresh(service) {
+                changed = true;
+            }
         }
     }
     if s.pending_pick_attachments {

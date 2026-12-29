@@ -1091,7 +1091,7 @@ impl ThemeEditorState {
                 let dark = SeedState::from_seed(&parsed.seed(Scheme::Dark));
                 let light = SeedState::from_seed(&parsed.seed(Scheme::Light));
                 let id = format!("stock:{}", stock_theme.id);
-                let name = stock_name(stock_theme.id);
+                let name = parsed.name.clone();
                 let origin = format!("Stock theme, {}", stock_theme.flavors);
                 entries.push(entry_with_eval(
                     &tokens,
@@ -1184,7 +1184,7 @@ impl ThemeEditorState {
                 let dark = SeedState::from_seed(&parsed.seed(Scheme::Dark));
                 let light = SeedState::from_seed(&parsed.seed(Scheme::Light));
                 let id = format!("stock:{}", stock_theme.id);
-                let name = stock_name(stock_theme.id);
+                let name = parsed.name.clone();
                 let origin = format!("Stock theme, {}", stock_theme.flavors);
                 entries.push(entry_with_eval(
                     &tokens, &id, &name, ThemeKind::Stock, &origin, dark, light,

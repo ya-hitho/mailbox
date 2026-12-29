@@ -642,6 +642,7 @@ pub struct BookingFlowState {
         )>,
     >,
     pub(crate) last_snapshot: String,
+    pub(crate) last_poll: Option<std::time::Instant>,
 }
 
 impl BookingFlowState {
@@ -706,6 +707,7 @@ impl BookingFlowState {
             service: None,
             refusals: None,
             last_snapshot: String::new(),
+            last_poll: None,
         };
         let weekly = weekly_to_json(&state.schedule.weekly);
         let first = dispatch(

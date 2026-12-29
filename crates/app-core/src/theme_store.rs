@@ -13,10 +13,6 @@ pub fn color_names(tokens: &Tokens) -> Vec<String> {
     tokens.color.tokens.iter().map(|t| t.name.clone()).collect()
 }
 
-fn known<'a>(names: &'a [String]) -> Vec<&'a str> {
-    names.iter().map(String::as_str).collect()
-}
-
 /// Where the person's themes live: `themes/` in the profile's home folder.
 pub fn dir(home: &Path) -> PathBuf {
     home.join("themes")

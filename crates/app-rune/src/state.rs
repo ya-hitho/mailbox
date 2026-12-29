@@ -98,6 +98,7 @@ pub struct Toast {
 pub enum DialogKind {
     About,
     Compose,
+    ExportOptions,
     ViewOptions,
 }
 
@@ -221,11 +222,16 @@ pub struct State {
     spelling_choice: String,
     pub compose_window: Option<rune::WindowHandle>,
     pub reader_window: Option<rune::WindowHandle>,
-    pending_backup: Option<bool>,
+    pending_backup: Option<PendingBackup>,
     backup_result: Arc<Mutex<Option<BackupNotice>>>,
     pub(crate) backup_locked_path: Option<std::path::PathBuf>,
     pub backup_password: rune::TextEdit,
     pub(crate) backup_password_error: Option<String>,
+    pub(crate) backup_export_accounts: bool,
+    pub(crate) backup_export_settings: bool,
+    pub(crate) backup_export_sign_ins: bool,
+    pub backup_export_password: rune::TextEdit,
+    pub(crate) backup_export_error: Option<String>,
     contacts: Arc<Mutex<mailbox_app_core::compose::contacts::Contacts>>,
 }
 
@@ -252,6 +258,53 @@ enum BackupNotice {
     Done(BackupResult),
     Password { path: std::path::PathBuf, wrong: bool },
     Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BackupExportOptions {
+    accounts: bool,
+    settings: bool,
+    sign_ins: bool,
+}
+
+impl BackupExportOptions {
+    fn is_empty(&self) -> bool {
+        !self.accounts && !self.settings && !self.sign_ins
+    }
+
+    fn parts(&self) -> Vec<mailbox_migrate::file::Part> {
+        use mailbox_migrate::file::Part;
+        let mut parts = Vec::new();
+        if self.accounts {
+            parts.push(Part::Accounts);
+        }
+        if self.settings {
+            parts.push(Part::Settings);
+        }
+        if self.sign_ins {
+            parts.push(Part::SignIns);
+        }
+        parts
+    }
+}
+
+#[derive(Clone, Debug)]
+struct BackupExportRequest {
+    options: BackupExportOptions,
+    password: Option<String>,
+}
+
+enum PendingBackup {
+    Export(BackupExportRequest),
+    Import,
+}
+
+fn backup_export_password(text: &str) -> Option<String> {
+    if text.is_empty() {
+        None
+    } else {
+        Some(text.to_owned())
+    }
 }
 
 impl State {
@@ -399,6 +452,11 @@ impl State {
             backup_locked_path: None,
             backup_password: rune::TextEdit::new("").secure(),
             backup_password_error: None,
+            backup_export_accounts: true,
+            backup_export_settings: true,
+            backup_export_sign_ins: true,
+            backup_export_password: rune::TextEdit::new("").secure(),
+            backup_export_error: None,
             contacts: Arc::new(Mutex::new(mailbox_app_core::compose::contacts::Contacts::default())),
         };
         if !demo {
@@ -807,10 +865,56 @@ impl State {
             );
             return;
         }
-        self.pending_backup = Some(export);
+        if export {
+            self.open_backup_export_dialog();
+        } else {
+            self.pending_backup = Some(PendingBackup::Import);
+        }
     }
 
-    fn start_backup_export(&mut self, target: std::path::PathBuf) {
+    fn open_backup_export_dialog(&mut self) {
+        self.backup_export_accounts = true;
+        self.backup_export_settings = true;
+        self.backup_export_sign_ins = true;
+        self.backup_export_password = TextEdit::new("").secure();
+        self.backup_export_error = None;
+        self.dialog = Some(DialogKind::ExportOptions);
+    }
+
+    fn backup_export_options(&self) -> BackupExportOptions {
+        BackupExportOptions {
+            accounts: self.backup_export_accounts,
+            settings: self.backup_export_settings,
+            sign_ins: self.backup_export_sign_ins,
+        }
+    }
+
+    pub fn backup_export_has_selection(&self) -> bool {
+        !self.backup_export_options().is_empty()
+    }
+
+    pub fn confirm_backup_export(&mut self) {
+        let options = self.backup_export_options();
+        if options.is_empty() {
+            self.backup_export_error = Some("Select at least one item to export.".into());
+            return;
+        }
+        let password = backup_export_password(&self.backup_export_password.text);
+        self.pending_backup = Some(PendingBackup::Export(BackupExportRequest { options, password }));
+        self.dialog = None;
+        self.backup_export_password = TextEdit::new("").secure();
+        self.backup_export_error = None;
+    }
+
+    pub fn cancel_backup_export(&mut self) {
+        if self.dialog == Some(DialogKind::ExportOptions) {
+            self.dialog = None;
+        }
+        self.backup_export_password = TextEdit::new("").secure();
+        self.backup_export_error = None;
+    }
+
+    fn start_backup_export(&mut self, target: std::path::PathBuf, request: BackupExportRequest) {
         let Some(service) = mailbox_app_core::service::started() else {
             self.show_toast("Mailbox could not start the export.", true);
             return;
@@ -822,15 +926,15 @@ impl State {
         let slot = Arc::clone(&self.backup_result);
         mailbox_app_core::migrate_file::Working::clean();
         let working = mailbox_app_core::migrate_file::Working::export();
+        let parts = request.options.parts();
+        let password = request.password;
         self.show_toast("Exporting Mailbox data...", false);
         service.spawn(async move {
-            use mailbox_migrate::file::Part;
             let now = jiff::Timestamp::now().as_second();
-            let parts = vec![Part::Accounts, Part::Settings, Part::SignIns];
             let outcome = mailbox_app_core::migrate_file::export::export(
                 service,
                 parts,
-                None,
+                password,
                 target.clone(),
                 working,
                 now,
@@ -2287,7 +2391,7 @@ impl accounts::AccountsHost for State {
     }
 
     fn scanner_rows(&self) -> Vec<accounts::ScannerRow> {
-        Vec::new()
+        self.accounts.scanner_rows.clone()
     }
 
     fn open_url(&mut self, url: String) {
@@ -2824,38 +2928,41 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
             },
         );
     }
-    if let Some(export) = s.pending_backup.take() {
-        if export {
-            tx.save_file(
-                rune::FileDialogOptions {
-                    title: "Export Mailbox data".into(),
-                    file_name: Some(format!("Mailbox.{}", mailbox_migrate::file::EXTENSION)),
-                    ..Default::default()
-                },
-                |state: &mut State, result, _| match result {
-                    Ok(Some(path)) => state.start_backup_export(path),
-                    Ok(None) => {}
-                    Err(error) => state.show_toast(
-                        format!("Mailbox could not open the save dialog: {error}"),
-                        true,
-                    ),
-                },
-            );
-        } else {
-            tx.open_file(
-                rune::FileDialogOptions {
-                    title: "Import Mailbox data".into(),
-                    ..Default::default()
-                },
-                |state: &mut State, result, _| match result {
-                    Ok(Some(path)) => state.start_backup_import(path),
-                    Ok(None) => {}
-                    Err(error) => state.show_toast(
-                        format!("Mailbox could not open the file: {error}"),
-                        true,
-                    ),
-                },
-            );
+    if let Some(pending) = s.pending_backup.take() {
+        match pending {
+            PendingBackup::Export(request) => {
+                tx.save_file(
+                    rune::FileDialogOptions {
+                        title: "Export Mailbox data".into(),
+                        file_name: Some(format!("Mailbox.{}", mailbox_migrate::file::EXTENSION)),
+                        ..Default::default()
+                    },
+                    move |state: &mut State, result, _| match result {
+                        Ok(Some(path)) => state.start_backup_export(path, request),
+                        Ok(None) => {}
+                        Err(error) => state.show_toast(
+                            format!("Mailbox could not open the save dialog: {error}"),
+                            true,
+                        ),
+                    },
+                );
+            }
+            PendingBackup::Import => {
+                tx.open_file(
+                    rune::FileDialogOptions {
+                        title: "Import Mailbox data".into(),
+                        ..Default::default()
+                    },
+                    |state: &mut State, result, _| match result {
+                        Ok(Some(path)) => state.start_backup_import(path),
+                        Ok(None) => {}
+                        Err(error) => state.show_toast(
+                            format!("Mailbox could not open the file: {error}"),
+                            true,
+                        ),
+                    },
+                );
+            }
         }
     }
     let backup_done = s.backup_result.lock().ok().and_then(|mut slot| slot.take());
@@ -3093,4 +3200,60 @@ pub static SCENES: &'static [(&'static str, fn(&mut State))] = &[
 
 fn log_failure(failure: &OpenFailure) {
     let _ = (failure.problem.key(), failure.folder.as_os_str());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mailbox_migrate::file::Part;
+
+    #[test]
+    fn export_options_require_at_least_one_part() {
+        let none = BackupExportOptions {
+            accounts: false,
+            settings: false,
+            sign_ins: false,
+        };
+        assert!(none.is_empty());
+
+        let one = BackupExportOptions {
+            accounts: true,
+            settings: false,
+            sign_ins: false,
+        };
+        assert!(!one.is_empty());
+    }
+
+    #[test]
+    fn export_options_map_to_parts() {
+        let all = BackupExportOptions {
+            accounts: true,
+            settings: true,
+            sign_ins: true,
+        };
+        assert_eq!(
+            all.parts(),
+            vec![Part::Accounts, Part::Settings, Part::SignIns]
+        );
+
+        let settings = BackupExportOptions {
+            accounts: false,
+            settings: true,
+            sign_ins: false,
+        };
+        assert_eq!(settings.parts(), vec![Part::Settings]);
+    }
+
+    #[test]
+    fn export_password_is_optional() {
+        assert_eq!(backup_export_password(""), None);
+        assert_eq!(
+            backup_export_password("example-pass"),
+            Some("example-pass".to_string())
+        );
+        assert_eq!(
+            backup_export_password(" example pass "),
+            Some(" example pass ".to_string())
+        );
+    }
 }

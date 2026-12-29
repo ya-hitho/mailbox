@@ -790,6 +790,9 @@ fn overlay_for(s: &State, p: &Palette) -> Option<El> {
                 ),
             ))
         }
+        Some(DialogKind::ExportOptions) => Some(
+            overlay::scrim(p, backup_export_dialog(s, p)).key("backup-export-scrim"),
+        ),
         Some(DialogKind::ViewOptions) => Some(overlay::scrim(
             p,
             view_options_dialog(s, p),
@@ -827,13 +830,9 @@ fn overlay_for(s: &State, p: &Palette) -> Option<El> {
 
 fn backup_password_overlay(s: &State, p: &Palette) -> El {
     let scale = s.text_scale;
-    let mut card = primitives::card(p)
-        .key("backup-password")
-        .w(420.0)
-        .padding(metrics::space::S6)
+    let mut content = col()
+        .w_full()
         .gap(metrics::space::S4)
-        .role(a11y::DIALOG)
-        .label("File password")
         .child(
             text("Open the Mailbox file".to_string())
                 .font(typography::style("text-subtitle", scale))
@@ -846,7 +845,7 @@ fn backup_password_overlay(s: &State, p: &Palette) -> El {
                 .wrap(),
         );
     if let Some(error) = &s.backup_password_error {
-        card = card.child(
+        content = content.child(
             text(error.clone())
                 .font(typography::style("text-caption", scale))
                 .color(p.danger()),
@@ -862,35 +861,249 @@ fn backup_password_overlay(s: &State, p: &Palette) -> El {
         .placeholder("Password", p.fg_subtle())
         .on_edit(|state: &mut State| &mut state.backup_password)
         .on_submit(|state: &mut State, _| state.confirm_backup_password());
-    card = card
-        .child(input)
+    content = content.child(input).child(
+        row()
+            .w_full()
+            .gap(metrics::space::S2)
+            .justify_end()
+            .child(
+                primitives::button(
+                    p,
+                    "Cancel",
+                    ButtonVariant::Ghost,
+                    ButtonSize::Sm,
+                    |state: &mut State| state.cancel_backup_password(),
+                )
+                .key("backup-password-cancel"),
+            )
+            .child(
+                primitives::button(
+                    p,
+                    "Open file",
+                    ButtonVariant::Primary,
+                    ButtonSize::Sm,
+                    |state: &mut State| state.confirm_backup_password(),
+                )
+                .key("backup-password-open"),
+            ),
+    );
+    overlay::scrim(
+        p,
+        primitives::card(p)
+            .key("backup-password")
+            .w(420.0)
+            .padding(metrics::space::S6)
+            .role(a11y::DIALOG)
+            .label("File password")
+            .child(content),
+    )
+    .key("backup-password-scrim")
+}
+
+fn backup_export_dialog(s: &State, p: &Palette) -> El {
+    let scale = s.text_scale;
+    let has_selection = s.backup_export_has_selection();
+    let mut content = col()
+        .w_full()
+        .gap(metrics::space::S4)
         .child(
-            row()
-                .w_full()
-                .gap(metrics::space::S2)
-                .justify_end()
+            text("Export Mailbox data".to_string())
+                .font(typography::style("text-subtitle", scale))
+                .color(p.fg()),
+        )
+        .child(
+            text("Choose what to include in the Mailbox file.".to_string())
+                .font(typography::style("text-body", scale))
+                .color(p.fg_muted())
+                .wrap(),
+        )
+        .child(backup_export_option(
+            p,
+            scale,
+            "backup-export-accounts",
+            "Accounts",
+            "Account setup and folders.",
+            s.backup_export_accounts,
+            |state: &mut State| {
+                state.backup_export_accounts = !state.backup_export_accounts;
+                state.backup_export_error = None;
+            },
+        ))
+        .child(backup_export_option(
+            p,
+            scale,
+            "backup-export-settings",
+            "Settings",
+            "Preferences, snippets and themes.",
+            s.backup_export_settings,
+            |state: &mut State| {
+                state.backup_export_settings = !state.backup_export_settings;
+                state.backup_export_error = None;
+            },
+        ))
+        .child(backup_export_option(
+            p,
+            scale,
+            "backup-export-signins",
+            "Sign-ins",
+            "Saved account sign-in details.",
+            s.backup_export_sign_ins,
+            |state: &mut State| {
+                state.backup_export_sign_ins = !state.backup_export_sign_ins;
+                state.backup_export_error = None;
+            },
+        ));
+    let password = rune::text_input(
+        &s.backup_export_password,
+        typography::style("text-control", scale),
+    )
+    .key("backup-export-password")
+    .label("File password")
+    .role(a11y::TEXTBOX)
+    .single_line()
+    .w_full()
+    .color(p.fg())
+    .placeholder("Optional password", p.fg_subtle())
+    .on_edit(|state: &mut State| &mut state.backup_export_password)
+    .on_submit(|state: &mut State, _| state.confirm_backup_export());
+    content = content.child(
+        col()
+            .w_full()
+            .gap(metrics::space::S2)
+            .child(
+                text("File password".to_string())
+                    .font(typography::style("text-label", scale))
+                    .color(p.fg()),
+            )
+            .child(
+                text("Leave this empty to export the file without encryption.".to_string())
+                    .font(typography::style("text-caption", scale))
+                    .color(p.fg_subtle())
+                    .wrap(),
+            )
+            .child(password),
+    );
+    if !has_selection {
+        content = content.child(
+            text("Select at least one item to export.".to_string())
+                .font(typography::style("text-caption", scale))
+                .color(p.danger()),
+        );
+    } else if let Some(error) = &s.backup_export_error {
+        content = content.child(
+            text(error.clone())
+                .font(typography::style("text-caption", scale))
+                .color(p.danger()),
+        );
+    }
+    let mut run = primitives::button(
+        p,
+        "Export",
+        ButtonVariant::Primary,
+        ButtonSize::Sm,
+        |state: &mut State| state.confirm_backup_export(),
+    )
+    .key("backup-export-run");
+    if !has_selection {
+        run = run.disabled(true).opacity(0.55);
+    }
+    content = content.child(
+        row()
+            .w_full()
+            .gap(metrics::space::S2)
+            .justify_end()
+            .child(
+                primitives::button(
+                    p,
+                    "Cancel",
+                    ButtonVariant::Ghost,
+                    ButtonSize::Sm,
+                    |state: &mut State| state.cancel_backup_export(),
+                )
+                .key("backup-export-cancel"),
+            )
+            .child(run),
+    );
+    primitives::card(p)
+        .key("backup-export-dialog")
+        .w(440.0)
+        .padding(metrics::space::S6)
+        .role(a11y::DIALOG)
+        .label("Export Mailbox data")
+        .modal(true, |state: &mut State| state.cancel_backup_export())
+        .child(content)
+}
+
+fn backup_export_option(
+    p: &Palette,
+    scale: f32,
+    key: &'static str,
+    label: &'static str,
+    description: &'static str,
+    checked: bool,
+    on_press: impl Fn(&mut State) + 'static,
+) -> El {
+    row()
+        .key(key)
+        .w_full()
+        .min_h(52.0)
+        .px(metrics::space::S3)
+        .py(metrics::space::S2)
+        .gap(metrics::space::S3)
+        .radius(metrics::radius::MD)
+        .center_y()
+        .role("checkbox")
+        .label(label)
+        .description(description)
+        .checked(checked)
+        .focusable(true)
+        .focus_ring(2.0, 2.0, p.accent_solid())
+        .hover_fill(p.surface_hover())
+        .press_fill(p.surface_pressed())
+        .on_press(move |state: &mut State| on_press(state))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
                 .child(
-                    primitives::button(
-                        p,
-                        "Cancel",
-                        ButtonVariant::Ghost,
-                        ButtonSize::Sm,
-                        |state: &mut State| state.cancel_backup_password(),
-                    )
-                    .key("backup-password-cancel"),
+                    text(label.to_string())
+                        .font(typography::style("text-control", scale))
+                        .color(p.fg()),
                 )
                 .child(
-                    primitives::button(
-                        p,
-                        "Open file",
-                        ButtonVariant::Primary,
-                        ButtonSize::Sm,
-                        |state: &mut State| state.confirm_backup_password(),
-                    )
-                    .key("backup-password-open"),
-                ),
+                    text(description.to_string())
+                        .font(typography::style("text-caption", scale))
+                        .color(p.fg_subtle())
+                        .wrap(),
+                )
+                .a11y_hidden(),
+        )
+        .child(backup_export_check(p, checked).a11y_hidden())
+}
+
+fn backup_export_check(p: &Palette, checked: bool) -> El {
+    let mut mark = el()
+        .size(16.0, 16.0)
+        .radius(metrics::radius::XS)
+        .center()
+        .fill(if checked {
+            p.accent_solid()
+        } else {
+            Color::TRANSPARENT
+        })
+        .border(
+            1.0,
+            if checked {
+                p.accent_solid()
+            } else {
+                p.line_strong()
+            },
         );
-    overlay::scrim(p, card).key("backup-password-scrim")
+    if checked {
+        mark = mark.child(icons::icon("check", 11.0, p.fg_on_primary()));
+    }
+    mark
 }
 
 fn view_options_dialog(s: &State, p: &Palette) -> El {

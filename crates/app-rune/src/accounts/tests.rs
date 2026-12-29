@@ -1004,3 +1004,62 @@ fn agent_connect_kinds_and_command_defaults_are_complete() {
     assert!(info.json().contains("mbx_9_1"));
     assert_eq!(info.plain(), "mailbox mcp --key mbx_9_1");
 }
+
+#[test]
+fn installed_scan_rows_fill_the_import_flow_and_targets() {
+    use mailbox_migrate::{AccountKind, App, FoundAccount, FoundApp, Install, Server, SignIn};
+
+    let server = |host: &str, port: u16| Server {
+        host: host.into(),
+        port,
+        security: Some(mailbox_core::contract::model::Security::Tls),
+        user: "ana@example.com".into(),
+    };
+    let found = FoundAccount {
+        address: "ana@example.com".into(),
+        display_name: Some("Ana Lima".into()),
+        label: "Work".into(),
+        kind: AccountKind::Imap {
+            imap: server("imap.example.com", 993),
+            smtp: Some(server("smtp.example.com", 465)),
+        },
+        sign_in: SignIn::Password,
+        other_addresses: Vec::new(),
+    };
+    let apps = vec![FoundApp {
+        app: App {
+            id: "claws",
+            name: "Claws Mail",
+        },
+        install: Install::Native,
+        profile: "/home/ana/.claws-mail".into(),
+        profile_name: String::new(),
+        accounts: vec![found],
+        problems: Vec::new(),
+    }];
+    let scan = super::import::map_scan(&apps, &[]);
+
+    let mut state = AccountsState::new(vec![]);
+    state.real = true;
+    state.scanner_rows.clear();
+    state.open_add_account(false);
+    state.wizard_open_import();
+    assert_eq!(state.wizard().unwrap().step, WizardStep::ImportChoose);
+    assert!(state.wizard().unwrap().imports.is_empty());
+
+    state.install_scan(scan);
+    let wizard = state.wizard().unwrap();
+    assert_eq!(wizard.imports.len(), 1);
+    assert_eq!(wizard.imports[0].key, "claws/0");
+    assert!(wizard.imports[0].checked);
+    assert_eq!(state.scanner_rows.len(), 1);
+    assert_eq!(state.scanner_rows[0].app, "Claws Mail");
+    assert!(state.import_targets.contains_key("claws/0"));
+
+    state.wizard_submit_import();
+    assert_eq!(state.wizard().unwrap().step, WizardStep::ImportSignIn);
+    assert_eq!(
+        state.wizard().unwrap().current_import().unwrap().address,
+        "ana@example.com"
+    );
+}

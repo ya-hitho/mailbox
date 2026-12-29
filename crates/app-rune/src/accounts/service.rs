@@ -13,6 +13,7 @@ use mailbox_app_core::agent_access::{Access, Column};
 use mailbox_app_core::compose::rich::Rich;
 use mailbox_app_core::compose::sender;
 use mailbox_app_core::service::{Service, SignInError, SyncWindow};
+use mailbox_app_core::migrate_accounts::{SCAN_TIMEOUT, ScanOutcome, scan_other_apps};
 use mailbox_app_core::settings::agent::{
     AI_BACKENDS, AgentStore, AiSettings, StoredActivity, agent_store_path, now_agent_ms,
 };
@@ -21,11 +22,13 @@ use mailbox_core::contract::model::{
     Account as CoreAccount, AccountId, CredentialRef, Issuer, ProfileId,
 };
 use mailbox_core::contract::Blocked;
+use mailbox_migrate::AccountKind;
 use mailbox_sync::AccountState;
 use rune::TextEdit;
 use tokio::sync::oneshot;
 
 use super::state::*;
+use super::import::{self, ImportTarget};
 
 /// A background task that the poll must pick up.
 #[derive(Default)]
@@ -55,10 +58,26 @@ pub struct Runtime {
     fix_target: Option<u64>,
     fix_result: Arc<Mutex<Option<(u64, Result<(u64, String), String>)>>>,
     fix_browser_url: Arc<Mutex<Option<(u64, String)>>>,
+
+    scan_started: bool,
+    pub(crate) scan_running: bool,
+    scan_generation: u64,
+    scan_result: Arc<Mutex<Option<(u64, ScanOutcome)>>>,
+
+    import_running: bool,
+    import_generation: u64,
+    import_result: Arc<Mutex<Option<(u64, ImportSignInResult)>>>,
+    import_browser_url: Arc<Mutex<Option<(u64, String)>>>,
 }
 
 enum WizardSignInResult {
     Added { id: u64, name: String },
+    BrowserError { state: BrowserSignIn, message: String },
+    Error(String),
+}
+
+enum ImportSignInResult {
+    Added { id: u64, name: String, key: String },
     BrowserError { state: BrowserSignIn, message: String },
     Error(String),
 }
@@ -338,6 +357,64 @@ fn browser_state_from_sign_in(state: &str) -> BrowserSignIn {
 
 fn sign_in_error_text(err: &SignInError, issuer: Issuer) -> String {
     err.text_for(issuer)
+}
+
+/// Starts the scan of other mail apps once for this loaded state.
+pub(crate) fn start_scanner(state: &mut AccountsState) {
+    if state.runtime.scan_started {
+        return;
+    }
+    restart_scanner(state);
+}
+
+/// Starts a new scan of other mail apps on a thread, replacing any running result.
+pub(crate) fn restart_scanner(state: &mut AccountsState) {
+    let Some(service) = state.service else {
+        return;
+    };
+    if service.is_demo() {
+        return;
+    }
+    let generation = state.runtime.scan_generation + 1;
+    state.runtime.scan_generation = generation;
+    state.runtime.scan_started = true;
+    state.runtime.scan_running = true;
+    if let Ok(mut slot) = state.runtime.scan_result.lock() {
+        *slot = None;
+    }
+    let slot = Arc::clone(&state.runtime.scan_result);
+    std::thread::spawn(move || {
+        let outcome = scan_other_apps(SCAN_TIMEOUT);
+        if let Ok(mut guard) = slot.lock() {
+            *guard = Some((generation, outcome));
+        }
+    });
+}
+
+fn poll_scanner(state: &mut AccountsState) {
+    let taken = state
+        .runtime
+        .scan_result
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take());
+    let Some((generation, outcome)) = taken else {
+        return;
+    };
+    if generation != state.runtime.scan_generation {
+        return;
+    }
+    state.runtime.scan_running = false;
+    if outcome.timed_out {
+        log::warn!("the scan for other mail apps took longer than {SCAN_TIMEOUT:?}");
+        return;
+    }
+    let existing = state
+        .service
+        .map(|service| import::existing_addresses(&service.accounts()))
+        .unwrap_or_default();
+    let scan = import::map_scan(&outcome.apps, &existing);
+    state.install_scan(scan);
 }
 
 /// Load the AI settings, backend catalogue and agents for the open profile.
@@ -639,6 +716,7 @@ pub fn load_real(
     state.pending_effects.clear();
     state.last_account_change = None;
     state.scanner_rows = Vec::new();
+    state.import_targets.clear();
     state.wizard = None;
     state.remove_confirm = None;
     state.remove_busy = false;
@@ -647,6 +725,7 @@ pub fn load_real(
     state.accounts.clear();
     sync_from_service(state);
     load_ai_real(state);
+    start_scanner(state);
 }
 
 /// Poll background tasks, flush queued account changes and pick up new service results.
@@ -661,6 +740,8 @@ pub fn poll_service(state: &mut AccountsState) {
     poll_calendar(state);
     poll_remove(state);
     poll_fix(state);
+    poll_scanner(state);
+    poll_import(state);
     flush_pending_changes(state, service);
 }
 
@@ -1320,6 +1401,7 @@ fn poll_sign_in(state: &mut AccountsState) {
 
 /// Cancel the sign-in, probe and calendar task that wait for the wizard.
 pub fn cancel_wizard_tasks(state: &mut AccountsState) {
+    cancel_import(state);
     if let Some(service) = state.service {
         if state.runtime.signin_running {
             state.runtime.signin_generation += 1;
@@ -1422,6 +1504,298 @@ fn poll_probe(state: &mut AccountsState) {
                     wizard.error = Some(message);
                 }
             }
+        }
+    }
+}
+
+// ---- Import from another mail app ----
+
+/// Starts the real sign-in and account creation for the current imported account.
+pub fn wizard_submit_import_sign_in(state: &mut AccountsState) {
+    let Some(service) = state.service else {
+        return;
+    };
+    start_import_sign_in(state, service);
+}
+
+fn start_import_sign_in(state: &mut AccountsState, service: &'static Service) -> bool {
+    let Some(wizard) = state.wizard.as_ref() else {
+        return false;
+    };
+    if wizard.step != WizardStep::ImportSignIn || state.runtime.import_running {
+        return false;
+    }
+    let Some(row) = wizard.current_import() else {
+        return false;
+    };
+    let key = row.key.clone();
+    let address = row.address.trim().to_string();
+    let provider = row.kind;
+    let is_browser = provider.browser_sign_in();
+    let password = wizard.sign_in_text.text.clone();
+    if !is_browser && password.trim().is_empty() {
+        if let Some(wizard) = state.wizard.as_mut() {
+            wizard.error = Some(format!("Enter the password for {address}."));
+        }
+        return false;
+    }
+    let Some(target) = state.import_targets.get(&key).cloned() else {
+        if let Some(wizard) = state.wizard.as_mut() {
+            wizard.error =
+                Some("Mailbox could not read the settings for this account. Scan again.".into());
+        }
+        return false;
+    };
+    let imap_settings = if is_browser {
+        None
+    } else {
+        match import::imap_settings(&target.found) {
+            Ok(settings) => Some(settings),
+            Err(message) => {
+                if let Some(wizard) = state.wizard.as_mut() {
+                    wizard.error = Some(message);
+                }
+                return false;
+            }
+        }
+    };
+    let generation = state.runtime.import_generation + 1;
+    state.runtime.import_generation = generation;
+    state.runtime.import_running = true;
+    if let Ok(mut slot) = state.runtime.import_result.lock() {
+        *slot = None;
+    }
+    if let Ok(mut slot) = state.runtime.import_browser_url.lock() {
+        *slot = None;
+    }
+    if let Some(wizard) = state.wizard.as_mut() {
+        wizard.error = None;
+        wizard.browser = BrowserSignIn::Idle;
+        wizard.browser_url.clear();
+    }
+    let result_slot = Arc::clone(&state.runtime.import_result);
+    let url_slot = Arc::clone(&state.runtime.import_browser_url);
+    let browser = move |url: &str| {
+        if let Ok(mut slot) = url_slot.lock() {
+            *slot = Some((generation, url.to_string()));
+        }
+    };
+    let name = import::import_account_name(&target.found);
+    let profile = profile_of(provider);
+    let kind = target.found.kind.clone();
+    service.spawn(async move {
+        let outcome = match kind {
+            AccountKind::Google => match service.add_gmail_account(Some(address.clone()), browser).await {
+                Ok(account) => {
+                    let account = finish_imported_account(service, account, &target).await;
+                    ImportSignInResult::Added {
+                        id: account.id.0 as u64,
+                        name: account.name,
+                        key,
+                    }
+                }
+                Err(err) => ImportSignInResult::BrowserError {
+                    state: browser_state_from_sign_in(err.state()),
+                    message: sign_in_error_text(&err, Issuer::Google),
+                },
+            },
+            AccountKind::Microsoft => {
+                match service
+                    .sign_in_with_microsoft(Some(address.clone()), browser)
+                    .await
+                {
+                    Ok(_) => match service.add_microsoft_account().await {
+                        Ok(account) => {
+                            let account = finish_imported_account(service, account, &target).await;
+                            ImportSignInResult::Added {
+                                id: account.id.0 as u64,
+                                name: account.name,
+                                key,
+                            }
+                        }
+                        Err(err) => ImportSignInResult::BrowserError {
+                            state: browser_state_from_sign_in(err.state()),
+                            message: sign_in_error_text(&err, Issuer::Microsoft),
+                        },
+                    },
+                    Err(err) => ImportSignInResult::BrowserError {
+                        state: browser_state_from_sign_in(err.state()),
+                        message: sign_in_error_text(&err, Issuer::Microsoft),
+                    },
+                }
+            }
+            AccountKind::Imap { .. } => {
+                let Some(settings) = imap_settings else {
+                    if let Ok(mut slot) = result_slot.lock() {
+                        *slot = Some((
+                            generation,
+                            ImportSignInResult::Error(
+                                "The other app has no usable IMAP server settings.".into(),
+                            ),
+                        ));
+                    }
+                    return;
+                };
+                match service
+                    .add_imap_account(&address, &name, profile, settings, password, None, None)
+                    .await
+                {
+                    Ok(account) => {
+                        let account = finish_imported_account(service, account, &target).await;
+                        ImportSignInResult::Added {
+                            id: account.id.0 as u64,
+                            name: account.name,
+                            key,
+                        }
+                    }
+                    Err(err) => ImportSignInResult::Error(err.to_string()),
+                }
+            }
+            AccountKind::Pop => {
+                ImportSignInResult::Error("Mailbox does not read POP accounts.".into())
+            }
+        };
+        if let Ok(mut slot) = result_slot.lock() {
+            *slot = Some((generation, outcome));
+        }
+    });
+    true
+}
+
+async fn finish_imported_account(
+    service: &'static Service,
+    mut account: CoreAccount,
+    target: &ImportTarget,
+) -> CoreAccount {
+    if let Some(sender_name) = import::import_sender_name(&target.found)
+        && sender::sender_name(&account).is_none()
+        && let Err(err) = service.set_sender_name(account.id, &sender_name).await
+    {
+        log::warn!("the sender name from the other app was not saved: {err}");
+    }
+    let taken: Vec<String> = service
+        .accounts()
+        .into_iter()
+        .filter(|other| other.id != account.id)
+        .map(|other| other.name)
+        .collect();
+    if let Some(name) = import::unique_import_name(&target.found, &taken)
+        && name != account.name
+    {
+        match service.update_account(account.id, &name, account.tone).await {
+            Ok(()) => account.name = name,
+            Err(err) => log::warn!("the account name from the other app was not saved: {err}"),
+        }
+    }
+    account
+}
+
+/// Cancels the running import sign-in, if one runs.
+pub fn cancel_import(state: &mut AccountsState) {
+    if !state.runtime.import_running {
+        return;
+    }
+    state.runtime.import_generation += 1;
+    state.runtime.import_running = false;
+    if let Some(service) = state.service {
+        service.cancel_sign_in();
+        service.discard_microsoft_sign_in();
+    }
+    if let Ok(mut slot) = state.runtime.import_result.lock() {
+        *slot = None;
+    }
+    if let Ok(mut slot) = state.runtime.import_browser_url.lock() {
+        *slot = None;
+    }
+    if let Some(wizard) = state.wizard.as_mut() {
+        wizard.browser = BrowserSignIn::Idle;
+        wizard.browser_url.clear();
+    }
+}
+
+fn poll_import(state: &mut AccountsState) {
+    if state.service.is_none() {
+        return;
+    }
+    let generation = state.runtime.import_generation;
+    let url = state
+        .runtime
+        .import_browser_url
+        .lock()
+        .ok()
+        .and_then(|mut guard| guard.take());
+    if let Some((seen_generation, url)) = url
+        && seen_generation == generation
+    {
+        if let Some(wizard) = state.wizard.as_mut()
+            && wizard.step == WizardStep::ImportSignIn
+        {
+            wizard.browser = BrowserSignIn::Waiting;
+            wizard.browser_url = url.clone();
+            wizard.error = None;
+        }
+        state.pending_effects.push(AccountEffect::OpenUrl(url));
+    }
+    let taken = state
+        .runtime
+        .import_result
+        .lock()
+        .ok()
+        .and_then(|mut guard| guard.take());
+    let Some((seen_generation, outcome)) = taken else {
+        return;
+    };
+    if seen_generation != generation {
+        return;
+    }
+    state.runtime.import_running = false;
+    match outcome {
+        ImportSignInResult::Added { id, name, key } => {
+            sync_from_service(state);
+            reload_agents(state);
+            import::mark_import_added(&mut state.scanner_rows, &key);
+            if let Some(wizard) = state.wizard.as_mut() {
+                if let Some(row) = wizard.imports.iter_mut().find(|row| row.key == key) {
+                    row.addable = false;
+                    row.checked = false;
+                }
+                wizard.added_id = Some(id);
+                wizard.import_pos += 1;
+                wizard.sign_in_text = TextEdit::new("");
+                wizard.error = None;
+                wizard.browser = BrowserSignIn::Idle;
+                wizard.browser_url.clear();
+                if wizard.import_pos >= wizard.import_queue.len() {
+                    wizard.go(WizardStep::Success);
+                }
+            }
+            state.message = Some(format!("{name} added."));
+            state.pending_effects.push(AccountEffect::Toast {
+                message: format!("{name} added"),
+                error: false,
+            });
+            state.pending_effects.push(AccountEffect::RefreshMail);
+            state.pending_effects.push(AccountEffect::CalendarsChanged);
+        }
+        ImportSignInResult::BrowserError {
+            state: browser,
+            message,
+        } => {
+            if let Some(wizard) = state.wizard.as_mut() {
+                wizard.browser = browser;
+                wizard.error = Some(message.clone());
+            }
+            state
+                .pending_effects
+                .push(AccountEffect::Toast { message, error: true });
+        }
+        ImportSignInResult::Error(message) => {
+            if let Some(wizard) = state.wizard.as_mut() {
+                wizard.error = Some(message.clone());
+            }
+            state
+                .pending_effects
+                .push(AccountEffect::Toast { message, error: true });
         }
     }
 }

@@ -26,6 +26,7 @@
 //!    `wizard_back()` or `cancel_remove()` in the shell key handler if wanted.
 
 pub mod service;
+pub(crate) mod import;
 mod state;
 mod view;
 #[cfg(test)]

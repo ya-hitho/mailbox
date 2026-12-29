@@ -9,6 +9,7 @@ use mailbox_app_core::settings::SettingsStore;
 use mailbox_app_core::settings_misc;
 use rune::TextEdit;
 
+use super::import::{ImportScan, ImportTarget};
 use super::service;
 
 use mailbox_ui_rune::Palette;
@@ -821,6 +822,8 @@ pub enum ScannerStatus {
     Unsupported,
     Offline,
     Error,
+    Scanning,
+    NotFound,
 }
 
 impl ScannerStatus {
@@ -831,6 +834,8 @@ impl ScannerStatus {
             Self::Unsupported => "Not supported",
             Self::Offline => "Offline",
             Self::Error => "Scan failed",
+            Self::Scanning => "Scanning",
+            Self::NotFound => "Not found",
         }
     }
 }
@@ -1519,6 +1524,7 @@ pub struct AccountsState {
     pub last_activity_opened: Option<String>,
     pub pending_effects: Vec<AccountEffect>,
     pub pending_changes: Vec<(u64, AccountChange)>,
+    pub(crate) import_targets: BTreeMap<String, ImportTarget>,
     pub sync_window: String,
     pub explicit_order: Vec<u64>,
     pub(crate) service: Option<&'static Service>,
@@ -1581,6 +1587,7 @@ impl AccountsState {
             last_activity_opened: None,
             pending_effects: Vec::new(),
             pending_changes: Vec::new(),
+            import_targets: BTreeMap::new(),
             sync_window: "14".into(),
             explicit_order: Vec::new(),
             service: None,
@@ -2307,6 +2314,9 @@ impl AccountsState {
     }
 
     pub fn open_add_account(&mut self, first_run: bool) {
+        if self.real {
+            service::start_scanner(self);
+        }
         self.wizard = Some(if self.real {
             WizardState::new_real(first_run)
         } else {
@@ -2317,6 +2327,36 @@ impl AccountsState {
 
     pub fn set_scanner_rows(&mut self, rows: Vec<ScannerRow>) {
         self.scanner_rows = rows;
+    }
+
+    /// Scan the computer again for accounts of other mail apps.
+    pub fn scan_other_apps(&mut self) {
+        if self.real {
+            service::restart_scanner(self);
+        }
+    }
+
+    /// True while the background scan of other mail apps runs.
+    pub fn is_scanning(&self) -> bool {
+        self.runtime.scan_running
+    }
+
+    pub(crate) fn install_scan(&mut self, scan: ImportScan) {
+        self.scanner_rows = scan.rows;
+        self.import_targets = scan.targets;
+        let at_import_choose = self
+            .wizard
+            .as_ref()
+            .is_some_and(|wizard| wizard.step == WizardStep::ImportChoose);
+        if at_import_choose {
+            let fresh = flatten_scanner_rows(&self.scanner_rows);
+            if let Some(wizard) = self.wizard.as_mut() {
+                wizard.imports = fresh;
+                if !wizard.imports.is_empty() {
+                    wizard.error = None;
+                }
+            }
+        }
     }
 
     pub fn wizard_refresh_imports(&mut self) {
@@ -2372,6 +2412,9 @@ impl AccountsState {
     }
 
     pub fn wizard_open_import(&mut self) {
+        if self.real {
+            service::start_scanner(self);
+        }
         let fresh = flatten_scanner_rows(&self.scanner_rows);
         if let Some(w) = self.wizard.as_mut() {
             if w.step == WizardStep::ChooseProvider {
@@ -2946,12 +2989,6 @@ impl AccountsState {
     }
 
     pub fn wizard_submit_import(&mut self) {
-        if self.real {
-            if let Some(w) = self.wizard.as_mut() {
-                w.error = Some("Importing accounts from another mail app is not available yet.".into());
-            }
-            return;
-        }
         let Some(w) = self.wizard.as_mut() else {
             return;
         };
@@ -2977,9 +3014,7 @@ impl AccountsState {
 
     pub fn wizard_submit_import_sign_in(&mut self) {
         if self.real {
-            if let Some(w) = self.wizard.as_mut() {
-                w.error = Some("Importing accounts from another mail app is not available yet.".into());
-            }
+            service::wizard_submit_import_sign_in(self);
             return;
         }
         let Some(w) = self.wizard.as_mut() else {
@@ -3014,6 +3049,9 @@ impl AccountsState {
     }
 
     pub fn wizard_skip_import(&mut self) {
+        if self.real {
+            service::cancel_import(self);
+        }
         let Some(w) = self.wizard.as_mut() else {
             return;
         };

@@ -2639,6 +2639,7 @@ fn wizard_body<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
         return col();
     };
     let scanner_rows = s.accounts().scanner_rows.clone();
+    let scanning = s.accounts().is_scanning();
     let address_invalid = w.error.is_some() && w.step == WizardStep::Address;
     let body = match w.step {
         WizardStep::Welcome => col()
@@ -3025,7 +3026,11 @@ fn wizard_body<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
                 .w_full()
                 .gap(metrics::space::S2)
                 .child(
-                    text("Mailbox found accounts in other mail apps on this computer.")
+                    text(if scanning && scanner_rows.is_empty() {
+                        "Mailbox is looking for accounts in other mail apps on this computer."
+                    } else {
+                        "Mailbox found accounts in other mail apps on this computer."
+                    })
                         .font(typography::style("text-body", scale))
                         .color(p.fg_muted())
                         .wrap(),
@@ -3459,7 +3464,9 @@ fn wizard_footer<S: AccountsHost + 'static>(
             ButtonSize::Sm,
             |state: &mut S| {
                 let rows = S::scanner_rows(state);
-                state.accounts_mut().set_scanner_rows(rows);
+                if !rows.is_empty() {
+                    state.accounts_mut().set_scanner_rows(rows);
+                }
                 state.accounts_mut().wizard_open_import();
             },
         ));

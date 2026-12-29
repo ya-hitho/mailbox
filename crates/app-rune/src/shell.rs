@@ -820,8 +820,77 @@ fn overlay_for(s: &State, p: &Palette) -> Option<El> {
                 .with_senders(&senders),
             ))
         }
+        _ if s.backup_locked_path.is_some() => Some(backup_password_overlay(s, p)),
         None => None,
     }
+}
+
+fn backup_password_overlay(s: &State, p: &Palette) -> El {
+    let scale = s.text_scale;
+    let mut card = primitives::card(p)
+        .key("backup-password")
+        .w(420.0)
+        .padding(metrics::space::S6)
+        .gap(metrics::space::S4)
+        .role(a11y::DIALOG)
+        .label("File password")
+        .child(
+            text("Open the Mailbox file".to_string())
+                .font(typography::style("text-subtitle", scale))
+                .color(p.fg()),
+        )
+        .child(
+            text("This file is locked. Enter its password.".to_string())
+                .font(typography::style("text-body", scale))
+                .color(p.fg_muted())
+                .wrap(),
+        );
+    if let Some(error) = &s.backup_password_error {
+        card = card.child(
+            text(error.clone())
+                .font(typography::style("text-caption", scale))
+                .color(p.danger()),
+        );
+    }
+    let input = rune::text_input(&s.backup_password, typography::style("text-control", scale))
+        .key("backup-password-input")
+        .label("File password")
+        .role(a11y::TEXTBOX)
+        .single_line()
+        .w_full()
+        .color(p.fg())
+        .placeholder("Password", p.fg_subtle())
+        .on_edit(|state: &mut State| &mut state.backup_password)
+        .on_submit(|state: &mut State, _| state.confirm_backup_password());
+    card = card
+        .child(input)
+        .child(
+            row()
+                .w_full()
+                .gap(metrics::space::S2)
+                .justify_end()
+                .child(
+                    primitives::button(
+                        p,
+                        "Cancel",
+                        ButtonVariant::Ghost,
+                        ButtonSize::Sm,
+                        |state: &mut State| state.cancel_backup_password(),
+                    )
+                    .key("backup-password-cancel"),
+                )
+                .child(
+                    primitives::button(
+                        p,
+                        "Open file",
+                        ButtonVariant::Primary,
+                        ButtonSize::Sm,
+                        |state: &mut State| state.confirm_backup_password(),
+                    )
+                    .key("backup-password-open"),
+                ),
+        );
+    overlay::scrim(p, card).key("backup-password-scrim")
 }
 
 fn view_options_dialog(s: &State, p: &Palette) -> El {

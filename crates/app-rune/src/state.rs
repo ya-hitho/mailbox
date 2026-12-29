@@ -222,7 +222,10 @@ pub struct State {
     pub compose_window: Option<rune::WindowHandle>,
     pub reader_window: Option<rune::WindowHandle>,
     pending_backup: Option<bool>,
-    backup_result: Arc<Mutex<Option<BackupResult>>>,
+    backup_result: Arc<Mutex<Option<BackupNotice>>>,
+    pub(crate) backup_locked_path: Option<std::path::PathBuf>,
+    pub backup_password: rune::TextEdit,
+    pub(crate) backup_password_error: Option<String>,
 }
 
 /// Process-level hooks the launcher gives the state.
@@ -242,6 +245,12 @@ struct BackupResult {
     message: String,
     error: bool,
     reload: bool,
+}
+
+enum BackupNotice {
+    Done(BackupResult),
+    Password { path: std::path::PathBuf, wrong: bool },
+    Failed(String),
 }
 
 impl State {
@@ -386,6 +395,9 @@ impl State {
             reader_window: None,
             pending_backup: None,
             backup_result: Arc::new(Mutex::new(None)),
+            backup_locked_path: None,
+            backup_password: rune::TextEdit::new("").secure(),
+            backup_password_error: None,
         };
         if !demo {
             if let Some(store) = keyboard_store {
@@ -841,12 +853,16 @@ impl State {
                 },
             };
             if let Ok(mut guard) = slot.lock() {
-                *guard = Some(result);
+                *guard = Some(BackupNotice::Done(result));
             }
         });
     }
 
     fn start_backup_import(&mut self, source: std::path::PathBuf) {
+        self.start_backup_import_with(source, None);
+    }
+
+    fn start_backup_import_with(&mut self, source: std::path::PathBuf, password: Option<String>) {
         let Some(service) = mailbox_app_core::service::started() else {
             self.show_toast("Mailbox could not start the import.", true);
             return;
@@ -866,56 +882,114 @@ impl State {
         service.spawn(async move {
             use mailbox_app_core::migrate_file::import::{Opened, Take, apply, open_error};
             use mailbox_app_core::migrate_file::{Failed, blocking};
-            let result = async {
-                let opened = blocking(move || {
-                    Opened::open(&source, None, &working)
-                        .map_err(|error| Failed::Error(open_error(&error).to_string()))
-                })
-                .await?;
-                let take = Take {
-                    accounts: true,
-                    sign_ins: true,
-                    settings: true,
-                };
-                apply(
-                    service,
-                    &store,
-                    &opened,
-                    take,
-                    &mailbox_app_core::migrate_file::Stop::default(),
-                )
-                .await
+            enum Open {
+                Opened(Opened),
+                Locked,
+                WrongPassword,
             }
+            let source_for_open = source.clone();
+            let opened = blocking(move || {
+                match Opened::open(
+                    &source_for_open,
+                    password.as_deref(),
+                    &working,
+                ) {
+                    Ok(opened) => Ok(Open::Opened(opened)),
+                    Err(mailbox_migrate::file::OpenError::Locked) => Ok(Open::Locked),
+                    Err(mailbox_migrate::file::OpenError::WrongPassword) => {
+                        Ok(Open::WrongPassword)
+                    }
+                    Err(error) => Err(Failed::Error(open_error(&error).to_string())),
+                }
+            })
             .await;
-            let result = match result {
-                Ok(done) => BackupResult {
-                    message: format!(
-                        "Imported {} account(s), {} setting(s), {} word(s)",
-                        done.added,
-                        done.settings.len(),
-                        done.words.len()
-                    ),
-                    error: false,
-                    reload: true,
+            let notice = match opened {
+                Ok(Open::Locked) => BackupNotice::Password {
+                    path: source,
+                    wrong: false,
                 },
-                Err(error) => BackupResult {
-                    message: format!(
-                        "Mailbox could not import the file: {}",
-                        match error {
-                            mailbox_app_core::migrate_file::Failed::Stopped => "stopped".to_string(),
-                            mailbox_app_core::migrate_file::Failed::NoRoom =>
-                                "the disk is full".to_string(),
-                            mailbox_app_core::migrate_file::Failed::Error(text) => text,
+                Ok(Open::WrongPassword) => BackupNotice::Password {
+                    path: source,
+                    wrong: true,
+                },
+                Ok(Open::Opened(opened)) => {
+                    let take = Take {
+                        accounts: true,
+                        sign_ins: true,
+                        settings: true,
+                    };
+                    match apply(
+                        service,
+                        &store,
+                        &opened,
+                        take,
+                        &mailbox_app_core::migrate_file::Stop::default(),
+                    )
+                    .await
+                    {
+                        Ok(done) => BackupNotice::Done(BackupResult {
+                            message: format!(
+                                "Imported {} account(s), {} setting(s), {} word(s)",
+                                done.added,
+                                done.settings.len(),
+                                done.words.len()
+                            ),
+                            error: false,
+                            reload: true,
+                        }),
+                        Err(Failed::NoRoom) => BackupNotice::Failed(
+                            "Mailbox could not import the file: the disk is full.".into(),
+                        ),
+                        Err(Failed::Stopped) => {
+                            BackupNotice::Failed("Mailbox stopped the import.".into())
                         }
-                    ),
-                    error: true,
-                    reload: false,
-                },
+                        Err(Failed::Error(text)) => {
+                            BackupNotice::Failed(format!("Mailbox could not import the file: {text}"))
+                        }
+                    }
+                }
+                Err(Failed::NoRoom) => BackupNotice::Failed(
+                    "Mailbox could not open the file: the disk is full.".into(),
+                ),
+                Err(Failed::Stopped) => {
+                    BackupNotice::Failed("Mailbox stopped opening the file.".into())
+                }
+                Err(Failed::Error(text)) => {
+                    if text == "locked" || text == "wrong" {
+                        BackupNotice::Password {
+                            path: source,
+                            wrong: text == "wrong",
+                        }
+                    } else {
+                        BackupNotice::Failed(format!("Mailbox could not open the file: {text}"))
+                    }
+                }
             };
             if let Ok(mut guard) = slot.lock() {
-                *guard = Some(result);
+                *guard = Some(notice);
             }
         });
+    }
+
+    pub fn confirm_backup_password(&mut self) {
+        let Some(path) = self.backup_locked_path.take() else {
+            return;
+        };
+        let password = self.backup_password.text.clone();
+        self.backup_password = rune::TextEdit::new("").secure();
+        self.backup_password_error = None;
+        if password.is_empty() {
+            self.backup_locked_path = Some(path);
+            self.backup_password_error = Some("Enter the file password.".into());
+            return;
+        }
+        self.start_backup_import_with(path, Some(password));
+    }
+
+    pub fn cancel_backup_password(&mut self) {
+        self.backup_locked_path = None;
+        self.backup_password = rune::TextEdit::new("").secure();
+        self.backup_password_error = None;
     }
 
     fn rebuild_palette(&mut self) {
@@ -2737,23 +2811,33 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
         }
     }
     let backup_done = s.backup_result.lock().ok().and_then(|mut slot| slot.take());
-    if let Some(result) = backup_done {
-        s.show_toast(result.message, result.error);
-        if result.reload {
-            if let Some(store) = s.settings.store().cloned() {
-                let section = s.settings.section;
-                s.settings = settings::SettingsState::from_store(store);
-                s.settings.section = section;
-                s.apply_settings_snapshot();
-                s.rebuild_palette();
+    if let Some(notice) = backup_done {
+        match notice {
+            BackupNotice::Done(result) => {
+                s.show_toast(result.message, result.error);
+                if result.reload {
+                    if let Some(store) = s.settings.store().cloned() {
+                        let section = s.settings.section;
+                        s.settings = settings::SettingsState::from_store(store);
+                        s.settings.section = section;
+                        s.apply_settings_snapshot();
+                        s.rebuild_palette();
+                    }
+                    if let Some(service) = mailbox_app_core::service::started() {
+                        s.accounts.load_real(service, s.settings.store().cloned());
+                        s.accounts.refresh_real();
+                    }
+                    s.calendar_loaded = false;
+                    s.sync_keymap();
+                    s.refresh_threads();
+                }
             }
-            if let Some(service) = mailbox_app_core::service::started() {
-                s.accounts.load_real(service, s.settings.store().cloned());
-                s.accounts.refresh_real();
+            BackupNotice::Password { path, wrong } => {
+                s.backup_locked_path = Some(path);
+                s.backup_password_error = wrong.then(|| "That password did not open the file.".to_string());
+                s.backup_password = rune::TextEdit::new("").secure();
             }
-            s.calendar_loaded = false;
-            s.sync_keymap();
-            s.refresh_threads();
+            BackupNotice::Failed(message) => s.show_toast(message, true),
         }
         changed = true;
     }

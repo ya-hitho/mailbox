@@ -432,7 +432,7 @@ pub fn feed_fetched<S: AttachmentHost + ?Sized>(host: &mut S, part_or_name: &str
 
 /// Drain queued attachment requests into `State`: clipboard text, toasts, and downloads through
 /// the adapter. Call from `State::poll` or the tick handler each frame.
-pub fn drain_state_requests(state: &mut crate::state::State) {
+pub fn drain_state_requests(state: &mut crate::state::State, tx: &mut rune::Tx) {
     let requests = state.attachments.take_requests();
     for request in requests {
         match request {
@@ -473,10 +473,25 @@ pub fn drain_state_requests(state: &mut crate::state::State) {
                 state.attachments.apply_fetch(&part, result);
             }
             AttachmentRequest::SaveDialog { index, name, suggested } => {
-                let target = suggested;
-                let intent = Intent::Save { name, target };
-                execute(state, intent);
                 let _ = index;
+                let options = rune::FileDialogOptions {
+                    title: "Save attachment".into(),
+                    file_name: Some(suggested),
+                    ..Default::default()
+                };
+                tx.save_file(options, move |state: &mut crate::state::State, result, _| {
+                    match result {
+                        Ok(Some(path)) => {
+                            let target = path.to_string_lossy().into_owned();
+                            execute(state, Intent::Save { name, target });
+                        }
+                        Ok(None) => {}
+                        Err(error) => state.show_toast(
+                            format!("Mailbox could not open the save dialog: {error}"),
+                            false,
+                        ),
+                    }
+                });
             }
         }
     }

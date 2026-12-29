@@ -393,13 +393,18 @@ impl SettingType for JsonValue {
 
     fn decode(lookup: &Lookup, default: Default) -> Self {
         match lookup {
-            Lookup::Value(SettingValue::Text(text)) => match serde_json::from_str(text) {
-                Ok(value) => value,
-                Err(err) => {
-                    log::warn!("settings: malformed JSON value: {err}");
-                    Self::from_default(default)
+            Lookup::Value(SettingValue::Text(text)) => {
+                if text.trim().is_empty() {
+                    return Self::from_default(default);
                 }
-            },
+                match serde_json::from_str(text) {
+                    Ok(value) => value,
+                    Err(err) => {
+                        log::warn!("settings: malformed JSON value: {err}");
+                        Self::from_default(default)
+                    }
+                }
+            }
             _ => Self::from_default(default),
         }
     }

@@ -865,7 +865,7 @@ impl State {
         self.refresh_threads();
     }
 
-    fn show_toast(&mut self, text: impl Into<String>, undo: bool) {
+    pub(crate) fn show_toast(&mut self, text: impl Into<String>, undo: bool) {
         self.toast = Some(Toast {
             text: text.into(),
             undo,
@@ -2462,7 +2462,7 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
             },
         );
     }
-    attachments::drain_state_requests(s);
+    attachments::drain_state_requests(s, tx);
     if s.pending_server_search.is_some()
         && let Some(result) = crate::service_adapter::poll_server_search()
         && s.pending_server_search.as_deref() == Some(result.query.as_str())

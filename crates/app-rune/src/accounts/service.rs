@@ -39,6 +39,8 @@ pub struct Runtime {
     probe_generation: u64,
     probe_result: Arc<Mutex<Option<(u64, Result<BridgeCertificateInfo, String>)>>>,
 
+    ai_running: bool,
+    ai_result: Arc<Mutex<Option<Vec<Backend>>>>,
     calendar_running: bool,
     calendar_generation: u64,
     calendar_result: Arc<Mutex<Option<(u64, Result<bool, String>)>>>,
@@ -388,8 +390,8 @@ fn load_ai_real(state: &mut AccountsState) {
         agents_allowed: false,
         selected_backend,
         model,
-        looked: true,
-        looking: false,
+        looked: !enabled,
+        looking: enabled,
         models_loading: false,
         models,
         command: TextEdit::new(command_text),
@@ -402,6 +404,93 @@ fn load_ai_real(state: &mut AccountsState) {
         note: None,
     };
     reload_agents(state);
+    if enabled {
+        start_ai_lookup(state);
+    }
+}
+
+/// Starts the background check for the installed AI backends. The result arrives in poll_service.
+pub(crate) fn start_ai_lookup(state: &mut AccountsState) {
+    let Some(service) = state.service else {
+        state.ai.looking = false;
+        state.ai.looked = true;
+        return;
+    };
+    if state.runtime.ai_running {
+        return;
+    }
+    state.runtime.ai_running = true;
+    state.ai.looking = true;
+    state.ai.looked = false;
+    let slot = Arc::clone(&state.runtime.ai_result);
+    let commands = state.ai.commands.clone();
+    let root = mailbox_core::profile::home().join("ai");
+    let mut env = mailbox_ai::Env::new(root);
+    for (id, command) in commands {
+        if let Some(backend) = mailbox_ai::AiBackend::from_id(&id) {
+            env = env.with_command(backend, &command);
+        }
+    }
+    service.spawn(async move {
+        let checks: Vec<_> = mailbox_ai::AiBackend::ALL
+            .into_iter()
+            .map(|backend| {
+                let driver = mailbox_ai::driver(backend, env.clone());
+                tokio::spawn(async move { driver.status().await })
+            })
+            .collect();
+        let mut statuses = Vec::new();
+        for check in checks {
+            if let Ok(status) = check.await {
+                statuses.push(status);
+            }
+        }
+        let backends: Vec<Backend> = AI_BACKENDS
+            .iter()
+            .map(|row| {
+                let status = statuses
+                    .iter()
+                    .find(|status| status.backend.id() == row.id);
+                let state = match status {
+                    Some(status) if status.install.is_none() => BackendState::Missing,
+                    Some(status) => match status.signed_in {
+                        mailbox_ai::SignIn::Yes => BackendState::Ready,
+                        mailbox_ai::SignIn::No => BackendState::SignedOut,
+                        mailbox_ai::SignIn::Unknown => BackendState::Unknown,
+                    },
+                    None => BackendState::Unavailable,
+                };
+                let version = status
+                    .and_then(|status| status.install.as_ref())
+                    .and_then(|install| install.version.clone())
+                    .unwrap_or_default();
+                Backend {
+                    id: row.id.to_string(),
+                    name: row.name.to_string(),
+                    state,
+                    version,
+                    sign_in: row.sign_in.to_string(),
+                    install: row.install.to_string(),
+                }
+            })
+            .collect();
+        if let Ok(mut guard) = slot.lock() {
+            *guard = Some(backends);
+        }
+    });
+}
+
+fn poll_ai(state: &mut AccountsState) {
+    let result = state
+        .runtime
+        .ai_result
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take());
+    if let Some(backends) = result {
+        state.runtime.ai_running = false;
+        state.finish_ai_lookup(backends);
+    }
 }
 
 fn default_access(state: &AccountsState) -> Access {
@@ -566,6 +655,7 @@ pub fn poll_service(state: &mut AccountsState) {
         state.pending_changes.clear();
         return;
     };
+    poll_ai(state);
     poll_sign_in(state);
     poll_probe(state);
     poll_calendar(state);

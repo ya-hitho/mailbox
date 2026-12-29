@@ -3302,6 +3302,7 @@ dependencies = [
  "env_filter",
  "jiff 0.2.43",
  "log",
+ "mailbox-ai",
  "mailbox-app-core",
  "mailbox-core",
  "mailbox-crash",

@@ -3285,6 +3285,16 @@ impl AccountsState {
         self.ai.enabled = on;
         if self.real {
             service::persist_ai_enabled(self, on);
+            if on
+                && (self.ai.backends.is_empty()
+                    || self
+                        .ai
+                        .backends
+                        .iter()
+                        .all(|backend| backend.state == BackendState::Unavailable))
+            {
+                service::start_ai_lookup(self);
+            }
         }
     }
 

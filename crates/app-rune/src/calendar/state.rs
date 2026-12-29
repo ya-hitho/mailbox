@@ -28,6 +28,9 @@ fn demo_event(
         notes: String::new(),
         meeting_url: String::new(),
         calendar: calendar.into(),
+        account_name: String::new(),
+        calendar_key: String::new(),
+        source_id: 0,
         color_tone,
         day: day_number(year, month, day),
         start_minute,
@@ -214,7 +217,16 @@ impl CalendarState {
             booking_link: demo_booking_link(),
             booking_link_copied: false,
             status: DataStatus::Ready,
+            real: false,
+            calendars: Vec::new(),
+            accounts: Vec::new(),
             next_event_id,
+            service: None,
+            loaded_epoch: 0,
+            loaded_range: (0, 0),
+            refresh: std::sync::Arc::new(std::sync::Mutex::new(RefreshState::default())),
+            last_error: None,
+            last_bookings: String::new(),
         }
     }
 
@@ -303,12 +315,24 @@ impl CalendarState {
     }
 
     pub fn matches_visible(&self, event: &Event) -> bool {
-        !self.is_calendar_hidden(Self::calendar_name_for_tone(event.color_tone))
-            && self.matches_search(event)
+        !self.event_calendar_hidden(event) && self.matches_search(event)
+    }
+
+    pub(crate) fn event_calendar_hidden(&self, event: &Event) -> bool {
+        if !event.calendar_key.is_empty() {
+            self.is_calendar_hidden(&event.calendar_key)
+        } else {
+            self.is_calendar_hidden(Self::calendar_name_for_tone(event.color_tone))
+        }
     }
 
     pub fn copy_booking_link(&mut self) {
-        self.booking_link_copied = true;
+        if self.real {
+            self.real_refresh_booking_link();
+            self.booking_link_copied = !self.booking_link.is_empty();
+        } else {
+            self.booking_link_copied = true;
+        }
     }
 
     pub fn step_month(&mut self, direction: i32) {
@@ -575,6 +599,9 @@ impl CalendarState {
             self.draft_error = Some(message.to_string());
             return false;
         }
+        if self.real {
+            return self.save_draft_real(&draft);
+        }
         let title = draft.title.text.trim().to_string();
         let location = draft.location.text.trim().to_string();
         let (start, end) = if draft.all_day {
@@ -605,6 +632,9 @@ impl CalendarState {
                 notes: String::new(),
                 meeting_url: String::new(),
                 calendar: "Work".into(),
+                account_name: String::new(),
+                calendar_key: String::new(),
+                source_id: 0,
                 color_tone: 1,
                 day: draft.day,
                 start_minute: start,
@@ -625,6 +655,9 @@ impl CalendarState {
     }
 
     pub fn delete_event(&mut self, id: &str) -> bool {
+        if self.real {
+            return self.delete_event_real(id);
+        }
         let before = self.events.len();
         self.events.retain(|event| event.id != id);
         if self.events.len() == before {
@@ -641,6 +674,16 @@ impl CalendarState {
     }
 
     pub fn create_meeting_link(&mut self, id: &str) -> bool {
+        if self.real {
+            if !self.create_meeting_link_real(id) {
+                return false;
+            }
+            return self
+                .events
+                .iter()
+                .find(|event| event.id == id)
+                .is_some_and(|event| !event.meeting_url.is_empty());
+        }
         let Some(event) = self.events.iter_mut().find(|event| event.id == id) else {
             return false;
         };
@@ -665,10 +708,16 @@ impl CalendarState {
 
     pub fn set_status(&mut self, status: DataStatus) {
         self.status = status;
+        if self.real && status == DataStatus::Ready {
+            self.retry();
+        }
     }
 
     pub fn retry(&mut self) {
         self.status = DataStatus::Ready;
+        if self.real {
+            self.retry_real();
+        }
     }
 
     pub fn visible_bookings(&self) -> Vec<&Booking> {
@@ -783,6 +832,9 @@ impl CalendarState {
         let Some(id) = self.selected_booking.clone() else {
             return false;
         };
+        if self.real {
+            return self.booking_action_real(&id, action);
+        }
         let changed = match action {
             BookingAction::Accept => self
                 .bookings

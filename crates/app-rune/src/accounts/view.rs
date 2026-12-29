@@ -1619,7 +1619,7 @@ fn backend_badge(p: &Palette, state: BackendState, scale: f32) -> El {
         BackendState::Ready => BadgeTone::Success,
         BackendState::SignedOut => BadgeTone::Warning,
         BackendState::Missing => BadgeTone::Danger,
-        BackendState::Unknown => BadgeTone::Outline,
+        BackendState::Unknown | BackendState::Unavailable => BadgeTone::Outline,
     };
     primitives::badge(p, state.label(), tone, scale)
 }
@@ -2760,7 +2760,10 @@ fn wizard_body<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
                             ButtonVariant::Primary,
                             ButtonSize::Sm,
                             move |state: &mut S| {
-                                let target = if open_url.is_empty() {
+                                let real = state.accounts().is_real();
+                                let target = if real {
+                                    String::new()
+                                } else if open_url.is_empty() {
                                     state
                                         .accounts_mut()
                                         .wizard_mut()
@@ -2769,7 +2772,9 @@ fn wizard_body<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
                                     open_url.clone()
                                 };
                                 state.accounts_mut().wizard_browser_open(target.clone());
-                                S::open_url(state, target);
+                                if !real {
+                                    S::open_url(state, target);
+                                }
                             },
                         ))
                         .child(primitives::button(

@@ -3,20 +3,23 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use mailbox_app_core::commands::Undo;
+use mailbox_app_core::commands::{self, Undo};
+use mailbox_app_core::composer::original::{self, Named, Taken};
+use mailbox_app_core::compose::{outgoing, sender, Field, Kind, Recipient, Request, SignatureUse};
 use mailbox_app_core::service::{self, Service};
 use mailbox_core::contract::model::{
-    AccountId, AttachmentInfo, FolderRole, MessageBody, MessageMeta, ThreadId, ThreadRow,
+    AccountId, Address, AttachmentInfo, Draft, DraftAttachment, FolderRole, MessageBody, MessageMeta,
+    ThreadId, ThreadRow,
 };
 use mailbox_core::contract::query::{Clause, FolderRef, Query, Term};
 use mailbox_core::contract::store::Page;
 use mailbox_store::html_to_plain;
-
-use mailbox_core::contract::model::{Address, Draft};
+use serde_json::json;
 use crate::adapter::{
     AccountSummary, DraftInput, FolderItem, MailAdapter, Message, MessageAttachment, SendRequest,
     ThreadDetail, ThreadSummary,
 };
+use crate::mail::{invitation, list, outbox};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -24,8 +27,8 @@ const PAGE_LIMIT: u32 = 400;
 
 pub struct ServiceAdapter {
     service: &'static Service,
-    undo: Mutex<Vec<Undo>>,
-    undo_label: Mutex<String>,
+    /// Undo history: one stack entry per action, newest last, bounded to 20.
+    undo: Mutex<Vec<(Vec<Undo>, String)>>,
     dirty: Arc<AtomicBool>,
 }
 
@@ -51,7 +54,6 @@ impl ServiceAdapter {
         Self {
             service,
             undo: Mutex::new(Vec::new()),
-            undo_label: Mutex::new(String::new()),
             dirty,
         }
     }
@@ -61,19 +63,10 @@ impl ServiceAdapter {
             return;
         }
         if let Ok(mut guard) = self.undo.lock() {
-            *guard = steps;
-        }
-        if let Ok(mut guard) = self.undo_label.lock() {
-            *guard = label.to_string();
-        }
-    }
-
-    fn clear_undo(&self) {
-        if let Ok(mut guard) = self.undo.lock() {
-            guard.clear();
-        }
-        if let Ok(mut guard) = self.undo_label.lock() {
-            guard.clear();
+            guard.push((steps, label.to_string()));
+            if guard.len() > 20 {
+                guard.remove(0);
+            }
         }
     }
 
@@ -157,6 +150,429 @@ impl ServiceAdapter {
             message_count: row.count as usize,
             automated: row.automated,
         }
+    }
+}
+
+impl ServiceAdapter {
+    /// The real per-account folder tree, with roles, unread counts and total counts when the
+    /// store can answer them.
+    pub fn folder_tree(&self) -> list::FolderTree {
+        folder_tree_for(self.service)
+    }
+
+    /// One page of the real folder list, with the store's cursor semantics.
+    pub fn threads_page(&self, folder: &str, cursor: &list::PageCursor) -> Vec<ThreadSummary> {
+        if folder == "drafts" {
+            return self.draft_rows();
+        }
+        threads_page_for(self.service, folder, cursor)
+    }
+
+    /// The full stored raw message source, wrapped as `original_message::info::source_view`.
+    pub fn raw_source_json(&self, message_id: &str) -> Option<serde_json::Value> {
+        let id = message_id.parse::<i64>().ok()?;
+        let message = mailbox_core::contract::model::MessageId(id);
+        let meta = self.service.block_on(async {
+            let meta = self
+                .service
+                .list_read(move |store| store.message(message).map(|(_, meta, _)| meta))
+                .await?;
+            let raw = self
+                .service
+                .engine
+                .raw_message(meta.account, &meta.remote_id)
+                .await?;
+            Ok::<_, mailbox_core::contract::Error>((meta, raw))
+        }).ok()?;
+        Some(mailbox_app_core::original_message::info::source_view(
+            meta.1,
+            None,
+            meta.0.date,
+        ))
+    }
+
+    /// Undo history depth: one entry per remembered action.
+    pub fn undo_depth(&self) -> usize {
+        self.undo.lock().map(|stack| stack.len()).unwrap_or(0)
+    }
+}
+
+fn summary_from_row(row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummary>) -> ThreadSummary {
+    let sender = row
+        .senders
+        .first()
+        .map(|address| {
+            address
+                .name
+                .clone()
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| address.email.clone())
+        })
+        .unwrap_or_else(|| "Unknown sender".to_string());
+    let tone = accounts.get(&row.account).map_or(1, |a| a.tone);
+    ThreadSummary {
+        id: row.id.0.to_string(),
+        sender,
+        subject: row.subject.clone(),
+        snippet: row.snippet.clone(),
+        time: format_list_time(row.date),
+        account_tone: tone,
+        unread: row.unread,
+        starred: row.starred,
+        attachment: row.has_attachments,
+        message_count: row.count as usize,
+        automated: row.automated,
+    }
+}
+
+fn folder_tree_for(service: &'static Service) -> list::FolderTree {
+    let accounts: HashMap<AccountId, AccountSummary> = service
+        .accounts()
+        .into_iter()
+        .map(|account| {
+            (
+                account.id,
+                AccountSummary {
+                    id: account.id.0,
+                    name: account.name,
+                    address: account.address,
+                    tone: account.tone.max(1),
+                },
+            )
+        })
+        .collect();
+    let mut records = Vec::new();
+    for account in accounts.values() {
+        let folders = service
+            .block_on(service.list_read({
+                let account = mailbox_core::contract::model::AccountId(account.id);
+                move |store| store.folders(account)
+            }))
+            .unwrap_or_default();
+        let account_id = account.id;
+        for folder in folders {
+            let (unread, total) = match folder.role {
+                Some(FolderRole::Inbox) => {
+                    let query = Query {
+                        clauses: vec![
+                            Clause {
+                                negated: false,
+                                term: Term::Account(mailbox_core::contract::model::AccountId(account_id)),
+                            },
+                            Clause {
+                                negated: false,
+                                term: Term::In(FolderRef::Role(FolderRole::Inbox)),
+                            },
+                        ],
+                    };
+                    let count = service
+                        .block_on(service.list_read(move |store| store.count(&query)))
+                        .ok();
+                    count.map_or((None, None), |c| (Some(c.unread as usize), Some(c.threads as usize)))
+                }
+                _ => (None, None),
+            };
+            records.push(list::FolderRecord {
+                account_id,
+                account_name: account.name.clone(),
+                account_address: account.address.clone(),
+                account_tone: account.tone,
+                folder_id: folder.id.0,
+                path: folder.name.clone(),
+                role: folder.role.map(role_name).map(str::to_owned),
+                unread,
+                total,
+            });
+        }
+    }
+    list::build_tree(&records)
+}
+
+/// The real per-account folder tree without an adapter reference.
+pub fn folder_tree() -> list::FolderTree {
+    service::started().map(folder_tree_for).unwrap_or_default()
+}
+
+/// One page of a real folder list without an adapter reference.
+pub fn threads_page(folder: &str, cursor: &list::PageCursor) -> Vec<ThreadSummary> {
+    let Some(service) = service::started() else {
+        return Vec::new();
+    };
+    threads_page_for(service, folder, cursor)
+}
+
+fn threads_page_for(
+    service: &'static Service,
+    folder: &str,
+    cursor: &list::PageCursor,
+) -> Vec<ThreadSummary> {
+    let query = if let Some(rest) = folder.strip_prefix("folder:") {
+        let mut parts = rest.splitn(2, ':');
+        let account = parts.next().and_then(|id| id.parse::<i64>().ok());
+        let name = parts.next().unwrap_or("");
+        match account {
+            Some(account) => Query {
+                clauses: vec![
+                    Clause {
+                        negated: false,
+                        term: Term::Account(mailbox_core::contract::model::AccountId(account)),
+                    },
+                    Clause {
+                        negated: false,
+                        term: Term::In(FolderRef::Name(name.to_string())),
+                    },
+                ],
+            },
+            None => Query::default(),
+        }
+    } else {
+        let term = match folder {
+            "starred" => Term::Is(mailbox_core::contract::query::State::Starred),
+            "sent" => Term::In(FolderRef::Role(FolderRole::Sent)),
+            "drafts" => Term::In(FolderRef::Role(FolderRole::Drafts)),
+            "archive" => Term::In(FolderRef::Role(FolderRole::Archive)),
+            "spam" => Term::In(FolderRef::Role(FolderRole::Spam)),
+            "trash" => Term::In(FolderRef::Role(FolderRole::Trash)),
+            _ => Term::In(FolderRef::Role(FolderRole::Inbox)),
+        };
+        Query {
+            clauses: vec![Clause {
+                negated: false,
+                term,
+            }],
+        }
+    };
+    let page = Page {
+        before: cursor
+            .before
+            .clone()
+            .map(|(time, id)| (time as i64, ThreadId(id.parse::<i64>().unwrap_or(0)))),
+        limit: cursor.limit.max(1),
+    };
+    service
+        .block_on(service.list_read(move |store| store.threads(&query, page)))
+        .map(|rows| {
+            let accounts: HashMap<AccountId, AccountSummary> = service
+                .accounts()
+                .into_iter()
+                .map(|account| {
+                    (
+                        account.id,
+                        AccountSummary {
+                            id: account.id.0,
+                            name: account.name,
+                            address: account.address,
+                            tone: account.tone.max(1),
+                        },
+                    )
+                })
+                .collect();
+            rows.iter().map(|row| summary_from_row(row, &accounts)).collect()
+        })
+        .unwrap_or_default()
+}
+
+fn format_address(address: &Address) -> String {
+    match address.name.as_deref().filter(|name| !name.trim().is_empty()) {
+        Some(name) => format!("{name} <{}>", address.email),
+        None => address.email.clone(),
+    }
+}
+
+fn role_name(role: FolderRole) -> &'static str {
+    match role {
+        FolderRole::Inbox => "inbox",
+        FolderRole::Sent => "sent",
+        FolderRole::Drafts => "drafts",
+        FolderRole::Archive => "archive",
+        FolderRole::Spam => "spam",
+        FolderRole::Trash => "trash",
+        FolderRole::Starred => "starred",
+        FolderRole::All => "all",
+        FolderRole::Important => "important",
+        _ => "other",
+    }
+}
+
+/// Find a destination Folder by its built-in role, or by `folder:<account>:<id|name>`.
+fn folder_lookup(
+    folders: &[mailbox_core::contract::model::Folder],
+    role: Option<FolderRole>,
+    key: &str,
+) -> Option<mailbox_core::contract::model::FolderId> {
+    if let Some(role) = role {
+        return folders.iter().find(|f| f.role == Some(role)).map(|f| f.id);
+    }
+    let rest = key.strip_prefix("folder:")?;
+    let (_, target) = rest.split_once(':')?;
+    if let Ok(id) = target.parse::<i64>() {
+        if let Some(found) = folders.iter().find(|f| f.id.0 == id) {
+            return Some(found.id);
+        }
+    }
+    folders.iter().find(|f| f.name == target).map(|f| f.id)
+}
+
+/// The stored raw source of one message as `original_message::info::source_view`, for the shell
+/// and `mail.rs` without an adapter reference. `None` in the demo or without a real store.
+pub fn raw_source_json(message_id: &str) -> Option<serde_json::Value> {
+    let service = service::started()?;
+    let id = message_id.parse::<i64>().ok()?;
+    let message = mailbox_core::contract::model::MessageId(id);
+    let (meta, raw) = service.block_on(async {
+        let meta = service
+            .list_read(move |store| store.message(message).map(|(_, meta, _)| meta))
+            .await?;
+        let raw = service
+            .engine
+            .raw_message(meta.account, &meta.remote_id)
+            .await?;
+        Ok::<_, mailbox_core::contract::Error>((meta, raw))
+    }).ok()?;
+    Some(mailbox_app_core::original_message::info::source_view(raw, None, meta.date))
+}
+
+/// Requests an asynchronous server search and returns a ticket. Poll with
+/// [`poll_server_search`] on the UI thread.
+pub fn request_server_search(query: &str) -> u64 {
+    server_search::request(query)
+}
+
+/// The result of a finished server search without a waiter, or `None` while it runs.
+pub fn poll_server_search() -> Option<ServerSearchResult> {
+    server_search::poll()
+}
+
+#[derive(Clone, Debug)]
+pub struct ServerSearchResult {
+    pub query: String,
+    pub threads: Vec<ThreadSummary>,
+    pub failed: bool,
+    pub more: bool,
+}
+
+mod server_search {
+    use super::*;
+    use std::sync::OnceLock;
+
+    struct State {
+        generation: u64,
+        result: Option<ServerSearchResult>,
+    }
+
+    fn state() -> &'static Mutex<State> {
+        static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+        STATE.get_or_init(|| {
+            Mutex::new(State {
+                generation: 0,
+                result: None,
+            })
+        })
+    }
+
+    pub fn request(query: &str) -> u64 {
+        let query = query.trim().to_string();
+        let generation = match state().lock() {
+            Ok(mut guard) => {
+                guard.generation += 1;
+                guard.result = None;
+                guard.generation
+            }
+            Err(_) => return 0,
+        };
+        if query.is_empty() {
+            if let Ok(mut guard) = state().lock() {
+                guard.result = Some(ServerSearchResult {
+                    query,
+                    threads: Vec::new(),
+                    failed: false,
+                    more: false,
+                });
+            }
+            return generation;
+        }
+        let Some(service) = service::started() else {
+            if let Ok(mut guard) = state().lock() {
+                if guard.generation == generation {
+                    guard.result = Some(ServerSearchResult {
+                        query,
+                        threads: Vec::new(),
+                        failed: true,
+                        more: false,
+                    });
+                }
+            }
+            return generation;
+        };
+        service.spawn(async move {
+            let parsed = mailbox_core::contract::query::parse(&query);
+            let mut found: Vec<ThreadRow> = Vec::new();
+            let mut more = false;
+            let mut failed = parsed.is_err();
+            if let Ok(base) = parsed {
+                let accounts: Vec<_> = service.accounts().into_iter().map(|a| a.id).collect();
+                for account in accounts {
+                    let mut clauses = base.clauses.clone();
+                    clauses.push(Clause {
+                        negated: false,
+                        term: Term::Account(account),
+                    });
+                    let query_for_server = Query { clauses };
+                    match service.engine.search_remote(account, &query_for_server, 100).await {
+                        Ok((ids, has_more)) => {
+                            more |= has_more;
+                            if let Ok(rows) = service
+                                .list_read(move |store| store.thread_rows(&ids))
+                                .await
+                            {
+                                for row in rows {
+                                    if !found.iter().any(|existing| existing.id == row.id) {
+                                        found.push(row);
+                                    }
+                                }
+                            }
+                        }
+                        Err(_) => failed = true,
+                    }
+                }
+            }
+            let accounts: HashMap<AccountId, AccountSummary> = service
+                .accounts()
+                .into_iter()
+                .map(|account| {
+                    (
+                        account.id,
+                        AccountSummary {
+                            id: account.id.0,
+                            name: account.name,
+                            address: account.address,
+                            tone: account.tone.max(1),
+                        },
+                    )
+                })
+                .collect();
+            let mut summaries: Vec<ThreadSummary> = found
+                .iter()
+                .map(|row| summary_from_row(row, &accounts))
+                .collect();
+            summaries.sort_by(|a, b| b.time.cmp(&a.time));
+            if let Ok(mut guard) = state().lock() {
+                if guard.generation == generation {
+                    guard.result = Some(ServerSearchResult {
+                        query,
+                        threads: summaries,
+                        failed,
+                        more,
+                    });
+                }
+            }
+        });
+        generation
+    }
+
+    pub fn poll() -> Option<ServerSearchResult> {
+        let mut guard = state().lock().ok()?;
+        guard.result.take()
     }
 }
 
@@ -278,6 +694,10 @@ impl MailAdapter for ServiceAdapter {
         let row = row?;
         let summary = self.summary(&row, &accounts);
         let account = accounts.get(&row.account);
+        let own = account.map(|a| a.address.as_str()).unwrap_or("");
+        for (meta, _) in &messages {
+            invitation::load_for_message(self.service, meta.id, meta.account, own);
+        }
         Some(ThreadDetail {
             id: id.to_string(),
             subject: summary.subject,
@@ -364,21 +784,23 @@ impl MailAdapter for ServiceAdapter {
         match destination {
             "archive" => return self.archive(thread),
             "trash" => return self.trash(thread),
+            "spam" => {
+                // Moving to Spam needs a folder lookup like any named destination.
+            }
             _ => {}
         }
         let Ok(numeric) = thread.parse::<i64>() else { return false };
         let thread_id = ThreadId(numeric);
         let dest_role = role_for(destination);
         let src_role = role_for(source);
-        let (Some(dest_role), Some(src_role)) = (dest_role, src_role) else {
-            return false;
-        };
+        let destination = destination.to_owned();
+        let source = source.to_owned();
         let lookup = self.service.block_on(self.service.list_read(move |store| {
             let messages = store.thread(thread_id)?;
             let Some((first, _)) = messages.first() else { return Ok(None) };
             let folders = store.folders(first.account)?;
-            let dest = folders.iter().find(|f| f.role == Some(dest_role)).map(|f| f.id);
-            let src = folders.iter().find(|f| f.role == Some(src_role)).map(|f| f.id);
+            let dest = folder_lookup(&folders, dest_role, &destination);
+            let src = folder_lookup(&folders, src_role, &source);
             Ok(dest.map(|dest| (dest, src)))
         }));
         let Ok(Some((dest, src))) = lookup else { return false };
@@ -423,30 +845,24 @@ impl MailAdapter for ServiceAdapter {
             }
         }
         if !steps.is_empty() {
-            if let Ok(mut guard) = self.undo.lock() {
-                *guard = steps;
-            }
+            self.remember(steps, &format!("Bulk {action}"));
         }
         done
     }
 
     fn undo_latest(&self) -> bool {
-        let steps = match self.undo.lock() {
-            Ok(mut guard) => std::mem::take(&mut *guard),
+        let entry = match self.undo.lock() {
+            Ok(mut guard) => guard.pop(),
             Err(_) => return false,
         };
-        if steps.is_empty() {
+        let Some((steps, _label)) = entry else {
             return false;
-        }
-        let ok = self.service.block_on(async {
+        };
+        self.service.block_on(async {
             mailbox_app_core::commands::undo(&self.service.engine, steps)
                 .await
                 .is_ok()
-        });
-        if ok {
-            self.clear_undo();
-        }
-        ok
+        })
     }
 
     fn outbox_rows(&self, scheduled: bool) -> Vec<ThreadSummary> {
@@ -501,19 +917,100 @@ impl MailAdapter for ServiceAdapter {
         let item = items.into_iter().find(|item| item.id == outbox)?;
         let accounts = self.account_map();
         let account = accounts.get(&item.account);
+        let preview = self
+            .service
+            .block_on(async { self.service.engine.outbox_preview(outbox).await.ok() });
         let to = item
             .to
             .iter()
-            .map(|address| address.email.clone())
-            .collect::<Vec<_>>()
-            .join(", ");
+            .map(format_address)
+            .collect::<Vec<_>>();
+        let cc: Vec<String> = preview
+            .as_ref()
+            .map(|p| p.meta.cc.iter().map(format_address).collect())
+            .unwrap_or_default();
+        let bcc: Vec<String> = preview
+            .as_ref()
+            .map(|p| p.meta.bcc.iter().map(format_address).collect())
+            .unwrap_or_default();
+        let body_text = preview
+            .as_ref()
+            .map(|p| p.body.text.clone().unwrap_or_default())
+            .filter(|text| !text.trim().is_empty())
+            .unwrap_or_else(|| {
+                preview
+                    .as_ref()
+                    .and_then(|p| p.body.html.as_deref())
+                    .map(html_to_plain)
+                    .unwrap_or_default()
+            });
+        let body_html = preview
+            .as_ref()
+            .and_then(|p| p.body.html.clone())
+            .filter(|html| !html.trim().is_empty());
+        let attachments: Vec<outbox::OutboxAttachment> = preview
+            .as_ref()
+            .map(|p| {
+                p.meta
+                    .attachments
+                    .iter()
+                    .filter(|a| !a.inline)
+                    .map(|a| outbox::OutboxAttachment {
+                        name: a.name.clone(),
+                        size: a.size,
+                        mime_type: a.mime_type.clone(),
+                        kind: kind_label(&a.mime_type, &a.name),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let (state, reason, failure_kind) = match &item.state {
+            mailbox_sync::OutboxState::Sending => ("sending".to_string(), String::new(), String::new()),
+            mailbox_sync::OutboxState::Failed(reason) => {
+                ("failed".to_string(), reason.clone(), String::new())
+            }
+            mailbox_sync::OutboxState::Sent => ("sent".to_string(), String::new(), String::new()),
+            mailbox_sync::OutboxState::Undone => ("undone".to_string(), String::new(), String::new()),
+            mailbox_sync::OutboxState::Queued => ("queued".to_string(), String::new(), String::new()),
+        };
+        let from = preview
+            .as_ref()
+            .and_then(|p| p.meta.from.name.clone())
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or_else(|| account.map(|a| a.address.clone()).unwrap_or_default());
+        outbox::remember(outbox::OutboxDetail {
+            id: raw,
+            thread_id: id.to_string(),
+            account_id: item.account.0,
+            account_name: account.map(|a| a.name.clone()).unwrap_or_else(|| "Account".into()),
+            account_address: account.map(|a| a.address.clone()).unwrap_or_default(),
+            account_tone: account.map_or(1, |a| a.tone),
+            message_id: item.message_id.clone(),
+            from,
+            to: to.clone(),
+            cc,
+            bcc,
+            subject: item.subject.clone(),
+            send_at: item.send_at,
+            send_at_ms: item.send_at_ms,
+            state,
+            reason: reason.clone(),
+            failure_kind,
+            scheduled: item.scheduled,
+            cancel_on_reply: item.cancel_on_reply,
+            undo_window: item.undo_window,
+            held_ms: item.held_ms,
+            body_text,
+            body_html,
+            attachments,
+        });
         let status = match &item.state {
             mailbox_sync::OutboxState::Failed(reason) => format!("Failed: {reason}"),
             mailbox_sync::OutboxState::Sending => "Sending now".to_string(),
             _ if item.scheduled => "Scheduled".to_string(),
             _ => "Waiting to send".to_string(),
         };
-        let body = format!("To: {to}\n{status}");
+        let body = format!("To: {}\n{status}", to.join(", "));
         Some(ThreadDetail {
             id: id.to_string(),
             subject: item.subject.clone(),
@@ -530,98 +1027,218 @@ impl MailAdapter for ServiceAdapter {
                 attachments: Vec::new(),
                 html_available: false,
                 remote_images: false,
+                html: None,
+                account: item.account.0,
+                to: item.to.clone(),
+                cc: Vec::new(),
+                bcc: Vec::new(),
+                reply_to: Vec::new(),
+                message_id: None,
+                in_reply_to: None,
+                references: Vec::new(),
+                list_post: None,
+                date: item.send_at,
             }],
         })
     }
 
     fn save_draft(&self, input: &DraftInput) -> Option<String> {
-        use mailbox_app_core::compose::{Field, Recipient};
-        use mailbox_core::contract::model::Address;
-        let account = AccountId(input.account);
-        if !self.service.has_account(account) {
-            return None;
-        }
+        let account_id = AccountId(input.account);
+        let account = self.service.account(account_id)?;
         let key = input.key.clone().unwrap_or_else(new_draft_key);
-        let recipients: Vec<Recipient> = Recipient::typed_list(&input.to)
-            .into_iter()
-            .chain(Recipient::typed_list(&input.cc).into_iter().map(|mut r| {
-                r.field = Field::Cc;
-                r
-            }))
-            .chain(Recipient::typed_list(&input.bcc).into_iter().map(|mut r| {
-                r.field = Field::Bcc;
-                r
-            }))
-            .filter(|r| !r.invalid)
-            .collect();
-        let addresses = |field: Field| -> Vec<Address> {
-            recipients
-                .iter()
-                .filter(|r| r.field == field)
-                .map(Recipient::address)
-                .collect()
-        };
+        let mut request = request_from_draft(input);
+        apply_auto_signature(&mut request, &account, input.signature_auto);
+        let mut files = input.attachments.clone();
+        let (old_text, existing_files, orig) = self.service.block_on(async {
+            let text = self
+                .service
+                .engine
+                .editor(key.clone(), None)
+                .await
+                .ok()
+                .flatten();
+            let metadata = self
+                .service
+                .engine
+                .editor_file_metadata(key.clone())
+                .await
+                .unwrap_or_default();
+            let orig = original::for_send(
+                &self.service.engine,
+                request.kind,
+                Named::of(request.message as f64),
+                None,
+            )
+            .await
+            .ok()
+            .flatten();
+            hydrate_original_files(&self.service.engine, &mut files, orig.as_ref()).await;
+            (text, metadata, orig)
+        });
+        let old_revision = old_text
+            .as_deref()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+            .and_then(|value| value["revision"].as_i64())
+            .unwrap_or(0);
+        let revision = input.revision.max(old_revision + 1).max(1);
         let now = jiff::Timestamp::now().as_second();
-        let snippet: String = input.body.chars().take(160).map(|c| if c.is_whitespace() { ' ' } else { c }).collect();
-        let kind = match input.kind.as_str() {
-            "reply" => "reply",
-            "replyAll" => "replyAll",
-            "forward" => "forward",
-            _ => "new",
-        };
-        let editor = serde_json::json!({
+        let mut positions: Vec<i64> = Vec::with_capacity(files.len());
+        let mut next_pos = existing_files
+            .iter()
+            .map(|(pos, ..)| *pos)
+            .max()
+            .map_or(0, |max| max + 1);
+        for (index, file) in files.iter().enumerate() {
+            let preferred = input
+                .attachment_positions
+                .get(index)
+                .copied()
+                .filter(|pos| *pos >= 0);
+            let mut pos = match preferred {
+                Some(pos) => pos,
+                None => existing_files
+                    .iter()
+                    .find(|(pos, name, mime, _)| {
+                        !positions.contains(pos)
+                            && name == &file.name
+                            && mime == &file.mime_type
+                    })
+                    .map_or_else(
+                        || {
+                            let pos = next_pos;
+                            next_pos += 1;
+                            pos
+                        },
+                        |(pos, ..)| *pos,
+                    ),
+            };
+            if positions.contains(&pos) {
+                pos = next_pos;
+                next_pos += 1;
+            }
+            positions.push(pos);
+        }
+        let attachments_json: Vec<serde_json::Value> = files
+            .iter()
+            .zip(&positions)
+            .map(|(file, pos)| {
+                let mut value = json!({
+                    "fileId": format!("stored:{pos}"),
+                    "name": file.name,
+                    "mimeType": file.mime_type,
+                    "size": file.data.len(),
+                    "state": "ready",
+                });
+                if let Some(cid) = &file.content_id {
+                    value["contentId"] = json!(cid);
+                }
+                value
+            })
+            .collect();
+        let inline_json: Vec<serde_json::Value> = request
+            .inline_files
+            .iter()
+            .map(|file| json!({"contentId": file.content_id}))
+            .collect();
+        let kind = kind_name(request.kind);
+        let editor = json!({
+            "revision": revision,
+            "updated": now,
             "kind": kind,
             "account": input.account,
-            "recipients": recipients.iter().map(|r| serde_json::json!({
+            "recipients": request.recipients.iter().map(|r| json!({
                 "name": r.name, "email": r.email, "field": r.field, "invalid": r.invalid
             })).collect::<Vec<_>>(),
-            "subject": input.subject,
-            "text": input.body,
-            "html": null,
-            "plain": input.plain,
-            "message": input.original,
-            "at": null,
-            "from": null,
-            "signature": null,
-            "quoteInText": false,
-            "inlineFiles": [],
+            "subject": request.subject,
+            "text": request.text,
+            "html": request.html,
+            "plain": request.plain,
+            "message": request.message,
+            "at": request.at,
+            "from": request.from,
+            "signature": request.signature.as_ref().map(signature_value),
+            "signatureAuto": input.signature_auto,
+            "quoteInText": request.quote_in_text,
+            "inlineFiles": inline_json,
+            "attachments": attachments_json,
+            "thread": input.thread_id.unwrap_or(-1),
         });
-        let names: Vec<String> = recipients
+        let snippet: String = request
+            .text
+            .chars()
+            .take(160)
+            .map(|c| if c.is_whitespace() { ' ' } else { c })
+            .collect();
+        let names: Vec<String> = request
+            .recipients
             .iter()
             .filter(|r| r.field == Field::To)
             .map(|r| r.name.clone())
             .collect();
-        let summary = serde_json::json!({
+        let summary = json!({
             "id": key,
             "account": input.account,
-            "revision": 1,
+            "revision": revision,
             "updated": now,
-            "subject": input.subject,
+            "subject": request.subject,
             "kind": kind,
-            "message": input.original,
-            "thread": -1,
+            "message": request.message,
+            "thread": input.thread_id.unwrap_or(-1),
             "snippet": snippet,
             "to": names,
+            "attachments": files.len(),
         });
-        let content = Draft {
-            to: addresses(Field::To),
-            cc: addresses(Field::Cc),
-            bcc: addresses(Field::Bcc),
-            subject: input.subject.trim().to_string(),
-            text: input.body.clone(),
-            ..Draft::default()
-        };
-        let draft = mailbox_sync::EditorDraft {
-            key: key.clone(),
-            account,
-            revision: 1,
-            updated: now,
-            editor: editor.to_string(),
-            summary: summary.to_string(),
-            content,
-        };
         let saved = self.service.block_on(async {
-            self.service.engine.save_editor(draft, None).await
+            let offset = orig
+                .as_ref()
+                .map_or(0, |o| outgoing::local_offset(o.meta.date));
+            let body = request.body(orig.as_ref().map(|o| (&o.meta, &o.body)), offset);
+            let list = |field: Field| -> Vec<Address> {
+                request
+                    .recipients
+                    .iter()
+                    .filter(|r| r.field == field && !r.invalid)
+                    .map(Recipient::address)
+                    .collect()
+            };
+            let (in_reply_to, references) = match (request.kind, orig.as_ref()) {
+                (kind, Some(o)) if kind.is_reply() => (
+                    o.meta
+                        .message_id
+                        .clone()
+                        .filter(|id| mailbox_app_core::compose::usable_id(id)),
+                    mailbox_app_core::compose::references(&o.meta),
+                ),
+                _ => (None, Vec::new()),
+            };
+            let content = Draft {
+                from: Some(sender::from(&account, request.from.as_deref())),
+                to: list(Field::To),
+                cc: list(Field::Cc),
+                bcc: list(Field::Bcc),
+                subject: request.subject.trim().to_string(),
+                text: body.text,
+                html: body.html,
+                in_reply_to,
+                references,
+                ..Draft::default()
+            };
+            let draft = mailbox_sync::EditorDraft {
+                key: key.clone(),
+                account: account_id,
+                revision,
+                updated: now,
+                editor: editor.to_string(),
+                summary: summary.to_string(),
+                content,
+            };
+            let selected = positions.clone();
+            let additions: Vec<(i64, DraftAttachment)> =
+                positions.iter().copied().zip(files.iter().cloned()).collect();
+            self.service
+                .engine
+                .save_editor_files(draft, None, selected, additions)
+                .await
         });
         saved.ok().map(|_| key)
     }
@@ -641,6 +1258,7 @@ impl MailAdapter for ServiceAdapter {
                 let subject = value["subject"].as_str().unwrap_or("(No subject)").to_string();
                 let snippet = value["snippet"].as_str().unwrap_or("").to_string();
                 let updated = value["updated"].as_i64().unwrap_or(0);
+                let attachment = value["attachments"].as_u64().unwrap_or(0) > 0;
                 ThreadSummary {
                     id: format!("draft:{id}"),
                     sender: "Draft".to_string(),
@@ -650,7 +1268,7 @@ impl MailAdapter for ServiceAdapter {
                     account_tone: tone,
                     unread: false,
                     starred: false,
-                    attachment: false,
+                    attachment,
                     message_count: 1,
                     automated: false,
                 }
@@ -660,10 +1278,40 @@ impl MailAdapter for ServiceAdapter {
 
     fn load_draft(&self, id: &str) -> Option<DraftInput> {
         let key = id.strip_prefix("draft:")?.to_string();
-        let text = self
-            .service
-            .block_on(async { self.service.engine.editor(key.clone(), None).await })
-            .ok()??;
+        let loaded = self.service.block_on(async {
+            let text = self
+                .service
+                .engine
+                .editor(key.clone(), None)
+                .await
+                .ok()
+                .flatten()?;
+            let metadata = self
+                .service
+                .engine
+                .editor_file_metadata(key.clone())
+                .await
+                .unwrap_or_default();
+            let mut files = Vec::with_capacity(metadata.len());
+            let mut positions = Vec::with_capacity(metadata.len());
+            for (pos, name, mime, _size) in metadata {
+                let file = self
+                    .service
+                    .engine
+                    .editor_file(key.clone(), pos)
+                    .await
+                    .unwrap_or(DraftAttachment {
+                        name,
+                        mime_type: mime,
+                        data: Vec::new(),
+                        content_id: None,
+                    });
+                files.push(file);
+                positions.push(pos);
+            }
+            Some((text, files, positions))
+        });
+        let (text, attachments, attachment_positions) = loaded?;
         let value: serde_json::Value = serde_json::from_str(&text).ok()?;
         let join = |field: &str| -> String {
             value["recipients"]
@@ -685,6 +1333,34 @@ impl MailAdapter for ServiceAdapter {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
+        let inline_files: Vec<mailbox_app_core::compose::InlineFile> = value["inlineFiles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| {
+                item.get("contentId")
+                    .or(Some(item))
+                    .and_then(|v| v.as_str())
+                    .filter(|id| !id.is_empty())
+                    .map(|content_id| mailbox_app_core::compose::InlineFile {
+                        content_id: content_id.to_string(),
+                    })
+            })
+            .collect();
+        let inline_files = if inline_files.is_empty() {
+            attachments
+                .iter()
+                .filter_map(|file| {
+                    file.content_id
+                        .as_ref()
+                        .map(|id| mailbox_app_core::compose::InlineFile {
+                            content_id: id.clone(),
+                        })
+                })
+                .collect()
+        } else {
+            inline_files
+        };
         Some(DraftInput {
             key: Some(key),
             account: value["account"].as_i64().unwrap_or(1),
@@ -696,11 +1372,32 @@ impl MailAdapter for ServiceAdapter {
             plain: value["plain"].as_bool().unwrap_or(false),
             kind: value["kind"].as_str().unwrap_or("new").to_string(),
             original: value["message"].as_i64().unwrap_or(-1),
+            html: value["html"]
+                .as_str()
+                .filter(|html| !html.is_empty())
+                .map(str::to_owned),
+            from: value["from"]
+                .as_str()
+                .filter(|from| !from.is_empty())
+                .map(str::to_owned),
+            signature: parse_signature(&value["signature"]),
+            signature_auto: value["signatureAuto"].as_bool().unwrap_or(false),
+            quote_in_text: value["quoteInText"].as_bool().unwrap_or(false),
+            inline_files,
+            attachments,
+            attachment_positions,
+            at: value["at"].as_i64(),
+            revision: value["revision"].as_i64().unwrap_or(1),
+            updated: value["updated"].as_i64().unwrap_or(0),
+            thread_id: value["thread"].as_i64().filter(|id| *id >= 0),
         })
     }
 
     fn delete_draft(&self, key: &str) -> bool {
         let key = key.strip_prefix("draft:").unwrap_or(key).to_string();
+        if key.is_empty() {
+            return false;
+        }
         self.service
             .block_on(async {
                 self.service
@@ -788,89 +1485,133 @@ impl MailAdapter for ServiceAdapter {
     }
 
     fn send_message(&self, request: &SendRequest) -> Result<(), String> {
-        use mailbox_app_core::compose::{Field, Recipient};
-        let account = AccountId(request.account);
-        if !self.service.has_account(account) {
+        let account_id = AccountId(request.account);
+        let Some(account) = self.service.account(account_id) else {
+            return Err("Choose an account before sending.".into());
+        };
+        if !self.service.is_demo() && !self.service.has_account(account_id) {
             return Err("Choose an account before sending.".into());
         }
-        if !self.service.is_demo() && !self.service.accounts().iter().any(|a| a.id == account) {
-            return Err("Choose an account before sending.".into());
+        let mut compose_request = request_from_send(request);
+        apply_auto_signature(&mut compose_request, &account, request.signature_auto);
+        if let Some(key) = &request.draft_key {
+            let input = DraftInput {
+                key: Some(key.clone()),
+                account: request.account,
+                to: request.to.clone(),
+                cc: request.cc.clone(),
+                bcc: request.bcc.clone(),
+                subject: request.subject.clone(),
+                body: request.body.clone(),
+                plain: request.plain,
+                kind: kind_name(request.kind).to_string(),
+                original: request.reply.unwrap_or(-1),
+                html: request.html.clone(),
+                from: request.from.clone(),
+                signature: compose_request.signature.clone(),
+                signature_auto: false,
+                quote_in_text: request.quote_in_text,
+                inline_files: request.inline_files.clone(),
+                attachments: request.attachments.clone(),
+                attachment_positions: request.attachment_positions.clone(),
+                at: request.at,
+                revision: 0,
+                updated: 0,
+                thread_id: request.thread_id,
+            };
+            if self.save_draft(&input).is_none() {
+                return Err("Mailbox could not save the draft. Try sending again.".into());
+            }
         }
-        let addresses = |text: &str, field: Field| -> Vec<Address> {
-            Recipient::typed_list(text)
-                .into_iter()
-                .filter(|recipient| recipient.field == field && !recipient.invalid)
-                .map(|recipient| Address {
-                    name: if recipient.name != recipient.email { Some(recipient.name) } else { None },
-                    email: recipient.email,
-                })
-                .collect()
-        };
-        let from = request.from.as_deref().and_then(|text| {
-            Recipient::typed_list(text)
-                .into_iter()
-                .next()
-                .filter(|recipient| !recipient.invalid)
-                .map(|recipient| Address {
-                    name: if recipient.name != recipient.email {
-                        Some(recipient.name)
-                    } else {
-                        None
-                    },
-                    email: recipient.email,
-                })
-        });
-        let draft = Draft {
-            from,
-            to: addresses(&request.to, Field::To),
-            cc: addresses(&request.cc, Field::Cc),
-            bcc: addresses(&request.bcc, Field::Bcc),
-            subject: request.subject.trim().to_string(),
-            text: request.body.clone(),
-            ..Draft::default()
-        };
-        let reply = request.reply.filter(|id| *id >= 0).map(mailbox_core::contract::model::MessageId);
+        let mut files = request.attachments.clone();
         let result = self.service.block_on(async {
-            if let Some(key) = &request.draft_key {
+            let orig = original::to_send(
+                &self.service.engine,
+                Taken {
+                    kind: compose_request.kind,
+                    files_added: true,
+                    quote_in_text: compose_request.quote_in_text,
+                },
+                Named::of(compose_request.message as f64),
+                None,
+            )
+            .await?;
+            hydrate_original_files(&self.service.engine, &mut files, orig.as_ref()).await;
+            let offset = orig
+                .as_ref()
+                .map_or(0, |o| outgoing::local_offset(o.meta.date));
+            let mut draft = compose_request
+                .draft(orig.as_ref().map(|o| (&o.meta, &o.body)), offset)
+                .map_err(mailbox_core::contract::Error::Invalid)?;
+            draft.from = Some(sender::from(&account, compose_request.from.as_deref()));
+            draft.attachments = files;
+            let reply = orig
+                .filter(|o| compose_request.kind.is_reply() && o.meta.account == account_id)
+                .and_then(|o| o.answers);
+            let watch = mailbox_sync::Watch::default();
+            let undo = if compose_request.at.is_some() {
+                None
+            } else {
+                Some(std::time::Duration::from_secs(request.undo_seconds))
+            };
+            let id = if let Some(key) = &request.draft_key {
                 self.service
                     .engine
                     .send_editor(
                         key.clone(),
-                        account,
+                        account_id,
                         draft,
                         reply,
-                        request.at,
-                        mailbox_sync::Watch::default(),
-                        if request.at.is_some() {
-                            None
-                        } else {
-                            Some(std::time::Duration::from_secs(request.undo_seconds))
-                        },
+                        compose_request.at,
+                        watch,
+                        undo,
                     )
-                    .await
+                    .await?
             } else {
                 self.service
                     .engine
                     .send_watched(
-                        account,
+                        account_id,
                         draft,
                         reply,
-                        request.at,
-                        mailbox_sync::Watch::default(),
-                        if request.at.is_some() {
-                            None
-                        } else {
-                            Some(std::time::Duration::from_secs(request.undo_seconds))
-                        },
+                        compose_request.at,
+                        watch,
+                        undo,
                     )
-                    .await
-            }
+                    .await?
+            };
+            let steps = if request.send_and_archive {
+                if let Some(thread) = request
+                    .archive_thread
+                    .or(request.thread_id)
+                    .filter(|id| *id > 0)
+                {
+                    commands::archive(&self.service.engine, ThreadId(thread))
+                        .await
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                }
+            } else {
+                Vec::new()
+            };
+            Ok::<_, mailbox_core::contract::Error>((id, steps))
         });
-        result.map(|_| ()).map_err(|error| match error {
-            mailbox_core::contract::Error::Offline(_) => "Mailbox is offline. The message stays in the Outbox.".into(),
-            mailbox_core::contract::Error::Invalid(message) => message,
-            _ => "Mailbox could not queue this message.".into(),
-        })
+        match result {
+            Ok((_, steps)) => {
+                if !steps.is_empty() {
+                    self.remember(steps, "Archived");
+                }
+                Ok(())
+            }
+            Err(error) => Err(match error {
+                mailbox_core::contract::Error::Offline(_) => {
+                    "Mailbox is offline. The message stays in the Outbox.".into()
+                }
+                mailbox_core::contract::Error::Invalid(message) => message,
+                _ => "Mailbox could not queue this message.".into(),
+            }),
+        }
     }
 
     fn status(&self) -> String {
@@ -889,6 +1630,148 @@ impl MailAdapter for ServiceAdapter {
             "Sync failed".to_string()
         } else {
             "Synced just now".to_string()
+        }
+    }
+}
+
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::New => "new",
+        Kind::Reply => "reply",
+        Kind::ReplyAll => "replyAll",
+        Kind::ReplyList => "replyList",
+        Kind::Forward => "forward",
+    }
+}
+
+fn kind_from_text(text: &str) -> Kind {
+    Kind::parse(text).unwrap_or(Kind::New)
+}
+
+fn parse_signature(value: &serde_json::Value) -> Option<SignatureUse> {
+    if !value.is_object() {
+        return None;
+    }
+    let stored = value
+        .get("stored")
+        .filter(|stored| !stored.is_null())
+        .cloned();
+    let html = value
+        .get("html")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    if stored.is_none() && html.trim().is_empty() {
+        return None;
+    }
+    Some(SignatureUse {
+        html,
+        below: value
+            .get("below")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        stored,
+    })
+}
+
+fn signature_value(signature: &SignatureUse) -> serde_json::Value {
+    json!({
+        "html": signature.html,
+        "below": signature.below,
+        "stored": signature.stored,
+    })
+}
+
+fn recipients_from_text(to: &str, cc: &str, bcc: &str) -> Vec<Recipient> {
+    let mut out = Recipient::typed_list(to);
+    for recipient in &mut out {
+        recipient.field = Field::To;
+    }
+    for (text, field) in [(cc, Field::Cc), (bcc, Field::Bcc)] {
+        for mut recipient in Recipient::typed_list(text) {
+            recipient.field = field;
+            out.push(recipient);
+        }
+    }
+    out
+}
+
+fn request_from_send(request: &SendRequest) -> Request {
+    let recipients = if request.recipients.is_empty() {
+        recipients_from_text(&request.to, &request.cc, &request.bcc)
+    } else {
+        request.recipients.clone()
+    };
+    Request {
+        kind: request.kind,
+        account: request.account,
+        recipients,
+        subject: request.subject.clone(),
+        text: request.body.clone(),
+        html: request.html.clone(),
+        plain: request.plain,
+        message: request.reply.unwrap_or(-1),
+        at: request.at,
+        from: request.from.clone(),
+        signature: request.signature.clone(),
+        quote_in_text: request.quote_in_text,
+        inline_files: request.inline_files.clone(),
+    }
+}
+
+fn request_from_draft(input: &DraftInput) -> Request {
+    let recipients = recipients_from_text(&input.to, &input.cc, &input.bcc);
+    Request {
+        kind: kind_from_text(&input.kind),
+        account: input.account,
+        recipients,
+        subject: input.subject.clone(),
+        text: input.body.clone(),
+        html: input.html.clone(),
+        plain: input.plain,
+        message: input.original,
+        at: input.at,
+        from: input.from.clone(),
+        signature: input.signature.clone(),
+        quote_in_text: input.quote_in_text,
+        inline_files: input.inline_files.clone(),
+    }
+}
+
+fn apply_auto_signature(
+    request: &mut Request,
+    account: &mailbox_core::contract::model::Account,
+    auto: bool,
+) {
+    if request.signature.is_none() && auto {
+        let from = sender::from(account, request.from.as_deref());
+        request.signature = outgoing::signature_use(account, &from.email, request.kind);
+    }
+}
+
+async fn hydrate_original_files(
+    engine: &mailbox_sync::Engine,
+    files: &mut [DraftAttachment],
+    original: Option<&original::Original>,
+) {
+    let Some(original) = original else { return };
+    for file in files.iter_mut() {
+        if !file.data.is_empty() || file.content_id.is_some() {
+            continue;
+        }
+        let Some(info) = original
+            .meta
+            .attachments
+            .iter()
+            .find(|a| !a.inline && a.name == file.name)
+        else {
+            continue;
+        };
+        if file.mime_type.is_empty() {
+            file.mime_type = info.mime_type.clone();
+        }
+        if let Ok(bytes) = engine.attachment(original.meta.id, &info.part).await {
+            file.data = bytes;
         }
     }
 }
@@ -918,7 +1801,7 @@ fn message_of(meta: &MessageMeta, body: &MessageBody) -> Message {
     let remote_images = body
         .html
         .as_deref()
-        .is_some_and(|html| html.contains("<img") || html.contains("background-image"));
+        .is_some_and(mailbox_app_core::html::has_remote_content);
     let text = body
         .text
         .clone()
@@ -945,6 +1828,17 @@ fn message_of(meta: &MessageMeta, body: &MessageBody) -> Message {
         attachments,
         html_available: body.html.is_some(),
         remote_images,
+        html: body.html.clone(),
+        account: meta.account.0,
+        to: meta.to.clone(),
+        cc: meta.cc.clone(),
+        bcc: meta.bcc.clone(),
+        reply_to: meta.reply_to.clone(),
+        message_id: meta.message_id.clone(),
+        in_reply_to: meta.in_reply_to.clone(),
+        references: meta.references.clone(),
+        list_post: meta.list_post.clone(),
+        date: meta.date,
     }
 }
 

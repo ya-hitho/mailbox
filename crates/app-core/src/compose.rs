@@ -19,6 +19,7 @@
 pub mod checks;
 pub mod contacts;
 pub mod html_quote;
+pub mod outgoing;
 pub mod rich;
 pub mod sender;
 pub mod snippets;

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use mailbox_app_core::service::Service;
 use rune::{Key, KeyEvent, TextEdit};
 
 use super::json::Json;
@@ -631,6 +632,16 @@ pub struct BookingFlowState {
     pub bookings: Vec<BookingRow>,
     pub booking_list: BookingListState,
     pub booking_detail: BookingDetailState,
+    pub base_url: String,
+    pub setup_email: String,
+    pub(crate) service: Option<&'static Service>,
+    pub(crate) refusals: Option<
+        tokio::sync::broadcast::Receiver<(
+            String,
+            mailbox_app_core::service::booking::Refusal,
+        )>,
+    >,
+    pub(crate) last_snapshot: String,
 }
 
 impl BookingFlowState {
@@ -690,6 +701,11 @@ impl BookingFlowState {
             bookings,
             booking_list,
             booking_detail,
+            base_url: BOOKING_BASE_URL.into(),
+            setup_email: String::new(),
+            service: None,
+            refusals: None,
+            last_snapshot: String::new(),
         };
         let weekly = weekly_to_json(&state.schedule.weekly);
         let first = dispatch(
@@ -754,6 +770,12 @@ impl BookingFlowState {
     }
 
     pub fn turn_off_booking(&mut self) {
+        if !self.demo && self.service.is_some() {
+            if let Err(text) = self.real_turn_off() {
+                self.error = Some(text);
+                return;
+            }
+        }
         self.turned_on = false;
         self.stopped = false;
         self.page = FlowPage::Setup;
@@ -830,6 +852,7 @@ impl BookingFlowState {
                 );
                 if plan.get("action").as_str() == Some("go") {
                     self.step = SetupStep::Calendars;
+                    self.persist_setup_if_real();
                     return true;
                 }
                 false
@@ -845,12 +868,14 @@ impl BookingFlowState {
                 );
                 if plan.get("action").as_str() == Some("go") {
                     self.step = SetupStep::Hours;
+                    self.persist_setup_if_real();
                     return true;
                 }
                 false
             }
             SetupStep::Hours => {
                 self.step = SetupStep::EventTypes;
+                self.persist_setup_if_real();
                 true
             }
             SetupStep::EventTypes => {
@@ -875,6 +900,11 @@ impl BookingFlowState {
                 self.turn_step = 1;
                 if self.demo {
                     self.finish_turn_on();
+                } else if self.service.is_some() {
+                    match self.real_turn_on() {
+                        Ok(()) => self.finish_turn_on(),
+                        Err((step, text)) => self.fail_turn_on(step, &text),
+                    }
                 }
                 true
             }
@@ -899,6 +929,7 @@ impl BookingFlowState {
                 if plan.get("action").as_str() == Some("finishLater") {
                     self.finished_later = true;
                     self.notice = "Saved on this computer as you go.".into();
+                    self.persist_setup_if_real();
                     return true;
                 }
                 false
@@ -1017,6 +1048,7 @@ impl BookingFlowState {
     pub fn apply_name_input(&mut self) {
         let text = self.name_input.text.clone();
         self.name = text;
+        self.persist_setup_if_real();
     }
 
     pub fn apply_slug_input(&mut self) {
@@ -1032,6 +1064,7 @@ impl BookingFlowState {
         }
         self.slug = cleaned.clone();
         self.check_slug(&cleaned);
+        self.persist_setup_if_real();
     }
 
     pub fn check_slug(&mut self, slug: &str) {
@@ -1050,6 +1083,12 @@ impl BookingFlowState {
             self.slug_error.clear();
         }
         self.notice.clear();
+        if !self.demo
+            && self.service.is_some()
+            && self.slug_state == SlugState::Pending
+        {
+            self.real_slug_check();
+        }
     }
 
     pub fn resolve_slug_check(&mut self, free: bool, suggestions: &[String]) {
@@ -1095,7 +1134,7 @@ impl BookingFlowState {
 
     pub fn slug_hint(&self) -> String {
         match self.slug_state {
-            SlugState::Taken => format!("Someone else has {BOOKING_BASE_URL}/{}", self.slug),
+            SlugState::Taken => format!("Someone else has {}/{}", self.base_url, self.slug),
             SlugState::Short => "Use at least 3 letters or numbers.".into(),
             SlugState::Offline => {
                 "You are offline. Mailbox checks the link when you are back online, before booking turns on.".into()
@@ -1112,8 +1151,16 @@ impl BookingFlowState {
         }
     }
 
+    pub(crate) fn today_iso(&self) -> String {
+        if self.demo {
+            "2026-12-29".to_string()
+        } else {
+            jiff::Zoned::now().date().to_string()
+        }
+    }
+
     pub fn link_url(&self) -> String {
-        format!("{BOOKING_BASE_URL}/{}", self.slug)
+        format!("{}/{}", self.base_url, self.slug)
     }
 
     // ---- Calendars ------------------------------------------------------------------
@@ -1138,6 +1185,7 @@ impl BookingFlowState {
         );
         self.calendars = choices_from_json(&res);
         self.error = None;
+        self.persist_setup_if_real();
     }
 
     pub fn set_calendar_target(&mut self, key: &str) {
@@ -1150,6 +1198,7 @@ impl BookingFlowState {
         );
         self.calendars = choices_from_json(&res);
         self.error = None;
+        self.persist_setup_if_real();
     }
 
     pub fn target_key(&self) -> Option<String> {
@@ -1274,6 +1323,7 @@ impl BookingFlowState {
         );
         self.schedule = schedule_from_json(&res);
         self.sync_schedule_list();
+        self.persist_setup_if_real();
     }
 
     pub fn cycle_timezone(&mut self) {
@@ -1295,6 +1345,7 @@ impl BookingFlowState {
         );
         self.schedule = schedule_from_json(&res);
         self.sync_schedule_list();
+        self.persist_setup_if_real();
     }
 
     pub fn hours_add_range(&mut self, day: usize) {
@@ -1459,6 +1510,7 @@ impl BookingFlowState {
         );
         self.schedule = schedule_from_json(&res);
         self.sync_schedule_list();
+        self.persist_setup_if_real();
         true
     }
 
@@ -1477,19 +1529,21 @@ impl BookingFlowState {
         );
         self.schedule = schedule_from_json(&res);
         self.sync_schedule_list();
+        self.persist_setup_if_real();
     }
 
     pub fn free_preview(&self) -> FreePreview {
         let weekly = weekly_to_json(&self.schedule.weekly);
+        let today = self.today_iso();
         let day = dispatch(
             "free.firstDay",
             &Json::object([
-                ("today", Json::str("2026-12-29")),
+                ("today", Json::str(today.clone())),
                 ("weekly", weekly.clone()),
             ]),
         )
         .as_str()
-        .unwrap_or("2026-12-29")
+        .unwrap_or(&today)
         .to_string();
         let mut busy = Vec::new();
         for choice in &self.calendars {
@@ -2310,6 +2364,12 @@ impl BookingFlowState {
                         ]),
                     );
                 }
+                if !self.demo && self.service.is_some() {
+                    if let Err((target, field, text)) = self.real_save_event_type(&saved) {
+                        self.editor_refused(&target, &field, &text);
+                        return false;
+                    }
+                }
                 self.upsert_event_type(&saved);
                 let title = saved.get("title").as_str().unwrap_or("").to_string();
                 let slug = saved.get("slug").as_str().unwrap_or("").to_string();
@@ -2356,6 +2416,15 @@ impl BookingFlowState {
             .to_string();
         if id.is_empty() {
             return false;
+        }
+        if !self.demo && self.service.is_some() {
+            if let Err(text) = self.real_delete_event_type(&id) {
+                if let Some(editor) = self.editor.as_mut() {
+                    editor.message = Some(text);
+                    editor.status = EditorStatus::Error;
+                }
+                return false;
+            }
         }
         let mut list: Vec<Json> = Json::parse(&self.event_types_json).as_array().to_vec();
         let before = list.len();
@@ -2454,15 +2523,16 @@ impl BookingFlowState {
 
     // ---- Share times ----------------------------------------------------------------
 
-    fn share_first_day(&self) -> String {
+    pub(crate) fn share_first_day(&self) -> String {
+        let today = self.today_iso();
         let res = dispatch(
             "free.firstDay",
             &Json::object([
-                ("today", Json::str("2026-12-29")),
+                ("today", Json::str(today.clone())),
                 ("weekly", weekly_to_json(&self.schedule.weekly)),
             ]),
         );
-        res.as_str().unwrap_or("2026-12-29").to_string()
+        res.as_str().unwrap_or(&today).to_string()
     }
 
     pub fn default_share_event_type(&self) -> String {
@@ -2483,6 +2553,18 @@ impl BookingFlowState {
 
     pub fn open_share(&mut self) {
         self.share.open = true;
+        if !self.demo && self.service.is_some() {
+            if self.share.event_type_id.is_empty() {
+                self.share.event_type_id = self.default_share_event_type();
+            }
+            if self.share.first_day.is_empty() {
+                self.share.first_day = self.share_first_day();
+            }
+            if self.share.days.is_empty() && self.share.status != FlowStatus::Error {
+                self.load_demo_share_days();
+            }
+            return;
+        }
         if self.share.event_type_id.is_empty() {
             self.share.event_type_id = self.default_share_event_type();
         }
@@ -2541,6 +2623,10 @@ impl BookingFlowState {
     }
 
     pub fn load_demo_share_days(&mut self) {
+        if !self.demo && self.service.is_some() {
+            self.real_load_share_days();
+            return;
+        }
         let answer = self.demo_share_answer();
         self.set_share_answer(&answer);
     }
@@ -2684,7 +2770,7 @@ impl BookingFlowState {
             .map(|start| ShareRow {
                 start: start.clone(),
                 label: share_range_label(start, duration),
-                link: format!("{BOOKING_BASE_URL}/{slug}?start={}", encode_component(start)),
+                link: format!("{}/{slug}?start={}", self.base_url, encode_component(start)),
             })
             .collect()
     }
@@ -2703,7 +2789,7 @@ impl BookingFlowState {
                 out.push_str(&format!("- {}: {}\n", row.label, row.link));
             }
             let zone = self.share_zone_name();
-            let url = format!("{BOOKING_BASE_URL}/{}", self.share_event_slug());
+            let url = format!("{}/{}", self.base_url, self.share_event_slug());
             out.push_str(&format!(
                 "Times are {zone} time. None of these work? Pick another time: {url}\n"
             ));
@@ -2830,15 +2916,16 @@ impl BookingFlowState {
     }
 
     fn booking_view_matches(&self, row: &BookingRow, view: BookingView) -> bool {
+        let today = self.today_iso();
         match view {
             BookingView::Upcoming => {
                 row.status != "canceled"
                     && row.status != "declined"
-                    && row.start.as_str() >= "2026-12-29"
+                    && row.start.as_str() >= today.as_str()
             }
             BookingView::Pending => row.status == "pending",
             BookingView::Past => {
-                row.status == "confirmed" && row.end.as_str() < "2026-12-29"
+                row.status == "confirmed" && row.end.as_str() < today.as_str()
             }
             BookingView::Canceled => row.status == "canceled" || row.status == "declined",
         }
@@ -2879,7 +2966,7 @@ impl BookingFlowState {
             .or_else(|| self.booking_filtered_rows().into_iter().next())
     }
 
-    fn load_booking_detail(&mut self) {
+    pub(crate) fn load_booking_detail(&mut self) {
         let note = self
             .booking_selected()
             .map(|row| row.host_note)
@@ -2896,7 +2983,7 @@ impl BookingFlowState {
         self.booking_detail.pending_id.clear();
     }
 
-    fn sync_booking_selection(&mut self) {
+    pub(crate) fn sync_booking_selection(&mut self) {
         let rows = self.booking_filtered_rows();
         let still_visible = rows
             .iter()
@@ -2967,39 +3054,46 @@ impl BookingFlowState {
         let Some(booking) = self.booking_selected() else {
             return Vec::new();
         };
-        let base = booking
-            .start
-            .split('T')
-            .next()
-            .unwrap_or("2026-12-29")
-            .to_string();
-        let mut days = Vec::new();
-        for offset in 0..3_i64 {
-            let date = dispatch(
-                "date.addDays",
-                &Json::object([
-                    ("date", Json::str(base.clone())),
-                    ("days", Json::num(offset)),
-                ]),
-            )
-            .as_str()
-            .unwrap_or(&base)
-            .to_string();
-            let slots: Vec<Json> = ["09:00", "10:00", "11:00"]
-                .iter()
-                .map(|clock| {
-                    Json::object([(
-                        "start",
-                        Json::str(format!("{date}T{clock}:00+01:00")),
-                    )])
-                })
-                .collect();
-            days.push(Json::object([
-                ("date", Json::str(date)),
-                ("slots", Json::array(slots)),
-            ]));
-        }
-        let answer = Json::object([("days", Json::array(days))]);
+        let answer = if self.demo {
+            let base = booking
+                .start
+                .split('T')
+                .next()
+                .unwrap_or("2026-12-29")
+                .to_string();
+            let mut days = Vec::new();
+            for offset in 0..3_i64 {
+                let date = dispatch(
+                    "date.addDays",
+                    &Json::object([
+                        ("date", Json::str(base.clone())),
+                        ("days", Json::num(offset)),
+                    ]),
+                )
+                .as_str()
+                .unwrap_or(&base)
+                .to_string();
+                let slots: Vec<Json> = ["09:00", "10:00", "11:00"]
+                    .iter()
+                    .map(|clock| {
+                        Json::object([(
+                            "start",
+                            Json::str(format!("{date}T{clock}:00+01:00")),
+                        )])
+                    })
+                    .collect();
+                days.push(Json::object([
+                    ("date", Json::str(date)),
+                    ("slots", Json::array(slots)),
+                ]));
+            }
+            Json::object([("days", Json::array(days))])
+        } else {
+            match self.real_move_days_answer(&booking) {
+                Some(answer) => answer,
+                None => return Vec::new(),
+            }
+        };
         let filtered = dispatch(
             "action.moveDays",
             &Json::object([
@@ -3070,14 +3164,28 @@ impl BookingFlowState {
             return false;
         }
         let args = plan.get("args");
-        self.booking_detail.pending_action = args.get("action").as_str().unwrap_or("").to_string();
-        self.booking_detail.pending_value = args.get("value").as_str().unwrap_or("").to_string();
-        self.booking_detail.pending_id = args.get("id").as_str().unwrap_or("").to_string();
+        let action = args.get("action").as_str().unwrap_or("").to_string();
+        let value = args.get("value").as_str().unwrap_or("").to_string();
+        let id = args.get("id").as_str().unwrap_or("").to_string();
+        self.booking_detail.pending_action = action.clone();
+        self.booking_detail.pending_value = value.clone();
+        self.booking_detail.pending_id = id.clone();
         self.booking_detail.busy = true;
         self.booking_detail.error = None;
         self.booking_detail.confirmation = None;
         if self.demo {
             return self.finish_booking_action();
+        }
+        if self.service.is_some() {
+            match self.real_booking_act(&id, &action, &value) {
+                Ok(()) => {
+                    self.finish_booking_action();
+                }
+                Err(text) => {
+                    self.fail_booking_action(&text);
+                }
+            }
+            return true;
         }
         true
     }
@@ -3160,6 +3268,12 @@ impl BookingFlowState {
             return false;
         }
         let action = if approve { "approve" } else { "decline" };
+        if !self.demo && self.service.is_some() {
+            if let Err(text) = self.real_booking_act(&booking.id, action, "") {
+                self.booking_detail.error = Some(text);
+                return false;
+            }
+        }
         let message = self.apply_booking_action_local(action, &booking.id, "");
         self.sync_booking_selection();
         self.booking_detail.confirmation = Some(message);
@@ -3174,6 +3288,19 @@ impl BookingFlowState {
         else {
             return;
         };
+        if !self.demo
+            && self.service.is_some()
+            && self
+                .bookings
+                .iter()
+                .find(|row| row.id == id)
+                .is_some_and(|row| row.host_note != text)
+        {
+            if let Err(error) = self.real_host_note(&id, text) {
+                self.booking_detail.error = Some(error);
+                return;
+            }
+        }
         if let Some(row) = self
             .bookings
             .iter_mut()
@@ -3196,6 +3323,12 @@ impl BookingFlowState {
             return false;
         };
         let next = !booking.no_show;
+        if !self.demo && self.service.is_some() {
+            if let Err(text) = self.real_no_show(&booking.id, next) {
+                self.booking_detail.error = Some(text);
+                return false;
+            }
+        }
         if let Some(row) = self
             .bookings
             .iter_mut()
@@ -3212,6 +3345,18 @@ impl BookingFlowState {
     }
 
     pub fn booking_export_csv(&mut self) -> String {
+        if !self.demo && self.service.is_some() {
+            if let Some(csv) = self.real_export_csv() {
+                let rows = csv.lines().count().saturating_sub(1);
+                self.booking_list.export_preview = csv.clone();
+                self.booking_list.export_status = format!(
+                    "CSV preview ready for {} booking{}",
+                    rows,
+                    if rows == 1 { "" } else { "s" }
+                );
+                return csv;
+            }
+        }
         let rows = self.booking_filtered_rows();
         let mut out = String::from(
             "name,email,event type,start,end,status,guests,location,note,no-show,answers\n",
@@ -3710,7 +3855,7 @@ fn schedule_to_json(schedule: &Schedule) -> Json {
     ])
 }
 
-fn schedule_from_json(value: &Json) -> Schedule {
+pub(crate) fn schedule_from_json(value: &Json) -> Schedule {
     let timezone = value
         .get("timezone")
         .as_str()

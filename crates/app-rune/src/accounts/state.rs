@@ -4,8 +4,12 @@ use std::collections::BTreeMap;
 
 use mailbox_app_core::add_account::{self, same_address};
 use mailbox_app_core::agent_access::{self, Access, Column, Note, State as CellState};
+use mailbox_app_core::service::Service;
+use mailbox_app_core::settings::SettingsStore;
 use mailbox_app_core::settings_misc;
 use rune::TextEdit;
+
+use super::service;
 
 use mailbox_ui_rune::Palette;
 
@@ -512,6 +516,7 @@ pub struct AccountSettings {
     pub unified_inbox: bool,
     pub archive: ArchiveChoice,
     pub archive_folders: Vec<String>,
+    pub archive_folder_ids: BTreeMap<String, String>,
     pub notifications: String,
     pub calendar_count: usize,
     pub name_edit: TextEdit,
@@ -541,6 +546,19 @@ pub enum AccountChange {
     SignatureChanged,
     UnifiedToggled(bool),
     ArchiveChosen(String),
+    SyncWindowChanged(String),
+    Reordered(Vec<u64>),
+}
+
+/// A side effect for the host shell to run after an Accounts action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AccountEffect {
+    OpenUrl(String),
+    RefreshMail,
+    Toast { message: String, error: bool },
+    CloseWizard,
+    CalendarsChanged,
+    ReloadAccounts,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -867,6 +885,7 @@ pub struct WizardState {
     pub calendar_connected: bool,
     pub calendar_skipped: bool,
     pub calendar_error: Option<String>,
+    pub calendar_waiting: bool,
     pub error: Option<String>,
     pub history: Vec<WizardStep>,
     pub imports: Vec<ImportRow>,
@@ -954,6 +973,12 @@ fn reset_import_checks(rows: &mut [ImportRow]) {
 }
 
 impl WizardState {
+    pub fn new_real(first_run: bool) -> Self {
+        let mut state = Self::new(first_run);
+        state.imports = Vec::new();
+        state
+    }
+
     pub fn new(first_run: bool) -> Self {
         Self {
             first_run,
@@ -989,6 +1014,7 @@ impl WizardState {
             calendar_connected: false,
             calendar_skipped: false,
             calendar_error: None,
+            calendar_waiting: false,
             error: None,
             history: Vec::new(),
             imports: demo_imports(),
@@ -1132,6 +1158,7 @@ pub enum BackendState {
     SignedOut,
     Missing,
     Unknown,
+    Unavailable,
 }
 
 impl BackendState {
@@ -1141,6 +1168,7 @@ impl BackendState {
             Self::SignedOut => "Not signed in",
             Self::Missing => "Not found",
             Self::Unknown => "Unknown",
+            Self::Unavailable => "Unavailable",
         }
     }
 }
@@ -1159,6 +1187,7 @@ pub struct Backend {
 pub struct AgentConnection {
     pub id: u64,
     pub name: String,
+    pub kind: String,
     pub connected: bool,
     pub used: u64,
 }
@@ -1179,6 +1208,7 @@ pub struct AiState {
     pub agents: Vec<AgentConnection>,
     pub access: Access,
     pub agent_access: BTreeMap<u64, Access>,
+    pub commands: BTreeMap<String, String>,
     pub note: Option<String>,
 }
 
@@ -1244,17 +1274,20 @@ impl AiState {
                 AgentConnection {
                     id: 1,
                     name: "Claude Code".into(),
+                    kind: "claude".into(),
                     connected: true,
                     used: 4,
                 },
                 AgentConnection {
                     id: 2,
                     name: "Codex".into(),
+                    kind: "codex".into(),
                     connected: false,
                     used: 0,
                 },
             ],
             access: demo_access(),
+            commands: BTreeMap::new(),
             agent_access: BTreeMap::from([
                 (1, demo_access()),
                 (2, {
@@ -1329,6 +1362,7 @@ fn default_account_settings(account: &Account) -> AccountSettings {
         unified_inbox: true,
         archive: ArchiveChoice::Automatic,
         archive_folders: vec!["Archive".into(), "Sent".into(), "All Mail".into()],
+        archive_folder_ids: BTreeMap::new(),
         notifications: "All mail".into(),
         calendar_count,
         name_edit: TextEdit::new(account.name.clone()),
@@ -1483,6 +1517,14 @@ pub struct AccountsState {
     pub agent_connect_making: bool,
     pub last_agent_change: Option<(u64, AgentChange)>,
     pub last_activity_opened: Option<String>,
+    pub pending_effects: Vec<AccountEffect>,
+    pub pending_changes: Vec<(u64, AccountChange)>,
+    pub sync_window: String,
+    pub explicit_order: Vec<u64>,
+    pub(crate) service: Option<&'static Service>,
+    pub(crate) settings: Option<SettingsStore>,
+    pub(crate) runtime: service::Runtime,
+    pub(crate) real: bool,
     next_id: u64,
     next_agent_id: u64,
     next_key_serial: u64,
@@ -1537,6 +1579,14 @@ impl AccountsState {
             agent_connect_making: false,
             last_agent_change: None,
             last_activity_opened: None,
+            pending_effects: Vec::new(),
+            pending_changes: Vec::new(),
+            sync_window: "14".into(),
+            explicit_order: Vec::new(),
+            service: None,
+            settings: None,
+            runtime: service::Runtime::default(),
+            real: false,
             next_id,
             next_agent_id,
             next_key_serial: 1,
@@ -1581,11 +1631,65 @@ impl AccountsState {
         }
     }
 
-    /// Indices in display order: the app-core fallback rule `(tone, id)`.
+    /// Indices in display order: the saved order when present, else the app-core rule `(tone, id)`.
     pub fn display_order(&self) -> Vec<usize> {
+        if !self.explicit_order.is_empty() && self.explicit_order.len() == self.accounts.len() {
+            let mut order = Vec::with_capacity(self.accounts.len());
+            let mut seen = std::collections::BTreeSet::new();
+            for id in &self.explicit_order {
+                if let Some(index) = self.accounts.iter().position(|account| account.id == *id) {
+                    if seen.insert(*id) {
+                        order.push(index);
+                    }
+                }
+            }
+            if order.len() == self.accounts.len() {
+                return order;
+            }
+        }
         let mut order: Vec<usize> = (0..self.accounts.len()).collect();
         order.sort_by_key(|&index| (self.accounts[index].tone, self.accounts[index].id));
         order
+    }
+
+    pub fn is_real(&self) -> bool {
+        self.real
+    }
+
+    /// Load the real profile accounts, their settings, AI settings and agents.
+    pub fn load_real(&mut self, service_ref: &'static Service, store: Option<SettingsStore>) {
+        service::load_real(self, service_ref, store);
+    }
+
+    /// Reload accounts and agents from the attached Service without resetting the wizard.
+    pub fn refresh_real(&mut self) {
+        if self.service.is_none() {
+            return;
+        }
+        service::sync_from_service(self);
+        service::reload_agents(self);
+    }
+
+    /// Advance background Service work and apply queued account changes.
+    pub fn poll_service(&mut self) {
+        service::poll_service(self);
+    }
+
+    /// Poll with the service reference, for a host that does not keep it in the state.
+    pub fn poll(&mut self, service_ref: &'static Service) {
+        if self.service.is_none() {
+            self.service = Some(service_ref);
+            self.real = true;
+        }
+        service::poll_service(self);
+    }
+
+    pub fn take_effects(&mut self) -> Vec<AccountEffect> {
+        std::mem::take(&mut self.pending_effects)
+    }
+
+    pub fn pending_effects(&self) -> &[AccountEffect] {
+        &self.pending_effects
     }
 
     pub fn open_account(&mut self, id: u64) {
@@ -1612,6 +1716,7 @@ impl AccountsState {
     }
 
     fn record_account_change(&mut self, id: u64, change: AccountChange) {
+        self.pending_changes.push((id, change.clone()));
         self.last_account_change = Some((id, change));
     }
 
@@ -1768,10 +1873,17 @@ impl AccountsState {
             .account_settings
             .get(&id)
             .and_then(|settings| settings.avatar.clone());
-        let next = match current.as_deref() {
-            None => Some("gravatar".to_string()),
-            Some("gravatar") => Some("file".to_string()),
-            _ => None,
+        let next = if self.real {
+            match current.as_deref() {
+                None => Some("gravatar".to_string()),
+                _ => None,
+            }
+        } else {
+            match current.as_deref() {
+                None => Some("gravatar".to_string()),
+                Some("gravatar") => Some("file".to_string()),
+                _ => None,
+            }
         };
         self.set_account_avatar(id, next.clone());
         Some(next)
@@ -2195,7 +2307,11 @@ impl AccountsState {
     }
 
     pub fn open_add_account(&mut self, first_run: bool) {
-        self.wizard = Some(WizardState::new(first_run));
+        self.wizard = Some(if self.real {
+            WizardState::new_real(first_run)
+        } else {
+            WizardState::new(first_run)
+        });
         self.message = None;
     }
 
@@ -2211,10 +2327,16 @@ impl AccountsState {
     }
 
     pub fn close_wizard(&mut self) {
+        if self.real {
+            service::cancel_wizard_tasks(self);
+        }
         self.wizard = None;
     }
 
     pub fn cancel_wizard(&mut self) {
+        if self.real {
+            service::cancel_wizard_tasks(self);
+        }
         let first_run = self
             .wizard
             .as_ref()
@@ -2348,9 +2470,21 @@ impl AccountsState {
                 w.go(WizardStep::ImapSmtp);
             }
         }
+        if self.real
+            && self
+                .wizard
+                .as_ref()
+                .is_some_and(|w| w.step == WizardStep::SignIn && w.provider == Provider::Proton)
+        {
+            service::probe_bridge(self);
+        }
     }
 
     pub fn wizard_submit_sign_in(&mut self) {
+        if self.real {
+            service::wizard_submit_sign_in(self);
+            return;
+        }
         let Some(w) = self.wizard.as_mut() else {
             return;
         };
@@ -2450,6 +2584,10 @@ impl AccountsState {
     }
 
     pub fn wizard_submit_manual(&mut self) {
+        if self.real {
+            service::wizard_submit_manual(self);
+            return;
+        }
         let Some(w) = self.wizard.as_mut() else {
             return;
         };
@@ -2485,6 +2623,15 @@ impl AccountsState {
     }
 
     pub fn wizard_browser_open(&mut self, url: impl Into<String>) {
+        if self.real {
+            if let Some(w) = self.wizard.as_mut() {
+                w.browser = BrowserSignIn::Waiting;
+                w.browser_issuer = w.provider;
+                w.error = None;
+            }
+            service::wizard_open_browser(self);
+            return;
+        }
         if let Some(w) = self.wizard.as_mut() {
             w.browser = BrowserSignIn::Waiting;
             let url = url.into();
@@ -2516,6 +2663,9 @@ impl AccountsState {
 
     pub fn wizard_browser_cancel(&mut self) {
         self.wizard_browser_set_state(BrowserSignIn::Cancelled);
+        if self.real {
+            service::cancel_wizard_tasks(self);
+        }
     }
 
     pub fn wizard_browser_retry(&mut self) {
@@ -2559,6 +2709,24 @@ impl AccountsState {
     }
 
     pub fn wizard_browser_complete(&mut self) -> bool {
+        if self.real {
+            let can_complete = self.wizard.as_ref().is_some_and(|w| {
+                w.step == WizardStep::SignIn
+                    && !w.browser.is_error()
+                    && w.browser != BrowserSignIn::Cancelled
+            });
+            if !can_complete {
+                return false;
+            }
+            if self.wizard.as_ref().is_some_and(|w| w.browser == BrowserSignIn::Waiting) {
+                return true;
+            }
+            service::wizard_submit_sign_in(self);
+            return self
+                .wizard
+                .as_ref()
+                .is_some_and(|w| w.step == WizardStep::Success);
+        }
         let can_complete = self.wizard.as_ref().is_some_and(|w| {
             w.step == WizardStep::SignIn
                 && !w.browser.is_error()
@@ -2663,6 +2831,9 @@ impl AccountsState {
     }
 
     pub fn wizard_calendar_submit(&mut self) -> bool {
+        if self.real {
+            return service::wizard_calendar_submit(self);
+        }
         let mut account_id: Option<u64> = None;
         let mut connected = false;
         if let Some(w) = self.wizard.as_mut() {
@@ -2732,6 +2903,9 @@ impl AccountsState {
     }
 
     pub fn wizard_calendar_skip(&mut self) {
+        if self.real {
+            service::cancel_wizard_tasks(self);
+        }
         if let Some(w) = self.wizard.as_mut() {
             if w.step != WizardStep::Calendar {
                 return;
@@ -2772,6 +2946,12 @@ impl AccountsState {
     }
 
     pub fn wizard_submit_import(&mut self) {
+        if self.real {
+            if let Some(w) = self.wizard.as_mut() {
+                w.error = Some("Importing accounts from another mail app is not available yet.".into());
+            }
+            return;
+        }
         let Some(w) = self.wizard.as_mut() else {
             return;
         };
@@ -2796,6 +2976,12 @@ impl AccountsState {
     }
 
     pub fn wizard_submit_import_sign_in(&mut self) {
+        if self.real {
+            if let Some(w) = self.wizard.as_mut() {
+                w.error = Some("Importing accounts from another mail app is not available yet.".into());
+            }
+            return;
+        }
         let Some(w) = self.wizard.as_mut() else {
             return;
         };
@@ -2849,6 +3035,9 @@ impl AccountsState {
     }
 
     pub fn wizard_back(&mut self) {
+        if self.real {
+            service::cancel_wizard_tasks(self);
+        }
         let mut close = false;
         if let Some(w) = self.wizard.as_mut() {
             if let Some(previous) = w.history.pop() {
@@ -2877,7 +3066,99 @@ impl AccountsState {
         self.wizard = None;
     }
 
+    pub fn set_sync_window(&mut self, window: &str) -> bool {
+        let Some(window) = mailbox_app_core::service::SyncWindow::parse(window.trim()) else {
+            return false;
+        };
+        self.sync_window = window.text();
+        self.record_account_change(0, AccountChange::SyncWindowChanged(window.text()));
+        true
+    }
+
+    pub fn reorder_accounts(&mut self, ids: &[u64]) -> bool {
+        if ids.len() != self.accounts.len() {
+            return false;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for id in ids {
+            if !self.accounts.iter().any(|account| account.id == *id) || !seen.insert(*id) {
+                return false;
+            }
+        }
+        self.explicit_order = ids.to_vec();
+        self.pending_changes.push((0, AccountChange::Reordered(ids.to_vec())));
+        self.last_account_change = Some((0, AccountChange::Reordered(ids.to_vec())));
+        true
+    }
+
+    pub fn move_account(&mut self, id: u64, offset: isize) -> bool {
+        let order = self.display_order();
+        let ids: Vec<u64> = order.iter().map(|index| self.accounts[*index].id).collect();
+        let Some(position) = ids.iter().position(|known| *known == id) else {
+            return false;
+        };
+        let target = (position as isize + offset).clamp(0, ids.len().saturating_sub(1) as isize) as usize;
+        if target == position {
+            return false;
+        }
+        let mut next = ids;
+        let moved = next.remove(position);
+        next.insert(target, moved);
+        self.reorder_accounts(&next)
+    }
+
+    pub fn set_account_avatar_file_from_path(&mut self, id: u64, path: &str) -> bool {
+        if !self.real {
+            return self.set_account_avatar(id, Some("file".into()));
+        }
+        let Some(svc) = self.service else {
+            return false;
+        };
+        match svc.block_on(svc.set_account_avatar_file(
+            mailbox_core::contract::model::AccountId(id as i64),
+            std::path::Path::new(path),
+        )) {
+            Ok(()) => {
+                service::sync_from_service(self);
+                if let Some(settings) = self.account_settings.get_mut(&id) {
+                    settings.avatar = Some("file".into());
+                    settings.icon.clear();
+                }
+                true
+            }
+            Err(err) => {
+                service::toast_error(self, err.to_string());
+                false
+            }
+        }
+    }
+
+    pub fn change_account_password(&mut self, id: u64, password: &str) -> bool {
+        if self.real {
+            service::change_account_password(self, id, password)
+        } else {
+            false
+        }
+    }
+
+    pub fn trust_bridge_certificate(&mut self, id: u64, fingerprint: &str) -> bool {
+        if self.real {
+            service::trust_bridge_certificate(self, id, fingerprint)
+        } else {
+            false
+        }
+    }
+
+    pub fn decline_bridge_certificate(&mut self, id: u64) {
+        if self.real {
+            service::decline_bridge_certificate(self, id);
+        }
+    }
+
     pub fn fix_account(&mut self, id: u64) -> bool {
+        if self.real {
+            return service::fix_account(self, id);
+        }
         let Some(account) = self.accounts.iter_mut().find(|a| a.id == id) else {
             return false;
         };
@@ -2897,6 +3178,15 @@ impl AccountsState {
         local_drafts: usize,
     ) -> bool {
         if self.accounts.iter().any(|a| a.id == id) {
+            let (outbox, local_drafts) = if self.real {
+                if let Some(svc) = self.service {
+                    service::removal_counts(svc, id)
+                } else {
+                    (outbox, local_drafts)
+                }
+            } else {
+                (outbox, local_drafts)
+            };
             self.remove_confirm = Some(id);
             self.remove_outbox = outbox;
             self.remove_drafts = local_drafts;
@@ -2949,6 +3239,9 @@ impl AccountsState {
     }
 
     pub fn cancel_remove(&mut self) {
+        if self.real && self.remove_busy {
+            return;
+        }
         self.remove_confirm = None;
         self.remove_outbox = 0;
         self.remove_drafts = 0;
@@ -2956,6 +3249,9 @@ impl AccountsState {
     }
 
     pub fn confirm_remove(&mut self) -> bool {
+        if self.real {
+            return service::start_remove(self);
+        }
         let Some(id) = self.remove_confirm.take() else {
             return false;
         };
@@ -2987,15 +3283,22 @@ impl AccountsState {
 
     pub fn set_ai_enabled(&mut self, on: bool) {
         self.ai.enabled = on;
+        if self.real {
+            service::persist_ai_enabled(self, on);
+        }
     }
 
     pub fn set_agents_allowed(&mut self, on: bool) {
         self.ai.agents_allowed = on;
+        if self.real {
+            service::persist_agents_allowed(self, on);
+        }
     }
 
     pub fn toggle_agents_allowed(&mut self) -> bool {
-        self.ai.agents_allowed = !self.ai.agents_allowed;
-        self.ai.agents_allowed
+        let on = !self.ai.agents_allowed;
+        self.set_agents_allowed(on);
+        on
     }
 
     pub fn begin_ai_lookup(&mut self) {
@@ -3041,6 +3344,12 @@ impl AccountsState {
             self.ai.model.clear();
             self.ai.models.clear();
             self.ai.models_loading = false;
+            if self.real {
+                let command = self.ai.commands.get(id).cloned().unwrap_or_default();
+                self.ai.command = TextEdit::new(command);
+                service::persist_ai_backend(self, id);
+                service::persist_ai_model(self, "");
+            }
             self.validate_ai_command();
         }
     }
@@ -3048,6 +3357,9 @@ impl AccountsState {
     pub fn select_model(&mut self, id: &str) {
         if self.ai.models.iter().any(|model| model.id == id) {
             self.ai.model = id.to_string();
+            if self.real {
+                service::persist_ai_model(self, id);
+            }
         }
     }
 
@@ -3072,6 +3384,16 @@ impl AccountsState {
             .unwrap_or_else(|| "AI tool".into());
         let status = validate_command_text(&text, &backend_name);
         self.ai.command_status = status.clone();
+        if self.real {
+            if matches!(&status, CommandStatus::Valid | CommandStatus::Empty) {
+                let backend = self
+                    .ai
+                    .effective_backend()
+                    .map(|backend| backend.id.clone())
+                    .unwrap_or_default();
+                service::persist_ai_command(self, &backend, &text);
+            }
+        }
         status
     }
 
@@ -3085,6 +3407,9 @@ impl AccountsState {
     }
 
     pub fn agent_columns(&self) -> Vec<Column> {
+        if self.real {
+            return service::agent_columns(self);
+        }
         self.accounts
             .iter()
             .map(|account| Column {
@@ -3112,14 +3437,25 @@ impl AccountsState {
         }
     }
 
+    fn persist_agent_access(&mut self, agent_id: u64, access: &Access) {
+        if !self.real {
+            return;
+        }
+        if let Err(message) = service::agent_set_access(self, agent_id, access) {
+            service::toast_error(self, message);
+        }
+    }
+
     pub fn toggle_agent(&mut self, row_key: &str, col_key: &str) {
         let columns = self.agent_columns();
         if let Some(plan) = agent_access::activate(&self.ai.access, &columns, row_key, col_key) {
             self.ai.access = plan.access;
             self.ai.note = note_text(&plan.note);
             if let Some(agent_id) = self.selected_agent {
-                self.ai.agent_access.insert(agent_id, self.ai.access.clone());
+                let access = self.ai.access.clone();
+                self.ai.agent_access.insert(agent_id, access.clone());
                 self.last_agent_change = Some((agent_id, AgentChange::AccessEdited(agent_id)));
+                self.persist_agent_access(agent_id, &access);
             }
         }
     }
@@ -3130,8 +3466,10 @@ impl AccountsState {
             self.ai.access = plan.access;
             self.ai.note = note_text(&plan.note);
             if let Some(agent_id) = self.selected_agent {
-                self.ai.agent_access.insert(agent_id, self.ai.access.clone());
+                let access = self.ai.access.clone();
+                self.ai.agent_access.insert(agent_id, access.clone());
                 self.last_agent_change = Some((agent_id, AgentChange::AccessEdited(agent_id)));
+                self.persist_agent_access(agent_id, &access);
             }
         }
     }
@@ -3154,9 +3492,10 @@ impl AccountsState {
         if self.ai.agents.iter().any(|agent| agent.id == agent_id) {
             self.ai.agent_access.insert(agent_id, access.clone());
             if self.selected_agent == Some(agent_id) {
-                self.ai.access = access;
+                self.ai.access = access.clone();
             }
             self.last_agent_change = Some((agent_id, AgentChange::AccessEdited(agent_id)));
+            self.persist_agent_access(agent_id, &access);
         }
     }
 
@@ -3258,14 +3597,54 @@ impl AccountsState {
         if name.trim().is_empty() {
             return None;
         }
+        let kind = self.agent_connect_kind.clone();
+        let access = self.agent_connect_access.clone();
+        if self.real {
+            let (id, key) = match service::agent_add(self, &name, &kind, &access) {
+                Ok(added) => added,
+                Err(message) => {
+                    service::toast_error(self, message);
+                    return None;
+                }
+            };
+            self.ai.agents.push(AgentConnection {
+                id,
+                name: name.clone(),
+                kind: kind.clone(),
+                connected: false,
+                used: 0,
+            });
+            self.ai.agent_access.insert(id, access);
+            self.agent_details.insert(
+                id,
+                AgentDetail {
+                    key_made: "just now".into(),
+                    new_key: Some(key.clone()),
+                    activity: Vec::new(),
+                    all_activity: false,
+                    remove_confirm: false,
+                },
+            );
+            self.pending_command = Some(AgentCommandInfo {
+                agent_id: id,
+                name,
+                kind,
+                key,
+                one_command: false,
+            });
+            self.selected_agent = Some(id);
+            self.agents_view = AgentsView::Command;
+            self.agent_connect_making = false;
+            self.last_agent_change = Some((id, AgentChange::Created(id)));
+            return Some(id);
+        }
         let id = self.next_agent_id;
         self.next_agent_id += 1;
         let key = self.next_agent_key(id);
-        let kind = self.agent_connect_kind.clone();
-        let access = self.agent_connect_access.clone();
         self.ai.agents.push(AgentConnection {
             id,
             name: name.clone(),
+            kind: kind.clone(),
             connected: false,
             used: 0,
         });
@@ -3296,7 +3675,17 @@ impl AccountsState {
 
     pub fn generate_agent_key(&mut self, id: u64) -> Option<String> {
         let agent = self.ai.agents.iter().find(|agent| agent.id == id)?.clone();
-        let key = self.next_agent_key(id);
+        let key = if self.real {
+            match service::agent_new_key(self, id) {
+                Ok(key) => key,
+                Err(message) => {
+                    service::toast_error(self, message);
+                    return None;
+                }
+            }
+        } else {
+            self.next_agent_key(id)
+        };
         let detail = self.agent_details.entry(id).or_insert_with(|| AgentDetail {
             key_made: "today".into(),
             new_key: None,
@@ -3306,7 +3695,11 @@ impl AccountsState {
         });
         detail.new_key = Some(key.clone());
         detail.key_made = "today".into();
-        let kind = agent_kind_for_name(&agent.name);
+        let kind = if self.real && !agent.kind.is_empty() {
+            agent.kind.clone()
+        } else {
+            agent_kind_for_name(&agent.name)
+        };
         self.pending_command = Some(AgentCommandInfo {
             agent_id: id,
             name: agent.name,
@@ -3381,6 +3774,10 @@ impl AccountsState {
     }
 
     pub fn undo_agent_activity(&mut self, agent_id: u64, activity_id: u64) -> bool {
+        if self.real {
+            self.message = Some("Undo for agent actions is not available in this build yet.".into());
+            return false;
+        }
         let undone = {
             let Some(detail) = self.agent_details.get_mut(&agent_id) else {
                 return false;
@@ -3438,6 +3835,12 @@ impl AccountsState {
         let Some(id) = self.agent_remove_confirm.take() else {
             return false;
         };
+        if self.real {
+            if let Err(message) = service::agent_remove(self, id) {
+                service::toast_error(self, message);
+                return false;
+            }
+        }
         let Some(index) = self.ai.agents.iter().position(|agent| agent.id == id) else {
             return false;
         };
@@ -3477,7 +3880,7 @@ fn valid_calendar_url(value: &str) -> bool {
     host.contains('.') && !host.starts_with('.') && !host.ends_with('.')
 }
 
-fn validate_command_text(text: &str, backend_name: &str) -> CommandStatus {
+pub fn validate_command_text(text: &str, backend_name: &str) -> CommandStatus {
     if text.is_empty() {
         return CommandStatus::Empty;
     }

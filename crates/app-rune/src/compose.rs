@@ -13,21 +13,36 @@
 //! The module reuses `mailbox_app_core::compose` recipient, subject and send-check rules. It holds
 //! no network or file code; attachments and drafts are deterministic local placeholders.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mailbox_app_core::compose::checks::{self, Check};
-use mailbox_app_core::compose::{forward_subject, reply_subject, Field, Kind, Recipient, Request};
+use mailbox_app_core::compose::contacts::{Contacts, Person};
+use mailbox_app_core::compose::outgoing;
+use mailbox_app_core::compose::rich::Rich;
+use mailbox_app_core::compose::sender as compose_sender;
+use mailbox_app_core::compose::snippets as snippet_rules;
+use mailbox_app_core::compose::{
+    self as app_compose, forward_subject, list_address, reply_recipients, reply_subject, Field,
+    InlineFile, Kind, Recipient, Request, SignatureUse,
+};
+use mailbox_core::contract::model::{
+    AccountId, Address, AttachmentInfo, DraftAttachment, Flags, MessageBody, MessageId, MessageMeta,
+};
 use mailbox_ui_rune::primitives::{self, ButtonSize, ButtonVariant};
 use mailbox_ui_rune::{a11y, icons, lists, metrics, overlay, typography, Palette};
-use rune::edit::{Block, Mark};
+use rune::edit::{Block, HtmlImage, HtmlPill, Mark};
 use rune::{col, el, row, spacer, text, Color, El, Key, KeyEvent, TextEdit, Tx};
+
+use crate::adapter::{DraftInput, Message, SendRequest};
+
+mod attachments;
+pub use attachments::{Attachment, AttachmentState, InlineImage, MAX_ATTACHMENTS};
 
 /// How long the send stays undoable before the sending state starts.
 pub const UNDO_WINDOW_MS: u64 = 5_000;
-/// Maximum number of placeholder attachment chips.
-pub const MAX_ATTACHMENTS: usize = 8;
-/// Placeholder the signature toggle puts at the end of the body.
+/// Legacy signature placeholder kept for old drafts and callers.
 pub const SIGNATURE_PLACEHOLDER: &str = "-- \nSignature";
 
 /// One sender an account can send from: its address and its aliases.
@@ -81,74 +96,167 @@ pub enum ComposePrompt {
 }
 
 /// A snippet the picker offers. Its text keeps `{name}` placeholders for the send checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SnippetChoice {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub text: &'static str,
+    pub id: String,
+    pub label: String,
+    pub subject: String,
+    pub text: String,
 }
 
-pub const SNIPPET_CHOICES: &[SnippetChoice] = &[
-    SnippetChoice {
-        id: "follow_up",
-        label: "Follow up",
-        text: "Hi {first_name},\n\n",
-    },
-    SnippetChoice {
-        id: "meeting",
-        label: "Meeting time",
-        text: "Hi {first_name},\n\nWhen can we meet?",
-    },
-    SnippetChoice {
-        id: "sign_off",
-        label: "Sign off",
-        text: "\n\nThanks,\n{my_name}",
-    },
-];
+/// The built-in snippets shown when Settings has none loaded.
+pub fn builtin_snippets() -> Vec<SnippetChoice> {
+    vec![
+        SnippetChoice {
+            id: "follow_up".into(),
+            label: "Follow up".into(),
+            subject: String::new(),
+            text: "Hi {first_name},\n\n".into(),
+        },
+        SnippetChoice {
+            id: "meeting".into(),
+            label: "Meeting time".into(),
+            subject: String::new(),
+            text: "Hi {first_name},\n\nWhen can we meet?".into(),
+        },
+        SnippetChoice {
+            id: "sign_off".into(),
+            label: "Sign off".into(),
+            subject: String::new(),
+            text: "\n\nThanks,\n{my_name}".into(),
+        },
+    ]
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode { New, Reply, ReplyAll, Forward }
+pub enum Mode { New, Reply, ReplyAll, ReplyList, Forward }
 impl Mode {
     pub fn kind(self) -> Kind {
         match self {
-            Self::New => Kind::New, Self::Reply => Kind::Reply,
-            Self::ReplyAll => Kind::ReplyAll, Self::Forward => Kind::Forward,
+            Self::New => Kind::New,
+            Self::Reply => Kind::Reply,
+            Self::ReplyAll => Kind::ReplyAll,
+            Self::ReplyList => Kind::ReplyList,
+            Self::Forward => Kind::Forward,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::New => "new",
+            Self::Reply => "reply",
+            Self::ReplyAll => "replyAll",
+            Self::ReplyList => "replyList",
+            Self::Forward => "forward",
+        }
+    }
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "reply" => Self::Reply,
+            "replyAll" => Self::ReplyAll,
+            "replyList" => Self::ReplyList,
+            "forward" => Self::Forward,
+            _ => Self::New,
         }
     }
     pub fn title(self) -> &'static str {
         match self {
-            Self::New => "New message", Self::Reply => "Reply",
-            Self::ReplyAll => "Reply all", Self::Forward => "Forward",
+            Self::New => "New message",
+            Self::Reply => "Reply",
+            Self::ReplyAll => "Reply all",
+            Self::ReplyList => "Reply to list",
+            Self::Forward => "Forward",
         }
     }
     fn icon(self) -> &'static str {
         match self {
-            Self::New => "pencil", Self::Reply | Self::ReplyAll => "reply",
+            Self::New => "pencil",
+            Self::Reply | Self::ReplyAll | Self::ReplyList => "reply",
             Self::Forward => "forward",
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AttachmentState { Ready, Placeholder, Failed }
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Attachment {
-    pub name: String,
-    pub state: AttachmentState,
+
+/// The original message a reply or forward answers, with its headers and body.
+#[derive(Clone, Debug)]
+pub struct ComposeOriginal {
+    pub account: i64,
+    pub thread_id: Option<i64>,
+    pub meta: MessageMeta,
+    pub body: MessageBody,
 }
-impl Attachment {
-    pub fn placeholder(name: &str) -> Self {
-        Self { name: name.to_string(), state: AttachmentState::Placeholder }
-    }
-    pub fn state_label(&self) -> &'static str {
-        match self.state {
-            AttachmentState::Ready => "Ready", AttachmentState::Placeholder => "Downloading",
-            AttachmentState::Failed => "Unavailable",
+
+impl ComposeOriginal {
+    /// Builds the original from a thread message. `account` is the Account id the message
+    /// belongs to; `subject` is the thread's subject.
+    pub fn from_message(
+        account: i64,
+        thread_id: Option<i64>,
+        subject: &str,
+        message: &Message,
+    ) -> Self {
+        let id = message.id.parse::<i64>().unwrap_or(-1);
+        let from_name = (message.from.trim() != message.email.trim()
+            && !message.from.trim().is_empty())
+        .then(|| message.from.clone());
+        let attachments = message
+            .attachments
+            .iter()
+            .map(|file| AttachmentInfo {
+                name: file.name.clone(),
+                mime_type: file.mime.clone(),
+                size: file.size_bytes,
+                part: file.part.clone(),
+                inline: false,
+            })
+            .collect();
+        let meta = MessageMeta {
+            id: MessageId(id),
+            account: AccountId(account),
+            remote_id: message.id.clone(),
+            message_id: message.message_id.clone(),
+            in_reply_to: message.in_reply_to.clone(),
+            references: message.references.clone(),
+            provider_thread: None,
+            subject: subject.to_string(),
+            from: Address {
+                name: from_name,
+                email: message.email.clone(),
+            },
+            reply_to: message.reply_to.clone(),
+            to: message.to.clone(),
+            cc: message.cc.clone(),
+            bcc: message.bcc.clone(),
+            date: message.date,
+            snippet: String::new(),
+            flags: Flags::default(),
+            folders: Vec::new(),
+            attachments,
+            automated: false,
+            list_post: message.list_post.clone(),
+            size: 0,
+        };
+        let body = MessageBody {
+            text: Some(message.body.clone()),
+            html: message.html.clone(),
+            missing: false,
+        };
+        Self {
+            account,
+            thread_id,
+            meta,
+            body,
         }
     }
 }
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct DraftSnapshot {
     pub to: String, pub cc: String, pub bcc: String,
     pub subject: String, pub body: String, pub attachments: Vec<Attachment>,
+    pub html: Option<String>,
+    pub plain_text: bool,
+    pub from_address: Option<String>,
+    pub signature_visible: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SendPhase { Editing, Checking, Undoable, Sending, Sent, Failed(String) }
@@ -176,6 +284,25 @@ pub struct ComposeState {
     pub signature_visible: bool,
     pub sender_index: usize,
     pub from_address: Option<String>,
+    /// The display name of the chosen sender, for snippet variables.
+    pub sender_name: String,
+    /// The resolved signature the composer shows and sends.
+    pub signature: Option<SignatureUse>,
+    /// Plain text preview of the resolved signature.
+    pub signature_text: String,
+    /// Resolve the account's signature at save/send when none is set here.
+    pub signature_auto: bool,
+    pub original: Option<ComposeOriginal>,
+    pub quote_in_text: bool,
+    pub inline_images: Vec<InlineImage>,
+    pub own_addresses: Vec<String>,
+    pub send_limit_bytes: u64,
+    pub gmail_account: bool,
+    pub thread_id: Option<i64>,
+    pub undo_window_ms: u64,
+    pub draft_revision: i64,
+    pub draft_updated: i64,
+    pub snippets: Vec<SnippetChoice>,
 }
 impl Default for ComposeState { fn default() -> Self { Self::new() } }
 impl ComposeState {
@@ -192,6 +319,13 @@ impl ComposeState {
             send_later_at: None, send_and_archive: false, send_menu_open: false,
             send_later_open: false, prompt: None, link_input: TextEdit::new(""),
             signature_visible: true, sender_index: 0, from_address: None,
+            sender_name: String::new(),
+            signature: None, signature_text: String::new(), signature_auto: true,
+            original: None, quote_in_text: false, inline_images: Vec::new(),
+            own_addresses: Vec::new(),
+            send_limit_bytes: u64::from(outgoing::DEFAULT_SEND_LIMIT_MB) * 1_000_000,
+            gmail_account: false, thread_id: None, undo_window_ms: UNDO_WINDOW_MS,
+            draft_revision: 0, draft_updated: 0, snippets: builtin_snippets(),
         }
     }
     pub fn start_new(&mut self) { self.reset(); self.open = true; self.mode = Mode::New; }
@@ -204,7 +338,7 @@ impl ComposeState {
         let subject = match mode {
             Mode::New => String::new(),
             Mode::Forward => forward_subject(original_subject),
-            Mode::Reply | Mode::ReplyAll => reply_subject(original_subject),
+            Mode::Reply | Mode::ReplyAll | Mode::ReplyList => reply_subject(original_subject),
         };
         self.subject.replace_text(subject);
         let (mut to, mut cc, mut bcc) = (String::new(), String::new(), String::new());
@@ -220,6 +354,154 @@ impl ComposeState {
         self.bcc.replace_text(bcc);
         self.body.replace_text(body);
     }
+
+    /// Opens a reply from the full original message, with app-core reply recipients, quote and
+    /// threading references.
+    pub fn open_reply(&mut self, original: ComposeOriginal, own: &[String]) -> bool {
+        self.open_with_mode(Mode::Reply, original, own)
+    }
+
+    pub fn open_reply_all(&mut self, original: ComposeOriginal, own: &[String]) -> bool {
+        self.open_with_mode(Mode::ReplyAll, original, own)
+    }
+
+    pub fn open_reply_list(&mut self, original: ComposeOriginal, own: &[String]) -> bool {
+        self.open_with_mode(Mode::ReplyList, original, own)
+    }
+
+    pub fn open_forward(&mut self, original: ComposeOriginal, own: &[String]) -> bool {
+        self.open_with_mode(Mode::Forward, original, own)
+    }
+
+    pub fn open_with_mode(
+        &mut self,
+        mode: Mode,
+        original: ComposeOriginal,
+        own: &[String],
+    ) -> bool {
+        self.reset();
+        let mut own_all = self.own_addresses.clone();
+        for address in own {
+            let trimmed = address.trim();
+            if !trimmed.is_empty()
+                && !own_all.iter().any(|a| a.eq_ignore_ascii_case(trimmed))
+            {
+                own_all.push(trimmed.to_string());
+            }
+        }
+        let own_refs: Vec<&str> = own_all.iter().map(String::as_str).collect();
+        self.open = true;
+        self.mode = mode;
+        if original.account > 0 {
+            self.account = original.account;
+        }
+        self.original_message = if original.meta.id.0 >= 0 {
+            original.meta.id.0
+        } else {
+            -1
+        };
+        self.thread_id = original.thread_id;
+        let subject = match mode {
+            Mode::New => String::new(),
+            Mode::Reply | Mode::ReplyAll | Mode::ReplyList => {
+                reply_subject(&original.meta.subject)
+            }
+            Mode::Forward => forward_subject(&original.meta.subject),
+        };
+        self.subject.replace_text(subject);
+        let (to, cc) = match mode {
+            Mode::New => (Vec::new(), Vec::new()),
+            Mode::Forward => (Vec::new(), Vec::new()),
+            Mode::Reply => reply_recipients(&original.meta, &own_refs, false),
+            Mode::ReplyAll => reply_recipients(&original.meta, &own_refs, true),
+            Mode::ReplyList => (
+                list_address(&original.meta, &own_refs)
+                    .into_iter()
+                    .collect(),
+                Vec::new(),
+            ),
+        };
+        let mut to_text = String::new();
+        let mut cc_text = String::new();
+        let mut bcc_text = String::new();
+        for address in &to {
+            push_recipient(&mut to_text, &Recipient::new(address, Field::To));
+        }
+        for address in &cc {
+            push_recipient(&mut cc_text, &Recipient::new(address, Field::Cc));
+        }
+        self.to.replace_text(to_text);
+        self.cc.replace_text(cc_text);
+        self.bcc.replace_text(bcc_text);
+        self.show_cc = !cc.is_empty();
+        self.in_bcc = match mode {
+            Mode::ReplyAll => app_compose::in_bcc(&original.meta, &own_refs),
+            _ => false,
+        };
+        self.from_address = preferred_from(&original.meta, &own_all);
+        if mode == Mode::Forward {
+            for info in original
+                .meta
+                .attachments
+                .iter()
+                .filter(|info| !info.inline)
+                .take(MAX_ATTACHMENTS)
+            {
+                self.attachments.push(Attachment::original(
+                    &info.name,
+                    &info.mime_type,
+                    info.size,
+                ));
+            }
+        }
+        self.original = Some(original);
+        self.signature_auto = true;
+        true
+    }
+
+    /// The rich quote of the original, when there is one.
+    pub fn quote_rich(&self) -> Option<Rich> {
+        let original = self.original.as_ref()?;
+        if self.mode == Mode::New {
+            return None;
+        }
+        let offset = outgoing::local_offset(original.meta.date);
+        app_compose::quote(self.mode.kind(), &original.meta, &original.body, offset)
+    }
+
+    /// Puts the quote at the end of the body as the person's text (an unfolded quote).
+    pub fn open_quote_in_editor(&mut self) -> bool {
+        if self.is_locked() {
+            return false;
+        }
+        let Some(rich) = self.quote_rich() else {
+            return false;
+        };
+        if self.plain_text {
+            let quote = rich.text();
+            let prefix = if self.body.text.is_empty() || self.body.text.ends_with("\n\n") {
+                ""
+            } else if self.body.text.ends_with('\n') {
+                "\n"
+            } else {
+                "\n\n"
+            };
+            self.body.insert(&format!("{prefix}{quote}"));
+        } else {
+            let html = rich.editor_html();
+            let combined = if self.body.text.trim().is_empty() {
+                html
+            } else {
+                format!("{}<p><br></p>{}", self.body.to_html(), html)
+            };
+            self.body = TextEdit::from_html(&combined);
+        }
+        self.quote_in_text = true;
+        self.edited();
+        self.notice = Some("Quote added".into());
+        true
+    }
+
     pub fn close(&mut self) { self.open = false; }
 
     /// Clears the draft and transient state; leaves `open` unchanged.
@@ -251,6 +533,16 @@ impl ComposeState {
         self.signature_visible = true;
         self.sender_index = 0;
         self.from_address = None;
+        self.sender_name.clear();
+        self.signature = None;
+        self.signature_text.clear();
+        self.signature_auto = true;
+        self.original = None;
+        self.quote_in_text = false;
+        self.inline_images.clear();
+        self.thread_id = None;
+        self.draft_revision = 0;
+        self.draft_updated = 0;
     }
 
     /// Called when the person edits a field: clears stale checks, errors and draft status.
@@ -280,23 +572,259 @@ impl ComposeState {
         if let Some(bad) = recipients.iter().find(|recipient| recipient.invalid) {
             return Err(format!("“{}” is not a valid address.", bad.name));
         }
+        if let Some(error) = self.attachment_error() {
+            return Err(error);
+        }
         Ok(())
     }
+
     pub fn request(&self) -> Request {
-        let html = if self.plain_text || !self.has_formatting() {
+        let html = if self.plain_text {
             None
         } else {
-            let html = self.body.to_html();
-            (!html.trim().is_empty()).then_some(html)
+            let html = self.body.to_html_with_images(|id, label| {
+                let content_id = id.strip_prefix("cid:").unwrap_or(id);
+                self.inline_images
+                    .iter()
+                    .find(|image| image.content_id == content_id)
+                    .map(|image| {
+                        HtmlImage::new(format!("cid:{}", image.content_id)).pill_alt(label)
+                    })
+            });
+            (!html.trim().is_empty()
+                && (!self.body.text.trim().is_empty()
+                    || !self.inline_images.is_empty()
+                    || self.has_formatting()))
+            .then_some(html)
         };
         Request {
-            kind: self.mode.kind(), account: self.account, recipients: self.recipients(),
-            subject: self.subject.text.clone(), text: self.body.text.clone(),
-            html, plain: self.plain_text,
+            kind: self.mode.kind(),
+            account: self.account,
+            recipients: self.recipients(),
+            subject: self.subject.text.clone(),
+            text: self.body.text.clone(),
+            html,
+            plain: self.plain_text,
             message: if self.mode == Mode::New { -1 } else { self.original_message },
-            at: self.send_later_at, from: self.from_address.clone(),
-            signature: None, quote_in_text: false, inline_files: Vec::new(),
+            at: self.send_later_at,
+            from: self.from_address.clone(),
+            signature: self.signature_use(),
+            quote_in_text: self.quote_in_text,
+            inline_files: self.inline_file_list(),
         }
+    }
+
+    /// The sender signature for this message, when shown and resolved.
+    pub fn signature_use(&self) -> Option<SignatureUse> {
+        self.signature_visible.then(|| self.signature.clone()).flatten()
+    }
+
+    /// Whether the account signature should be resolved at save or send time.
+    pub fn signature_auto_enabled(&self) -> bool {
+        self.signature_visible && self.signature.is_none() && self.signature_auto
+    }
+
+    /// Sets the sender's display name and address from an Account record.
+    pub fn set_account_sender(
+        &mut self,
+        account: &mailbox_core::contract::model::Account,
+        chosen: Option<&str>,
+    ) {
+        let address = compose_sender::from(account, chosen);
+        self.sender_name = address.name.clone().unwrap_or_default();
+        self.from_address = Some(address.email);
+    }
+
+    /// Resolves the account's signature for this composition's mode and sender.
+    pub fn apply_account_signature(&mut self, account: &mailbox_core::contract::model::Account) -> bool {
+        let from = self
+            .from_address
+            .clone()
+            .unwrap_or_else(|| account.address.clone());
+        let email = compose_sender::from(account, Some(&from)).email;
+        let stored = compose_sender::stored_signature(account, &email).cloned();
+        self.set_signature_stored(stored)
+    }
+
+    /// Applies the account's send limit, Gmail rule, sender identity and signature.
+    pub fn configure_account(&mut self, account: &mailbox_core::contract::model::Account) {
+        self.set_account_send_limit(outgoing::send_limit_mb(account), outgoing::is_gmail(account));
+        let chosen = self.from_address.clone();
+        self.set_account_sender(account, chosen.as_deref());
+        self.apply_account_signature(account);
+    }
+
+    /// Sets every account address and alias as the person's own (for reply-all and from).
+    pub fn configure_own_addresses(&mut self, accounts: &[mailbox_core::contract::model::Account]) {
+        self.set_own_addresses(compose_sender::own_addresses(accounts));
+    }
+
+    /// Resolves the signature block from a stored signature value (either form).
+    pub fn set_signature_stored(&mut self, stored: Option<serde_json::Value>) -> bool {
+        self.signature = None;
+        self.signature_text.clear();
+        let Some(stored) = stored else {
+            self.signature_auto = false;
+            return false;
+        };
+        self.signature = outgoing::signature_use_from_stored(&stored, self.mode.kind());
+        self.signature_text = if self.signature.is_some() {
+            outgoing::signature_text(&stored).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        self.signature_auto = false;
+        self.signature.is_some()
+    }
+
+    /// The inline files the HTML shows by `cid:`.
+    pub fn inline_file_list(&self) -> Vec<InlineFile> {
+        self.inline_images
+            .iter()
+            .map(|image| InlineFile {
+                content_id: image.content_id.clone(),
+            })
+            .collect()
+    }
+
+    /// All file parts the composition sends: regular attachments, then inline images.
+    pub fn outgoing_attachments(&self) -> Vec<DraftAttachment> {
+        self.attachments
+            .iter()
+            .filter(|attachment| attachment.state == AttachmentState::Ready)
+            .map(|attachment| DraftAttachment {
+                name: attachment.name.clone(),
+                mime_type: attachment.mime_type.clone(),
+                data: attachment.bytes.clone(),
+                content_id: attachment.content_id.clone(),
+            })
+            .chain(self.inline_images.iter().map(|image| DraftAttachment {
+                name: image.name.clone(),
+                mime_type: image.mime_type.clone(),
+                data: image.bytes.clone(),
+                content_id: Some(image.content_id.clone()),
+            }))
+            .collect()
+    }
+
+    fn outgoing_positions(&self) -> Vec<i64> {
+        self.attachments
+            .iter()
+            .filter(|attachment| attachment.state == AttachmentState::Ready)
+            .map(|attachment| attachment.draft_pos)
+            .chain(self.inline_images.iter().map(|image| image.draft_pos))
+            .collect()
+    }
+
+    /// The pending switch: asks the account for a signature at send time.
+    pub fn set_signature_auto(&mut self, on: bool) {
+        self.signature_auto = on;
+    }
+
+    pub fn set_own_addresses(&mut self, addresses: Vec<String>) {
+        let mut out: Vec<String> = Vec::new();
+        for address in addresses {
+            let trimmed = address.trim();
+            if !trimmed.is_empty() && !out.iter().any(|a| a.eq_ignore_ascii_case(trimmed)) {
+                out.push(trimmed.to_string());
+            }
+        }
+        self.own_addresses = out;
+    }
+
+    pub fn set_account_send_limit(&mut self, limit_mb: u32, gmail: bool) {
+        self.send_limit_bytes = u64::from(limit_mb) * 1_000_000;
+        self.gmail_account = gmail;
+    }
+
+    pub fn set_send_limit_bytes(&mut self, limit: u64) {
+        self.send_limit_bytes = limit;
+    }
+
+    pub fn set_gmail_account(&mut self, gmail: bool) {
+        self.gmail_account = gmail;
+    }
+
+    pub fn set_undo_window_ms(&mut self, ms: u64) {
+        self.undo_window_ms = ms;
+    }
+
+    pub fn set_undo_window_seconds(&mut self, seconds: u64) {
+        self.undo_window_ms = seconds.saturating_mul(1_000);
+    }
+
+    /// Loads snippets from Settings. An empty list keeps the picker empty.
+    pub fn set_snippets(&mut self, snippets: &[crate::settings::Snippet]) {
+        self.snippets = snippets
+            .iter()
+            .filter(|snippet| !snippet.name.trim().is_empty())
+            .map(|snippet| SnippetChoice {
+                id: snippet.name.trim().to_string(),
+                label: snippet.name.trim().to_string(),
+                subject: snippet.subject.trim().to_string(),
+                text: snippet.body.clone(),
+            })
+            .collect();
+    }
+
+    pub fn set_snippet_choices(&mut self, snippets: Vec<SnippetChoice>) {
+        self.snippets = snippets;
+    }
+
+    /// The values a snippet's `{placeholders}` take from the recipients and sender.
+    pub fn snippet_values(&self) -> HashMap<String, String> {
+        let recipients = self.recipients();
+        let to = recipients
+            .iter()
+            .find(|recipient| recipient.field == Field::To && !recipient.invalid);
+        let (name, email) = to
+            .map(|recipient| {
+                let name = if recipient.name.contains('@') {
+                    String::new()
+                } else {
+                    recipient.name.trim().to_string()
+                };
+                (name, recipient.email.clone())
+            })
+            .unwrap_or((String::new(), String::new()));
+        let first_name = name.split_whitespace().next().unwrap_or("").to_string();
+        let my_name = if self.sender_name.trim().is_empty() {
+            self.from_address.clone().unwrap_or_default()
+        } else {
+            self.sender_name.clone()
+        };
+        let today = jiff::Zoned::now()
+            .strftime("%-d %B %Y")
+            .to_string();
+        [
+            ("first_name".to_string(), first_name),
+            ("name".to_string(), name),
+            ("email".to_string(), email),
+            ("my_name".to_string(), my_name),
+            ("date".to_string(), today),
+        ]
+        .into_iter()
+        .collect()
+    }
+
+    pub fn recipient_suggestions(
+        &self,
+        contacts: &Contacts,
+        field: Field,
+        query: &str,
+        limit: usize,
+    ) -> Vec<Person> {
+        let exclude: Vec<String> = self
+            .recipients()
+            .into_iter()
+            .map(|recipient| recipient.email)
+            .collect();
+        let _ = field;
+        contacts
+            .suggest(query, &exclude, limit)
+            .into_iter()
+            .cloned()
+            .collect()
     }
 
     /// Whether the body currently carries rich marks or non-paragraph blocks.
@@ -368,8 +896,17 @@ impl ComposeState {
         let sender = &senders[self.sender_index];
         self.account = sender.account;
         self.from_address = Some(sender.address.clone());
+        self.sender_name = sender.name.clone();
         self.edited();
         true
+    }
+
+    /// Sets the chosen sender's display name and address (for snippet variables and From).
+    pub fn set_sender_identity(&mut self, name: &str, address: Option<&str>) {
+        self.sender_name = name.trim().to_string();
+        if let Some(address) = address.map(str::trim).filter(|address| !address.is_empty()) {
+            self.from_address = Some(address.to_string());
+        }
     }
 
     pub fn send_and_archive(&self) -> bool {
@@ -498,12 +1035,19 @@ impl ComposeState {
     }
 
     pub fn insert_snippet(&mut self, index: usize) -> bool {
-        let Some(choice) = SNIPPET_CHOICES.get(index) else {
+        let Some(choice) = self.snippets.get(index).cloned() else {
             return false;
         };
-        if !self.insert_snippet_placeholder(choice.text) {
+        let values = self.snippet_values();
+        let text = snippet_rules::fill(&choice.text, &values, false);
+        if !self.insert_snippet_placeholder(&text) {
             return false;
         }
+        if self.subject.text.trim().is_empty() && !choice.subject.is_empty() {
+            let subject = snippet_rules::fill(&choice.subject, &values, false);
+            self.subject.replace_text(subject.trim());
+        }
+        self.edited();
         self.prompt = None;
         self.notice = Some(format!("Inserted snippet: {}", choice.label));
         true
@@ -612,29 +1156,66 @@ impl ComposeState {
         }
         if self.signature_visible {
             self.signature_visible = false;
-            remove_signature_placeholder(&mut self.body);
             self.edited();
             self.notice = Some("Signature removed".into());
         } else {
             self.signature_visible = true;
-            insert_signature_placeholder(&mut self.body);
+            if self.signature.is_none() {
+                self.signature_auto = true;
+            }
             self.edited();
             self.notice = Some("Signature added".into());
         }
         true
     }
 
+    /// Whether the composer shows a signature block (resolved or awaiting the account's).
     pub fn signature_placeholder_present(&self) -> bool {
-        self.body.text.contains(SIGNATURE_PLACEHOLDER)
+        self.signature_visible && (self.signature.is_some() || self.body.text.contains(SIGNATURE_PLACEHOLDER))
+    }
+
+    /// Why a file stops the send, as a sentence for people.
+    pub fn attachment_error(&self) -> Option<String> {
+        if let Some(failed) = self
+            .attachments
+            .iter()
+            .find(|attachment| attachment.state == AttachmentState::Failed)
+        {
+            return Some(
+                failed
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| format!("Remove {} to send.", failed.name)),
+            );
+        }
+        let files: Vec<(String, u64)> = self
+            .attachments
+            .iter()
+            .filter(|attachment| attachment.state == AttachmentState::Ready)
+            .map(|attachment| (attachment.name.clone(), attachment.size_bytes))
+            .chain(
+                self.inline_images
+                    .iter()
+                    .map(|image| (image.name.clone(), image.size_bytes)),
+            )
+            .collect();
+        outgoing::attachment_problem(&files, self.send_limit_bytes, self.gmail_account)
     }
 
     /// Shared pre-send checks from `mailbox_app_core::compose::checks`.
     pub fn problems(&self) -> Vec<String> {
-        checks::problems(&Check {
-            request: self.request(), files: self.attachments.len(),
+        let mut out = checks::problems(&Check {
+            request: self.request(),
+            files: self.attachments.len() + self.inline_images.len(),
             in_bcc: self.in_bcc && self.mode == Mode::ReplyAll,
             internal: self.internal_domains.clone(),
-        })
+        });
+        if let Some(problem) = self.attachment_error() {
+            if !out.contains(&problem) {
+                out.push(problem);
+            }
+        }
+        out
     }
     pub fn send(&mut self) -> SendAction {
         if !matches!(self.phase, SendPhase::Editing | SendPhase::Failed(_)) {
@@ -668,7 +1249,7 @@ impl ComposeState {
     fn begin_undo_window(&mut self) {
         self.sent_snapshot = Some(self.draft_snapshot());
         self.phase = SendPhase::Undoable;
-        self.undo_left_ms = UNDO_WINDOW_MS;
+        self.undo_left_ms = self.undo_window_ms;
         self.pending_checks.clear();
         self.error = None;
         self.notice = None;
@@ -712,6 +1293,16 @@ impl ComposeState {
         self.send()
     }
     pub fn done(&mut self) { self.reset(); self.open = false; }
+    /// Discards the draft. Returns the stored draft id that the caller must delete, if any.
+    pub fn discard(&mut self) -> Option<String> {
+        let key = self.draft_id.take();
+        self.reset();
+        self.open = false;
+        key
+    }
+    pub fn take_draft_id(&mut self) -> Option<String> {
+        self.draft_id.take()
+    }
     pub fn reveal_cc(&mut self) {
         self.show_cc = true;
     }
@@ -758,9 +1349,143 @@ impl ComposeState {
         }
         false
     }
+
+    /// Reads files from disk and attaches them. Returns one message for each file that was not
+    /// attached.
+    pub fn attach_paths(&mut self, paths: Vec<PathBuf>) -> Vec<String> {
+        let mut errors = Vec::new();
+        if self.is_locked() {
+            return vec!["The message is already sending.".into()];
+        }
+        for path in paths {
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "attachment".into());
+            if self.attachments.len() >= MAX_ATTACHMENTS {
+                errors.push("Remove a file before adding another.".into());
+                continue;
+            }
+            if self.has_attachment(&name) {
+                errors.push(format!("{name} is already attached."));
+                continue;
+            }
+            if !path.is_file() {
+                errors.push(format!("{name} is not a file."));
+                continue;
+            }
+            match std::fs::read(&path) {
+                Ok(bytes) => {
+                    if !self.attach_bytes(&name, None, bytes) {
+                        errors.push(format!("Mailbox could not attach {name}."));
+                    }
+                }
+                Err(_) => {
+                    errors.push(format!("Mailbox could not read {name}."));
+                    self.attachments.push(Attachment::failed(
+                        &name,
+                        "Mailbox could not read this file.".into(),
+                    ));
+                    self.edited();
+                }
+            }
+        }
+        errors
+    }
+
+    /// Attaches bytes already in hand (a paste, a drop, or generated content).
+    pub fn attach_bytes(&mut self, name: &str, mime: Option<&str>, bytes: Vec<u8>) -> bool {
+        let name = name.trim();
+        if self.is_locked() || name.is_empty() || self.attachments.len() >= MAX_ATTACHMENTS
+            || self.has_attachment(name)
+        {
+            return false;
+        }
+        let attachment = Attachment::file(
+            name,
+            mime,
+            bytes,
+            None,
+            attachments::alloc_position(),
+        );
+        self.attachments.push(attachment);
+        self.edited();
+        true
+    }
+
+    /// Adds an inline image the HTML shows by `cid:` and inserts its image at the caret.
+    pub fn attach_inline_image(
+        &mut self,
+        name: &str,
+        mime: Option<&str>,
+        bytes: Vec<u8>,
+        content_id: Option<String>,
+    ) -> Option<String> {
+        let name = name.trim();
+        if self.is_locked() || name.is_empty() {
+            return None;
+        }
+        let pos = attachments::alloc_position();
+        let content_id = content_id
+            .filter(|id| !id.trim().is_empty())
+            .unwrap_or_else(|| format!("image-{pos}@mailbox.local"));
+        let image = InlineImage::new(name, mime, bytes, content_id.clone());
+        self.inline_images.push(image);
+        if !self.plain_text {
+            self.body
+                .insert_pill(format!("cid:{content_id}"), &mailbox_sync::safe_name(name));
+        }
+        self.edited();
+        Some(content_id)
+    }
+
+    pub fn remove_inline_image(&mut self, index: usize) -> bool {
+        if self.is_locked() || index >= self.inline_images.len() {
+            return false;
+        }
+        let image = self.inline_images.remove(index);
+        if let Some(range) = self.body.marks().iter().find_map(|mark| match &mark.mark {
+            Mark::Pill(id) if id == &format!("cid:{}", image.content_id) => {
+                Some((mark.start, mark.end))
+            }
+            _ => None,
+        }) {
+            self.body.set_selection(range.0, range.1);
+            self.body.insert("");
+        }
+        self.body.set_caret(self.body.text.len());
+        self.edited();
+        true
+    }
+
+    /// The bytes of an attachment, for save, copy or open.
+    pub fn attachment_data(&self, index: usize) -> Option<(&str, &[u8])> {
+        self.attachments
+            .get(index)
+            .map(|attachment| (attachment.name.as_str(), attachment.bytes.as_slice()))
+    }
+
+    /// Writes an attachment to `path` (the state layer opens the save dialog).
+    pub fn save_attachment_to(&self, index: usize, path: &std::path::Path) -> std::io::Result<()> {
+        let Some((_, bytes)) = self.attachment_data(index) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "no such attachment",
+            ));
+        };
+        std::fs::write(path, bytes)
+    }
+
     pub fn set_attachment_state(&mut self, name: &str, state: AttachmentState) -> bool {
         match self.attachments.iter_mut().find(|a| a.name.eq_ignore_ascii_case(name)) {
-            Some(attachment) => { attachment.state = state; true }
+            Some(attachment) => {
+                attachment.state = state;
+                if state == AttachmentState::Ready {
+                    attachment.error = None;
+                    attachment.progress = 100;
+                }
+                true
+            }
             None => false,
         }
     }
@@ -772,12 +1497,17 @@ impl ComposeState {
     }
     fn has_attachment(&self, name: &str) -> bool {
         self.attachments.iter().any(|a| a.name.eq_ignore_ascii_case(name))
+            || self.inline_images.iter().any(|i| i.name.eq_ignore_ascii_case(name))
     }
     pub fn draft_snapshot(&self) -> DraftSnapshot {
         DraftSnapshot {
             to: self.to.text.clone(), cc: self.cc.text.clone(), bcc: self.bcc.text.clone(),
             subject: self.subject.text.clone(), body: self.body.text.clone(),
             attachments: self.attachments.clone(),
+            html: if self.plain_text { None } else { Some(self.body.to_html()) },
+            plain_text: self.plain_text,
+            from_address: self.from_address.clone(),
+            signature_visible: self.signature_visible,
         }
     }
     pub fn restore_snapshot(&mut self, snapshot: &DraftSnapshot) {
@@ -785,8 +1515,15 @@ impl ComposeState {
         set_edit(&mut self.cc, &snapshot.cc);
         set_edit(&mut self.bcc, &snapshot.bcc);
         set_edit(&mut self.subject, &snapshot.subject);
-        set_edit(&mut self.body, &snapshot.body);
+        if let Some(html) = snapshot.html.as_deref().filter(|html| !html.trim().is_empty()) {
+            self.body = TextEdit::from_html(html);
+        } else {
+            set_edit(&mut self.body, &snapshot.body);
+        }
         self.attachments = snapshot.attachments.clone();
+        self.plain_text = snapshot.plain_text;
+        self.from_address = snapshot.from_address.clone();
+        self.signature_visible = snapshot.signature_visible;
     }
 
     /// Merges a stored draft into the composer without overwriting what the person typed.
@@ -801,7 +1538,11 @@ impl ComposeState {
             changed = true;
         }
         if self.body.text.trim().is_empty() && !draft.body.trim().is_empty() {
-            self.body.replace_text(draft.body.clone());
+            if let Some(html) = draft.html.as_deref().filter(|html| !html.trim().is_empty()) {
+                self.body = TextEdit::from_html(html);
+            } else {
+                self.body.replace_text(draft.body.clone());
+            }
             changed = true;
         }
         for attachment in &draft.attachments {
@@ -813,6 +1554,174 @@ impl ComposeState {
         if changed { self.edited(); }
         changed
     }
+
+    /// The send request the state passes to the adapter, with rich HTML, signature, inline
+    /// files and attachments.
+    pub fn to_send_request(&self, draft_key: Option<String>, undo_seconds: u64) -> SendRequest {
+        let request = self.request();
+        let text = |field: Field| {
+            request
+                .recipients
+                .iter()
+                .filter(|recipient| recipient.field == field)
+                .map(recipient_text)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        SendRequest {
+            account: request.account,
+            to: text(Field::To),
+            cc: text(Field::Cc),
+            bcc: text(Field::Bcc),
+            subject: request.subject.clone(),
+            body: request.text.clone(),
+            draft_key,
+            reply: (request.message >= 0).then_some(request.message),
+            at: request.at,
+            from: request.from.clone(),
+            undo_seconds,
+            kind: request.kind,
+            html: request.html.clone(),
+            plain: request.plain,
+            recipients: request.recipients.clone(),
+            signature: request.signature.clone(),
+            signature_auto: self.signature_auto_enabled(),
+            quote_in_text: request.quote_in_text,
+            inline_files: request.inline_files.clone(),
+            attachments: self.outgoing_attachments(),
+            attachment_positions: self.outgoing_positions(),
+            send_and_archive: self.send_and_archive,
+            archive_thread: if self.send_and_archive { self.thread_id } else { None },
+            thread_id: self.thread_id,
+        }
+    }
+
+    /// The draft the state saves to the adapter, with rich HTML, signature, inline images and
+    /// stable attachment positions.
+    pub fn to_draft_input(&self) -> DraftInput {
+        let request = self.request();
+        DraftInput {
+            key: self.draft_id.clone(),
+            account: request.account,
+            to: self.to.text.clone(),
+            cc: self.cc.text.clone(),
+            bcc: self.bcc.text.clone(),
+            subject: request.subject.clone(),
+            body: request.text.clone(),
+            plain: request.plain,
+            kind: self.mode.name().to_string(),
+            original: self.original_message,
+            html: request.html.clone(),
+            from: request.from.clone(),
+            signature: request.signature.clone(),
+            signature_auto: self.signature_auto_enabled(),
+            quote_in_text: request.quote_in_text,
+            inline_files: request.inline_files.clone(),
+            attachments: self.outgoing_attachments(),
+            attachment_positions: self.outgoing_positions(),
+            at: self.send_later_at,
+            revision: self.draft_revision,
+            updated: self.draft_updated,
+            thread_id: self.thread_id,
+        }
+    }
+
+    /// Loads a stored draft into the composer.
+    pub fn restore_draft(&mut self, input: &DraftInput) -> bool {
+        self.reset();
+        self.open = true;
+        self.mode = Mode::from_name(&input.kind);
+        self.account = input.account;
+        self.to.replace_text(&input.to);
+        self.cc.replace_text(&input.cc);
+        self.bcc.replace_text(&input.bcc);
+        self.show_cc = !input.cc.trim().is_empty();
+        self.show_bcc = !input.bcc.trim().is_empty() || self.show_cc;
+        self.subject.replace_text(&input.subject);
+        if let Some(html) = input
+            .html
+            .as_deref()
+            .filter(|html| !html.trim().is_empty())
+        {
+            let inline_ids: Vec<&str> = input
+                .inline_files
+                .iter()
+                .map(|file| file.content_id.as_str())
+                .collect();
+            self.body = TextEdit::from_html_with_images(html, |src, alt| {
+                let cid = src.strip_prefix("cid:").unwrap_or(src);
+                inline_ids
+                    .contains(&cid)
+                    .then(|| HtmlPill::from_alt(format!("cid:{cid}"), alt))
+            });
+        } else {
+            self.body.replace_text(&input.body);
+        }
+        self.plain_text = input.plain;
+        self.original_message = input.original;
+        self.from_address = input.from.clone();
+        self.quote_in_text = input.quote_in_text;
+        self.send_later_at = input.at;
+        self.thread_id = input.thread_id;
+        self.draft_id = input.key.clone();
+        self.draft_revision = input.revision;
+        self.draft_updated = input.updated;
+        self.draft_status = if input.key.is_some() {
+            DraftStatus::Saved
+        } else {
+            DraftStatus::None
+        };
+        self.signature = input.signature.clone();
+        self.signature_text = match input.signature.as_ref() {
+            Some(signature) => signature
+                .stored
+                .as_ref()
+                .and_then(outgoing::signature_text)
+                .or_else(|| {
+                    (!signature.html.trim().is_empty())
+                        .then(|| Rich::parse(&signature.html).text().trim().to_string())
+                })
+                .unwrap_or_default(),
+            None => String::new(),
+        };
+        self.signature_auto = input.signature_auto;
+        self.signature_visible = input.signature.is_some() || input.signature_auto;
+        let positions = &input.attachment_positions;
+        for (index, file) in input.attachments.iter().enumerate() {
+            let pos = positions
+                .get(index)
+                .copied()
+                .filter(|pos| *pos >= 0)
+                .unwrap_or_else(attachments::alloc_position);
+            let inline = file.content_id.as_ref().is_some_and(|cid| {
+                input
+                    .inline_files
+                    .iter()
+                    .any(|f| f.content_id.as_str() == cid.as_str())
+            });
+            if inline {
+                let content_id = file.content_id.clone().unwrap_or_default();
+                let mut image = InlineImage::new(
+                    &file.name,
+                    Some(&file.mime_type),
+                    file.data.clone(),
+                    content_id,
+                );
+                image.draft_pos = pos;
+                self.inline_images.push(image);
+            } else {
+                self.attachments.push(Attachment::file(
+                    &file.name,
+                    Some(&file.mime_type),
+                    file.data.clone(),
+                    file.content_id.clone(),
+                    pos,
+                ));
+            }
+        }
+        true
+    }
+
     pub fn start_draft_save(&mut self) { if !self.is_locked() { self.draft_status = DraftStatus::Saving; } }
     pub fn finish_draft_save(&mut self, ok: bool) {
         self.draft_status = if ok {
@@ -877,35 +1786,20 @@ fn merge_recipients(edit: &mut TextEdit, incoming: &str) -> bool {
 fn set_edit(edit: &mut TextEdit, value: &str) {
     if edit.text != value { edit.replace_text(value); }
 }
-fn insert_signature_placeholder(edit: &mut TextEdit) {
-    if edit.text.contains(SIGNATURE_PLACEHOLDER) {
-        return;
-    }
-    let len = edit.text.len();
-    let prefix = if edit.text.is_empty() || edit.text.ends_with("\n\n") {
-        ""
-    } else if edit.text.ends_with('\n') {
-        "\n"
-    } else {
-        "\n\n"
+fn preferred_from(meta: &MessageMeta, own: &[String]) -> Option<String> {
+    let is_own = |address: &Address| {
+        own.iter()
+            .any(|own| own.eq_ignore_ascii_case(address.email.trim()))
     };
-    edit.set_caret(len);
-    edit.insert(&format!("{prefix}{SIGNATURE_PLACEHOLDER}"));
-}
-fn remove_signature_placeholder(edit: &mut TextEdit) {
-    let Some(pos) = edit.text.find(SIGNATURE_PLACEHOLDER) else {
-        return;
-    };
-    let mut start = pos;
-    if edit.text[..pos].ends_with("\n\n") {
-        start -= 2;
-    } else if edit.text[..pos].ends_with('\n') {
-        start -= 1;
+    if is_own(&meta.from) {
+        return Some(meta.from.email.clone());
     }
-    let end = pos + SIGNATURE_PLACEHOLDER.len();
-    edit.set_selection(start, end);
-    edit.insert("");
-    edit.set_caret(start.min(edit.text.len()));
+    meta.to
+        .iter()
+        .chain(&meta.cc)
+        .chain(&meta.bcc)
+        .find(|address| is_own(address))
+        .map(|address| address.email.clone())
 }
 
 /// Removes common Markdown markers when the composer switches to plain text.
@@ -1006,6 +1900,16 @@ pub trait ComposeHost: 'static {
     fn done_compose_dialog(&mut self) { self.compose_mut().done(); }
     /// Moves the composition to its own window. Default: keep it in the sheet.
     fn compose_pop_out(&mut self) {}
+    /// Opens the state's attachment picker and passes the chosen files to `attach_paths`.
+    /// Default: a placeholder, so tests and demo shells still work.
+    fn pick_attachments(&mut self) {
+        self.compose_mut().add_next_placeholder();
+    }
+    /// Discards the current draft, without saving it. The state deletes its stored copy first.
+    fn discard_compose_draft(&mut self) {
+        let _ = self.compose_mut().discard();
+        self.compose_mut().close();
+    }
 }
 
 /// Values the compose view reads from the shell.
@@ -1148,7 +2052,7 @@ pub fn view<S: ComposeHost>(host: &S, ctx: ComposeContext<'_>) -> El {
             move |state: &mut S| &mut state.compose_mut().subject))
         .child(body_field::<S>(ctx, &s.body, locked));
     if s.signature_visible {
-        form = form.child(signature_block(ctx, s.signature_placeholder_present()));
+        form = form.child(signature_block(ctx, &s.signature_text));
     }
     let external = s.external_recipients();
     if !external.is_empty() {
@@ -1186,7 +2090,7 @@ pub fn view<S: ComposeHost>(host: &S, ctx: ComposeContext<'_>) -> El {
     panel = panel.child(footer::<S>(ctx, s));
     let base = overlay::scrim(p, primitives::apply_shadow(panel, p.shadow_popover()));
     let overlay_panel = if let Some(prompt) = s.prompt {
-        Some(prompt_panel::<S>(ctx, prompt, &s.link_input))
+        Some(prompt_panel::<S>(ctx, prompt, &s.link_input, &s.snippets))
     } else if s.send_later_open {
         Some(send_later_panel::<S>(ctx, s))
     } else if s.send_menu_open {
@@ -1226,13 +2130,13 @@ fn field_key(field: Field) -> &'static str {
     }
 }
 
-fn signature_block(ctx: ComposeContext<'_>, inserted: bool) -> El {
+fn signature_block(ctx: ComposeContext<'_>, signature_text: &str) -> El {
     let p = ctx.palette;
     let scale = ctx.text_scale;
-    let label = if inserted {
-        "Signature placeholder in body"
+    let preview = if signature_text.trim().is_empty() {
+        "Signature".to_string()
     } else {
-        "Signature"
+        signature_text.trim().replace('\n', " · ")
     };
     col()
         .key("compose-signature-block")
@@ -1240,11 +2144,11 @@ fn signature_block(ctx: ComposeContext<'_>, inserted: bool) -> El {
         .child(
             row().gap(metrics::space::S2).center_y()
                 .child(icons::icon("pencil", 14.0, p.fg_subtle()))
-                .child(text(label.to_string())
+                .child(text("Signature".to_string())
                     .font(typography::style("text-caption", scale)).color(p.fg_subtle())),
         )
         .child(
-            text(SIGNATURE_PLACEHOLDER.replace('\n', " · "))
+            text(preview)
                 .font(typography::style("text-control", scale)).color(p.fg_muted()),
         )
 }
@@ -1276,6 +2180,7 @@ fn prompt_panel<S: ComposeHost>(
     ctx: ComposeContext<'_>,
     prompt: ComposePrompt,
     link_input: &TextEdit,
+    snippets: &[SnippetChoice],
 ) -> El {
     let p = ctx.palette;
     let scale = ctx.text_scale;
@@ -1310,17 +2215,18 @@ fn prompt_panel<S: ComposeHost>(
         ComposePrompt::Snippets => {
             let mut list = col().key("compose-snippet-picker").w(340.0)
                 .padding(metrics::space::S6).gap(metrics::space::S2);
-            for (index, choice) in SNIPPET_CHOICES.iter().enumerate() {
+            for (index, choice) in snippets.iter().enumerate() {
+                let label = choice.label.clone();
                 list = list.child(
                     row()
                         .key(format!("compose-snippet-{}", choice.id))
                         .w_full().h(36.0).px(metrics::space::S3).gap(metrics::space::S2)
                         .radius(metrics::radius::SM).center_y()
-                        .role(a11y::BUTTON).label(choice.label)
+                        .role(a11y::BUTTON).label(label.clone())
                         .focusable(true).focus_ring(2.0, 2.0, p.focus_color())
                         .hover_fill(p.surface_hover()).press_fill(p.surface_pressed())
                         .on_press(move |state: &mut S| { state.compose_mut().insert_snippet(index); })
-                        .child(text(choice.label.to_string())
+                        .child(text(label)
                             .font(typography::style("text-control", scale)).color(p.fg())),
                 );
             }
@@ -1546,7 +2452,7 @@ fn attachments_section<S: ComposeHost>(ctx: ComposeContext<'_>, attachments: &[A
         header = header.child(
             primitives::button_with_icon(
                 p, "paperclip", "Attach file", ButtonVariant::Ghost, ButtonSize::Sm,
-                move |state: &mut S| { state.compose_mut().add_next_placeholder(); },
+                move |state: &mut S| state.pick_attachments(),
             )
             .key("compose-attach-section"),
         );
@@ -1565,20 +2471,29 @@ fn attachments_section<S: ComposeHost>(ctx: ComposeContext<'_>, attachments: &[A
 fn attachment_chip<S: ComposeHost>(ctx: ComposeContext<'_>, index: usize, attachment: &Attachment, locked: bool) -> El {
     let p = ctx.palette;
     let scale = ctx.text_scale;
-    let status = attachment.state_label();
+    let status = attachment.error.clone().unwrap_or_else(|| attachment.state_label().to_string());
     let status_color = match attachment.state {
         AttachmentState::Ready => p.fg_muted(), AttachmentState::Placeholder => p.warning(),
         AttachmentState::Failed => p.danger(),
+    };
+    let detail = if attachment.state == AttachmentState::Ready && attachment.size_bytes > 0 {
+        format!("{} · {} · {status}", attachment.kind, attachment.size_label())
+    } else if attachment.state == AttachmentState::Placeholder && attachment.progress > 0 {
+        format!("{status} {}%", attachment.progress)
+    } else if attachment.state == AttachmentState::Ready && !attachment.kind.is_empty() {
+        format!("{} · {status}", attachment.kind)
+    } else {
+        status.clone()
     };
     let mut chip = row()
         .key(format!("compose-attachment-{index}")).h(28.0).px(metrics::space::S2)
         .gap(metrics::space::S1).radius(metrics::radius::SM).center_y()
         .fill(p.surface())
         .border(1.0, if attachment.state == AttachmentState::Failed { p.danger() } else { p.line_strong() })
-        .role(a11y::LIST_ITEM).label(format!("{}. {status}", attachment.name))
+        .role(a11y::LIST_ITEM).label(format!("{}. {detail}", attachment.name))
         .child(icons::icon("paperclip", 14.0, p.fg_muted()))
         .child(text(attachment.name.clone()).font(typography::style("text-caption", scale)).color(p.fg()).truncate())
-        .child(text(status.to_string()).font(typography::style("text-caption", scale)).color(status_color));
+        .child(text(detail).font(typography::style("text-caption", scale)).color(status_color));
     if !locked {
         let name = attachment.name.clone();
         chip = chip.child(primitives::icon_button(
@@ -1741,7 +2656,7 @@ fn footer<S: ComposeHost>(ctx: ComposeContext<'_>, s: &ComposeState) -> El {
             .child(
                 primitives::icon_button(
                     p, "paperclip", "Attach file", false, ButtonSize::Sm,
-                    move |state: &mut S| { state.compose_mut().add_next_placeholder(); },
+                    move |state: &mut S| state.pick_attachments(),
                 )
                 .key("compose-attach"),
             )
@@ -1770,7 +2685,7 @@ fn footer<S: ComposeHost>(ctx: ComposeContext<'_>, s: &ComposeState) -> El {
             .child(
                 primitives::icon_button(
                     p, "trash", "Discard draft", false, ButtonSize::Sm,
-                    move |state: &mut S| state.done_compose_dialog(),
+                    move |state: &mut S| state.discard_compose_draft(),
                 )
                 .key("compose-discard"),
             )
@@ -1856,6 +2771,7 @@ fn plain_toggle<S: ComposeHost>(ctx: ComposeContext<'_>, on: bool, locked: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapter::MessageAttachment;
     fn draft_state(to: &str, subject: &str, body: &str) -> ComposeState {
         let mut s = ComposeState::new(); s.start_new();
         s.to.replace_text(to); s.subject.replace_text(subject); s.body.replace_text(body); s
@@ -1992,6 +2908,7 @@ mod tests {
             cc: "cc@example.net".into(), bcc: String::new(),
             subject: "Saved subject".into(), body: "Saved body".into(),
             attachments: vec![Attachment::placeholder("plan.pdf"), Attachment::placeholder("notes.txt")],
+            ..DraftSnapshot::default()
         };
         assert!(s.merge_draft(&draft));
         assert_eq!((s.to.text.as_str(), s.cc.text.as_str()), ("lina@example.com, omar@example.org", "cc@example.net"));
@@ -2259,9 +3176,13 @@ mod tests {
         assert!(host.state.toggle_signature());
         assert!(!host.state.signature_visible);
         assert!(!host.state.signature_placeholder_present());
+        assert!(host.state.set_signature_stored(Some(serde_json::json!({
+            "html": "<p>Sam</p>", "forNew": true, "forReplies": true, "aboveQuote": true
+        }))));
         assert!(host.state.toggle_signature());
         assert!(host.state.signature_visible);
         assert!(host.state.signature_placeholder_present());
+        assert!(host.state.request().signature.is_some());
         assert!(host.state.toggle_signature());
         assert!(!host.state.signature_placeholder_present());
         assert_eq!(host.state.send(), SendAction::UndoStarted);
@@ -2274,5 +3195,224 @@ mod tests {
         host.done_compose_dialog();
         assert!(host.finished);
         assert_eq!(host.state.phase, SendPhase::Editing);
+    }
+
+    fn original_message() -> Message {
+        Message {
+            id: "7".into(),
+            from: "Lina Haddad".into(),
+            email: "lina@example.com".into(),
+            time: String::new(),
+            body: "Can you come?".into(),
+            attachments: vec![MessageAttachment {
+                name: "plan.pdf".into(),
+                size: "17 B".into(),
+                kind: "PDF".into(),
+                mime: "application/pdf".into(),
+                size_bytes: 17,
+                part: "2".into(),
+            }],
+            html_available: false,
+            remote_images: false,
+            html: None,
+            account: 1,
+            to: vec![
+                Address { name: None, email: "me@example.com".into() },
+                Address { name: Some("Omar Farouk".into()), email: "omar@example.org".into() },
+            ],
+            cc: vec![Address { name: Some("Sara Nabil".into()), email: "sara@example.net".into() }],
+            bcc: vec![],
+            reply_to: vec![],
+            message_id: Some("m2@example.com".into()),
+            in_reply_to: Some("m1@example.com".into()),
+            references: vec!["m1@example.com".into()],
+            list_post: Some("team@lists.example.org".into()),
+            date: 1_794_303_660,
+        }
+    }
+
+    #[test]
+    fn reply_modes_use_app_core_recipients_and_quote() {
+        let original = ComposeOriginal::from_message(1, Some(9), "Flight change", &original_message());
+        let own = vec!["me@example.com".to_string()];
+        let mut reply = ComposeState::new();
+        assert!(reply.open_reply(original.clone(), &own));
+        assert_eq!(reply.mode, Mode::Reply);
+        assert_eq!(reply.subject.text, "Re: Flight change");
+        assert_eq!(reply.to.text, "Lina Haddad <lina@example.com>");
+        assert!(reply.cc.text.is_empty());
+        assert_eq!(reply.original_message, 7);
+        assert_eq!(reply.thread_id, Some(9));
+        let request = reply.request();
+        let original_ref = reply.original.as_ref().unwrap();
+        let body = request.body(Some((&original_ref.meta, &original_ref.body)), 0);
+        assert!(body.text.contains("On Tue, 10 Nov 2026 at 09:41, Lina Haddad <lina@example.com> wrote:"));
+        assert!(body.text.contains("> Can you come?"));
+        assert!(body.html.unwrap().contains("<blockquote"));
+        let draft = request
+            .draft(Some((&original_ref.meta, &original_ref.body)), 0)
+            .unwrap();
+        assert_eq!(draft.in_reply_to.as_deref(), Some("m2@example.com"));
+        assert_eq!(
+            draft.references,
+            vec!["m1@example.com".to_string(), "m2@example.com".to_string()]
+        );
+
+        let mut all = ComposeState::new();
+        assert!(all.open_reply_all(original.clone(), &own));
+        assert_eq!(all.mode, Mode::ReplyAll);
+        assert!(all.to.text.contains("Lina Haddad <lina@example.com>"));
+        assert!(all.to.text.contains("team@lists.example.org"));
+        assert!(all.cc.text.contains("Omar Farouk"));
+        assert!(all.cc.text.contains("Sara Nabil"));
+        assert!(!all.recipients().iter().any(|recipient| recipient.email == "me@example.com"));
+
+        let mut list = ComposeState::new();
+        assert!(list.open_reply_list(original.clone(), &own));
+        assert_eq!(list.to.text, "team@lists.example.org");
+        assert!(list.cc.text.is_empty());
+
+        let mut forward = ComposeState::new();
+        assert!(forward.open_forward(original, &own));
+        assert_eq!(forward.mode, Mode::Forward);
+        assert_eq!(forward.subject.text, "Fwd: Flight change");
+        assert!(forward.to.text.is_empty());
+        assert_eq!(forward.attachments.len(), 1);
+        assert_eq!(forward.attachments[0].name, "plan.pdf");
+        let forward_request = forward.request();
+        let forward_original = forward.original.as_ref().unwrap();
+        let body = forward_request.body(Some((&forward_original.meta, &forward_original.body)), 0);
+        assert!(body.text.contains("---------- Forwarded message ----------"));
+        assert!(body.text.contains("From: Lina Haddad <lina@example.com>"));
+        assert!(body.text.contains("Can you come?"));
+    }
+
+    #[test]
+    fn rich_marks_and_blocks_become_real_html_and_text() {
+        let mut s = draft_state("lina@example.com", "Plan", "Hello world");
+        s.body.set_selection(0, 5);
+        assert!(s.format_bold());
+        s.body.set_caret(0);
+        assert!(s.toggle_quote());
+        let request = s.request();
+        assert!(!request.plain);
+        let html = request.html.clone().expect("rich html");
+        assert!(html.contains("Hello") && html.contains("blockquote"));
+        let draft = request.draft(None, 0).unwrap();
+        let html = draft.html.expect("mail html");
+        assert!(html.contains("<b>Hello</b>"), "{html}");
+        assert!(html.contains("<blockquote"), "{html}");
+        assert_eq!(draft.text, "> Hello world\n");
+    }
+
+    #[test]
+    fn snippets_fill_variables_from_recipient_and_sender() {
+        let mut s = draft_state("Lina Haddad <lina@example.com>", "", "");
+        s.set_sender_identity("Sam Carter", Some("sam@example.com"));
+        s.set_snippets(&[crate::settings::Snippet::new(
+            "Greeting",
+            "Re: {first_name}",
+            "Hi {first_name} from {my_name} on {date}",
+        )]);
+        assert!(s.insert_snippet(0));
+        assert!(s.body.text.starts_with("Hi Lina from Sam Carter on "), "{}", s.body.text);
+        assert_eq!(s.subject.text, "Re: Lina");
+        assert!(s.snippets.len() == 1 && s.snippets[0].label == "Greeting");
+    }
+
+    #[test]
+    fn attachments_validate_size_and_gmail_extensions() {
+        let mut s = draft_state("lina@example.com", "Plan", "Hello");
+        assert!(s.attach_bytes("report.pdf", None, b"%PDF-1.4".to_vec()));
+        let attachment = &s.attachments[0];
+        assert_eq!((attachment.kind.as_str(), attachment.state), ("PDF", AttachmentState::Ready));
+        assert_eq!(attachment.mime_type, "application/pdf");
+        assert!(attachment.size_label().ends_with(" B"));
+        assert!(!s.attach_bytes("REPORT.pdf", None, b"x".to_vec()));
+        assert!(s.attachment_error().is_none());
+        s.set_send_limit_bytes(4);
+        assert!(s.validate().unwrap_err().contains("too large"));
+        s.set_send_limit_bytes(25_000_000);
+        s.set_gmail_account(true);
+        assert!(s.attach_bytes("setup.exe", None, b"MZ".to_vec()));
+        assert!(s.validate().unwrap_err().contains("Gmail blocks"));
+        assert!(s.remove_attachment(1));
+        assert!(s.save_attachment_to(0, &std::env::temp_dir().join("mailbox-compose-test.pdf")).is_ok());
+        let _ = std::fs::remove_file(std::env::temp_dir().join("mailbox-compose-test.pdf"));
+    }
+
+    #[test]
+    fn draft_round_trips_html_signature_and_attachments() {
+        let mut s = draft_state("lina@example.com", "Plan", "Hello world");
+        s.body.set_selection(0, 5);
+        assert!(s.format_bold());
+        s.from_address = Some("alias@example.com".into());
+        s.set_signature_stored(Some(serde_json::json!({
+            "html": "<p><b>Sam</b></p><p>Mailbox</p>",
+            "forNew": true, "forReplies": true, "aboveQuote": true
+        })));
+        assert!(s.attach_bytes("report.pdf", Some("application/pdf"), b"%PDF-1.4".to_vec()));
+        s.body.set_caret(s.body.text.len());
+        assert!(s.attach_inline_image("logo.png", None, vec![0x89, b'P', b'N', b'G'], Some("logo@test".into())).is_some());
+        s.draft_revision = 4;
+        s.draft_updated = 1234;
+        s.thread_id = Some(9);
+        s.send_later_at = Some(5_000);
+        let input = s.to_draft_input();
+        assert_eq!(input.kind, "new");
+        assert!(input.html.as_deref().unwrap().contains("Hello"));
+        assert!(input.signature.is_some());
+        assert_eq!(input.attachments.len(), 2);
+        assert_eq!(input.inline_files.len(), 1);
+        assert_eq!((input.revision, input.updated, input.thread_id), (4, 1234, Some(9)));
+
+        let mut restored = ComposeState::new();
+        assert!(restored.restore_draft(&input));
+        assert_eq!(restored.to.text, "lina@example.com");
+        assert!(restored.body.text.starts_with("Hello world"), "{}", restored.body.text);
+        assert!(restored.body.to_html().contains("Hello"));
+        assert!(restored.has_formatting());
+        assert_eq!(restored.from_address.as_deref(), Some("alias@example.com"));
+        assert_eq!(restored.signature_text, "Sam\nMailbox");
+        assert!(restored.signature_visible);
+        assert_eq!(restored.draft_revision, 4);
+        assert_eq!(restored.draft_updated, 1234);
+        assert_eq!(restored.thread_id, Some(9));
+        assert_eq!(restored.send_later_at, Some(5_000));
+        assert_eq!(restored.attachments.len(), 1);
+        assert_eq!(restored.attachments[0].bytes, b"%PDF-1.4");
+        assert_eq!(restored.inline_images.len(), 1);
+        assert_eq!(restored.inline_images[0].content_id, "logo@test");
+        assert_eq!(restored.request().inline_files.len(), 1);
+    }
+
+    #[test]
+    fn undo_window_uses_the_settings_value() {
+        let mut s = draft_state("lina@example.com", "Plan", "Hello");
+        s.set_undo_window_seconds(8);
+        assert_eq!(s.send(), SendAction::UndoStarted);
+        assert_eq!(s.undo_left_ms, 8_000);
+        assert_eq!(s.undo_seconds(), 8);
+        s.tick(1_000);
+        assert_eq!(s.undo_left_ms, 7_000);
+    }
+
+    #[test]
+    fn signature_position_follows_mode_and_stored_switches() {
+        let stored = serde_json::json!({
+            "html": "<p><b>Sam</b></p>",
+            "forNew": true, "forReplies": true, "aboveQuote": false
+        });
+        let mut s = draft_state("lina@example.com", "Plan", "Hello");
+        s.mode = Mode::Reply;
+        assert!(s.set_signature_stored(Some(stored)));
+        let signature = s.request().signature.unwrap();
+        assert!(signature.below);
+        assert!(signature.stored.is_some());
+        assert_eq!(s.signature_text, "Sam");
+        assert!(s.toggle_signature());
+        assert!(s.request().signature.is_none());
+        assert!(s.toggle_signature());
+        assert!(s.request().signature.is_some());
     }
 }

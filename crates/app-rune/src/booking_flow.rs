@@ -30,6 +30,7 @@
 //! 7. Tests live in `booking_flow/tests.rs`: run `cargo test -p mailbox-rune booking_flow`.
 
 mod json;
+mod service;
 mod state;
 mod view;
 #[cfg(test)]

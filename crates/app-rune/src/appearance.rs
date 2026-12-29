@@ -28,6 +28,22 @@ impl ProfileSession {
     pub fn store(&self) -> SettingsStore {
         self.appearance.store().clone()
     }
+
+    pub fn theme(&self) -> String {
+        self.appearance.theme()
+    }
+
+    pub fn theme_light(&self) -> String {
+        self.appearance.theme_light()
+    }
+
+    pub fn set_theme(&self, id: &str) {
+        let _ = self.appearance.set_theme(id);
+    }
+
+    pub fn set_theme_light(&self, id: &str) {
+        let _ = self.appearance.set_theme_light(id);
+    }
 }
 
 pub struct StartupAppearance {
@@ -60,13 +76,20 @@ impl Default for StartupAppearance {
 }
 
 pub fn load(demo: bool) -> StartupAppearance {
+    load_with(demo, None)
+}
+
+pub fn load_with(demo: bool, lock: Option<ProfileLock>) -> StartupAppearance {
     if demo || rune::is_headless() {
         return StartupAppearance::default();
     }
     let home = mailbox_core::profile::home();
-    let lock = match ProfileLock::acquire_with_legacy_dir(&home) {
-        Ok(lock) => lock,
-        Err(_) => return StartupAppearance::default(),
+    let lock = match lock {
+        Some(lock) => lock,
+        None => match ProfileLock::acquire_with_legacy_dir(&home) {
+            Ok(lock) => lock,
+            Err(_) => return StartupAppearance::default(),
+        },
     };
     let path = mailbox_core::profile::settings_file();
     let store = match SettingsStore::open(&path, &lock) {

@@ -63,6 +63,22 @@ pub fn info(o: &Original, date: i64) -> Value {
     })
 }
 
+/// A complete view of a message source for the Rune reader: the same `info` object, plus the
+/// source text and its lines.
+pub fn source_view(raw: Vec<u8>, authserv: Option<&str>, date: i64) -> Value {
+    let original = Original::read(raw, authserv);
+    let text = String::from_utf8_lossy(&original.raw)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    let lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let mut value = info(&original, date);
+    if let Some(map) = value.as_object_mut() {
+        map.insert("source".into(), Value::String(text));
+        map.insert("lineTexts".into(), json!(lines));
+    }
+    value
+}
+
 fn check(c: &Checked) -> Value {
     json!({
         "outcome": match c.outcome {

@@ -1,4 +1,7 @@
+use std::sync::{Arc, Mutex};
+
 use mailbox_app_core::calendar_month::DayNumber;
+use mailbox_app_core::service::Service;
 use mailbox_ui_rune::primitives::BadgeTone;
 use mailbox_ui_rune::Palette;
 use rune::TextEdit;
@@ -145,12 +148,48 @@ pub struct Event {
     pub notes: String,
     pub meeting_url: String,
     pub calendar: String,
+    pub account_name: String,
+    pub calendar_key: String,
+    pub source_id: i64,
     pub color_tone: usize,
     pub day: DayNumber,
     pub start_minute: i32,
     pub end_minute: i32,
     pub all_day: bool,
     pub span: i32,
+}
+
+/// One calendar of the real profile, with its account and color.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CalendarRow {
+    pub id: i64,
+    pub account: i64,
+    pub account_name: String,
+    pub name: String,
+    pub key: String,
+    pub tone: usize,
+    pub shade: u8,
+    pub writable: bool,
+    pub primary: bool,
+}
+
+/// An account's calendar authorization state, as the store and service know it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CalendarAccount {
+    pub id: i64,
+    pub name: String,
+    pub address: String,
+    pub tone: usize,
+    pub connected: bool,
+    pub google: bool,
+    pub caldav: bool,
+    pub calendarless: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RefreshState {
+    pub pending: usize,
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -246,5 +285,14 @@ pub struct CalendarState {
     pub booking_link: String,
     pub booking_link_copied: bool,
     pub status: DataStatus,
+    pub real: bool,
+    pub calendars: Vec<CalendarRow>,
+    pub accounts: Vec<CalendarAccount>,
     pub(crate) next_event_id: usize,
+    pub(crate) service: Option<&'static Service>,
+    pub(crate) loaded_epoch: u64,
+    pub(crate) loaded_range: (DayNumber, usize),
+    pub(crate) refresh: Arc<Mutex<RefreshState>>,
+    pub(crate) last_error: Option<String>,
+    pub(crate) last_bookings: String,
 }

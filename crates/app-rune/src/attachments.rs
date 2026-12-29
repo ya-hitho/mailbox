@@ -27,6 +27,7 @@
 //! No file, network or GUI threading code lives here. The model accepts real local paths and
 //! byte sources; demo fixtures fill their bytes for the demo scenes.
 
+mod actions;
 mod draft;
 mod draft_view;
 mod model;
@@ -35,6 +36,7 @@ mod tray;
 mod tray_view;
 mod view;
 
+pub use actions::*;
 pub use draft::*;
 pub use draft_view::{draft_tray_view, draft_view};
 pub use model::*;

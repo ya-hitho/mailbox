@@ -28,6 +28,7 @@ pub use defaults::new_id;
 
 mod access;
 mod defaults;
+pub mod rune;
 mod setup;
 
 /// How often the app reads the changes feed and sends waiting edits.

@@ -477,6 +477,59 @@ pub enum Intent {
     Retry { name: String, kind: RetryKind, target: Option<String> },
 }
 
+/// Count PDF page objects without a PDF renderer. Most PDFs keep page dictionaries as plain
+/// objects (`<< /Type /Page ... >>`), while compressed page trees may hide them; `None` then.
+pub fn pdf_page_count(bytes: &[u8]) -> Option<usize> {
+    if !bytes.starts_with(b"%PDF-") {
+        return None;
+    }
+    let mut count = 0usize;
+    let mut at = 0usize;
+    let needle = b"/Type";
+    while at + needle.len() <= bytes.len() {
+        let Some(pos) = find_bytes(&bytes[at..], needle) else {
+            break;
+        };
+        let mut i = at + pos + needle.len();
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if bytes.get(i) == Some(&b'/') && bytes[i + 1..].starts_with(b"Page") {
+            let after = bytes.get(i + 5).copied();
+            if !after.is_some_and(|c| c.is_ascii_alphanumeric()) {
+                count += 1;
+            }
+        }
+        at += pos + needle.len();
+    }
+    (count > 0).then_some(count)
+}
+
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+/// Decode an image's bytes to straight RGBA with Rune's image cache. Bounded to 16 MB so a
+/// huge attachment never blocks the preview thread for long.
+pub fn decode_image_rgba(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    if bytes.is_empty() || bytes.len() > 16 * 1024 * 1024 {
+        return None;
+    }
+    use std::sync::{Arc, OnceLock};
+    static CACHE: OnceLock<rune::ImageCache> = OnceLock::new();
+    // A Pixels handle marks the image subsystem used so readback is available in this binary.
+    let _marker = rune::Pixels::new();
+    let cache = CACHE.get_or_init(|| rune::ImageCache::new(Arc::new(|| {})));
+    let image = cache.load(bytes);
+    let _ = image.wait();
+    image.to_rgba()
+}
+
 /// Raw RGBA pixels supplied by the host or a test for the image view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DecodedImage {
@@ -564,6 +617,8 @@ impl Attachment {
     pub fn from_bytes(name: &str, mime: &str, bytes: &[u8]) -> Self {
         let mut attachment = Self::new(name, mime, bytes.len() as u64);
         attachment.store_inspected_bytes(bytes);
+        attachment.cached = true;
+        attachment.status = AttachmentStatus::Idle;
         attachment
     }
 
@@ -571,8 +626,21 @@ impl Attachment {
         let info = attachment_kind::inspect(&self.name, &self.mime, bytes);
         self.kind = AttachmentKind::from_app(info.kind);
         self.format = info.format.clone();
-        self.pages = if self.kind == AttachmentKind::Pdf { 1 } else { 0 };
+        self.pages = if self.kind == AttachmentKind::Pdf {
+            pdf_page_count(bytes).unwrap_or(1)
+        } else {
+            0
+        };
         self.info = Some(FileInfo::from_app(info));
+        if self.kind == AttachmentKind::Image {
+            if let Some((width, height, rgba)) = decode_image_rgba(bytes) {
+                self.decoded_image = Some(DecodedImage {
+                    width,
+                    height,
+                    rgba,
+                });
+            }
+        }
         self.bytes = Some(bytes.to_vec());
     }
 

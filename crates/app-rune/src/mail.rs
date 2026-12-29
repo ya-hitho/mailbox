@@ -9,6 +9,22 @@ use crate::adapter::{Message, ThreadSummary};
 use crate::attachments;
 use crate::state::{Density, DialogKind, GroupBy, ListStatus, ShowOnly, State};
 
+pub mod html;
+pub mod invitation;
+pub mod links;
+pub mod list;
+pub mod outbox;
+pub mod pdf;
+pub mod search;
+pub mod source;
+
+/// The original-source modal overlay for the shell to add above the reader. `shell.rs` calls
+/// this after the command overlay when `mail(source)::source::global_is_open()`.
+pub fn source_overlay(s: &State, p: &Palette) -> Option<El> {
+    let _ = s;
+    source::overlay_global(p, s.text_scale)
+}
+
 pub fn list_pane(s: &State, p: &Palette) -> El {
     list_pane_with_width(s, p, metrics::size::LIST_WIDTH, metrics::size::LIST_WIDTH_TIGHT)
 }
@@ -105,13 +121,34 @@ fn list_pane_impl(s: &State, p: &Palette, width: Option<f32>, min_width: f32) ->
         .child(icons::icon("search", 15.0, p.fg_subtle()))
         .child(search);
     pane = pane.child(
-        row()
+        col()
             .key("list-search")
             .w_full()
             .px(metrics::space::S3)
             .pb(metrics::space::S2)
+            .gap(metrics::space::S1)
             .child(primitives::field_shell(p, search_row, false).grow(1.0).min_w(0.0)),
     );
+    if let Some(chips) = search::chips_row(p, &s.query.text, s.text_scale) {
+        pane = pane.child(
+            row()
+                .key("list-search-chips")
+                .w_full()
+                .px(metrics::space::S3)
+                .pb(metrics::space::S1)
+                .child(chips),
+        );
+    }
+    if let Some(suggestion) = search::suggestion_line_for(p, &s.query.text, s.text_scale) {
+        pane = pane.child(
+            row()
+                .key("list-search-assistant")
+                .w_full()
+                .px(metrics::space::S3)
+                .pb(metrics::space::S1)
+                .child(suggestion),
+        );
+    }
 
     let body = match s.list_status {
         ListStatus::Loading => states::loading_state(p, "Loading mail", s.text_scale),
@@ -391,6 +428,8 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
     } else {
         p.fg_muted()
     };
+    let subject_spans = search::highlight_words(&thread.subject, &s.query.text, p.highlight());
+    let snippet_spans = search::highlight_words(&thread.snippet, &s.query.text, p.highlight());
 
     let mut row_el = row()
         .h(row_height)
@@ -513,6 +552,7 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
                             text(thread.subject.clone())
                                 .font(subject_style)
                                 .color(subject_color)
+                                .spans(subject_spans.clone())
                                 .truncate()
                                 .grow(1.0),
                         )
@@ -524,6 +564,7 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
                             })
                             .font(typography::style("text-caption", s.text_scale))
                             .color(p.fg_subtle())
+                            .spans(snippet_spans.clone())
                             .truncate()
                             .grow(1.0),
                         ),
@@ -543,6 +584,7 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
                 text(thread.subject.clone())
                     .font(subject_style)
                     .color(subject_color)
+                    .spans(subject_spans)
                     .truncate()
                     .grow(1.0),
             );
@@ -654,6 +696,77 @@ pub fn reader_pane(s: &State, p: &Palette) -> El {
         .child(
             primitives::icon_button(
                 p,
+                "code",
+                "View original",
+                false,
+                ButtonSize::Md,
+                {
+                    let message_id = thread
+                        .messages
+                        .last()
+                        .map(|message| message.id.clone())
+                        .unwrap_or_else(|| thread.id.clone());
+                    let fallback = source_fallback(thread, &message_id);
+                    move |_state: &mut State| {
+                        let info = crate::service_adapter::raw_source_json(&message_id)
+                            .or_else(|| fallback.clone());
+                        source::global_open(&message_id, info);
+                    }
+                },
+            )
+            .key("reader-source"),
+        )
+        .child(
+            primitives::icon_button(
+                p,
+                "download",
+                "Save as PDF",
+                false,
+                ButtonSize::Md,
+                {
+                    let subject = thread.subject.clone();
+                    move |state: &mut State| {
+                        let dir = std::env::var_os("XDG_DOWNLOAD_DIR")
+                            .map(std::path::PathBuf::from)
+                            .or_else(|| {
+                                std::env::var_os("HOME")
+                                    .map(|home| std::path::PathBuf::from(home).join("Downloads"))
+                            })
+                            .unwrap_or_else(std::env::temp_dir);
+                        let target = dir.join(pdf::suggested_name(&subject));
+                        let path = target.to_string_lossy().into_owned();
+                        match pdf::save_thread(state, &path, None) {
+                            Ok(saved) => {
+                                state.toast = Some(crate::state::Toast {
+                                    text: format!("Saved PDF to {saved}"),
+                                    undo: false,
+                                    seconds_left: 4.0,
+                                });
+                            }
+                            Err(failure) => {
+                                state.toast = Some(crate::state::Toast {
+                                    text: match failure {
+                                        mailbox_app_core::pdf_export::Failure::NotDownloaded => {
+                                            "Download the message before saving it as PDF."
+                                                .to_string()
+                                        }
+                                        mailbox_app_core::pdf_export::Failure::Failed => {
+                                            "Mailbox could not save this PDF.".to_string()
+                                        }
+                                    },
+                                    undo: false,
+                                    seconds_left: 4.0,
+                                });
+                            }
+                        }
+                    }
+                },
+            )
+            .key("reader-save-pdf"),
+        )
+        .child(
+            primitives::icon_button(
+                p,
                 "more",
                 "More actions",
                 s.reader_menu_open,
@@ -687,6 +800,12 @@ pub fn reader_pane(s: &State, p: &Palette) -> El {
     pane = pane
         .child(toolbar)
         .child(primitives::separator(p));
+
+    if outbox::detail(&thread.id).is_some() {
+        if let Some(reader) = outbox::reader_page(s, p, &thread.id) {
+            return pane.child(lists::page_scroll().key("reader-scroll").child(reader));
+        }
+    }
 
     let mut page = col()
         .key("reader-page")
@@ -790,6 +909,40 @@ pub fn reader_pane(s: &State, p: &Palette) -> El {
     pane.child(lists::page_scroll().key("reader-scroll").child(page))
 }
 
+/// A synthetic source view when the raw MIME bytes are not available (demo or missing source):
+/// the stored body and its headers, clearly the parsed text.
+fn source_fallback(thread: &crate::adapter::ThreadDetail, message_id: &str) -> Option<serde_json::Value> {
+    let message = thread
+        .messages
+        .iter()
+        .find(|message| message.id == message_id)
+        .or_else(|| thread.messages.last())?;
+    let body = message
+        .html
+        .clone()
+        .filter(|html| !html.trim().is_empty())
+        .unwrap_or_else(|| message.body.clone());
+    let source = format!(
+        "Subject: {}\nFrom: {} <{}>\nTo: {}\n\n{}",
+        thread.subject,
+        message.from,
+        message.email,
+        message
+            .to
+            .iter()
+            .map(|address| address.email.clone())
+            .collect::<Vec<_>>()
+            .join(", "),
+        body
+    );
+    Some(serde_json::json!({
+        "subject": thread.subject,
+        "source": source,
+        "lineTexts": source.lines().map(str::to_owned).collect::<Vec<_>>(),
+        "parts": [],
+    }))
+}
+
 fn message_card(s: &State, p: &Palette, index: usize, message: &Message, open: bool) -> El {
     let body_preview = message
         .body
@@ -854,9 +1007,14 @@ fn message_card(s: &State, p: &Palette, index: usize, message: &Message, open: b
                 )),
         );
     if open {
-        if message.remote_images && !s.message_images_allowed(message) {
-            let email_once = message.email.clone();
+        if let Some(card) = invitation::render(s, p, &message.id) {
+            body = body.child(card);
+        }
+        let images_allowed = !message.remote_images || s.message_images_allowed(message);
+        if message.remote_images && !images_allowed {
+            let message_id_once = message.id.clone();
             let email_always = message.email.clone();
+            let email_blocked = message.email.clone();
             body = body.child(
                 row()
                     .key(format!("remote-images-{index}"))
@@ -879,25 +1037,38 @@ fn message_card(s: &State, p: &Palette, index: usize, message: &Message, open: b
                         "Show images",
                         ButtonVariant::Ghost,
                         ButtonSize::Sm,
-                        move |state: &mut State| state.show_message_images(&email_once, true),
+                        move |state: &mut State| {
+                            if !state.shown_images.contains(&message_id_once) {
+                                state.shown_images.push(message_id_once.clone());
+                            }
+                        },
                     ))
                     .child(primitives::button(
                         p,
                         "Always show",
                         ButtonVariant::Ghost,
                         ButtonSize::Sm,
-                        move |state: &mut State| state.show_message_images(&email_always, false),
+                        move |state: &mut State| {
+                            let who = mailbox_app_core::html::images_from(&email_always);
+                            if let Some(next) = mailbox_app_core::message_stack::allow_images_from(
+                                &state.allowed_image_senders,
+                                &who,
+                            ) {
+                                state.allowed_image_senders = next;
+                            }
+                            if !state
+                                .allowed_image_senders
+                                .iter()
+                                .any(|known| known == &email_always)
+                            {
+                                state.allowed_image_senders.push(email_always.clone());
+                            }
+                            let _ = &email_blocked;
+                        },
                     )),
             );
         }
-        body = body.child(
-            text(message.body.clone())
-                .key(format!("message-text-{index}"))
-                .w_full()
-                .font(typography::style("text-body", s.text_scale))
-                .color(p.fg())
-                .wrap(),
-        );
+        body = body.child(html::render_message(s, p, message, index, images_allowed));
     } else {
         body = body.child(
             text(body_preview.to_string())
@@ -930,6 +1101,7 @@ fn message_card(s: &State, p: &Palette, index: usize, message: &Message, open: b
                             &attachment_items,
                             attachment_index,
                         );
+                        state.attachments.set_message_context(&message_id);
                     })
                     .child(
                         col()

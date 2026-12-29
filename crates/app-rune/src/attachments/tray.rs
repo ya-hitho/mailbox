@@ -154,6 +154,9 @@ pub struct AttachmentState {
     pub preview: PreviewState,
     pub tray: AttachmentTray,
     pub draft_preview: DraftAttachmentPreviewState,
+    /// Clipboard, dialog, fetch and toast requests the shell/user must finish when the host
+    /// does not override the matching [`AttachmentHost`] hook.
+    pub requests: Vec<AttachmentRequest>,
 }
 
 impl Default for AttachmentState {
@@ -168,6 +171,7 @@ impl AttachmentState {
             preview: PreviewState::new(),
             tray: AttachmentTray::new(),
             draft_preview: DraftAttachmentPreviewState::new(),
+            requests: Vec::new(),
         }
     }
 
@@ -177,6 +181,7 @@ impl AttachmentState {
             preview: PreviewState::demo(),
             tray: AttachmentTray::demo(),
             draft_preview: DraftAttachmentPreviewState::new(),
+            requests: Vec::new(),
         }
     }
 
@@ -196,6 +201,60 @@ impl AttachmentState {
     /// Opens the message's attachments at the clicked index instead of the demo list.
     pub fn open_for_message(&mut self, attachments: Vec<Attachment>, index: usize) -> bool {
         self.preview.open_for_message(attachments, index)
+    }
+
+    /// Remember which message the previewed files came from, so a fetch hook can ask the adapter
+    /// for the right message's part bytes.
+    pub fn set_message_context(&mut self, message_id: &str) {
+        self.preview.message_id = Some(message_id.to_owned());
+    }
+
+    /// Drain clipboard, dialog, fetch and toast requests queued by the default host hooks.
+    pub fn take_requests(&mut self) -> Vec<AttachmentRequest> {
+        std::mem::take(&mut self.requests)
+    }
+
+    /// Feed fetched bytes for an attachment by part or file name; updates inspection, decoded
+    /// image pixels, PDF page count and the preview content.
+    pub fn apply_fetch(&mut self, part_or_name: &str, result: Result<Vec<u8>, String>) -> bool {
+        let index = self.preview.attachments.iter().position(|a| {
+            (!a.part.is_empty() && a.part == part_or_name) || a.name == part_or_name
+        });
+        let Some(index) = index else {
+            return false;
+        };
+        match result {
+            Ok(bytes) => {
+                let updated = self.preview.attachments[index].clone().with_bytes(&bytes);
+                self.preview.attachments[index] = updated;
+                self.preview.clear_busy();
+                self.preview.refresh_content();
+                true
+            }
+            Err(reason) => {
+                let offline = reason.eq_ignore_ascii_case("offline");
+                let attachment = &mut self.preview.attachments[index];
+                attachment.progress = None;
+                attachment.save_pending = false;
+                attachment.error = Some(reason.clone());
+                attachment.status = if offline {
+                    AttachmentStatus::Offline
+                } else {
+                    AttachmentStatus::Failed
+                };
+                self.preview.toast = Some(if offline {
+                    "Connect to the internet to download this file.".to_string()
+                } else {
+                    "This file did not download.".to_string()
+                });
+                true
+            }
+        }
+    }
+
+    /// Update the preview content after outside code changed the selected attachment's bytes.
+    pub fn refresh_preview_content(&mut self) {
+        self.preview.refresh_content();
     }
 
     /// Opens the draft preview for the compose attachments at the clicked index.
@@ -218,62 +277,193 @@ pub trait AttachmentHost: 'static {
     fn attachment_state(&self) -> &AttachmentState;
     fn attachment_state_mut(&mut self) -> &mut AttachmentState;
 
-    fn save_attachment(&mut self, index: usize) -> Intent {
+    /// The message the previewed attachments came from, when known.
+    fn attachment_message_id(&self) -> Option<String> {
+        self.attachment_state().preview.message_id.clone()
+    }
+
+    /// Fetch one message attachment's bytes. `state.rs` overrides this with
+    /// `adapter.attachment_bytes(message_id, part)`; without it the default queues a request.
+    fn attachment_fetch_bytes(&mut self, _part: &str, _name: &str) -> Option<Vec<u8>> {
+        None
+    }
+
+    /// The default destination for "Save": the user's download folder and the safe file name.
+    fn attachment_save_target(&self, name: &str) -> String {
+        let dir = std::env::var_os("XDG_DOWNLOAD_DIR")
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|home| std::path::PathBuf::from(home).join("Downloads"))
+            })
+            .unwrap_or_else(|| std::path::PathBuf::from("Downloads"));
+        dir.join(mailbox_sync::safe_name(name))
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    /// Put text on the clipboard. Default queues it; `state.rs` can set `pending_clipboard`.
+    fn attachment_copy_text(&mut self, text: String) {
         self.attachment_state_mut()
+            .requests
+            .push(AttachmentRequest::ClipboardText(text));
+    }
+
+    /// Put a file or image file on the clipboard. Default queues it.
+    fn attachment_copy_file(&mut self, path: String, image: bool) {
+        self.attachment_state_mut()
+            .requests
+            .push(AttachmentRequest::ClipboardFile { path, image });
+    }
+
+    /// Put decoded image pixels on the clipboard. Default queues them.
+    fn attachment_copy_image(&mut self, width: u32, height: u32, rgba: Vec<u8>) {
+        self.attachment_state_mut()
+            .requests
+            .push(AttachmentRequest::ClipboardImage {
+                width,
+                height,
+                rgba,
+            });
+    }
+
+    /// Open a local file with the desktop's default app (or the chooser when `ask`). The default
+    /// uses the XDG portal on the service runtime; without a service it queues the path.
+    fn attachment_open_path(&mut self, path: String, ask: bool) {
+        if let Some(service) = mailbox_app_core::service::started() {
+            service.spawn(async move {
+                if let Err(error) = mailbox_desktop::linux::open::open_file(
+                    std::path::Path::new(&path),
+                    ask,
+                )
+                .await
+                {
+                    log::warn!("the desktop did not open an attachment: {error}");
+                }
+            });
+        } else {
+            self.attachment_state_mut()
+                .requests
+                .push(AttachmentRequest::Toast {
+                    message: format!("Open {}", std::path::Path::new(&path).display()),
+                });
+        }
+    }
+
+    /// Show a local file in the file manager. The default uses the XDG portal.
+    fn attachment_show_in_folder(&mut self, path: String) {
+        if let Some(service) = mailbox_app_core::service::started() {
+            service.spawn(async move {
+                if let Err(error) =
+                    mailbox_desktop::linux::open::show_in_folder(std::path::Path::new(&path)).await
+                {
+                    log::warn!("the file manager did not show an attachment: {error}");
+                }
+            });
+        } else {
+            self.attachment_state_mut()
+                .requests
+                .push(AttachmentRequest::Toast {
+                    message: format!("Show {} in folder", std::path::Path::new(&path).display()),
+                });
+        }
+    }
+
+    /// Show a short result message in the previewer's toast and queue it for the shell.
+    fn attachment_notify(&mut self, message: &str) {
+        self.attachment_state_mut().preview.toast = Some(message.to_owned());
+        self.attachment_state_mut()
+            .requests
+            .push(AttachmentRequest::Toast {
+                message: message.to_owned(),
+            });
+    }
+
+    fn save_attachment(&mut self, index: usize) -> Intent {
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_save_at(index, "")
+            .request_save_at(index, "");
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn save_all_attachments(&mut self) -> Intent {
-        self.attachment_state_mut().preview.request_save_all()
+        let intent = self.attachment_state_mut().preview.request_save_all();
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn copy_image(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_copy_image_at(index)
+            .request_copy_image_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn open_with(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_open_with_at(index)
+            .request_open_with_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn show_in_folder(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_show_in_folder_at(index)
+            .request_show_in_folder_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn retry_attachment(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_retry_at(index)
+            .request_retry_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn cancel_attachment(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_cancel_at(index)
+            .request_cancel_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn download_attachment(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_download_at(index)
+            .request_download_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn open_attachment(&mut self, index: usize, ask: bool) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_open_at(index, ask)
+            .request_open_at(index, ask);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn copy_attachment(&mut self, index: usize) -> Intent {
-        self.attachment_state_mut()
+        let intent = self
+            .attachment_state_mut()
             .preview
-            .request_copy_at(index)
+            .request_copy_at(index);
+        super::actions::execute(self, intent.clone());
+        intent
     }
 
     fn close_attachment_preview(&mut self) {

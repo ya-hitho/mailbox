@@ -12,7 +12,7 @@ use crate::adapter::{AccountSummary, DemoAdapter, EmptyAdapter, MailAdapter, Thr
 use crate::service_adapter::ServiceAdapter;
 use crate::appearance::{self, ProfileSession};
 use crate::commands::CommandHost;
-use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, settings, theme_editor};
+use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, keys, settings, theme_editor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Density {
@@ -152,6 +152,34 @@ pub struct State {
     pub internal_domains: Vec<String>,
     pub undo_seconds: u64,
     pub reply_all_default: bool,
+    pub reading_pane: settings::ReadingPane,
+    pub sidebar_counts: settings::SidebarCounts,
+    pub account_style: settings::AccountStyle,
+    pub match_html_mail: bool,
+    pub keyboard_hints: bool,
+    pub close_action: settings::CloseAction,
+    pub gravatar: bool,
+    pub company_logos: bool,
+    pub avatar_style: settings::AvatarStyle,
+    pub smooth_scrolling: bool,
+    pub hide_title_bar: bool,
+    pub font_family: String,
+    pub block_remote_images: bool,
+    pub mark_external: bool,
+    pub snippets: Vec<settings::Snippet>,
+    pub booking_notify: bool,
+    pub booking_notify_email: bool,
+    pub own_editor: bool,
+    pub editor_command: String,
+    pub editor_every_message: bool,
+    pub notify_scope: mailbox_app_core::settings::NotifyScope,
+    pub notify_people: bool,
+    pub notify_login: bool,
+    pub account_notify_scopes: std::collections::BTreeMap<String, mailbox_app_core::settings::AccountNotifyScope>,
+    pub sync_window: settings::SyncWindow,
+    pub agent_access: settings::AgentAccess,
+    pub search_on_server: bool,
+    pub prepared_pages: i64,
     pub server_query: bool,
     pub move_menu_open: bool,
     pub reader_menu_open: bool,
@@ -169,20 +197,52 @@ pub struct State {
     pub attachments: attachments::AttachmentState,
     pub booking_flow: booking_flow::BookingFlowState,
     pub keyboard: keyboard::KeyboardState,
+    pub keymap: keys::Dispatcher,
     pub quit_requested: bool,
     pub last_poll: f64,
     pub last_draft_save: f64,
     pub pending_clipboard: Option<String>,
     pub pending_open_urls: Vec<String>,
+    pub handle: Option<rune::AppHandle<State>>,
+    pub incoming: Option<std::sync::mpsc::Receiver<crate::launch::Incoming>>,
+    pub start_hidden: bool,
+    pending_launch: Option<(mailbox_desktop::launch::Launch, String)>,
+    test_notification: bool,
+    notifier: Option<crate::platform::Notifier>,
+    tray: Option<crate::platform::TrayControl>,
+    tray_actions: Option<std::sync::mpsc::Receiver<mailbox_desktop::linux::tray::TrayAction>>,
+    tray_icon: Option<(bool, bool)>,
+    calendar_loaded: bool,
+    pending_pick_attachments: bool,
+    pub link_confirm: crate::mail::links::LinkConfirmation,
+    pub pending_server_search: Option<String>,
+}
+
+/// Process-level hooks the launcher gives the state.
+#[derive(Default)]
+pub struct RuntimeOptions {
+    pub handle: Option<rune::AppHandle<State>>,
+    pub incoming: Option<std::sync::mpsc::Receiver<crate::launch::Incoming>>,
+    pub start_hidden: bool,
+    pub initial: Option<crate::launch::Incoming>,
+    pub test_notification: bool,
+    pub tray: Option<crate::platform::TrayControl>,
+    pub tray_actions: Option<std::sync::mpsc::Receiver<mailbox_desktop::linux::tray::TrayAction>>,
+    pub profile_lock: Option<mailbox_app_core::profile::ProfileLock>,
 }
 
 impl State {
     pub fn init() -> Self {
+        Self::init_with(RuntimeOptions::default())
+    }
+
+    pub fn init_with(mut options: RuntimeOptions) -> Self {
         let demo = std::env::args().any(|arg| arg == "--demo") || rune::is_headless();
-        let startup = appearance::load(demo);
+        let startup = appearance::load_with(demo, options.profile_lock.take());
         let theme_id = if startup.dark { "dark" } else { "light" };
         let palette = Palette::load_for(theme_id, startup.layout);
         let store = startup.profile.as_ref().map(ProfileSession::store);
+        let keyboard_store = store.clone();
         let settings = settings::SettingsState::from_optional_store(store, demo);
         let adapter: Box<dyn MailAdapter> = if demo {
             Box::new(DemoAdapter::new())
@@ -190,6 +250,17 @@ impl State {
             Box::new(EmptyAdapter)
         };
         let startup_status = if demo { StartupStatus::Ready } else { StartupStatus::Opening };
+        let desktop = mailbox_desktop::read();
+        let desktop_seed = desktop.accent.map(|_| desktop.seed());
+        let theme_editor = if demo {
+            theme_editor::ThemeEditorState::demo()
+        } else {
+            let home = mailbox_core::profile::home();
+            let session = startup.profile.as_ref();
+            let active = session.map(ProfileSession::theme).unwrap_or_else(|| "desktop".into());
+            let light = session.map(ProfileSession::theme_light).unwrap_or_default();
+            theme_editor::ThemeEditorState::load_real(&home, &active, &light, desktop_seed.as_ref())
+        };
         let mut state = Self {
             adapter,
             startup: startup_status,
@@ -223,6 +294,34 @@ impl State {
             internal_domains: Vec::new(),
             undo_seconds: 5,
             reply_all_default: false,
+            reading_pane: settings::ReadingPane::Right,
+            sidebar_counts: settings::SidebarCounts::New,
+            account_style: settings::AccountStyle::Bar,
+            match_html_mail: true,
+            keyboard_hints: true,
+            close_action: settings::CloseAction::Background,
+            gravatar: false,
+            company_logos: false,
+            avatar_style: settings::AvatarStyle::Initials,
+            smooth_scrolling: true,
+            hide_title_bar: true,
+            font_family: "System".into(),
+            block_remote_images: true,
+            mark_external: false,
+            snippets: Vec::new(),
+            booking_notify: true,
+            booking_notify_email: true,
+            own_editor: false,
+            editor_command: String::new(),
+            editor_every_message: false,
+            notify_scope: mailbox_app_core::settings::NotifyScope::People,
+            notify_people: true,
+            notify_login: false,
+            account_notify_scopes: std::collections::BTreeMap::new(),
+            sync_window: settings::SyncWindow::Days14,
+            agent_access: settings::AgentAccess::Off,
+            search_on_server: true,
+            prepared_pages: 2,
             server_query: false,
             move_menu_open: false,
             reader_menu_open: false,
@@ -235,27 +334,196 @@ impl State {
             compose: compose::ComposeState::new(),
             settings,
             calendar: calendar::CalendarState::demo(),
-            accounts: accounts::AccountsState::demo(),
-            theme_editor: theme_editor::ThemeEditorState::demo(),
+            accounts: if demo {
+                accounts::AccountsState::demo()
+            } else {
+                accounts::AccountsState::new(Vec::new())
+            },
+            theme_editor,
             attachments: attachments::AttachmentState::new(),
             booking_flow: booking_flow::BookingFlowState::demo(),
-            keyboard: keyboard::KeyboardState::demo(),
+            keyboard: if demo { keyboard::KeyboardState::demo() } else { keyboard::KeyboardState::new() },
+            keymap: keys::Dispatcher::new(),
             quit_requested: false,
             last_poll: 0.0,
             last_draft_save: 0.0,
             pending_clipboard: None,
             pending_open_urls: Vec::new(),
+            handle: options.handle,
+            incoming: options.incoming,
+            start_hidden: options.start_hidden,
+            pending_launch: options.initial.map(|incoming| (incoming.launch, incoming.token)),
+            test_notification: options.test_notification,
+            notifier: None,
+            tray: options.tray,
+            tray_actions: options.tray_actions,
+            tray_icon: None,
+            calendar_loaded: false,
+            pending_pick_attachments: false,
+            link_confirm: crate::mail::links::LinkConfirmation::new(),
+            pending_server_search: None,
         };
         if !demo {
+            if let Some(store) = keyboard_store {
+                let preset = store.get(mailbox_app_core::settings::KEYBOARD_PRESET);
+                let saved = store
+                    .get(mailbox_app_core::settings::KEYBOARD_KEYMAP)
+                    .to_string();
+                let saved = if saved == "null" { String::new() } else { saved };
+                state.keyboard.load_saved(&preset, &saved);
+            }
             state.begin_start();
         } else {
             state.refresh_threads();
             state.sync_accounts_from_adapter();
         }
         state.apply_settings_snapshot();
+        state.rebuild_palette();
         state.sync_keymap();
         state.sync_folder_commands();
+        state.start_hidden = options.start_hidden && !demo;
+        if !demo && state.settings.notify_login && !state.start_hidden {
+            let _ = state.start_hidden;
+        }
         state
+    }
+
+    /// Shows and activates the main window, with the compositor activation token if present.
+    pub fn show_main_window(&self, token: &str) {
+        if let Some(handle) = &self.handle {
+            handle.open();
+            if !token.is_empty() {
+                handle.activate(token.to_owned());
+            } else {
+                handle.focus();
+            }
+        }
+    }
+
+    /// Handles one launch or activation request on the UI thread.
+    pub fn handle_launch(&mut self, launch: mailbox_desktop::launch::Launch, token: &str) {
+        use mailbox_desktop::launch::Launch;
+        match launch {
+            Launch::Open => self.show_main_window(token),
+            Launch::Compose => {
+                self.show_main_window(token);
+                self.compose.start_new();
+                self.compose.account = self.default_account_id();
+                self.configure_open_compose();
+                self.dialog = Some(DialogKind::Compose);
+            }
+            Launch::Mailto(fields) => {
+                self.show_main_window(token);
+                self.compose.start_new();
+                if !fields.to.is_empty() {
+                    self.compose.to.replace_text(fields.to);
+                }
+                if !fields.cc.is_empty() {
+                    self.compose.cc.replace_text(fields.cc);
+                    self.compose.show_cc = true;
+                }
+                if !fields.bcc.is_empty() {
+                    self.compose.bcc.replace_text(fields.bcc);
+                    self.compose.show_bcc = true;
+                }
+                if !fields.subject.is_empty() {
+                    self.compose.subject.replace_text(fields.subject);
+                }
+                if !fields.body.is_empty() {
+                    self.compose.body.replace_text(fields.body);
+                }
+                self.compose.account = self.default_account_id();
+                self.configure_open_compose();
+                self.dialog = Some(DialogKind::Compose);
+            }
+            Launch::Toggle => {
+                if let Some(handle) = &self.handle {
+                    if handle.is_visible() {
+                        handle.hide();
+                    } else {
+                        handle.open();
+                        if !token.is_empty() {
+                            handle.activate(token.to_owned());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Close request from the compositor: hide to the background or allow a full quit.
+    pub fn close_request(&mut self) -> rune::CloseResponse {
+        match self.close_action {
+            settings::CloseAction::Background => {
+                if let Some(handle) = &self.handle {
+                    handle.hide();
+                }
+                rune::CloseResponse::Defer
+            }
+            settings::CloseAction::Quit => rune::CloseResponse::Close,
+        }
+    }
+
+    /// Quit cleanup: flush settings and give pending service work a bounded wait.
+    pub fn on_quit(&mut self) {
+        if let Some(store) = self.settings.store().cloned() {
+            let _ = store.flush();
+        }
+        if let Some(service) = mailbox_app_core::service::started() {
+            service.block_on(async {
+                let _ = tokio::time::timeout(
+                    std::time::Duration::from_millis(500),
+                    service.engine.shutdown(),
+                )
+                .await;
+            });
+        }
+        if let Some(notifier) = self.notifier.take() {
+            crate::platform::close_notifications(notifier);
+        }
+    }
+
+    fn drain_launches(&mut self) -> bool {
+        let mut handled = false;
+        let requests: Vec<crate::launch::Incoming> = self
+            .incoming
+            .as_ref()
+            .map(|incoming| incoming.try_iter().collect())
+            .unwrap_or_default();
+        for incoming in requests {
+            self.handle_launch(incoming.launch, &incoming.token);
+            handled = true;
+        }
+        if let Some((launch, token)) = self.pending_launch.take() {
+            self.handle_launch(launch, &token);
+            handled = true;
+        }
+        let tray_actions: Vec<mailbox_desktop::linux::tray::TrayAction> = self
+            .tray_actions
+            .as_ref()
+            .map(|actions| actions.try_iter().collect())
+            .unwrap_or_default();
+        for action in tray_actions {
+            use mailbox_desktop::linux::tray::TrayAction;
+            match action {
+                TrayAction::Toggle => self.handle_launch(mailbox_desktop::launch::Launch::Toggle, ""),
+                TrayAction::Open => self.show_main_window(""),
+                TrayAction::Compose => {
+                    self.handle_launch(mailbox_desktop::launch::Launch::Compose, "");
+                }
+                TrayAction::Quit => self.quit_requested = true,
+            }
+            handled = true;
+        }
+        if let Some(tray) = &self.tray {
+            let waits = self.threads.iter().any(|thread| thread.unread);
+            let dark = self.palette.dark();
+            if self.tray_icon != Some((waits, dark)) {
+                self.tray_icon = Some((waits, dark));
+                tray.set_icon(waits, dark);
+            }
+        }
+        handled
     }
 
     fn sync_accounts_from_adapter(&mut self) {
@@ -313,12 +581,66 @@ impl State {
         }
     }
 
+    fn drain_account_effects(&mut self) -> bool {
+        let effects = self.accounts.take_effects();
+        if effects.is_empty() {
+            return false;
+        }
+        for effect in effects {
+            match effect {
+                accounts::AccountEffect::OpenUrl(url) => self.pending_open_urls.push(url),
+                accounts::AccountEffect::RefreshMail => {
+                    self.refresh_mail();
+                }
+                accounts::AccountEffect::Toast { message, error } => {
+                    self.show_toast(message, error);
+                }
+                accounts::AccountEffect::CloseWizard => self.accounts.close_wizard(),
+                accounts::AccountEffect::CalendarsChanged => {
+                    self.calendar_loaded = false;
+                }
+                accounts::AccountEffect::ReloadAccounts => {
+                    self.accounts.refresh_real();
+                }
+            }
+        }
+        true
+    }
+
     fn apply_settings_snapshot(&mut self) {
         let s = &self.settings;
         self.relative_timestamps = s.relative_timestamps;
         self.dim_read_threads = s.dim_read_threads;
         self.undo_seconds = s.undo_send.seconds().max(0) as u64;
         self.reply_all_default = matches!(s.reply_default, settings::ReplyDefault::ReplyAll);
+        self.reading_pane = s.reading_pane;
+        self.sidebar_counts = s.sidebar_counts;
+        self.account_style = s.account_style;
+        self.match_html_mail = s.match_html_mail;
+        self.keyboard_hints = s.keyboard_hints;
+        self.close_action = s.close_action;
+        self.gravatar = s.gravatar;
+        self.company_logos = s.company_logos;
+        self.avatar_style = s.avatar_style;
+        self.smooth_scrolling = s.smooth_scrolling;
+        self.hide_title_bar = s.hide_title_bar;
+        self.font_family = s.font.clone();
+        self.block_remote_images = !s.remote_images;
+        self.mark_external = s.mark_external;
+        self.snippets = s.snippets.clone();
+        self.booking_notify = s.booking_notify;
+        self.booking_notify_email = s.booking_notify_email;
+        self.own_editor = s.own_editor;
+        self.editor_command = s.editor_command.clone();
+        self.editor_every_message = s.editor_every_message;
+        self.notify_scope = s.notify_scope;
+        self.notify_people = s.notify_people;
+        self.notify_login = s.notify_login;
+        self.account_notify_scopes = s.account_scopes.clone();
+        self.sync_window = s.sync_window;
+        self.agent_access = s.agent_access;
+        self.search_on_server = s.search_on_server;
+        self.prepared_pages = s.prepared_pages;
         self.internal_domains = s
             .internal_domains
             .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
@@ -369,7 +691,20 @@ impl State {
                 self.startup = StartupStatus::Ready;
                 self.sync_notice = None;
                 self.refresh_threads();
-                self.sync_accounts_from_adapter();
+                if let Some(service) = mailbox_app_core::service::started() {
+                    self.accounts.load_real(service, self.settings.store().cloned());
+                    if service.needs_setup() && self.accounts.accounts.is_empty() {
+                        self.accounts.open_add_account(true);
+                    }
+                    if !self.calendar.real {
+                        self.calendar.load_real(service);
+                    }
+                    if !self.booking_flow.is_real() {
+                        self.booking_flow.load_real(service);
+                    }
+                } else {
+                    self.sync_accounts_from_adapter();
+                }
                 self.sync_keymap();
                 self.sync_folder_commands();
             }
@@ -391,16 +726,12 @@ impl State {
             ),
             None => (String::new(), String::new()),
         };
-        let mut session = mailbox_app_core::keymap::KeymapSession::new();
-        if !preset.is_empty() || saved != "null" && !saved.is_empty() {
-            session.load(&preset, &saved);
-        }
-        let state = session.state();
-        let problems = serde_json::from_str::<serde_json::Value>(&state.table)
-            .ok()
-            .and_then(|value| value.get("problems").map(|problems| problems.to_string()))
-            .unwrap_or_else(|| "[]".to_string());
-        self.commands.set_keymap(&state.table, &problems);
+        let saved = if saved == "null" { String::new() } else { saved };
+        self.keymap = keys::Dispatcher::load(&preset, &saved);
+        let map = self.keymap.map();
+        let table = mailbox_keymap::table_json(map);
+        let problems = mailbox_keymap::problems_json(map.problems());
+        self.commands.set_keymap(&table, &problems);
     }
 
     pub fn sync_folder_commands(&mut self) {
@@ -424,6 +755,14 @@ impl State {
 
     pub fn palette(&self) -> &Palette {
         &self.palette
+    }
+
+    fn request_backup(&mut self, export: bool) {
+        let _ = export;
+        self.show_toast(
+            "Import and export is not available in this Rune build yet.",
+            true,
+        );
     }
 
     fn rebuild_palette(&mut self) {
@@ -824,6 +1163,7 @@ impl State {
         let needle = self.query.text.trim().to_string();
         if self.adapter.is_real() && self.folder != "outbox" && self.folder != "scheduled" {
             if needle.is_empty() {
+                self.pending_server_search = None;
                 if self.server_query {
                     self.server_query = false;
                     self.refresh_threads();
@@ -832,6 +1172,12 @@ impl State {
             } else {
                 self.threads = self.adapter.search(&needle);
                 self.server_query = true;
+                if self.search_on_server {
+                    crate::service_adapter::request_server_search(&needle);
+                    self.pending_server_search = Some(needle);
+                } else {
+                    self.pending_server_search = None;
+                }
             }
         }
         self.apply_filter();
@@ -1048,6 +1394,27 @@ impl State {
         self.open_compose_for_mode(crate::compose::Mode::Forward);
     }
 
+    fn configure_open_compose(&mut self) {
+        self.compose.set_internal_domains(self.internal_domains.clone());
+        self.compose.set_snippets(&self.snippets);
+        self.compose.set_undo_window_seconds(self.undo_seconds);
+        if self.adapter.is_real()
+            && let Some(service) = mailbox_app_core::service::started()
+        {
+            let accounts = service.accounts();
+            self.compose.configure_own_addresses(&accounts);
+            let id = mailbox_core::contract::model::AccountId(self.compose.account);
+            if let Some(account) = accounts
+                .iter()
+                .find(|account| account.id == id)
+                .cloned()
+                .or_else(|| service.account(id))
+            {
+                self.compose.configure_account(&account);
+            }
+        }
+    }
+
     pub fn save_compose_draft(&mut self) -> bool {
         if !self.compose.open || !self.adapter.is_real() || self.compose.is_locked() {
             return false;
@@ -1060,27 +1427,12 @@ impl State {
         if !has_content {
             return false;
         }
-        let kind = match self.compose.mode {
-            crate::compose::Mode::New => "new",
-            crate::compose::Mode::Reply => "reply",
-            crate::compose::Mode::ReplyAll => "replyAll",
-            crate::compose::Mode::Forward => "forward",
-        };
-        let input = crate::adapter::DraftInput {
-            key: self.compose.draft_id.clone(),
-            account: self.compose.account,
-            to: self.compose.to.text.clone(),
-            cc: self.compose.cc.text.clone(),
-            bcc: self.compose.bcc.text.clone(),
-            subject: self.compose.subject.text.clone(),
-            body: self.compose.body.text.clone(),
-            plain: self.compose.plain_text,
-            kind: kind.to_string(),
-            original: self.compose.original_message,
-        };
+        let input = self.compose.to_draft_input();
         match self.adapter.save_draft(&input) {
             Some(key) => {
                 self.compose.draft_id = Some(key);
+                self.compose.draft_revision = self.compose.draft_revision.max(input.revision) + 1;
+                self.compose.draft_updated = jiff::Timestamp::now().as_second();
                 self.compose.draft_status = crate::compose::DraftStatus::Saved;
                 true
             }
@@ -1104,33 +1456,15 @@ impl State {
 
     fn open_loaded_draft(&mut self, input: crate::adapter::DraftInput) {
         let mut compose = crate::compose::ComposeState::new();
-        compose.open = true;
-        compose.account = input.account;
-        compose.mode = match input.kind.as_str() {
-            "reply" => crate::compose::Mode::Reply,
-            "replyAll" => crate::compose::Mode::ReplyAll,
-            "forward" => crate::compose::Mode::Forward,
-            _ => crate::compose::Mode::New,
-        };
-        compose.to.replace_text(&input.to);
-        compose.cc.replace_text(&input.cc);
-        compose.bcc.replace_text(&input.bcc);
-        if !input.cc.trim().is_empty() {
-            compose.show_cc = true;
-        }
-        if !input.bcc.trim().is_empty() {
-            compose.show_bcc = true;
-            compose.show_cc = true;
-        }
-        compose.subject.replace_text(&input.subject);
-        compose.body.replace_text(&input.body);
-        compose.plain_text = input.plain;
-        compose.original_message = input.original;
-        compose.draft_id = input.key;
-        compose.draft_status = crate::compose::DraftStatus::Saved;
+        compose.restore_draft(&input);
         self.compose = compose;
+        self.configure_open_compose();
         self.dialog = Some(DialogKind::Compose);
         self.last_draft_save = self.last_poll;
+    }
+
+    pub fn open_reply_list_to_current(&mut self) {
+        self.open_compose_for_mode(crate::compose::Mode::ReplyList);
     }
 
     fn open_compose_for_mode(&mut self, mode: crate::compose::Mode) {
@@ -1142,25 +1476,6 @@ impl State {
             self.open_dialog(DialogKind::Compose);
             return;
         };
-        let recipient = mailbox_app_core::compose::Recipient::typed(&format!(
-            "{} <{}>",
-            message.from, message.email
-        ));
-        let recipients: Vec<_> = if mode == crate::compose::Mode::Forward {
-            Vec::new()
-        } else if mode == crate::compose::Mode::ReplyAll {
-            vec![recipient]
-        } else {
-            vec![recipient]
-        };
-        let body = if mode == crate::compose::Mode::Forward {
-            format!(
-                "\n\n---------- Forwarded message ----------\nFrom: {} <{}>\nSubject: {}\n\n{}",
-                message.from, message.email, thread.subject, message.body
-            )
-        } else {
-            String::new()
-        };
         let account = self
             .adapter
             .accounts()
@@ -1168,13 +1483,51 @@ impl State {
             .find(|entry| entry.tone == thread.account_tone)
             .map(|entry| entry.id)
             .unwrap_or_else(|| self.default_account_id());
+        let thread_id = thread.id.parse::<i64>().ok().filter(|id| *id > 0);
+        let original = crate::compose::ComposeOriginal::from_message(
+            account,
+            thread_id,
+            &thread.subject,
+            message,
+        );
+        let own: Vec<String> = if self.adapter.is_real()
+            && let Some(service) = mailbox_app_core::service::started()
+        {
+            service
+                .accounts()
+                .into_iter()
+                .map(|account| account.address)
+                .collect()
+        } else {
+            self.adapter
+                .accounts()
+                .into_iter()
+                .map(|account| account.address)
+                .collect()
+        };
         let mut compose = crate::compose::ComposeState::new();
-        compose.begin(mode, &thread.subject, &recipients, &body);
-        compose.account = account;
-        compose.set_internal_domains(self.internal_domains.clone());
+        let ok = match mode {
+            crate::compose::Mode::New => {
+                compose.start_new();
+                true
+            }
+            crate::compose::Mode::Reply => compose.open_reply(original, &own),
+            crate::compose::Mode::ReplyAll => compose.open_reply_all(original, &own),
+            crate::compose::Mode::ReplyList => compose.open_reply_list(original, &own),
+            crate::compose::Mode::Forward => compose.open_forward(original, &own),
+        };
+        if !ok {
+            self.open_dialog(DialogKind::Compose);
+            return;
+        }
+        if compose.account <= 0 {
+            compose.account = account;
+        }
         self.compose = compose;
+        self.configure_open_compose();
         self.compose.open = true;
         self.dialog = Some(DialogKind::Compose);
+        self.last_draft_save = self.last_poll;
     }
 
     pub fn select_thread(&mut self, id: &str) {
@@ -1289,7 +1642,7 @@ impl State {
             let account = self.default_account_id();
             self.compose.start_new();
             self.compose.account = account;
-            self.compose.set_internal_domains(self.internal_domains.clone());
+            self.configure_open_compose();
             self.compose.plain_text = self.settings.compose_plain_text;
             self.last_draft_save = self.last_poll;
         }
@@ -1317,6 +1670,21 @@ impl compose::ComposeHost for State {
     fn done_compose_dialog(&mut self) {
         self.compose.done();
         self.close_dialog();
+    }
+
+    fn pick_attachments(&mut self) {
+        self.pending_pick_attachments = true;
+    }
+
+    fn discard_compose_draft(&mut self) {
+        if let Some(key) = self.compose.discard() {
+            self.adapter.delete_draft(&key);
+        }
+        self.compose.close();
+        self.close_dialog();
+        if self.folder == "drafts" {
+            self.refresh_threads();
+        }
     }
 }
 
@@ -1434,7 +1802,6 @@ impl settings::SettingsHost for State {
                         self.compose.plain_text = on;
                     }
                 }
-                settings::SettingsChange::MarkExternal(_) => {}
                 settings::SettingsChange::Motion(pref) => {
                     self.motion_scale = match pref {
                         settings::MotionPreference::Reduced => 0.0,
@@ -1458,7 +1825,80 @@ impl settings::SettingsHost for State {
                     self.screen = Screen::Keyboard;
                     self.settings.section = settings::Section::Keyboard;
                 }
-                _ => {}
+                settings::SettingsChange::ReadingPane(pane) => self.reading_pane = pane,
+                settings::SettingsChange::SidebarCounts(counts) => {
+                    self.sidebar_counts = counts;
+                    self.refresh_threads();
+                }
+                settings::SettingsChange::SmoothScrolling(on) => self.smooth_scrolling = on,
+                settings::SettingsChange::HideTitleBar(on) => self.hide_title_bar = on,
+                settings::SettingsChange::Font(font) => self.font_family = font,
+                settings::SettingsChange::AccountStyle(style) => self.account_style = style,
+                settings::SettingsChange::MatchHtmlMail(on) => self.match_html_mail = on,
+                settings::SettingsChange::KeyboardHints(on) => self.keyboard_hints = on,
+                settings::SettingsChange::CloseAction(action) => self.close_action = action,
+                settings::SettingsChange::Gravatar(on) => self.gravatar = on,
+                settings::SettingsChange::CompanyLogos(on) => self.company_logos = on,
+                settings::SettingsChange::AvatarStyle(style) => self.avatar_style = style,
+                settings::SettingsChange::SyncWindow(window) => {
+                    self.sync_window = window;
+                    if let Some(service) = mailbox_app_core::service::started()
+                        && let Some(window) = mailbox_app_core::service::SyncWindow::parse(window.as_str())
+                    {
+                        let _ = service.block_on(service.set_sync_window(window));
+                    }
+                }
+                settings::SettingsChange::RemoteImages(on) => {
+                    self.block_remote_images = !on;
+                }
+                settings::SettingsChange::MarkExternal(on) => self.mark_external = on,
+                settings::SettingsChange::Snippets(snippets) => {
+                    self.compose.set_snippets(&snippets);
+                    self.snippets = snippets;
+                }
+                settings::SettingsChange::BookingNotifyEmail(on) => self.booking_notify_email = on,
+                settings::SettingsChange::BookingNotify(on) => self.booking_notify = on,
+                settings::SettingsChange::OwnEditor(on) => self.own_editor = on,
+                settings::SettingsChange::EditorCommand(command) => self.editor_command = command,
+                settings::SettingsChange::EditorEveryMessage(on) => self.editor_every_message = on,
+                settings::SettingsChange::NotifyScope(scope) => self.notify_scope = scope,
+                settings::SettingsChange::NotifyPeople(on) => self.notify_people = on,
+                settings::SettingsChange::NotifyLogin(on) => self.notify_login = on,
+                settings::SettingsChange::AccountScopes(scopes) => {
+                    self.account_notify_scopes = scopes;
+                }
+                settings::SettingsChange::AgentAccess(access) => self.agent_access = access,
+                settings::SettingsChange::PreparedPages(pages) => self.prepared_pages = pages,
+                settings::SettingsChange::SearchOnServer(on) => {
+                    self.search_on_server = on;
+                    if self.screen == Screen::Mail {
+                        self.filter_changed();
+                    }
+                }
+                settings::SettingsChange::ResetKeyboard => {
+                    self.keyboard.reset_to_default();
+                    let save = self.keyboard.save_payload();
+                    if let Some(store) = self.settings.store().cloned() {
+                        let _ = store.set(mailbox_app_core::settings::KEYBOARD_PRESET, save.preset);
+                        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&save.saved) {
+                            let _ = store.set(mailbox_app_core::settings::KEYBOARD_KEYMAP, value);
+                        }
+                    }
+                    self.sync_keymap();
+                    self.show_toast("Keyboard shortcuts reset", false);
+                }
+                settings::SettingsChange::DefaultMailRequested => {
+                    match mailbox_desktop::system::make_mail_handler() {
+                        Ok(()) => self.show_toast("Mailbox is the default mail app", false),
+                        Err(error) => self.show_toast(format!("Mailbox could not become the default mail app: {error}"), true),
+                    }
+                }
+                settings::SettingsChange::ExportRequested => {
+                    self.request_backup(true);
+                }
+                settings::SettingsChange::ImportRequested => {
+                    self.request_backup(false);
+                }
             }
         }
     }
@@ -1541,34 +1981,27 @@ impl theme_editor::ThemeEditorHost for State {
     fn theme_editor_applied(&mut self, outcome: theme_editor::ThemeEditorOutcome) {
         use theme_editor::ThemeEditorOutcome;
         match outcome {
-            ThemeEditorOutcome::Saved { used: true, .. }
-            | ThemeEditorOutcome::Imported { used: true, .. } => {
-                let id = self.theme_editor.active_id.clone();
-                if id == "dark" || id == "light" || id == "dark-stock" || id == "light-stock" {
-                    self.dark = id.contains("dark");
-                }
-                self.rebuild_palette();
-            }
-            ThemeEditorOutcome::Activated(id) => {
-                if id == "dark" || id == "light" || id == "dark-stock" || id == "light-stock" {
-                    self.dark = id.contains("dark");
-                }
-                self.rebuild_palette();
-            }
-            ThemeEditorOutcome::LightThemeSet(id) => {
-                if !id.is_empty() {
-                    self.theme_editor.active_id_light = id;
-                }
-                self.rebuild_palette();
-            }
             ThemeEditorOutcome::Saved { .. }
             | ThemeEditorOutcome::Imported { .. }
-            | ThemeEditorOutcome::Reverted => {
-                if self.screen == Screen::Themes {
-                    self.screen = Screen::Mail;
+            | ThemeEditorOutcome::Activated(_)
+            | ThemeEditorOutcome::LightThemeSet(_)
+            | ThemeEditorOutcome::Deleted { .. }
+            | ThemeEditorOutcome::Undone(_) => {
+                if let Some(session) = &self.profile {
+                    session.set_theme(&self.theme_editor.active_id);
+                    session.set_theme_light(&self.theme_editor.active_id_light);
                 }
+                self.rebuild_palette();
             }
             _ => {}
+        }
+        let closes = match &outcome {
+            ThemeEditorOutcome::Saved { used, .. } | ThemeEditorOutcome::Imported { used, .. } => !used,
+            ThemeEditorOutcome::Reverted => true,
+            _ => false,
+        };
+        if closes && self.screen == Screen::Themes {
+            self.screen = Screen::Mail;
         }
     }
 }
@@ -1668,7 +2101,36 @@ impl commands::CommandHost for State {
                 }
             }
             commands::CommandAction::SaveAsPdf => {
-                self.show_toast("Save as PDF is not available in this build yet.", false);
+                let subject = self
+                    .current
+                    .as_ref()
+                    .map(|thread| thread.subject.as_str())
+                    .unwrap_or("Mailbox");
+                let dir = std::env::var_os("XDG_DOWNLOAD_DIR")
+                    .map(std::path::PathBuf::from)
+                    .or_else(|| {
+                        std::env::var_os("HOME").map(|home| {
+                            std::path::PathBuf::from(home).join("Downloads")
+                        })
+                    });
+                let Some(path) = dir.map(|dir| dir.join(crate::mail::pdf::suggested_name(subject))) else {
+                    self.show_toast("Mailbox could not find a folder for the PDF.", false);
+                    return;
+                };
+                let Some(path) = path.to_str().map(str::to_owned) else {
+                    self.show_toast("Mailbox could not find a folder for the PDF.", false);
+                    return;
+                };
+                if let Some(service) = mailbox_app_core::service::started()
+                    && let Some(request) = crate::mail::pdf::thread_request(self, &path, None)
+                {
+                    service.spawn(async move {
+                        let _ = mailbox_app_core::pdf_export::save(service, request).await;
+                    });
+                    self.show_toast(format!("Saved {path}"), false);
+                } else {
+                    self.show_toast("Mailbox could not save this thread as a PDF.", false);
+                }
             }
             commands::CommandAction::Select => {
                 if let Some(id) = self.selected_thread.clone() {
@@ -1690,7 +2152,7 @@ impl commands::CommandHost for State {
     }
 }
 
-/// Global unhandled-key shortcuts. Focused text fields consume typed text first.
+/// Global unhandled-key shortcuts, dispatched through the saved keymap.
 pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     use rune::Key;
 
@@ -1719,6 +2181,7 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
             }
             _ => {}
         }
+        return false;
     }
     if s.commands.sheet_open && matches!(ev.key, Key::Escape) {
         s.commands.close_shortcuts();
@@ -1729,51 +2192,10 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
             s.close_compose();
             return true;
         }
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Compose]) {
+            return handled;
+        }
         return false;
-    }
-    if ev.is_command('k') {
-        s.commands.open_palette();
-        return true;
-    }
-    if ev.is_command(',') {
-        s.screen = Screen::Settings;
-        return true;
-    }
-    if ev.is_command('q') {
-        tx.quit();
-        return true;
-    }
-    if s.screen == Screen::Mail && s.selection_count() > 0 {
-        if matches!(ev.key, Key::Escape) {
-            s.clear_selection();
-            return true;
-        }
-        if ev.is_command('a') {
-            s.select_all_visible();
-            return true;
-        }
-        if matches!(&ev.key, Key::Text(text) if text == "x") {
-            if let Some(id) = s.selected_thread.clone() {
-                s.toggle_thread_selected(&id);
-            }
-            return true;
-        }
-        if matches!(&ev.key, Key::Text(text) if text == "e") {
-            s.bulk_action("archive");
-            return true;
-        }
-        if matches!(ev.key, Key::Delete | Key::Backspace) {
-            s.bulk_action("trash");
-            return true;
-        }
-    }
-    if s.screen == Screen::Mail && s.dialog.is_none() && !s.commands.palette_open {
-        if matches!(&ev.key, Key::Text(text) if text == "x") {
-            if let Some(id) = s.selected_thread.clone() {
-                s.toggle_thread_selected(&id);
-                return true;
-            }
-        }
     }
     if s.screen == Screen::Settings && matches!(ev.key, Key::Escape) {
         s.screen = Screen::Mail;
@@ -1784,11 +2206,34 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
         return true;
     }
     if s.screen == Screen::Calendar {
+        s.keymap.clear_steps();
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Calendar]) {
+            return handled;
+        }
         return false;
     }
     if s.screen != Screen::Mail {
+        s.keymap.clear_steps();
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App]) {
+            return handled;
+        }
         return false;
     }
+    if s.dialog.is_some() {
+        s.keymap.clear_steps();
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App]) {
+            return handled;
+        }
+        return false;
+    }
+    if matches!(ev.key, Key::Escape) && s.selection_count() > 0 {
+        s.clear_selection();
+        return true;
+    }
+    if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Mail]) {
+        return handled;
+    }
+    let _ = tx;
     if ev.mods.is_empty() && s.dialog.is_none() {
         match ev.key {
             Key::Down => {
@@ -1799,69 +2244,172 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
                 s.move_mail_selection(-1);
                 return true;
             }
-            Key::Delete => {
-                s.delete_current();
-                return true;
-            }
             _ => {}
         }
     }
-    if let Key::Text(text) = &ev.key {
-        if ev.mods.is_empty() {
-            let key = text.to_ascii_lowercase();
-            match key.as_str() {
-                "?" => {
-                    s.commands.open_shortcuts();
-                    return true;
-                }
-                "c" => {
-                    s.open_dialog(DialogKind::Compose);
-                    return true;
-                }
-                "/" => {
-                    s.query.focused = true;
-                    return true;
-                }
-                "l" => {
-                    s.toggle_sidebar();
-                    return true;
-                }
-                "s" => {
-                    s.toggle_star();
-                    return true;
-                }
-                "j" => {
-                    s.move_mail_selection(1);
-                    return true;
-                }
-                "k" => {
-                    s.move_mail_selection(-1);
-                    return true;
-                }
-                "e" => {
-                    s.archive_current();
-                    return true;
-                }
-                "u" => {
-                    s.toggle_current_unread();
-                    return true;
-                }
-                "r" => {
-                    s.open_reply_to_current();
-                    return true;
-                }
-                _ => {}
+    false
+}
+
+impl State {
+    fn dispatch_keymap(&mut self, ev: &rune::KeyEvent, scopes: &[mailbox_keymap::Scope]) -> Option<bool> {
+        let chord = crate::keys::chord_from_event(ev)?;
+        match self.keymap.press(chord, scopes) {
+            crate::keys::Dispatch::Action(action) => {
+                self.run_key_action(&action);
+                Some(true)
             }
+            crate::keys::Dispatch::Pending => Some(true),
+            crate::keys::Dispatch::None => None,
         }
     }
-    false
+
+    pub fn run_key_action(&mut self, action: &str) -> bool {
+        match action {
+            "app.quit" => self.quit_requested = true,
+            "app.settings" => {
+                self.dialog = None;
+                self.screen = Screen::Settings;
+            }
+            "app.commandPalette" => self.commands.open_palette(),
+            "app.goMail" => {
+                self.dialog = None;
+                self.screen = Screen::Mail;
+            }
+            "app.goCalendar" => {
+                self.dialog = None;
+                self.screen = Screen::Calendar;
+            }
+            "app.back" | "app.forward" | "app.focusNext" | "app.focusPrevious" => {}
+            "app.undo" => self.undo_last_action(),
+            "workspace.next" => {
+                if self.screen == Screen::Calendar {
+                    let day = self.calendar.selected_day + 1;
+                    self.calendar.select_day(day);
+                } else {
+                    self.move_mail_selection(1);
+                }
+            }
+            "workspace.previous" => {
+                if self.screen == Screen::Calendar {
+                    let day = self.calendar.selected_day - 1;
+                    self.calendar.select_day(day);
+                } else {
+                    self.move_mail_selection(-1);
+                }
+            }
+            "workspace.search" => {
+                if self.screen == Screen::Mail {
+                    self.query.focused = true;
+                }
+            }
+            "workspace.toggleSidebar" => self.toggle_sidebar(),
+            "workspace.shortcuts" => self.commands.open_shortcuts(),
+            "workspace.account1"
+            | "workspace.account2"
+            | "workspace.account3"
+            | "workspace.account4"
+            | "workspace.account5"
+            | "workspace.account6"
+            | "workspace.account7"
+            | "workspace.account8"
+            | "workspace.account9" => {
+                let index = action
+                    .rsplit_once("account")
+                    .and_then(|(_, number)| number.parse::<usize>().ok())
+                    .unwrap_or(0);
+                if let Some(account) = self.adapter.accounts().get(index.saturating_sub(1)).cloned() {
+                    self.select_account(account.tone);
+                }
+            }
+            "view.zoomIn" | "view.zoomOut" | "view.zoomReset" => {}
+            "mail.open" => {
+                if let Some(id) = self.selected_thread.clone() {
+                    self.select_thread(&id);
+                }
+            }
+            "mail.archive" => self.archive_current(),
+            "mail.delete" => self.delete_current(),
+            "mail.star" => self.toggle_star(),
+            "mail.toggleRead" => self.toggle_current_unread(),
+            "mail.move" => self.move_menu_open = true,
+            "mail.select" => {
+                if let Some(id) = self.selected_thread.clone() {
+                    self.toggle_thread_selected(&id);
+                }
+            }
+            "mail.selectDown" => self.select_with_delta(1),
+            "mail.selectUp" => self.select_with_delta(-1),
+            "mail.selectAll" => self.select_all_visible(),
+            "mail.details" => self.reader_menu_open = !self.reader_menu_open,
+            "mail.viewOriginal" => {}
+            "mail.viewOptions" => self.open_dialog(DialogKind::ViewOptions),
+            "mail.togglePane" => self.toggle_sidebar(),
+            "mail.toggleFullView" => self.reader_full = !self.reader_full,
+            "mail.goInbox" => self.open_folder("inbox"),
+            "mail.goStarred" => self.open_folder("starred"),
+            "mail.goSent" => self.open_folder("sent"),
+            "mail.goDrafts" => self.open_folder("drafts"),
+            "mail.goArchive" => self.open_folder("archive"),
+            "mail.compose" => self.open_dialog(DialogKind::Compose),
+            "mail.reply" => self.open_reply_to_current(),
+            "mail.replyAll" => self.open_reply_all_to_current(),
+            "mail.replyList" => self.open_reply_list_to_current(),
+            "mail.forward" => self.open_forward_from_current(),
+            "calendar.newEvent" => {
+                let day = self.calendar.selected_day;
+                self.calendar.open_quick_create(day);
+            }
+            "calendar.today" => self.calendar.go_today(),
+            "calendar.dayView" => self.calendar.set_mode(calendar::CalendarMode::Day),
+            "calendar.weekView" => self.calendar.set_mode(calendar::CalendarMode::Week),
+            "calendar.monthView" => self.calendar.set_mode(calendar::CalendarMode::Month),
+            "calendar.editEvent" => {
+                if let Some(id) = self.calendar.selected_event.clone() {
+                    self.calendar.open_editor(&id);
+                }
+            }
+            "compose.send" => {
+                let _ = self.compose.send();
+            }
+            "compose.sendLater" => {
+                let _ = self.compose.open_send_later_picker();
+            }
+            "compose.attach" => {
+                self.pending_pick_attachments = true;
+            }
+            _ => {}
+        }
+        true
+    }
+
+    fn select_with_delta(&mut self, delta: isize) {
+        let Some(id) = self.selected_thread.clone() else { return };
+        self.move_mail_selection(delta);
+        if let Some(next) = self.selected_thread.clone()
+            && next != id
+            && !self.is_thread_selected(&next)
+        {
+            self.toggle_thread_selected(&next);
+        }
+    }
 }
 
 /// Per-frame poll: closes the window on a requested quit and advances compose timers.
 pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     let dt = if now >= s.last_poll { now - s.last_poll } else { 0.0 };
     s.last_poll = now;
+    if s.drain_launches() {
+        return true;
+    }
+    if s.test_notification {
+        s.test_notification = false;
+        match crate::platform::send_test_notification() {
+            Ok(()) => s.show_toast("Test notification sent", false),
+            Err(message) => s.show_toast(message, true),
+        }
+    }
     if s.quit_requested {
+        s.quit_requested = false;
         tx.quit();
     }
     let mut expired = false;
@@ -1879,6 +2427,72 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     }
     let mut changed = expired;
     s.drain_account_changes();
+    if s.adapter.is_real()
+        && let Some(service) = mailbox_app_core::service::started()
+    {
+        s.accounts.poll(service);
+        if s.drain_account_effects() {
+            changed = true;
+        }
+        if s.calendar.apply_service_refresh(service) {
+            changed = true;
+        }
+        if s.booking_flow.apply_service_refresh(service) {
+            changed = true;
+        }
+    }
+    if s.pending_pick_attachments {
+        s.pending_pick_attachments = false;
+        tx.open_files(
+            rune::FileDialogOptions {
+                title: "Attach files".into(),
+                ..Default::default()
+            },
+            |state: &mut State, result, _| match result {
+                Ok(Some(paths)) => {
+                    if let Some(error) = state.compose.attach_paths(paths.into_iter().collect()).into_iter().next() {
+                        state.show_toast(error, true);
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => state.show_toast(
+                    format!("Mailbox could not open the file dialog: {error}"),
+                    true,
+                ),
+            },
+        );
+    }
+    attachments::drain_state_requests(s);
+    if s.pending_server_search.is_some()
+        && let Some(result) = crate::service_adapter::poll_server_search()
+        && s.pending_server_search.as_deref() == Some(result.query.as_str())
+    {
+        s.pending_server_search = None;
+        if result.failed {
+            s.show_toast("Mailbox could not search the server. Showing local results.", false);
+        } else {
+            s.threads = result.threads;
+            s.server_query = true;
+            s.apply_filter();
+            if s.selected_thread.as_ref().is_none_or(|id| {
+                !s.threads.iter().any(|thread| thread.id == *id)
+            }) {
+                if let Some(id) = s
+                    .visible
+                    .first()
+                    .and_then(|&index| s.threads.get(index))
+                    .map(|thread| thread.id.clone())
+                {
+                    s.select_thread(&id);
+                } else {
+                    s.selected_thread = None;
+                    s.current = None;
+                    s.expanded.clear();
+                }
+            }
+            changed = true;
+        }
+    }
     if let Some(text) = s.pending_clipboard.take() {
         tx.copy(text);
     }
@@ -1916,37 +2530,10 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
         s.compose.tick((dt.max(0.0) * 1000.0).round() as u64);
         if matches!(s.compose.phase, compose::SendPhase::Sending) {
             let result = if s.adapter.is_real() {
-                let request = s.compose.request();
-                let text = |field: mailbox_app_core::compose::Field| {
-                    let mut lines = Vec::new();
-                    for recipient in &request.recipients {
-                        if recipient.field == field {
-                            if recipient.name != recipient.email {
-                                lines.push(format!("{} <{}>", recipient.name, recipient.email));
-                            } else {
-                                lines.push(recipient.email.clone());
-                            }
-                        }
-                    }
-                    lines.join(", ")
-                };
-                s.adapter.send_message(&crate::adapter::SendRequest {
-                    account: request.account,
-                    to: text(mailbox_app_core::compose::Field::To),
-                    cc: text(mailbox_app_core::compose::Field::Cc),
-                    bcc: text(mailbox_app_core::compose::Field::Bcc),
-                    subject: request.subject,
-                    body: request.text,
-                    draft_key: s.compose.draft_id.clone(),
-                    reply: if request.message >= 0 {
-                        Some(request.message)
-                    } else {
-                        None
-                    },
-                    at: request.at,
-                    from: request.from.clone(),
-                    undo_seconds: s.undo_seconds,
-                })
+                let request = s
+                    .compose
+                    .to_send_request(s.compose.draft_id.clone(), s.undo_seconds);
+                s.adapter.send_message(&request)
             } else {
                 Ok(())
             };

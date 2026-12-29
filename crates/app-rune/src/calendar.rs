@@ -21,6 +21,7 @@
 //! the selected event or creates one, Escape closes the editor or clears the event selection.
 
 mod bookings;
+mod service;
 mod side;
 mod state;
 mod types;

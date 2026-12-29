@@ -4311,3 +4311,144 @@ mod tests {
         let _ = json!({"note": "focus/links tested"});
     }
 }
+
+
+/// The IMAP/SMTP settings type a new password account is saved with.
+pub use mailbox_imap::{Fingerprint, ImapSettings, Security as ImapSecurity, Server as ImapServer};
+
+/// Parse the wizard's security key (`tls` or `starttls`).
+pub fn imap_security(key: &str) -> Option<ImapSecurity> {
+    match key {
+        "tls" => Some(ImapSecurity::Tls),
+        "starttls" => Some(ImapSecurity::StartTls),
+        _ => None,
+    }
+}
+
+/// Build the server settings of a manual IMAP/SMTP account, with the wizard's validation.
+#[allow(clippy::too_many_arguments)]
+pub fn manual_imap_settings(
+    imap_host: &str,
+    imap_port: &str,
+    imap_security_key: &str,
+    smtp_host: &str,
+    smtp_port: &str,
+    smtp_security_key: &str,
+    username: &str,
+    sent_copy: bool,
+) -> Result<ImapSettings, String> {
+    let imap_host = imap_host.trim();
+    let smtp_host = smtp_host.trim();
+    if imap_host.is_empty() || smtp_host.is_empty() {
+        return Err("Enter the IMAP and SMTP server names.".into());
+    }
+    let imap_port = imap_port
+        .trim()
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port > 0)
+        .ok_or_else(|| "Enter a valid port number.".to_string())?;
+    let smtp_port = smtp_port
+        .trim()
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port > 0)
+        .ok_or_else(|| "Enter a valid port number.".to_string())?;
+    if username.trim().is_empty() {
+        return Err("Enter the user name.".into());
+    }
+    let imap_tls = imap_security(imap_security_key)
+        .ok_or_else(|| "Choose a valid IMAP security.".to_string())?;
+    let smtp_security = imap_security(smtp_security_key)
+        .ok_or_else(|| "Choose a valid SMTP security.".to_string())?;
+    Ok(ImapSettings {
+        imap: ImapServer {
+            host: imap_host.to_owned(),
+            port: imap_port,
+            security: imap_tls,
+        },
+        smtp: ImapServer {
+            host: smtp_host.to_owned(),
+            port: smtp_port,
+            security: smtp_security,
+        },
+        user: username.trim().to_owned(),
+        sent_copy,
+    })
+}
+
+/// The certificate a local Proton Mail Bridge showed, before any password is sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BridgeCertificateInfo {
+    pub fingerprint: String,
+    pub valid_from: Option<String>,
+}
+
+/// Read the Bridge certificate with no sign-in. Only a loopback host is accepted.
+pub async fn probe_bridge_certificate(
+    host: &str,
+    port: u16,
+    security: &str,
+) -> Result<BridgeCertificateInfo, String> {
+    let security = imap_security(security)
+        .ok_or_else(|| "Choose a valid IMAP security.".to_string())?;
+    let server = ImapServer {
+        host: host.trim().to_owned(),
+        port,
+        security,
+    };
+    let seen = mailbox_imap::setup::bridge_certificate(&server)
+        .await
+        .map_err(|_| {
+            "Mailbox could not reach Proton Mail Bridge on this computer. Start Bridge, then try again."
+                .to_string()
+        })?;
+    Ok(BridgeCertificateInfo {
+        fingerprint: seen.fingerprint.to_string(),
+        valid_from: seen.valid_from_text(),
+    })
+}
+
+/// The trusted certificate value a new Bridge account is saved with.
+pub fn trusted_bridge(
+    fingerprint: &str,
+    valid_from: Option<String>,
+) -> Result<crate::service::bridge::Trusted, String> {
+    let fingerprint = mailbox_imap::Fingerprint::parse(fingerprint.trim())
+        .ok_or_else(|| "The Bridge certificate fingerprint is not valid.".to_string())?;
+    Ok(crate::service::bridge::Trusted {
+        fingerprint,
+        valid_from,
+    })
+}
+
+#[cfg(test)]
+mod manual_imap_tests {
+    use super::*;
+
+    #[test]
+    fn manual_imap_settings_validates_fields_and_ports() {
+        assert!(manual_imap_settings("", "993", "tls", "smtp.example.com", "465", "tls", "me@example.com", true).is_err());
+        assert!(manual_imap_settings("imap.example.com", "0", "tls", "smtp.example.com", "465", "tls", "me@example.com", true).is_err());
+        assert!(manual_imap_settings("imap.example.com", "993", "ssl", "smtp.example.com", "465", "tls", "me@example.com", true).is_err());
+        assert!(manual_imap_settings("imap.example.com", "993", "tls", "smtp.example.com", "465", "tls", "  ", true).is_err());
+        let settings = manual_imap_settings(
+            "imap.example.com",
+            "143",
+            "starttls",
+            "smtp.example.com",
+            "587",
+            "starttls",
+            " me@example.com ",
+            false,
+        )
+        .unwrap();
+        assert_eq!(settings.imap.host, "imap.example.com");
+        assert_eq!(settings.imap.port, 143);
+        assert_eq!(settings.imap.security, ImapSecurity::StartTls);
+        assert_eq!(settings.smtp.port, 587);
+        assert_eq!(settings.user, "me@example.com");
+        assert!(!settings.sent_copy);
+        assert!(trusted_bridge("not-a-fingerprint", None).is_err());
+    }
+}

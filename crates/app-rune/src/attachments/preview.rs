@@ -147,6 +147,8 @@ pub struct PreviewState {
     pub media: MediaState,
     pub shortcuts_open: bool,
     pub last_save_all: Vec<SaveRequest>,
+    /// The message the previewed attachments came from, for fetching missing parts.
+    pub message_id: Option<String>,
 }
 
 impl Default for PreviewState {
@@ -177,7 +179,13 @@ impl PreviewState {
             media: MediaState::new(),
             shortcuts_open: false,
             last_save_all: Vec::new(),
+            message_id: None,
         }
+    }
+
+    /// Re-read the selected attachment's bytes into the preview content (text, mail, PDF pages).
+    pub fn refresh_content(&mut self) {
+        self.load_content();
     }
 
     /// Opens the previewer with the demo attachments, on the first file.

@@ -4,6 +4,9 @@
 //! (view model snapshots and typed commands, ADR 0032 section "Application architecture").
 //! This demo adapter gives the shell real shapes without touching a profile or network.
 
+use mailbox_app_core::compose::{InlineFile, Kind, Recipient, SignatureUse};
+use mailbox_core::contract::model::{Address, DraftAttachment};
+
 #[derive(Clone, Debug)]
 pub struct FolderItem {
     pub id: String,
@@ -55,6 +58,18 @@ pub struct Message {
     pub attachments: Vec<MessageAttachment>,
     pub html_available: bool,
     pub remote_images: bool,
+    /// The HTML part as sent, when the store has it.
+    pub html: Option<String>,
+    pub account: i64,
+    pub to: Vec<Address>,
+    pub cc: Vec<Address>,
+    pub bcc: Vec<Address>,
+    pub reply_to: Vec<Address>,
+    pub message_id: Option<String>,
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
+    pub list_post: Option<String>,
+    pub date: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -153,6 +168,7 @@ pub trait MailAdapter {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct SendRequest {
     pub account: i64,
     pub to: String,
@@ -165,6 +181,26 @@ pub struct SendRequest {
     pub at: Option<i64>,
     pub from: Option<String>,
     pub undo_seconds: u64,
+    /// The composition kind: new, reply, reply all, reply list or forward.
+    pub kind: Kind,
+    /// The editor's rich HTML, None in plain text mode.
+    pub html: Option<String>,
+    /// Plain text mode: the text part only.
+    pub plain: bool,
+    /// Parsed recipients with their fields, when the caller has them.
+    pub recipients: Vec<Recipient>,
+    /// The signature the composer shows, when resolved.
+    pub signature: Option<SignatureUse>,
+    /// Resolve the account's signature at send when `signature` is None.
+    pub signature_auto: bool,
+    pub quote_in_text: bool,
+    pub inline_files: Vec<InlineFile>,
+    /// All attachment bytes (regular files and inline parts with Content-IDs).
+    pub attachments: Vec<DraftAttachment>,
+    pub attachment_positions: Vec<i64>,
+    pub send_and_archive: bool,
+    pub archive_thread: Option<i64>,
+    pub thread_id: Option<i64>,
 }
 
 #[derive(Clone, Debug)]
@@ -179,6 +215,18 @@ pub struct DraftInput {
     pub plain: bool,
     pub kind: String,
     pub original: i64,
+    pub html: Option<String>,
+    pub from: Option<String>,
+    pub signature: Option<SignatureUse>,
+    pub signature_auto: bool,
+    pub quote_in_text: bool,
+    pub inline_files: Vec<InlineFile>,
+    pub attachments: Vec<DraftAttachment>,
+    pub attachment_positions: Vec<i64>,
+    pub at: Option<i64>,
+    pub revision: i64,
+    pub updated: i64,
+    pub thread_id: Option<i64>,
 }
 
 pub struct EmptyAdapter;
@@ -380,6 +428,17 @@ impl MailAdapter for DemoAdapter {
                     }],
                     html_available: false,
                     remote_images: false,
+                    html: None,
+                    account: 2,
+                    to: vec![Address { name: None, email: "sam@example.net".into() }],
+                    cc: vec![Address { name: Some("Dalia Aziz".into()), email: "dalia.aziz@example.com".into() }],
+                    bcc: Vec::new(),
+                    reply_to: Vec::new(),
+                    message_id: Some("inbox-0-m1@example.test".into()),
+                    in_reply_to: None,
+                    references: Vec::new(),
+                    list_post: None,
+                    date: 0,
                 },
                 Message {
                     id: "inbox-0-m2".to_string(),
@@ -390,6 +449,17 @@ impl MailAdapter for DemoAdapter {
                     attachments: Vec::new(),
                     html_available: false,
                     remote_images: false,
+                    html: None,
+                    account: 2,
+                    to: vec![Address { name: Some("Omar Farouk".into()), email: "omar.farouk@fastmail.example".into() }],
+                    cc: Vec::new(),
+                    bcc: Vec::new(),
+                    reply_to: Vec::new(),
+                    message_id: Some("inbox-0-m2@example.test".into()),
+                    in_reply_to: Some("inbox-0-m1@example.test".into()),
+                    references: vec!["inbox-0-m1@example.test".into()],
+                    list_post: None,
+                    date: 0,
                 },
             ];
             return Some(ThreadDetail {
@@ -415,6 +485,12 @@ impl MailAdapter for DemoAdapter {
             2 => "Fastmail",
             _ => "Work",
         };
+        let message_account = match summary.account_tone {
+            1 => 1,
+            2 => 2,
+            _ => 3,
+        };
+        let message_owner = format!("sam@example.{}", if message_account == 2 { "net" } else { "com" });
         let mut messages = vec![Message {
             id: format!("{}-m1", summary.id),
             from: title_case_sender(&summary.sender),
@@ -424,17 +500,39 @@ impl MailAdapter for DemoAdapter {
             attachments: Vec::new(),
             html_available: false,
             remote_images: false,
+            html: None,
+            account: message_account,
+            to: vec![Address { name: None, email: message_owner.clone() }],
+            cc: Vec::new(),
+            bcc: Vec::new(),
+            reply_to: Vec::new(),
+            message_id: Some(format!("{}-m1@example.test", summary.id)),
+            in_reply_to: None,
+            references: Vec::new(),
+            list_post: None,
+            date: 0,
         }];
         if summary.message_count > 1 {
             messages.push(Message {
                 id: format!("{}-m2", summary.id),
                 from: "You".to_string(),
-                email: "sam@example.net".to_string(),
+                email: message_owner.clone(),
                 time: "Earlier".to_string(),
                 body: "Thanks, noted. I will get back to you with the details.".to_string(),
                 attachments: Vec::new(),
                 html_available: false,
                 remote_images: false,
+                html: None,
+                account: message_account,
+                to: vec![Address { name: None, email: address.to_string() }],
+                cc: Vec::new(),
+                bcc: Vec::new(),
+                reply_to: Vec::new(),
+                message_id: Some(format!("{}-m2@example.test", summary.id)),
+                in_reply_to: Some(format!("{}-m1@example.test", summary.id)),
+                references: vec![format!("{}-m1@example.test", summary.id)],
+                list_post: None,
+                date: 0,
             });
         }
         Some(ThreadDetail {

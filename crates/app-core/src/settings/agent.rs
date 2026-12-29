@@ -5,13 +5,15 @@
 //! write. `ImportExportSettings` exposes the 41-key file whitelist as one JSON object.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value as JsonValue, json};
 
 use super::file_keys;
 use super::schema::{Default, SettingKey, SettingKind, SettingType};
 use super::variant::{RectF, Variant};
-use super::{Batch, ChangeOrigin, Lookup, SettingValue, SettingsError, SettingsStore};
+use super::{AI_BACKEND, AI_COMMANDS, AI_ENABLED, AI_MODEL, AI_TOOL, Batch, ChangeOrigin, Lookup, SettingValue, SettingsError, SettingsStore};
 
 pub const AGENT_CATEGORIES: &[&str] = &[
     "appearance",
@@ -453,6 +455,459 @@ fn invalid_value(category: &str, name: &str, what: &str) -> SettingsError {
     }
 }
 
+
+
+/// One known AI backend: its stable id, display name and the pages/commands of its tool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AiBackendInfo {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub install: &'static str,
+    pub sign_in: &'static str,
+}
+
+/// The AI tools Mailbox knows, in the order the settings page shows them.
+pub const AI_BACKENDS: [AiBackendInfo; 4] = [
+    AiBackendInfo {
+        id: "claude",
+        name: "Claude Code",
+        install: "https://code.claude.com/docs/en/setup",
+        sign_in: "claude auth login",
+    },
+    AiBackendInfo {
+        id: "codex",
+        name: "Codex",
+        install: "https://developers.openai.com/codex/cli",
+        sign_in: "codex login",
+    },
+    AiBackendInfo {
+        id: "opencode",
+        name: "OpenCode",
+        install: "https://opencode.ai/docs",
+        sign_in: "opencode auth login",
+    },
+    AiBackendInfo {
+        id: "agy",
+        name: "Antigravity",
+        install: "https://antigravity.google/docs/cli",
+        sign_in: "agy",
+    },
+];
+
+/// The `ai` settings category: whether AI is on, the chosen backend and model, and each
+/// backend's command, all in the one profile settings store.
+#[derive(Clone)]
+pub struct AiSettings {
+    store: SettingsStore,
+}
+
+impl AiSettings {
+    pub fn new(store: SettingsStore) -> Self {
+        Self { store }
+    }
+
+    pub fn store(&self) -> &SettingsStore {
+        &self.store
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.store.get(AI_ENABLED)
+    }
+
+    pub fn set_enabled(&self, on: bool) -> Result<bool, SettingsError> {
+        self.store.set(AI_ENABLED, on)
+    }
+
+    pub fn backend(&self) -> String {
+        let chosen = self.store.get(AI_BACKEND);
+        if !chosen.is_empty() {
+            return chosen;
+        }
+        // Older profiles kept the choice in `tool`.
+        self.store.get(AI_TOOL)
+    }
+
+    pub fn set_backend(&self, id: &str) -> Result<bool, SettingsError> {
+        self.store.set(AI_BACKEND, id.to_owned())
+    }
+
+    pub fn model(&self) -> String {
+        self.store.get(AI_MODEL)
+    }
+
+    pub fn set_model(&self, id: &str) -> Result<bool, SettingsError> {
+        self.store.set(AI_MODEL, id.to_owned())
+    }
+
+    /// Each backend's own command, as the JSON object the settings page keeps.
+    pub fn commands(&self) -> BTreeMap<String, String> {
+        let mut commands = BTreeMap::new();
+        match self.store.lookup("ai", "commands") {
+            Lookup::Value(SettingValue::Text(text)) => {
+                if let Ok(map) =
+                    serde_json::from_str::<BTreeMap<String, String>>(text.trim())
+                {
+                    commands.extend(map);
+                }
+            }
+            Lookup::Value(SettingValue::VariantMap(map)) => {
+                for (key, value) in map {
+                    if let Variant::String(text) = value {
+                        commands.insert(key, text);
+                    }
+                }
+            }
+            _ => {}
+        }
+        commands
+    }
+
+    /// The command of one backend, or empty when it uses the default search.
+    pub fn command(&self, backend: &str) -> String {
+        self.commands().remove(backend).unwrap_or_default()
+    }
+
+    /// Saves (or clears, for an empty command) one backend's command. Keeps the same JSON
+    /// text shape the settings page writes.
+    pub fn set_command(&self, backend: &str, command: Option<&str>) -> Result<bool, SettingsError> {
+        let mut commands = self.commands();
+        let text = command.map(str::trim).unwrap_or("");
+        if text.is_empty() {
+            if commands.remove(backend).is_none() {
+                return Ok(false);
+            }
+        } else {
+            if commands.get(backend).map(String::as_str) == Some(text) {
+                return Ok(false);
+            }
+            commands.insert(backend.to_owned(), text.to_owned());
+        }
+        if commands.is_empty() {
+            return self.store.set_raw_text("ai", "commands", "");
+        }
+        let json = serde_json::to_string(&commands)
+            .map_err(|err| SettingsError::Encode(format!("commands: {err}")))?;
+        self.store.set_raw_text("ai", "commands", &json)
+    }
+}
+
+// ---- Agent store (agents.sqlite, shared with the MCP server) ----
+
+pub const AGENT_KEY_PREFIX: &str = "hbk_";
+const AGENT_KEY_LENGTH: usize = 24;
+const AGENT_KEY_ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+/// The kinds of agent a person can connect.
+pub const AGENT_KINDS: &[&str] = &["claude", "codex", "opencode", "agy", "other"];
+
+/// One stored agent. `used` is the last call time in Unix milliseconds, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredAgent {
+    pub id: i64,
+    pub name: String,
+    pub kind: String,
+    pub key_made: i64,
+    pub made: i64,
+    pub used: Option<i64>,
+    pub access: crate::agent_access::Access,
+}
+
+/// One line of an agent's recent activity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredActivity {
+    pub id: i64,
+    pub agent: i64,
+    pub at: i64,
+    pub icon: String,
+    pub text: String,
+    pub accounts: String,
+    pub undoable: bool,
+    pub undone: bool,
+    pub open: Option<String>,
+}
+
+/// A new agent key: `hbk_` and 24 characters of the agent alphabet (~143 bits).
+pub fn new_agent_key() -> std::io::Result<String> {
+    let mut key = String::from(AGENT_KEY_PREFIX);
+    while key.len() < AGENT_KEY_PREFIX.len() + AGENT_KEY_LENGTH {
+        let mut bytes = [0u8; 32];
+        getrandom::fill(&mut bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
+        key.extend(
+            bytes
+                .iter()
+                .filter(|&&b| b < 248)
+                .map(|&b| AGENT_KEY_ALPHABET[usize::from(b % 62)] as char)
+                .take(AGENT_KEY_PREFIX.len() + AGENT_KEY_LENGTH - key.len()),
+        );
+    }
+    Ok(key)
+}
+
+/// A key's stored hash: lowercase SHA-256 hex.
+pub fn hash_agent_key(key: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(key.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+pub fn well_formed_agent_key(key: &str) -> bool {
+    key.len() <= 64
+        && key
+            .strip_prefix(AGENT_KEY_PREFIX)
+            .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| AGENT_KEY_ALPHABET.contains(&b)))
+}
+
+const AGENT_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS agents (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    key_made INTEGER NOT NULL,
+    made INTEGER NOT NULL,
+    used INTEGER,
+    access TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY,
+    agent INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    icon TEXT NOT NULL,
+    text TEXT NOT NULL,
+    accounts TEXT NOT NULL,
+    undo TEXT,
+    undone INTEGER NOT NULL DEFAULT 0,
+    open TEXT,
+    reads INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS activity_agent ON activity(agent, at);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+";
+
+pub fn now_agent_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+fn agent_error(e: impl std::fmt::Display) -> String {
+    format!("agents: {e}")
+}
+
+/// Where the agent file lives for the current mail service: beside the mail store, or its demo
+/// copy. Matches the Qt app's path.
+pub fn agent_store_path(service: &crate::service::Service) -> PathBuf {
+    if service.is_demo() {
+        return mailbox_core::profile::home().join("agents-demo.sqlite");
+    }
+    crate::service::Mode::chosen_data()
+        .unwrap_or_else(mailbox_core::profile::home)
+        .join("agents.sqlite")
+}
+
+/// The agent store in `agents.sqlite`: name, key hash, access, allowed switch and activity.
+#[derive(Debug, Clone)]
+pub struct AgentStore {
+    path: PathBuf,
+}
+
+impl AgentStore {
+    pub fn open(path: &Path) -> Result<Self, String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(agent_error)?;
+        }
+        let store = Self {
+            path: path.to_path_buf(),
+        };
+        store.conn()?;
+        Ok(store)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn conn(&self) -> Result<Connection, String> {
+        let conn = Connection::open(&self.path).map_err(agent_error)?;
+        conn.execute_batch(AGENT_SCHEMA).map_err(agent_error)?;
+        Ok(conn)
+    }
+
+    pub fn allowed(&self) -> bool {
+        self.conn()
+            .ok()
+            .and_then(|conn| {
+                conn.query_row(
+                    "SELECT value FROM settings WHERE key='allow'",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()
+                .ok()
+                .flatten()
+            })
+            .is_some_and(|value| value == "1")
+    }
+
+    pub fn set_allowed(&self, allowed: bool) -> Result<(), String> {
+        self.conn()?
+            .execute(
+                "INSERT INTO settings(key,value) VALUES('allow',?1)
+                 ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                [if allowed { "1" } else { "0" }],
+            )
+            .map_err(agent_error)?;
+        Ok(())
+    }
+
+    pub fn list(&self) -> Result<Vec<StoredAgent>, String> {
+        let conn = self.conn()?;
+        let mut query = conn
+            .prepare(
+                "SELECT id,name,kind,key_made,made,used,access FROM agents ORDER BY made, id",
+            )
+            .map_err(agent_error)?;
+        let rows = query
+            .query_map([], read_agent)
+            .map_err(agent_error)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(agent_error)?;
+        Ok(rows)
+    }
+
+    pub fn agent(&self, id: i64) -> Result<Option<StoredAgent>, String> {
+        self.conn()?
+            .query_row(
+                "SELECT id,name,kind,key_made,made,used,access FROM agents WHERE id=?",
+                [id],
+                read_agent,
+            )
+            .optional()
+            .map_err(agent_error)
+    }
+
+    /// Makes an agent and its key; the key exists outside the store only in this answer.
+    pub fn add(
+        &self,
+        name: &str,
+        kind: &str,
+        access: &crate::agent_access::Access,
+    ) -> Result<(StoredAgent, String), String> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 60 {
+            return Err("Enter a name of at most 60 characters.".into());
+        }
+        if !AGENT_KINDS.contains(&kind) {
+            return Err("Choose a known agent kind.".into());
+        }
+        let key = new_agent_key().map_err(agent_error)?;
+        let now = now_agent_ms();
+        let access_json = serde_json::to_string(access).map_err(agent_error)?;
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO agents(name,kind,key_hash,key_made,made,access) VALUES (?,?,?,?,?,?)",
+            params![name, kind, hash_agent_key(&key), now, now, access_json],
+        )
+        .map_err(agent_error)?;
+        let id = conn.last_insert_rowid();
+        drop(conn);
+        let agent = self
+            .agent(id)?
+            .ok_or_else(|| "agents: the new agent did not save.".to_string())?;
+        Ok((agent, key))
+    }
+
+    pub fn new_key(&self, id: i64) -> Result<String, String> {
+        let key = new_agent_key().map_err(agent_error)?;
+        let changed = self
+            .conn()?
+            .execute(
+                "UPDATE agents SET key_hash=?, key_made=? WHERE id=?",
+                params![hash_agent_key(&key), now_agent_ms(), id],
+            )
+            .map_err(agent_error)?;
+        if changed == 0 {
+            return Err("This agent is removed.".into());
+        }
+        Ok(key)
+    }
+
+    pub fn remove(&self, id: i64) -> Result<(), String> {
+        self.conn()?
+            .execute("DELETE FROM agents WHERE id=?", [id])
+            .map_err(agent_error)?;
+        Ok(())
+    }
+
+    pub fn set_access(
+        &self,
+        id: i64,
+        access: &crate::agent_access::Access,
+    ) -> Result<(), String> {
+        let access_json = serde_json::to_string(access).map_err(agent_error)?;
+        let changed = self
+            .conn()?
+            .execute(
+                "UPDATE agents SET access=? WHERE id=?",
+                params![access_json, id],
+            )
+            .map_err(agent_error)?;
+        if changed == 0 {
+            return Err("This agent is removed.".into());
+        }
+        Ok(())
+    }
+
+    /// The agent's activity, newest first, within the last 30 days.
+    pub fn activity(&self, agent: i64, limit: u32) -> Result<Vec<StoredActivity>, String> {
+        const DAY_MS: i64 = 86_400_000;
+        let conn = self.conn()?;
+        let mut query = conn
+            .prepare(
+                "SELECT id,agent,at,icon,text,accounts,undo IS NOT NULL,undone,open FROM activity
+                 WHERE agent=? AND at>=? ORDER BY at DESC, id DESC LIMIT ?",
+            )
+            .map_err(agent_error)?;
+        let rows = query
+            .query_map(
+                params![agent, now_agent_ms() - 30 * DAY_MS, limit],
+                |r| {
+                    let undone: bool = r.get(7)?;
+                    Ok(StoredActivity {
+                        id: r.get(0)?,
+                        agent: r.get(1)?,
+                        at: r.get(2)?,
+                        icon: r.get(3)?,
+                        text: r.get(4)?,
+                        accounts: r.get(5)?,
+                        undoable: r.get::<_, bool>(6)? && !undone,
+                        undone,
+                        open: r.get(8)?,
+                    })
+                },
+            )
+            .map_err(agent_error)?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(agent_error)?;
+        Ok(rows)
+    }
+}
+
+fn read_agent(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredAgent> {
+    let access: String = row.get(6)?;
+    let access = serde_json::from_str::<crate::agent_access::Access>(&access).unwrap_or_default();
+    Ok(StoredAgent {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        kind: row.get(2)?,
+        key_made: row.get(3)?,
+        made: row.get(4)?,
+        used: row.get(5)?,
+        access,
+    })
+}
+
 /// The `MovedSettings` facade: all 41 exportable keys and validated imports.
 #[derive(Clone)]
 pub struct ImportExportSettings {
@@ -568,5 +1023,80 @@ mod tests {
         assert_eq!(store.get(APPEARANCE_MODE), "dark");
         assert_eq!(store.lookup("advanced", "editorCommand"), Lookup::Missing);
         assert_eq!(store.lookup("ai", "enabled"), Lookup::Missing);
+    }
+}
+
+
+#[cfg(test)]
+mod ai_and_agent_tests {
+    use super::*;
+    use crate::profile::ProfileLock;
+    use crate::agent_access::Access;
+
+    fn temp_store() -> (tempfile::TempDir, ProfileLock, SettingsStore) {
+        let dir = tempfile::tempdir().unwrap();
+        let lock = ProfileLock::acquire(dir.path()).unwrap();
+        let store = SettingsStore::open(&dir.path().join("settings.conf"), &lock).unwrap();
+        (dir, lock, store)
+    }
+
+    #[test]
+    fn ai_settings_round_trip_and_commands_map() {
+        let (_dir, _lock, store) = temp_store();
+        let ai = AiSettings::new(store.clone());
+        assert!(!ai.enabled());
+        assert_eq!(ai.backend(), "");
+        assert_eq!(ai.model(), "");
+        assert!(ai.set_enabled(true).unwrap());
+        assert!(ai.set_backend("codex").unwrap());
+        assert!(ai.set_model("default").unwrap());
+        assert_eq!(ai.command("codex"), "");
+        assert!(ai.set_command("codex", Some("/opt/codex")).unwrap());
+        assert_eq!(ai.command("codex"), "/opt/codex");
+        assert_eq!(ai.command("claude"), "");
+        assert!(!ai.set_command("codex", Some("/opt/codex")).unwrap());
+        assert!(ai.set_command("codex", None).unwrap());
+        assert_eq!(ai.command("codex"), "");
+        assert_eq!(ai.commands().len(), 0);
+        let reopened = AiSettings::new(store.clone());
+        assert!(reopened.enabled());
+        assert_eq!(reopened.backend(), "codex");
+        assert_eq!(reopened.model(), "default");
+    }
+
+    #[test]
+    fn agent_keys_follow_the_mcp_rules_and_store_round_trips_in_temp() {
+        let key = new_agent_key().unwrap();
+        assert!(key.starts_with("hbk_"));
+        assert_eq!(key.len(), AGENT_KEY_PREFIX.len() + AGENT_KEY_LENGTH);
+        assert!(well_formed_agent_key(&key));
+        assert!(!well_formed_agent_key("hbk_"));
+        assert!(!well_formed_agent_key("sk-abc"));
+        assert_eq!(hash_agent_key(&key).len(), 64);
+        assert_ne!(hash_agent_key(&key), hash_agent_key(&new_agent_key().unwrap()));
+
+        let dir = tempfile::tempdir().unwrap();
+        let store = AgentStore::open(&dir.path().join("agents.sqlite")).unwrap();
+        assert!(!store.allowed());
+        store.set_allowed(true).unwrap();
+        assert!(store.allowed());
+        let mut access = Access::default();
+        access.accounts.insert("1".into(), vec!["read".into(), "see".into()]);
+        let (agent, secret) = store.add("Claude Code", "claude", &access).unwrap();
+        assert_eq!(agent.name, "Claude Code");
+        assert_eq!(agent.kind, "claude");
+        assert_eq!(agent.access, access);
+        assert!(!secret.is_empty());
+        let fresh = store.new_key(agent.id).unwrap();
+        assert_ne!(fresh, secret);
+        let changed = Access::default();
+        store.set_access(agent.id, &changed).unwrap();
+        assert_eq!(store.agent(agent.id).unwrap().unwrap().access, changed);
+        let listed = store.list().unwrap();
+        assert_eq!(listed.len(), 1);
+        assert!(store.add("", "claude", &access).is_err());
+        assert!(store.add("X", "unknown", &access).is_err());
+        store.remove(agent.id).unwrap();
+        assert!(store.list().unwrap().is_empty());
     }
 }

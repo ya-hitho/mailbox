@@ -32,6 +32,7 @@ mod tests;
 pub use view::{panel_view, view};
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use mailbox_tokens::audit::{self, AAA, GROUNDS};
 use mailbox_tokens::color::{contrast, Oklch};
@@ -39,6 +40,7 @@ use mailbox_tokens::stock;
 use mailbox_tokens::system::Scheme;
 use mailbox_tokens::theme::{self, Seed, Theme};
 use mailbox_tokens::Tokens;
+use mailbox_app_core::theme_store;
 use mailbox_ui_rune::{Layout, Palette};
 use rune::{Color, TextEdit};
 
@@ -645,6 +647,8 @@ pub struct ThemeEditorState {
     /// An optional other theme for light mode; empty means the active theme serves both.
     pub active_id_light: String,
     pub desktop_found: bool,
+    /// The profile home in a real run; `None` in demo and tests (no theme files).
+    pub home: Option<PathBuf>,
     pub menu_for: Option<String>,
     pub copied_text: Option<String>,
     pub preview_mode: PreviewMode,
@@ -1113,6 +1117,7 @@ impl ThemeEditorState {
             active_id: THEME_ID_MAILBOX.to_owned(),
             active_id_light: String::new(),
             desktop_found: true,
+            home: None,
             menu_for: None,
             copied_text: None,
             preview_mode: PreviewMode::System,
@@ -1142,6 +1147,137 @@ impl ThemeEditorState {
         state
     }
 
+    /// Builds the theme list from the profile: built-in, stock, then the person's theme files.
+    pub fn load_real(
+        home: &Path,
+        active_id: &str,
+        active_light: &str,
+        desktop_seed: Option<&Seed>,
+    ) -> Self {
+        let tokens = mailbox_tokens::bundled();
+        let desktop_found = desktop_seed.is_some();
+        let mut entries = Vec::new();
+        entries.push(builtin_entry(&tokens, THEME_ID_MAILBOX, "Mailbox", "Built-in"));
+        match desktop_seed {
+            Some(seed) => {
+                let dark = SeedState::from_seed(seed);
+                let light = SeedState::from_seed(seed);
+                entries.push(entry_with_eval(
+                    &tokens,
+                    THEME_ID_DESKTOP,
+                    "Desktop",
+                    ThemeKind::Builtin,
+                    "Desktop theme",
+                    dark,
+                    light,
+                ));
+            }
+            None => entries.push(builtin_entry(
+                &tokens,
+                THEME_ID_DESKTOP,
+                "Desktop",
+                "Desktop theme",
+            )),
+        }
+        for stock_theme in stock::ALL.iter() {
+            if let Ok(parsed) = stock_theme.theme() {
+                let dark = SeedState::from_seed(&parsed.seed(Scheme::Dark));
+                let light = SeedState::from_seed(&parsed.seed(Scheme::Light));
+                let id = format!("stock:{}", stock_theme.id);
+                let name = stock_name(stock_theme.id);
+                let origin = format!("Stock theme, {}", stock_theme.flavors);
+                entries.push(entry_with_eval(
+                    &tokens, &id, &name, ThemeKind::Stock, &origin, dark, light,
+                ));
+            }
+        }
+        let names = theme_store::color_names(&tokens);
+        for custom in theme_store::list_custom(home, &names) {
+            let dark = SeedState::from_seed(&custom.theme.seed(Scheme::Dark));
+            let light = SeedState::from_seed(&custom.theme.seed(Scheme::Light));
+            entries.push(entry_with_eval(
+                &tokens,
+                &custom.id,
+                &custom.name,
+                ThemeKind::Custom,
+                &custom.origin,
+                dark,
+                light,
+            ));
+        }
+        let wanted = if active_id.is_empty() { THEME_ID_MAILBOX } else { active_id };
+        let active = if wanted == THEME_ID_DESKTOP && !desktop_found {
+            THEME_ID_MAILBOX.to_owned()
+        } else if entries.iter().any(|entry| entry.id == wanted) {
+            wanted.to_owned()
+        } else {
+            entries[0].id.clone()
+        };
+        let active_light = if active_light.is_empty()
+            || active_light == active
+            || !entries.iter().any(|entry| entry.id == active_light)
+        {
+            String::new()
+        } else {
+            active_light.to_owned()
+        };
+        let selected = THEME_ID_MAILBOX.to_owned();
+        let base = entries
+            .iter()
+            .find(|entry| entry.id == selected)
+            .unwrap_or(&entries[0]);
+        let draft = ThemeDraft::from_entry(base);
+        let draft_dark = base.dark_eval.clone();
+        let draft_light = base.light_eval.clone();
+        let name_input = TextEdit::new(draft.name.clone());
+        let accent_input = TextEdit::new(format_accent(draft.seed(ThemeVersion::Dark)));
+        Self {
+            tokens,
+            entries,
+            selected_id: selected,
+            active_id: active,
+            active_id_light: active_light,
+            desktop_found,
+            home: Some(home.to_path_buf()),
+            menu_for: None,
+            copied_text: None,
+            preview_mode: PreviewMode::System,
+            version: ThemeVersion::Dark,
+            draft,
+            draft_dark,
+            draft_light,
+            dirty: false,
+            validation_error: None,
+            import: ImportState::default(),
+            deleted: None,
+            status: ThemeStatus::idle(),
+            fixed_note: false,
+            single_colors_open: false,
+            export_text: None,
+            name_input,
+            accent_input,
+            import_input: TextEdit::new(""),
+            next_custom: 1,
+        }
+    }
+
+    fn entry_theme(entry: &ThemeEntry) -> Theme {
+        Theme {
+            name: entry.name.clone(),
+            author: None,
+            dark: Some(entry.dark_seed.to_seed()),
+            light: Some(entry.light_seed.to_seed()),
+        }
+    }
+
+    fn save_entry_file(&mut self, entry: &ThemeEntry) -> Result<String, String> {
+        let Some(home) = self.home.as_deref() else {
+            return Ok(entry.id.clone());
+        };
+        theme_store::save_custom(home, Some(&entry.id), &Self::entry_theme(entry))
+            .map_err(|error| format!("Mailbox could not save the theme file: {error}"))
+    }
+
     /// Empty state for the empty-screen path.
     pub fn empty() -> Self {
         let tokens = mailbox_tokens::bundled();
@@ -1155,6 +1291,7 @@ impl ThemeEditorState {
             active_id: String::new(),
             active_id_light: String::new(),
             desktop_found: true,
+            home: None,
             menu_for: None,
             copied_text: None,
             preview_mode: PreviewMode::System,
@@ -1557,6 +1694,12 @@ impl ThemeEditorState {
         if !self.entries[index].kind.deletable() {
             let message = "Built-in and stock themes cannot be deleted.";
             return self.error(message);
+        }
+        if self.entries[index].kind == ThemeKind::Custom
+            && let Some(home) = self.home.clone()
+            && let Err(_) = theme_store::remove_custom(&home, &self.entries[index].id)
+        {
+            return self.error("Mailbox could not delete the theme file.");
         }
         let entry = self.entries.remove(index);
         let was_active = self.active_id == entry.id;
@@ -2064,25 +2207,79 @@ impl ThemeEditorState {
                 let draft = self.draft.clone();
                 let dark_eval = evaluate(&self.tokens, Scheme::Dark, &draft.dark);
                 let light_eval = evaluate(&self.tokens, Scheme::Light, &draft.light);
-                let Some(entry) = self
+                {
+                    let Some(entry) = self
+                        .entries
+                        .iter_mut()
+                        .find(|entry| entry.id == selected_id)
+                    else {
+                        return self.error("Mailbox could not find the selected theme.");
+                    };
+                    entry.name = draft.name.clone();
+                    entry.dark_seed = draft.dark.clone();
+                    entry.light_seed = draft.light.clone();
+                    entry.dark_eval = dark_eval.clone();
+                    entry.light_eval = light_eval.clone();
+                }
+                let saved_entry = self
                     .entries
-                    .iter_mut()
+                    .iter()
                     .find(|entry| entry.id == selected_id)
-                else {
-                    return self.error("Mailbox could not find the selected theme.");
-                };
-                entry.name = draft.name.clone();
-                entry.dark_seed = draft.dark.clone();
-                entry.light_seed = draft.light.clone();
-                entry.dark_eval = dark_eval.clone();
-                entry.light_eval = light_eval.clone();
+                    .cloned();
+                let saved_id = selected_id.clone();
+                if let Some(entry) = saved_entry
+                    && entry.kind == ThemeKind::Custom
+                {
+                    let mut file_id = selected_id.clone();
+                    if let Some(home) = self.home.clone() {
+                        let theme = Self::entry_theme(&entry);
+                        match theme_store::save_custom(&home, Some(&entry.id), &theme) {
+                            Ok(id) => file_id = id,
+                            Err(_) => {
+                                return self.error("Mailbox could not save the theme file.");
+                            }
+                        }
+                    }
+                    if file_id != selected_id {
+                        if let Some(item) = self.entries.iter_mut().find(|item| item.id == selected_id) {
+                            item.id = file_id.clone();
+                        }
+                        if self.selected_id == selected_id {
+                            self.selected_id = file_id.clone();
+                        }
+                        if self.active_id == selected_id {
+                            self.active_id = file_id.clone();
+                        }
+                        if self.active_id_light == selected_id {
+                            self.active_id_light = file_id.clone();
+                        }
+                    }
+                    self.draft_dark = dark_eval;
+                    self.draft_light = light_eval;
+                    self.dirty = false;
+                    self.fixed_note = false;
+                    self.validation_error = None;
+                    if use_theme {
+                        self.active_id = file_id.clone();
+                    }
+                    let message = if use_theme {
+                        "Theme saved and in use"
+                    } else {
+                        "Theme saved"
+                    };
+                    self.status = ThemeStatus::saved(message);
+                    return ThemeEditorOutcome::Saved {
+                        id: file_id,
+                        used: use_theme,
+                    };
+                }
                 self.draft_dark = dark_eval;
                 self.draft_light = light_eval;
                 self.dirty = false;
                 self.fixed_note = false;
                 self.validation_error = None;
                 if use_theme {
-                    self.active_id = selected_id.clone();
+                    self.active_id = saved_id.clone();
                 }
                 let message = if use_theme {
                     "Theme saved and in use"
@@ -2091,7 +2288,7 @@ impl ThemeEditorState {
                 };
                 self.status = ThemeStatus::saved(message);
                 ThemeEditorOutcome::Saved {
-                    id: selected_id,
+                    id: saved_id,
                     used: use_theme,
                 }
             }
@@ -2124,6 +2321,12 @@ impl ThemeEditorState {
                 let entry = deleted.entry;
                 let id = entry.id.clone();
                 if self.entry(&id).is_none() {
+                    if entry.kind == ThemeKind::Custom
+                        && let Some(home) = self.home.clone()
+                        && theme_store::save_custom(home.as_path(), Some(&id), &Self::entry_theme(&entry)).is_err()
+                    {
+                        return self.error("Mailbox could not restore the theme file.");
+                    }
                     self.entries.insert(index, entry.clone());
                 }
                 if deleted.was_active {
@@ -2182,6 +2385,17 @@ impl ThemeEditorState {
                     entry.light_seed = preview.light_seed.clone();
                     entry.dark_eval = preview.dark_eval.clone();
                     entry.light_eval = preview.light_eval.clone();
+                    if let Some(home) = self.home.as_deref() {
+                        let theme = Theme {
+                            name: entry.name.clone(),
+                            author: None,
+                            dark: Some(preview.dark_seed.to_seed()),
+                            light: Some(preview.light_seed.to_seed()),
+                        };
+                        if theme_store::save_custom(home, Some(&existing_id), &theme).is_err() {
+                            return self.error("Mailbox could not save the imported theme.");
+                        }
+                    }
                     if use_theme {
                         self.active_id = existing_id.clone();
                     }
@@ -2196,17 +2410,30 @@ impl ThemeEditorState {
                         replaced: true,
                     }
                 } else {
-                    let id = self.next_custom_id("custom-import");
                     let name = if self.import.name.trim().is_empty() {
                         preview.name.clone()
                     } else {
                         self.import.name.trim().to_owned()
                     };
+                    let (id, origin) = if let Some(home) = self.home.as_deref() {
+                        let theme = Theme {
+                            name: name.clone(),
+                            author: None,
+                            dark: Some(preview.dark_seed.to_seed()),
+                            light: Some(preview.light_seed.to_seed()),
+                        };
+                        match theme_store::save_custom(home, None, &theme) {
+                            Ok(id) => (id, "Imported".to_owned()),
+                            Err(_) => return self.error("Mailbox could not save the imported theme."),
+                        }
+                    } else {
+                        (self.next_custom_id("custom-import"), "Imported".to_owned())
+                    };
                     let entry = ThemeEntry {
                         id: id.clone(),
                         name,
                         kind: ThemeKind::Custom,
-                        origin: "Imported".to_owned(),
+                        origin,
                         dark_seed: preview.dark_seed.clone(),
                         light_seed: preview.light_seed.clone(),
                         dark_eval: preview.dark_eval.clone(),

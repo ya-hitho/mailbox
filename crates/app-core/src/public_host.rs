@@ -126,6 +126,42 @@ impl Resolve for PublicResolver {
     }
 }
 
+/// Fetch one remote image under the reader's policy: https only, public addresses, bounded size.
+/// Used by the Rune reader and by the PDF export. No URL or host appears in a log line.
+pub async fn fetch_image(url: &str) -> Option<Vec<u8>> {
+    use std::sync::{Arc, OnceLock};
+    const MOST: u64 = 8 * 1024 * 1024;
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    let client = CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                if attempt.previous().len() >= 5 || !allowed_hop(attempt.url()) {
+                    attempt.stop()
+                } else {
+                    attempt.follow()
+                }
+            }))
+            .dns_resolver(Arc::new(PublicResolver))
+            .no_proxy()
+            .https_only(true)
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .expect("the image client builds with its defaults")
+    });
+    let url = image_url(url)?;
+    let response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| log::debug!("an image did not load: {}", e.without_url()))
+        .ok()?;
+    if !response.status().is_success() || response.content_length().is_some_and(|n| n > MOST) {
+        return None;
+    }
+    let bytes = response.bytes().await.ok()?;
+    (bytes.len() as u64 <= MOST).then(|| bytes.to_vec())
+}
+
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;

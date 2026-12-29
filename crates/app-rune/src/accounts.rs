@@ -25,6 +25,7 @@
 //! 6. Keyboard: the view sets focusable rows, dialogs and fields. Route Escape to
 //!    `wizard_back()` or `cancel_remove()` in the shell key handler if wanted.
 
+pub mod service;
 mod state;
 mod view;
 #[cfg(test)]

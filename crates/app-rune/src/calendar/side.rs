@@ -29,7 +29,15 @@ pub(crate) fn calendar_sidebar<S: CalendarHost + 'static>(s: &S, p: &Palette, sc
                         .color(p.fg()),
                 )
                 .child(
-                    text("8 calendars")
+                    text(if s.calendar().calendars.is_empty() {
+                        "8 calendars".to_string()
+                    } else {
+                        format!(
+                            "{} calendar{}",
+                            s.calendar().calendars.len(),
+                            if s.calendar().calendars.len() == 1 { "" } else { "s" }
+                        )
+                    })
                         .font(typography::style("text-caption", scale))
                         .color(p.fg_subtle()),
                 ),
@@ -225,6 +233,45 @@ fn calendars_list<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
                         .color(p.fg_subtle()),
                 ),
         );
+    if !cal.calendars.is_empty() {
+        for row_data in cal.calendars.clone() {
+            let key = row_data.key.clone();
+            let name = if row_data.account_name.is_empty() {
+                row_data.name.clone()
+            } else {
+                format!("{} · {}", row_data.account_name, row_data.name)
+            };
+            let hidden = cal.is_calendar_hidden(&key);
+            let tone = row_data.tone;
+            list = list.child(
+                row()
+                    .key(format!("calendar-row-{}", row_data.id))
+                    .w_full()
+                    .h(30.0)
+                    .px(metrics::space::S2)
+                    .gap(metrics::space::S2)
+                    .center_y()
+                    .radius(metrics::radius::MD)
+                    .opacity(if hidden { 0.45 } else { 1.0 })
+                    .focusable(true)
+                    .focus_ring(2.0, 2.0, p.focus_color())
+                    .hover_fill(p.surface_hover())
+                    .press_fill(p.surface_pressed())
+                    .role(a11y::LIST_ITEM)
+                    .label(name.clone())
+                    .checked(!hidden)
+                    .on_press(move |s: &mut S| s.calendar_mut().toggle_calendar(&key))
+                    .child(primitives::account_dot(p, tone, 8.0))
+                    .child(
+                        text(name)
+                            .font(typography::style("text-label", scale))
+                            .color(if hidden { p.fg_subtle() } else { p.fg() })
+                            .grow(1.0),
+                    ),
+            );
+        }
+        return list;
+    }
     for (name, tone) in [("Gmail", 1usize), ("Fastmail", 2), ("Work", 3)] {
         let mut swatches = row().gap(2.0).items_center();
         for offset in [0usize, 3, 6] {
@@ -415,9 +462,13 @@ fn event_detail<S: CalendarHost + 'static>(
     let copy_id = event.id.clone();
     let copied = s.calendar().meeting_link_copied;
     let tone = p.account(event.color_tone);
-    let account = CalendarState::calendar_name_for_tone(event.color_tone);
+    let account = if event.account_name.is_empty() {
+        CalendarState::calendar_name_for_tone(event.color_tone).to_string()
+    } else {
+        event.account_name.clone()
+    };
     let calendar_label = if event.calendar.is_empty() {
-        account.to_string()
+        account
     } else {
         format!("{account} · {}", event.calendar)
     };

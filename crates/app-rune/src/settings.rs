@@ -1222,6 +1222,10 @@ pub enum SettingsChange {
     AddAccount,
     OpenThemes,
     OpenKeyboard,
+    ExportRequested,
+    ImportRequested,
+    DefaultMailRequested,
+    ResetKeyboard,
 }
 
 /// One typed write to the profile settings store.
@@ -1742,11 +1746,36 @@ impl SettingsState {
                 self.status = WriteStatus::idle();
                 ApplyOutcome::Dismissed
             }
-            SettingsAction::RequestExport => self.request_backup(true),
-            SettingsAction::RequestImport => self.request_backup(false),
+            SettingsAction::RequestExport => {
+                if self.profile_ready && self.store.is_some() {
+                    ApplyOutcome::Applied {
+                        change: SettingsChange::ExportRequested,
+                        persisted: false,
+                    }
+                } else {
+                    self.request_backup(true)
+                }
+            }
+            SettingsAction::RequestImport => {
+                if self.profile_ready && self.store.is_some() {
+                    ApplyOutcome::Applied {
+                        change: SettingsChange::ImportRequested,
+                        persisted: false,
+                    }
+                } else {
+                    self.request_backup(false)
+                }
+            }
             SettingsAction::RequestDefaultMail => {
-                self.status = WriteStatus::info(strings::DEFAULT_MAIL_INFO);
-                ApplyOutcome::Info(strings::DEFAULT_MAIL_INFO.to_owned())
+                if self.profile_ready && self.store.is_some() {
+                    ApplyOutcome::Applied {
+                        change: SettingsChange::DefaultMailRequested,
+                        persisted: false,
+                    }
+                } else {
+                    self.status = WriteStatus::info(strings::DEFAULT_MAIL_INFO);
+                    ApplyOutcome::Info(strings::DEFAULT_MAIL_INFO.to_owned())
+                }
             }
             SettingsAction::SetKeyboardQuery(query) => {
                 self.keyboard_query.text = query;
@@ -1777,8 +1806,15 @@ impl SettingsState {
                 ApplyOutcome::Unchanged
             }
             SettingsAction::ResetKeyboard => {
-                self.status = WriteStatus::info(strings::RESET_KEYS_INFO);
-                ApplyOutcome::Info(strings::RESET_KEYS_INFO.to_owned())
+                if self.profile_ready && self.store.is_some() {
+                    ApplyOutcome::Applied {
+                        change: SettingsChange::ResetKeyboard,
+                        persisted: false,
+                    }
+                } else {
+                    self.status = WriteStatus::info(strings::RESET_KEYS_INFO);
+                    ApplyOutcome::Info(strings::RESET_KEYS_INFO.to_owned())
+                }
             }
             SettingsAction::OpenAccounts => ApplyOutcome::Applied {
                 change: SettingsChange::OpenAccounts,
@@ -2288,7 +2324,11 @@ fn commit_change(state: &mut SettingsState, change: SettingsChange) {
         SettingsChange::OpenAccounts
         | SettingsChange::AddAccount
         | SettingsChange::OpenThemes
-        | SettingsChange::OpenKeyboard => {}
+        | SettingsChange::OpenKeyboard
+        | SettingsChange::ExportRequested
+        | SettingsChange::ImportRequested
+        | SettingsChange::DefaultMailRequested
+        | SettingsChange::ResetKeyboard => {}
     }
 }
 

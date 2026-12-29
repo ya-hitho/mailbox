@@ -179,6 +179,22 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if let Some(dialog) = overlay_for(s, p) {
         root = root.child(dialog);
     }
+    if let Some(confirm) = mail::links::confirmation_overlay(
+        p,
+        s.text_scale,
+        &s.link_confirm,
+        |state: &mut State| {
+            if let Some(url) = state.link_confirm.confirm() {
+                state.pending_open_urls.push(url);
+            }
+        },
+        |state: &mut State| state.link_confirm.cancel(),
+    ) {
+        root = root.child(confirm);
+    }
+    if let Some(source) = mail::source_overlay(s, p) {
+        root = root.child(source);
+    }
     if let Some(menu) = action_overlay(s, p) {
         root = root.child(menu);
     }

@@ -30,6 +30,7 @@ mailbox-keymap = { path = "../keymap" }
 mailbox-migrate = { path = "../migrate" }
 mailbox-mime = { path = "../mime" }
 mailbox-providers = { workspace = true }
+mailbox-render = { workspace = true }
 mailbox-signature = { path = "../signature" }
 mailbox-store = { path = "../store" }
 mailbox-sync = { path = "../sync" }

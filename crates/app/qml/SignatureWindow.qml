@@ -178,7 +178,7 @@ T.Popup {
             editor.lookForSent(win.aiOn)
         }
     }
-    Settings {
+    MailboxSettings {
         id: prefs
         location: AppInfo.settingsFile
         category: "signature"

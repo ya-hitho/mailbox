@@ -23,28 +23,13 @@ Surface {
     // The day shown: the first day with hours from today on.
     property date day: firstDay()
     function firstDay() {
-        const d = new Date(BookingKit.today)
-        for (let i = 0; i < 14; ++i) {
-            if ((root.weekly[d.getDay()] ?? []).length) return d
-            d.setDate(d.getDate() + 1)
-        }
-        return new Date(BookingKit.today)
+        const day = BookingKit.core("free.firstDay", { today: Qt.formatDate(BookingKit.today, "yyyy-MM-dd"), weekly: root.weekly })
+        return new Date(day + "T12:00:00")
     }
     function shift(by) {
-        const d = new Date(day)
-        for (let i = 0; i < 14; ++i) {
-            d.setDate(d.getDate() + by)
-            if ((root.weekly[d.getDay()] ?? []).length) break
-        }
-        day = d
+        const day = BookingKit.core("free.shiftDay", { day: Qt.formatDate(root.day, "yyyy-MM-dd"), weekly: root.weekly, by: by })
+        root.day = new Date(day + "T12:00:00")
     }
-    readonly property var hours: weekly[day.getDay()] ?? []
-    readonly property int hoursStart: hours.length ? Math.min(...hours.map(r => r[0])) : 540
-    readonly property int hoursEnd: hours.length ? Math.max(...hours.map(r => r[1])) : 1020
-    // The axis: an hour before the hours to an hour after.
-    readonly property int from: Math.max(0, hoursStart - 60)
-    readonly property int to: Math.min(1440, hoursEnd + 60)
-    function pct(m) { return Math.max(0, Math.min(1, (m - from) / Math.max(1, to - from))) }
 
     // [{ account, remoteId, start, end }] of the day, from this computer's calendars.
     property var busy: []
@@ -53,46 +38,27 @@ Surface {
     Component.onCompleted: load()
     function load() { read.run("busy", { date: Qt.formatDate(day, "yyyy-MM-dd") }) }
 
-    function checked(b) {
-        return root.choices.some(c => c.connectionId === String(b.account) && c.remoteId === b.remoteId && c.checkBusy)
-    }
-    function listed(b) { return root.choices.some(c => c.connectionId === String(b.account) && c.remoteId === b.remoteId) }
-    readonly property var accounts: BookingKit.accounts.filter(a => root.choices.some(c => c.connectionId === String(a.id)))
+    readonly property var dayPlan: BookingKit.core("free.plan", {
+        day: Qt.formatDate(day, "yyyy-MM-dd"), weekly: weekly, busy: busy, choices: choices
+    })
+    readonly property var hours: dayPlan.hours
+    readonly property int hoursStart: dayPlan.hoursStart
+    readonly property int hoursEnd: dayPlan.hoursEnd
+    // The axis: an hour before the hours to an hour after.
+    readonly property int from: dayPlan.from
+    readonly property int to: dayPlan.to
+    function pct(m) { return Math.max(0, Math.min(1, (m - from) / Math.max(1, to - from))) }
+
+    function checked(b) { return BookingKit.core("free.checked", { b: b, choices: root.choices }) }
+    function listed(b) { return BookingKit.core("free.listed", { b: b, choices: root.choices }) }
+    readonly property var accounts: BookingKit.core("free.accounts", { accounts: BookingKit.accounts, choices: root.choices })
     // The free time as pieces between every busy edge, so a calendar turned on or off fades only
     // its own pieces. A free stretch shorter than 30 min is not bookable.
-    readonly property var pieces: {
-        const edges = [hoursStart, hoursEnd]
-        for (const b of busy) for (const x of [b.start, b.end]) if (x > hoursStart && x < hoursEnd && !edges.includes(x)) edges.push(x)
-        edges.sort((a, b) => a - b)
-        const on = busy.filter(b => checked(b))
-        const inHours = (a, b) => hours.some(r => a >= r[0] && b <= r[1])
-        const raw = edges.slice(0, -1).map((a, i) => ({ a: a, b: edges[i + 1],
-            busy: !inHours(a, edges[i + 1]) || on.some(x => x.start < edges[i + 1] && x.end > a) }))
-        for (let i = 0; i < raw.length;) {
-            if (raw[i].busy) { i++; continue }
-            let j = i
-            while (j + 1 < raw.length && !raw[j + 1].busy) j++
-            if (raw[j].b - raw[i].a < 30) for (let k = i; k <= j; k++) raw[k].busy = true
-            i = j + 1
-        }
-        return raw.map((p, i) => Object.assign(p, {
-            joinLeft: !p.busy && i > 0 && !raw[i - 1].busy,
-            joinRight: !p.busy && i < raw.length - 1 && !raw[i + 1].busy
-        }))
-    }
-    readonly property var stretches: {
-        const out = []
-        for (const p of pieces) {
-            if (p.busy) continue
-            const last = out[out.length - 1]
-            if (last && last[1] === p.a) last[1] = p.b
-            else out.push([p.a, p.b])
-        }
-        return out
-    }
-    readonly property int freeMinutes: stretches.reduce((n, s) => n + s[1] - s[0], 0)
-    readonly property int hourMinutes: hours.reduce((n, r) => n + r[1] - r[0], 0)
-    function hoursText(m) { return m % 60 ? (m / 60).toFixed(1) : String(m / 60) }
+    readonly property var pieces: dayPlan.pieces
+    readonly property var stretches: dayPlan.stretches
+    readonly property int freeMinutes: dayPlan.freeMinutes
+    readonly property int hourMinutes: dayPlan.hourMinutes
+    function hoursText(m) { return BookingKit.core("free.hoursText", { minutes: m }) }
 
     ColumnLayout {
         id: column
@@ -147,7 +113,7 @@ Surface {
                 id: row
                 required property var modelData
                 readonly property var account: modelData
-                readonly property var blocks: root.busy.filter(b => String(b.account) === String(modelData.id) && root.listed(b))
+                readonly property var blocks: BookingKit.core("free.blocks", { busy: root.busy, account: modelData.id, choices: root.choices })
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 spacing: 12

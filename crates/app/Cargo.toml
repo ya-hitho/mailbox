@@ -28,6 +28,7 @@ mailbox-backends = { path = "../backends" }
 mailbox-booking = { path = "../booking" }
 mailbox-caldav = { path = "../caldav" }
 mailbox-core.workspace = true
+mailbox-app-core.workspace = true
 mailbox-mcp.workspace = true
 mailbox-ai = { path = "../ai" }
 mailbox-crash = { path = "../crash" }

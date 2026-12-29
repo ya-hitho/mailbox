@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Mailbox
 import Mailbox.Ui
 
 // The access table of Settings › AI (Mailbox Screens, board SettingsAgents: AgentPage,
@@ -32,6 +33,12 @@ ColumnLayout {
     // A change: the new access, and the note it leaves ("" for one box).
     signal edited(var access, string note)
 
+    // The table's pure rules live in Mailbox's AgentAccessCore
+    // (`crates/app-core/src/agent_access.rs`). QML keeps the labels, layout and motion.
+    AgentAccessCore { id: coreObject }
+    readonly property string columnsJson: JSON.stringify(columns)
+    readonly property string currentJson: JSON.stringify(current ?? null)
+
     spacing: 0
 
     readonly property var groups: [
@@ -61,94 +68,68 @@ ColumnLayout {
           app: ["appearance", "compose"] },
         { value: "custom", label: qsTr("Custom"), detail: qsTr("Your own choice of boxes") }
     ]
+    readonly property string groupsJson: JSON.stringify(groups)
     // With one account, the All column would say the same as it.
-    readonly property bool allColumn: columns.length > 1
+    readonly property bool allColumn: coreObject.allColumn(columnsJson)
     // The table's columns: All, each account, Later.
-    readonly property var cols: (allColumn ? [{ key: "all", name: qsTr("All") }] : [])
-        .concat(columns.map(c => ({ key: String(c.id), name: c.name, tone: c.tone, calendar: c.calendar })))
-        .concat([{ key: "later", name: qsTr("Later"), calendar: true }])
+    readonly property var cols: JSON.parse(coreObject.cols(columnsJson, qsTr("All"), qsTr("Later")))
     // One row for each group and each action.
-    readonly property var rows: {
-        const out = []
-        for (const g of groups) {
-            out.push({ group: g, key: g.key, name: g.name })
-            for (const a of g.actions) out.push({ group: g, key: a.key, name: a.name, ask: a.ask ?? "", action: true })
-        }
-        return out
-    }
+    readonly property var rows: JSON.parse(coreObject.rows(groupsJson))
     readonly property bool narrow: width < 560
     // The column of the Mailbox group's boxes.
-    readonly property string appCol: cols[0]?.key ?? ""
+    readonly property string appCol: coreObject.appCol(columnsJson)
 
     // ---- The model ----
 
+    function accessJson(access) {
+        return access === current ? currentJson : JSON.stringify(access ?? null)
+    }
     function have(access, col) {
-        return (col === "later" ? access.later : access.accounts[col]) ?? []
+        return JSON.parse(coreObject.have(accessJson(access), col))
     }
     function column(key) {
-        return cols.find(c => c.key === key)
+        const text = coreObject.column(columnsJson, key, qsTr("All"), qsTr("Later"))
+        return text === "" ? undefined : JSON.parse(text)
     }
     function applies(group, col) {
-        if (group.app) return col === appCol
-        return group.key === "mail" || (column(col)?.calendar ?? true)
+        return coreObject.applies(columnsJson, group.key ?? group, col)
     }
     // A box of one column: on | off | locked | na.
     function cell(access, row, col) {
-        if (!applies(row.group, col)) return "na"
-        if (row.group.app) return (access.mailbox ?? []).includes(row.key) ? "on" : "off"
-        const h = have(access, col)
-        if (row.key !== row.group.base && !h.includes(row.group.base)) return "locked"
-        return h.includes(row.key) ? "on" : "off"
+        return coreObject.cell(accessJson(access), columnsJson, row.key, col)
     }
     function aggregate(states) {
-        const s = states.filter(x => x !== "na")
-        if (s.length === 0) return "na"
-        if (s.every(x => x === "on")) return "on"
-        if (s.every(x => x === "off" || x === "locked")) return "off"
-        return "mixed"
+        return coreObject.aggregate(JSON.stringify(states))
     }
-    readonly property var accountKeys: columns.map(c => String(c.id))
+    readonly property var accountKeys: JSON.parse(coreObject.accountKeys(columnsJson))
     // What a box shows: for a group row the group's boxes together; for All the accounts now.
     function state(access, row, col) {
-        if (row.group.app && !row.action) return aggregate(row.group.actions.map(a => cell(access, rowOf(a.key), col)))
-        if (row.group.app) return cell(access, row, col)
-        if (col === "all") {
-            const per = accountKeys.map(k => state(access, row, k))
-            return aggregate(per.map(x => x === "locked" ? "off" : x))
-        }
-        if (!row.action) return aggregate(row.group.actions.map(a => cell(access, rowOf(a.key), col)))
-        return cell(access, row, col)
+        return coreObject.state(accessJson(access), columnsJson, row.key, col)
     }
     function rowOf(key) {
-        return rows.find(r => r.action && r.key === key)
+        const text = coreObject.rowOf(groupsJson, key)
+        return text === "" ? undefined : JSON.parse(text)
     }
     function copy(access) {
-        const accounts = {}
-        for (const k in access.accounts) accounts[k] = access.accounts[k].slice()
-        return { accounts: accounts, later: (access.later ?? []).slice(), mailbox: (access.mailbox ?? []).slice() }
+        return JSON.parse(coreObject.copy(JSON.stringify(access ?? null)))
+    }
+    function replace(access, json) {
+        const next = JSON.parse(json)
+        for (const k of Object.keys(access)) delete access[k]
+        Object.assign(access, next)
     }
     function setApp(access, key, on) {
-        access.mailbox = (access.mailbox ?? []).filter(k => k !== key).concat(on ? [key] : [])
+        replace(access, coreObject.setApp(JSON.stringify(access), key, on))
     }
     function set(access, col, key, on) {
-        const h = have(access, col).filter(k => k !== key)
-        if (on) h.push(key)
-        if (col === "later") access.later = h
-        else access.accounts[col] = h
+        replace(access, coreObject.set(JSON.stringify(access), col, key, on))
     }
     function presetOf(access) {
-        for (const p of presets.slice(0, 3)) {
-            if (JSON.stringify(p.app.slice().sort()) === JSON.stringify((access.mailbox ?? []).slice().sort()) && columns.every(c => {
-                const want = p.actions.filter(a => applies(groupOf(a), String(c.id))).sort()
-                const h = have(access, String(c.id))
-                const now = h.filter(a => h.includes(groupOf(a).base) && applies(groupOf(a), String(c.id))).sort()
-                return JSON.stringify(want) === JSON.stringify(now)
-            })) return p.value
-        }
-        return "custom"
+        return coreObject.presetOf(accessJson(access), columnsJson)
     }
     function groupOf(action) {
-        return groups.find(g => g.actions.some(a => a.key === action))
+        const text = coreObject.groupOf(groupsJson, action)
+        return text === "" ? undefined : JSON.parse(text)
     }
     readonly property string preset: presetOf(current)
 
@@ -161,11 +142,8 @@ ColumnLayout {
     }
     // The boxes whose shown state differs between two accesses, in table order.
     function changed(before, after) {
-        const out = []
-        for (let r = 0; r < rows.length; r++)
-            for (const c of cols)
-                if (state(before, rows[r], c.key) !== state(after, rows[r], c.key)) out.push({ r: r, row: rows[r], col: c.key })
-        return out
+        const moves = JSON.parse(coreObject.changed(JSON.stringify(before ?? null), JSON.stringify(after ?? null), columnsJson))
+        return moves.map(m => ({ r: m.r, row: rows[m.r], col: m.col }))
     }
     // Applies `after`: the boxes change with `delayFor(change, index)`, the note comes after them.
     function commit(after, note, delayFor, noteDelay) {
@@ -187,84 +165,59 @@ ColumnLayout {
         onTriggered: root.delays = ({})
     }
 
+    // The words of a change note; the note itself comes from the core.
+    function rowName(key) {
+        const row = rows.find(r => r.key === key)
+        return row ? row.name : ""
+    }
+    function columnName(key) {
+        if (key === "all") return qsTr("every account")
+        const col = column(key)
+        return col ? col.name : key
+    }
+    function noteText(note) {
+        if (!note) return ""
+        switch (note.kind) {
+        case "actionsForRow":
+            return (note.on ? qsTr("%n actions are now on for %1", "", note.count)
+                            : qsTr("%n actions are now off for %1", "", note.count)).arg(rowName(note.row))
+        case "actionsForColumn":
+            return (note.on ? qsTr("%n actions are now on for %1", "", note.count)
+                            : qsTr("%n actions are now off for %1", "", note.count)).arg(columnName(note.column))
+        case "actionForMoreAccounts":
+            return (note.on ? qsTr("%1 is now on for %n more accounts", "", note.count)
+                            : qsTr("%1 is now off for %n accounts", "", note.count)).arg(rowName(note.row))
+        case "rowForEveryAccount":
+            return (note.on ? qsTr("%1 is now on for every account")
+                            : qsTr("%1 is now off for every account")).arg(rowName(note.row))
+        case "actionsOffForColumn":
+            return qsTr("%n actions are now off for %1", "", note.count).arg(columnName(note.column))
+        case "presetSet": {
+            const p = presets.find(x => x.value === note.preset)
+            return qsTr("%1 is set for %n accounts", "", note.count).arg(p ? p.label : "")
+        }
+        default:
+            return ""
+        }
+    }
+
     // A click on one box.
     function activate(row, col) {
-        const st = state(current, row, col)
-        if (st === "na" || st === "locked") return
-        const after = copy(current)
-        if (row.group.app) {
-            const turnOn = st !== "on"
-            const targets = row.action ? [row] : row.group.actions
-            for (const t of targets) setApp(after, t.key, turnOn)
-            const n = targets.length
-            commit(after, row.action ? "" : (turnOn ? qsTr("%n actions are now on for %1", "", n) : qsTr("%n actions are now off for %1", "", n)).arg(row.name),
-                   m => row.action ? 0 : 80 + 24 * Math.max(0, m.r - rows.indexOf(row)), row.action ? 0 : 260)
-            return
-        }
-        const label = col === "all" ? qsTr("every account") : column(col).name
-        if (col === "all") {
-            const targets = row.action ? [row] : row.group.actions.map(a => rowOf(a.key))
-            // Off where any box can still turn on, else on everywhere.
-            const turnOn = st !== "on"
-            let changes = 0
-            for (const k of accountKeys) {
-                for (const t of targets) {
-                    if (!applies(t.group, k)) continue
-                    const base = t.group.base
-                    if (turnOn && t.key !== base && !have(after, k).includes(base) && row.action) continue
-                    if (turnOn && !row.action && !have(after, k).includes(base)) set(after, k, base, true)
-                    if (have(after, k).includes(t.key) !== turnOn) {
-                        set(after, k, t.key, turnOn)
-                        changes += 1
-                    }
-                }
-            }
-            const n = row.action ? changes : accountKeys.filter(k => applies(row.group, k)).length
-            const note = row.action
-                ? (turnOn ? qsTr("%1 is now on for %n more accounts", "", n) : qsTr("%1 is now off for %n accounts", "", n)).arg(row.name)
-                : (turnOn ? qsTr("%1 is now on for every account") : qsTr("%1 is now off for every account")).arg(row.name)
-            // The All box first (the press), then each account box that changes, in turn, left
-            // to right, 40 ms after it.
-            const order = accountKeys.filter(k => targets.some(t => state(current, t, k) !== state(after, t, k)))
-            commit(after, changes > 1 || !row.action ? note : "", m => m.col === "all" ? 80
-                : 120 + 24 * Math.max(0, order.indexOf(m.col)) + (row.action ? 0 : 16 * (m.r - rows.indexOf(row))), 260)
-            return
-        }
-        if (!row.action) {
-            const turnOn = st !== "on"
-            for (const a of row.group.actions) set(after, col, a.key, turnOn)
-            const n = row.group.actions.length
-            commit(after, (turnOn ? qsTr("%n actions are now on for %1", "", n) : qsTr("%n actions are now off for %1", "", n)).arg(label),
-                   m => 80 + 24 * Math.max(0, m.r - rows.indexOf(row)), 260)
-            return
-        }
-        const on = st !== "on"
-        set(after, col, row.key, on)
-        if (!on && row.key === row.group.base) {
-            // The base off: the column's other boxes of the group go off with it, from the top.
-            const others = row.group.actions.filter(a => a.key !== row.key && have(after, col).includes(a.key))
-            for (const a of others) set(after, col, a.key, false)
-            const n = others.length
-            commit(after, n > 0 ? qsTr("%n actions are now off for %1", "", n).arg(label) : "",
-                   m => m.row === row || m.col === "all" ? 80 : 80 + 24 * Math.max(0, m.r - rows.indexOf(row)), 260)
-            return
-        }
-        commit(after, "", () => 0, 0)
+        const text = coreObject.activate(accessJson(current), columnsJson, row.key, col)
+        if (text === "") return
+        const plan = JSON.parse(text)
+        commit(plan.access, noteText(plan.note),
+               m => plan.delays[m.row.key + "/" + m.col] ?? 0, plan.noteDelay)
     }
 
     function choosePreset(value) {
-        const p = presets.find(x => x.value === value)
-        if (!p?.actions) return
-        const after = copy(current)
-        for (const c of columns) {
-            const k = String(c.id)
-            after.accounts[k] = p.actions.filter(a => applies(groupOf(a), k))
-        }
-        after.mailbox = p.app.slice()
-        const n = columns.length
+        const text = coreObject.choosePreset(accessJson(current), columnsJson, value)
+        if (text === "") return
+        const plan = JSON.parse(text)
         presetSelect.swapFrom = presets.find(x => x.value === preset)?.label ?? ""
         // Each box that changes, with its row, from the top, 16 ms apart.
-        commit(after, qsTr("%1 is set for %n accounts", "", n).arg(p.label), m => 40 + m.r * 16, 300)
+        commit(plan.access, noteText(plan.note),
+               m => plan.delays[m.row.key + "/" + m.col] ?? 0, plan.noteDelay)
         presetSelect.swap.restart()
     }
 

@@ -53,7 +53,7 @@ Item {
     }
     function focusCard() { card().card.focusHeader(Qt.TabFocusReason) }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Connections {
         target: Composer
         function onQuoteLoaded(kind, message, html, text) { if (message === test.pendingId) test.quote = text }

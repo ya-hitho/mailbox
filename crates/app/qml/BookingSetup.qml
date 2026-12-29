@@ -18,9 +18,14 @@ FocusScope {
 
     // The setup as the host edits it; saved on each change.
     property var draft: JSON.parse(JSON.stringify(BookingKit.setup ?? {}))
-    readonly property int step: Math.max(1, Math.min(3, draft.step ?? 1))
-    readonly property bool turning: !!BookingKit.turning && BookingKit.turning.error === "" || turnCall.busy
-    readonly property bool stopped: !!BookingKit.turning && BookingKit.turning.error !== "" && !turnCall.busy
+    property string slugState: "free" // free | taken | pending | wait | offline | short | invalid
+    readonly property var setupPlan: BookingKit.core("setup.plan", {
+        draft: draft, accounts: BookingKit.accounts, offline: BookingKit.offline,
+        turning: BookingKit.turning, busy: turnCall.busy, slugState: slugState
+    })
+    readonly property int step: setupPlan.step
+    readonly property bool turning: setupPlan.turning
+    readonly property bool stopped: setupPlan.stopped
     Component.onCompleted: {
         BookingKit.loadAccounts()
         if (step === 1) checkSlug(draft.slug ?? "")
@@ -28,32 +33,44 @@ FocusScope {
     }
 
     function edit(fields) {
-        draft = Object.assign({}, draft, fields)
+        draft = BookingKit.core("setup.edit", { draft: draft, fields: fields })
         saveLater.restart()
     }
+    property bool turnAfterSave: false
     function save() {
         saveLater.stop()
         saveCall.run("saveSetup", draft)
     }
     Timer { id: saveLater; interval: 300; onTriggered: root.save() }
     BookingCall { id: saveCall }
+    Connections {
+        target: saveCall
+        function onDone() {
+            if (!root.turnAfterSave) return
+            root.turnAfterSave = false
+            turnCall.run("turnOn", {})
+        }
+        function onFailed() { root.turnAfterSave = false }
+    }
 
     function go(step) {
-        draft = Object.assign({}, draft, { step: step })
+        draft = BookingKit.core("setup.edit", { draft: draft, fields: { step: step } })
         save()
         rise.restart()
         if (step === 1) checkSlug(draft.slug ?? "")
     }
     function next() {
-        if (nextButton.enabled === false || root.turning) return
-        if (step < 3) return go(step + 1)
-        save()
-        turnCall.run("turnOn", {})
+        const plan = BookingKit.core("setup.nextPlan", { step: root.step, enabled: nextButton.enabled !== false, turning: root.turning })
+        if (plan.action === "go") return go(plan.step)
+        if (plan.action === "turnOn") {
+            root.turnAfterSave = true
+            save()
+        }
     }
     function back() {
-        if (root.turning) return
-        if (step === 1) { save(); return root.finishLater() }
-        go(step - 1)
+        const plan = BookingKit.core("setup.backPlan", { step: root.step, turning: root.turning })
+        if (plan.action === "finishLater") { save(); return root.finishLater() }
+        if (plan.action === "go") go(plan.step)
     }
     BookingCall {
         id: turnCall
@@ -65,18 +82,16 @@ FocusScope {
     }
 
     // The link: checked live as it is typed. "Checking" shows only after 400 ms.
-    property string slugState: "free" // free | taken | pending | wait | offline | short | invalid
     property string slugText: ""
     property var suggestions: []
-    function cleanSlug(text) {
-        return String(text).toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-{2,}/g, "-").slice(0, 40)
-    }
+    function cleanSlug(text) { return BookingKit.core("slug.clean", { text: text }) }
     function checkSlug(slug) {
-        if (BookingKit.offline) { slugState = "offline"; return }
-        if (slug.length < 3) { slugState = "short"; return }
-        slugState = "pending"
-        waitLater.restart()
-        checkLater.restart()
+        const plan = BookingKit.core("setup.slugStart", { slug: slug, offline: BookingKit.offline })
+        slugState = plan.state
+        if (plan.state === "pending") {
+            waitLater.restart()
+            checkLater.restart()
+        }
     }
     Timer { id: checkLater; interval: 250; onTriggered: slugCall.run("slugCheck", { slug: root.draft.slug, name: root.draft.name }) }
     Timer { id: waitLater; interval: 400; onTriggered: if (root.slugState === "pending") root.slugState = "wait" }
@@ -84,12 +99,13 @@ FocusScope {
         id: slugCall
         onDone: answer => {
             waitLater.stop()
-            root.slugState = answer.free ? "free" : "taken"
-            root.suggestions = answer.suggestions ?? []
+            const plan = BookingKit.core("setup.slugAnswer", { answer: answer })
+            root.slugState = plan.state
+            root.suggestions = plan.suggestions ?? []
         }
         onFailed: (text, field) => {
             waitLater.stop()
-            root.slugState = field === "slug" ? "invalid" : "offline"
+            root.slugState = BookingKit.core("setup.slugFailed", { field: field }).state
             root.slugText = text
         }
     }
@@ -101,9 +117,9 @@ FocusScope {
     })[slugState] ?? qsTr("Letters, numbers and dashes. Spaces become dashes as you type.")
 
     // The accounts with a chosen calendar, and the ones whose password goes to the service.
-    readonly property var chosen: (draft.calendars ?? []).filter(c => c.checkBusy || c.target)
-    readonly property var chosenAccounts: BookingKit.accounts.filter(a => chosen.some(c => c.connectionId === String(a.id)))
-    readonly property var passwordAccounts: chosenAccounts.filter(a => a.kind === "caldav").map(a => a.name)
+    readonly property var chosen: setupPlan.chosen
+    readonly property var chosenAccounts: setupPlan.chosenAccounts
+    readonly property var passwordAccounts: setupPlan.passwordAccounts
     function names(list) {
         return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + qsTr(" and ") + list[list.length - 1]
     }
@@ -177,11 +193,9 @@ FocusScope {
             loading: root.turning
             loadingLabel: qsTr("Turning on…")
             text: root.stopped ? qsTr("Try again") : root.step === 3 ? qsTr("Turn on booking") : qsTr("Continue")
-            enabled: !(root.step === 1 && root.slugState !== "free" && root.slugState !== "offline")
-                && !(root.step === 2 && (root.chosen.length === 0 || !root.chosen.some(c => c.target)))
-                && !(root.step === 3 && BookingKit.offline)
-            tooltip: enabled ? "" : root.step === 1 ? qsTr("Pick a free link first")
-                : root.step === 3 ? qsTr("Connect to the internet to turn on booking")
+            enabled: root.setupPlan.nextEnabled
+            tooltip: enabled ? "" : root.setupPlan.nextReason === "slug" ? qsTr("Pick a free link first")
+                : root.setupPlan.nextReason === "offline" ? qsTr("Connect to the internet to turn on booking")
                 : qsTr("Turn on at least one calendar")
             onClicked: root.next()
         }
@@ -330,7 +344,7 @@ FocusScope {
                 Layout.topMargin: 20
                 readonly property int at: BookingKit.turning?.step ?? 1
                 function state(n) {
-                    return n < at ? "done" : n > at ? "wait" : root.stopped ? "warn" : "run"
+                    return BookingKit.core("setup.turnStepState", { n: n, at: at, stopped: root.stopped })
                 }
                 steps: [
                     { state: state(1), label: qsTr("Reserve %1").arg(BookingKit.base + (root.draft.slug ?? "")) },

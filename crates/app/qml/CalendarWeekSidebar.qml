@@ -1,11 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
+import Mailbox
 import Mailbox.Ui
 
 Rectangle {
     id: side
     objectName: "calendarWeekSidebar"
+    CalendarEditorsCore { id: core }
     required property date rangeStart
     required property date focusDate
     required property string viewMode
@@ -47,18 +49,21 @@ Rectangle {
     signal monthRequested(date value)
     property bool sharedSelection: false
     function selectMonth(value) {
-        if (!sharedSelection) monthShown = value
+        const plan = JSON.parse(core.sidebarSelect(sharedSelection, value.getFullYear(), value.getMonth() + 1, value.getDate()))
+        if (plan.setMonthShown) monthShown = value
         monthRequested(value)
     }
     function expandAccount(key) {
-        if (!sharedSelection) openAccount = key
+        const plan = JSON.parse(core.sidebarExpand(sharedSelection, key ?? ""))
+        if (plan.setOpenAccount) openAccount = key
         accountExpanded(key)
     }
     property string openAccount: accounts.length ? accounts[0].key : ""
     property date monthShown: new Date(focusDate.getFullYear(), focusDate.getMonth(), 1, 12)
     property date keyboardDate: focusDate
     function followDate() {
-        selectMonth(new Date(focusDate.getFullYear(), focusDate.getMonth(), 1, 12))
+        const plan = JSON.parse(core.sidebarFollow(sharedSelection, focusDate.getFullYear(), focusDate.getMonth() + 1, focusDate.getDate()))
+        selectMonth(new Date(plan.month.year, plan.month.month - 1, plan.month.day, 12))
         keyboardDate = focusDate
     }
     onFocusDateChanged: followDate()
@@ -68,8 +73,10 @@ Rectangle {
     readonly property real selectedDay: dayNumber(focusDate)
     function focusDay(value) {
         keyboardDate = value
-        if (value.getMonth() !== monthShown.getMonth() || value.getFullYear() !== monthShown.getFullYear())
-            selectMonth(new Date(value.getFullYear(), value.getMonth(), 1, 12))
+        const plan = JSON.parse(core.sidebarFocusDay(sharedSelection, value.getFullYear(), value.getMonth() + 1, value.getDate(),
+            monthShown.getFullYear(), monthShown.getMonth() + 1))
+        if (plan.changeMonth)
+            selectMonth(new Date(plan.month.year, plan.month.month - 1, plan.month.day, 12))
         miniMonth.focusDay(value)
     }
     signal mailRequested(int reason)
@@ -92,16 +99,20 @@ Rectangle {
     readonly property alias calendarMenu: calendarMenu
     readonly property alias colorMenu: colorMenu
     function openCalendarMenu(row, opener, account, calendar, keyboard) {
-        refocusKey = ""
+        const plan = JSON.parse(core.sidebarOpenMenu(JSON.stringify(calendar ?? null), calendar?.key ?? "", keyboard === true))
+        if (!plan.open) return
+        refocusKey = plan.refocusKey
         menuCalendar = calendar
         menuAccount = account
         menuOpener = opener
         // .hb-callist__pop: 4px under the row, 24px from the start of its fill.
         calendarMenu.popup(row, 24, row.height + 4)
-        if (keyboard) calendarMenu.makeCurrent(calendarMenu.navigable()[0])
+        if (plan.keyboard) calendarMenu.makeCurrent(calendarMenu.navigable()[0])
     }
     // "Color" opens the color menu in the place of the calendar menu.
     function openColorMenu() {
+        const plan = JSON.parse(core.sidebarColorMenu(JSON.stringify(menuCalendar ?? null)))
+        if (!plan.open) return
         colorMenu.parent = calendarMenu.parent
         colorMenu.x = calendarMenu.x
         colorMenu.y = calendarMenu.parent.height + 4
@@ -116,7 +127,10 @@ Rectangle {
     }
     Rectangle { visible: !side.island && !side.phoneRoot; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.line }
     function moveMonth(step) {
-        selectMonth(new Date(monthShown.getFullYear(), monthShown.getMonth() + step, 1, 12))
+        const plan = JSON.parse(core.sidebarMoveMonth(sharedSelection, monthShown.getFullYear(), monthShown.getMonth() + 1, step))
+        const target = new Date(plan.month.year, plan.month.month - 1, plan.month.day, 12)
+        if (plan.setMonthShown) monthShown = target
+        monthRequested(target)
         keyboardDate = monthShown
     }
     component NavRow: T.AbstractButton {
@@ -155,7 +169,8 @@ Rectangle {
     property var openGroups: []
     signal groupsRequested(var keys)
     function setGroups(keys) {
-        if (!sharedSelection) openGroups = keys
+        const plan = JSON.parse(core.sidebarSetGroups(sharedSelection, JSON.stringify(keys ?? [])))
+        if (plan.setOpenGroups) openGroups = keys
         groupsRequested(keys)
     }
     readonly property bool island: Theme.islands
@@ -387,9 +402,11 @@ Rectangle {
                                 on: !side.hiddenCalendars.includes(c.key)
                             }))
                             onToggled: (open, all) => {
-                                const keys = all ? side.accounts.map(a => a.key) : [modelData.key]
-                                side.setGroups(open ? side.openGroups.concat(keys.filter(k => !side.openGroups.includes(k)))
-                                                    : side.openGroups.filter(k => !keys.includes(k)))
+                                const plan = JSON.parse(core.sidebarToggleGroups(JSON.stringify({
+                                    sharedSelection: side.sharedSelection, openGroups: side.openGroups,
+                                    accounts: side.accounts.map(a => ({ key: a.key }))
+                                }), modelData.key, open, all))
+                                side.setGroups(plan.openGroups)
                             }
                             sourceComponent: CalendarRows { accountData: account.modelData; indent: 21 }
                         }

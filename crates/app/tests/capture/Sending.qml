@@ -17,8 +17,8 @@ Item {
     readonly property var parts: String(args[2]).split("/").pop().replace(/\.png$/, "")
         .match(/^(sheet|reply)-(dark|light)-(\d+)x(\d+)$/)
     readonly property string state: parts[1]
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

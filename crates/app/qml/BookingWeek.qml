@@ -27,13 +27,9 @@ Surface {
     readonly property real scale: 0.4
 
     function setRange(day, index, edge, value) {
-        const week = root.weekly.map(rs => rs.map(r => r.slice()))
-        const r = week[day][index]
-        if (!r) return
-        const v = Math.round(value / 15) * 15
-        if (edge === "start") r[0] = Math.max(first, Math.min(v, r[1] - 30))
-        else r[1] = Math.min(last, Math.max(v, r[0] + 30))
-        root.edited(week)
+        root.edited(BookingKit.core("hours.weekSetRange", {
+            weekly: root.weekly, day: day, index: index, edge: edge, value: value
+        }))
     }
 
     ColumnLayout {
@@ -100,11 +96,7 @@ Surface {
                     TapHandler {
                         enabled: !root.locked && day.ranges.length === 0
                         cursorShape: Qt.DragCopyCursor
-                        onTapped: {
-                            const week = root.weekly.map(rs => rs.slice())
-                            week[day.modelData] = [[540, 1020]]
-                            root.edited(week)
-                        }
+                        onTapped: root.edited(BookingKit.core("hours.weekAddDay", { weekly: root.weekly, day: day.modelData }))
                     }
                     HoverHandler { id: emptyHover; enabled: day.ranges.length === 0 }
                     Tooltip {
@@ -181,7 +173,10 @@ Surface {
         }
         Keys.onPressed: event => {
             if (root.locked || (event.key !== Qt.Key_Up && event.key !== Qt.Key_Down)) return
-            const step = (event.modifiers & Qt.ShiftModifier ? 60 : 15) * (event.key === Qt.Key_Up ? -1 : 1)
+            const step = BookingKit.core("hours.weekKeyDelta", {
+                up: event.key === Qt.Key_Up,
+                shift: (event.modifiers & Qt.ShiftModifier) !== 0
+            })
             root.setRange(dayIndex, rangeIndex, edge, value + step)
             event.accepted = true
         }

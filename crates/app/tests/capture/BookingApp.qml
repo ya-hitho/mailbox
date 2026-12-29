@@ -34,7 +34,7 @@ Item {
 
     // Main reads these at start. A Settings property is written later, on a timer (sync() does
     // not write it): setValue() writes at once.
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("theme", test.theme)
         look.setValue("layout", "islands")

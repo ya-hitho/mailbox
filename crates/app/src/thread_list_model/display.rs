@@ -20,7 +20,7 @@ use super::Row;
 
 /// "Show only": a row must match each filter that is on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct Filters {
+pub struct Filters {
     pub unread: bool,
     pub starred: bool,
     pub files: bool,
@@ -70,7 +70,7 @@ impl Filters {
 /// Group by. `Date` uses the starts of today, yesterday, this week and last week (Unix seconds,
 /// the local calendar, from QML).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Grouping {
+pub enum Grouping {
     #[default]
     None,
     Date([i64; 4]),
@@ -124,7 +124,7 @@ impl Grouping {
 /// account groups in `accounts` order (the sidebar's). Inside a group the order stays.
 /// Server search matches stay after the other rows, in the order they came: they are the
 /// "On the server" group, where new matches join only at the end (search.md, step 6).
-pub(super) fn arrange(rows: Vec<Row>, grouping: Grouping, accounts: &[AccountId]) -> Vec<Row> {
+pub fn arrange(rows: Vec<Row>, grouping: Grouping, accounts: &[AccountId]) -> Vec<Row> {
     let (rows, mut server): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|r| !r.server);
     for row in &mut server {
         row.group.clear();
@@ -164,13 +164,13 @@ fn group(rows: Vec<Row>, grouping: Grouping, accounts: &[AccountId]) -> Vec<Row>
 }
 
 /// The store's order: newest first, then the higher id.
-pub(super) fn newest_first(a: &ThreadRow, b: &ThreadRow) -> std::cmp::Ordering {
+pub fn newest_first(a: &ThreadRow, b: &ThreadRow) -> std::cmp::Ordering {
     b.date.cmp(&a.date).then(b.id.cmp(&a.id))
 }
 
 /// The groups in list order for the section headers: `key`, `name` (a sender's or an
 /// account's name; QML names the date groups) and `count` (the loaded rows).
-pub(super) fn groups_json(rows: &[Row], names: &HashMap<AccountId, String>) -> String {
+pub fn groups_json(rows: &[Row], names: &HashMap<AccountId, String>) -> String {
     let mut out: Vec<serde_json::Value> = Vec::new();
     for row in rows {
         if row.group.is_empty() {
@@ -194,7 +194,7 @@ pub(super) fn groups_json(rows: &[Row], names: &HashMap<AccountId, String>) -> S
 
 /// Puts `kept` (rows that stopped matching a filter by your own action, V6) among `rows` by date,
 /// without moving the store's rows.
-pub(super) fn merge_kept(rows: &mut Vec<ThreadRow>, kept: Vec<ThreadRow>) {
+pub fn merge_kept(rows: &mut Vec<ThreadRow>, kept: Vec<ThreadRow>) {
     for row in kept {
         if rows.iter().any(|r| r.id == row.id) {
             continue;
@@ -210,7 +210,7 @@ pub(super) fn merge_kept(rows: &mut Vec<ThreadRow>, kept: Vec<ThreadRow>) {
 /// Puts the Threads of fired reminders (`pinned`, with the time each fired) among `rows` by
 /// date: a Thread is as new as its reminder, so it comes to the top. A Thread the page has
 /// already moves. Returns the ones the page did not have.
-pub(super) fn merge_pinned(
+pub fn merge_pinned(
     rows: &mut Vec<ThreadRow>,
     pinned: Vec<ThreadRow>,
     fired: &HashMap<ThreadId, i64>,
@@ -237,7 +237,7 @@ pub(super) fn merge_pinned(
 /// (`setSending`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Sending {
+pub struct Sending {
     pub thread: ThreadId,
     pub account: AccountId,
     /// Unix seconds: its launch until it left, then the Date it left with. A new try does not
@@ -255,7 +255,7 @@ pub(super) struct Sending {
 
 /// A Message of a Thread with sends on their way, as its list row needs it.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Listed {
+pub struct Listed {
     pub id: MessageId,
     pub message_id: Option<String>,
     /// The local draft that it is the server copy of.
@@ -294,7 +294,7 @@ impl Listed {
 
 /// What the list read of a Thread with sends on their way.
 #[derive(Clone, PartialEq)]
-pub(super) struct SendingThread {
+pub struct SendingThread {
     /// Its row as the store lists it; `None` when the view does not hold the Thread.
     pub row: Option<Row>,
     /// Its Messages in the store, oldest first.
@@ -308,7 +308,7 @@ pub(super) struct SendingThread {
 /// newest Message, every Message, the senders newest first without repeats); the subject, unread
 /// and starred stay the store's. A send keeps its own date, preview and files also once its
 /// copy is in: the copy can come with another preview, and with no files before its body.
-pub(super) fn virtual_row(
+pub fn virtual_row(
     row: &ThreadRow,
     messages: &[Listed],
     sends: &[&Sending],
@@ -400,7 +400,7 @@ pub(super) fn virtual_row(
 ///
 /// Returns the rows, the Threads that came in, and each send whose Thread the store already
 /// lists as it shows it, with its copy in and its draft's server copy gone.
-pub(super) fn with_sending(
+pub fn with_sending(
     mut rows: Vec<Row>,
     sends: &[Sending],
     threads: &HashMap<ThreadId, SendingThread>,

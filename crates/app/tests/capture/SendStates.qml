@@ -58,9 +58,9 @@ Item {
 
     // Main reads these at start. A Settings property is written later, on a timer: setValue()
     // writes at once. The sidebar is folded, as on the artboards.
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
         look.setValue("theme", "mailbox")

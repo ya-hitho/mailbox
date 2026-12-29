@@ -1,0 +1,30 @@
+[package]
+name = "mailbox-rune"
+description = "Mailbox desktop app on Rune: the Phase 3 mail-reading alpha."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "mailbox-rune"
+path = "src/main.rs"
+
+[features]
+default = ["devtools"]
+devtools = ["rune/devtools"]
+tooling = ["rune/tooling"]
+
+[dependencies]
+rune = { workspace = true }
+mailbox-ui-rune = { path = "../ui-rune" }
+mailbox-tokens = { workspace = true }
+mailbox-core = { workspace = true }
+mailbox-app-core = { workspace = true }
+mailbox-store = { path = "../store" }
+mailbox-sync = { path = "../sync" }
+mailbox-desktop = { workspace = true }
+mailbox-keymap = { path = "../keymap" }
+tokio = { version = "1", features = ["sync"] }
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+serde_json = "1"

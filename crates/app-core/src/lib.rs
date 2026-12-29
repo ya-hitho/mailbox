@@ -1,0 +1,61 @@
+#![recursion_limit = "256"]
+//! Toolkit-free Mailbox application core.
+//!
+//! Owns session state, view models, commands, events, state machines, settings and async
+//! coordination. It has no Qt and no Rune types (ADR 0032).
+
+pub mod account_avatar;
+pub mod account_icons;
+pub mod account_order;
+pub mod account_page;
+pub mod add_account;
+pub mod agent_access;
+pub mod app_shell;
+pub mod attachment_kind;
+pub mod attachment_rules;
+pub mod booking_ui;
+pub mod caldav_setup;
+pub mod calendar_month;
+pub mod calendar_editors;
+pub mod calendar_week;
+pub mod calendar_week_page;
+pub mod commands;
+pub mod compose;
+pub mod compose_flow;
+pub mod composer;
+pub mod file_url;
+pub mod html;
+pub mod keyboard_settings;
+pub mod keymap;
+pub mod keyring;
+pub mod mail_theme;
+pub mod mailbox;
+pub mod menu_actions;
+pub mod message_attachments;
+pub mod message_stack;
+pub mod migrate_accounts;
+pub mod migrate_file;
+pub mod original_message;
+pub mod notifications;
+pub mod outbox;
+pub mod plain;
+pub mod profile;
+pub mod public_host;
+pub mod reader_actions;
+pub mod reader_windows;
+pub mod search_assistant;
+pub mod send_pill_motion;
+pub mod send_stage;
+pub mod send_tracker;
+pub mod service;
+pub mod settings;
+pub mod settings_misc;
+pub mod settings_pages;
+pub mod signature;
+pub mod source_lines;
+pub mod text_editor;
+pub mod text_editor_flow;
+pub mod thread_list_model;
+pub mod theme;
+pub mod theme_editor;
+pub mod view;

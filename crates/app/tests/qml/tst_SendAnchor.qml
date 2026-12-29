@@ -43,7 +43,7 @@ Item {
     function type(text) { for (const c of text) events.keyClickChar(c, Qt.NoModifier, -1) }
     function placeOf(item) { return item.mapToItem(null, 0, 0).y }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Connections {
         target: test.stack
         // The card is made: the newest message's place before the layout takes the card in.

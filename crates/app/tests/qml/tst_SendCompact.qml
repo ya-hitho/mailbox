@@ -43,7 +43,7 @@ Item {
     }
     function record() { return sends.recordFor(test.key) }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 640
         height: 800

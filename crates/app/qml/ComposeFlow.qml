@@ -23,14 +23,22 @@ import Mailbox.Ui
 Item {
     id: flow
 
+    // The flow's pure rules live in Mailbox's ComposeFlowCore
+    // (`crates/app-core/src/compose_flow.rs`). QML keeps the editors, windows, popups, timers,
+    // animations, signals and localized text.
+    ComposeFlowCore { id: coreObject }
+
     // The newest Message of the open thread (-1: none) and its Account's address.
     property bool menusOpen: false
     property bool workspaceActive: true
     property bool sheetSuspended: false
     property Item suspendedFocus
     function suspendWorkspace() {
-        if ((sheetState || replyState || windows.length) && !flushDrafts(false)) return false
-        if (sheet.visible && sheetState) {
+        const hasWork = !!(sheetState || replyState || windows.length)
+        const flushOk = hasWork ? flushDrafts(false) : true
+        const plan = JSON.parse(coreObject.workspaceSuspendPlan(hasWork, flushOk, sheet.visible, !!sheetState))
+        if (!plan.proceed) return false
+        if (plan.closeSheet) {
             suspendedFocus = Window.window?.activeFocusItem
             sheetSuspended = true
             sheet.close()
@@ -38,9 +46,10 @@ Item {
         return true
     }
     function restoreWorkspace() {
-        if (!sheetSuspended) return false
+        const plan = JSON.parse(coreObject.workspaceRestorePlan(sheetSuspended, !!sheetState))
+        if (!plan.restore) return false
         sheetSuspended = false
-        if (!sheetState) return false
+        if (!plan.openSheet) return false
         sheet.open()
         if (suspendedFocus && suspendedFocus.visible && suspendedFocus.enabled)
             suspendedFocus.forceActiveFocus()
@@ -78,26 +87,24 @@ Item {
     readonly property var accounts: JSON.parse(MailService.accountsJson)
     // Every address to send from: each account's own address, then its aliases, as
     // { account, tone, address, name, own, signature } (`addresses` in accountsJson).
-    readonly property var senders: accounts.reduce((all, a) => all.concat((a.addresses ?? [{ address: a.address, name: "", own: true, signature: null }])
-        .map(s => Object.assign({}, s, { account: a.id, tone: a.tone }))), [])
-    function sameAddress(a, b) { return String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase() }
+    readonly property var senders: JSON.parse(coreObject.senders(JSON.stringify(accounts)))
+    function sameAddress(a, b) { return coreObject.sameAddress(String(a ?? ""), String(b ?? "")) }
     // The sender of `state`: its chosen address in its account, else that account's own address.
     function senderOf(state) {
-        if (!state) return null
-        const mine = senders.filter(s => s.account === state.account)
-        return mine.find(s => state.from && sameAddress(s.address, state.from)) ?? mine.find(s => s.own) ?? null
+        return JSON.parse(coreObject.senderOf(JSON.stringify(state ?? null), JSON.stringify(accounts)))
     }
     // The sender with `address` (the From pickers, the last From of a new message).
-    function senderAt(address) { return senders.find(s => sameAddress(s.address, address)) ?? null }
+    function senderAt(address) {
+        return JSON.parse(coreObject.senderAt(String(address ?? ""), JSON.stringify(accounts)))
+    }
     function withAvailableSender(state) {
-        if (!state || state.account === -1 || account(state.account)) return state
-        return Object.assign({}, state, {account: -1})
+        return JSON.parse(coreObject.withAvailableSender(JSON.stringify(state ?? null), JSON.stringify(accounts)))
     }
     onAccountsChanged: {
         refreshSignatures()
         if (sheetState) sheetState = withAvailableSender(sheetState)
         for (const w of windows) w.state = withAvailableSender(w.state)
-        if (replyState && !account(replyState.account)) {
+        if (replyState && coreObject.stateAccountMissing(JSON.stringify(replyState), JSON.stringify(accounts))) {
             const state = withAvailableSender(replyFields(false))
             replyWriter.stop()
             replyState = null
@@ -107,17 +114,20 @@ Item {
     required property var outbox
     // Outbox Messages that have not left: queued or sending, and the sends on their way to the
     // Outbox. A failed one waits for an edit.
-    readonly property int waiting: outbox.filter(m => m.state !== "failed").length + sends.unackedWaiting
-    readonly property int failedCount: outbox.filter(m => m.state === "failed").length
+    readonly property var outboxCounts: JSON.parse(coreObject.outboxCounts(JSON.stringify(outbox), sends.unackedWaiting))
+    readonly property int waiting: outboxCounts.waiting
+    readonly property int failedCount: outboxCounts.failed
     readonly property alias sheet: sheet
     readonly property alias quitDialog: quitDialog
     readonly property bool replying: replyState !== null
     readonly property real replyMessage: replyState ? replyState.message : -1
     // With no list (a test, a single Message), the newest Message is the thread. Your own message on
     // its way is in the thread under its pending id, and under its copy's once that synced.
+    readonly property string sendFactsJson: JSON.stringify((sends.records ?? []).map(r => ({
+        outbox: r.outbox ?? -1, copyId: r.copyId ?? -1, seenCopy: r.seenCopy ?? -1, draftId: r.draftId ?? ""
+    })))
     function inThread(id) {
-        if (!threadMessages.length) return id === message && id >= 0
-        return threadMessages.includes(id) || threadMessages.includes(sends.resolve(id))
+        return coreObject.inThread(id, threadMessages.length ? -1 : flow.message, JSON.stringify(flow.threadMessages), sendFactsJson)
     }
     // Your own message's copy synced: the compositions that answer or forward it take the copy's
     // id, which stays after the send's preview goes, and their drafts are saved with it.
@@ -143,7 +153,7 @@ Item {
     // asked again.
     function retrySend(outbox) {
         const r = sends.recordOf(outbox)
-        if (r?.phase === "blocked") MailService.retryBlocked(r.account)
+        if (coreObject.retrySendKind(JSON.stringify({ phase: r?.phase ?? "" })) === "blocked") MailService.retryBlocked(r.account)
         else Composer.retry(outbox)
     }
     // A reply draft of this thread after Esc: a 40 px line in its Message ({ message, to, text,
@@ -151,54 +161,52 @@ Item {
     property var closedReply: null
     // The saved drafts' summaries: { id, account, updated, kind, message, thread, snippet, to }.
     readonly property var drafts: JSON.parse(Composer.draftsJson)
-    function savedDraft(id) { return id ? drafts.find(d => String(d.id) === String(id)) ?? null : null }
-    readonly property var storedReply: replying || !threadMessages.length ? null
-        : drafts.find(d => d.kind !== "new" && flow.inThread(d.message)
-            && !flow.windows.some(w => w.state.draftId === d.id)
-            // A send's draft is its pill's until the box has it back: Undo lists it again first.
-            && !flow.sends.records.some(r => String(r.draftId) === String(d.id))) ?? null
+    function savedDraft(id) {
+        return JSON.parse(coreObject.savedDraft(id == null ? "" : String(id), JSON.stringify(drafts)))
+    }
+    readonly property var storedReply: JSON.parse(coreObject.storedReply(replying,
+        JSON.stringify(drafts), JSON.stringify(threadMessages), JSON.stringify(windows.map(w => w.state)),
+        sendFactsJson, threadMessages.length ? -1 : message))
     // `saved`: when it was saved (Unix seconds), 0 before its first save.
-    readonly property var replyLine: replying ? null
-        : closedReply && inThread(closedReply.message)
-            ? { message: closedReply.message, mode: closedReply.kind, text: closedReply.text,
-                to: closedReply.recipients.filter(r => r.field !== "bcc").map(r => r.name),
-                saved: savedDraft(closedReply.draftId)?.updated ?? 0 }
-        : storedReply ? { message: storedReply.message, mode: storedReply.kind, text: storedReply.snippet, to: storedReply.to,
-                          saved: storedReply.updated }
-        : null
+    readonly property var replyLine: JSON.parse(coreObject.replyLine(replying,
+        JSON.stringify(closedReply), JSON.stringify(storedReply), JSON.stringify(drafts),
+        JSON.stringify(threadMessages), sendFactsJson, threadMessages.length ? -1 : message))
     // The local drafts that this thread shows as their own line or box (or a window holds): a
     // server copy of one of them is not shown again as a card (artboard ThreadDraft).
-    readonly property var shownDraftKeys: {
-        const keys = drafts.filter(d => d.kind !== "new" && inThread(d.message)).map(d => String(d.id))
-        for (const state of [replyState, sheetState, closedReply].concat(windows.map(w => w.state)))
-            if (state?.draftId) keys.push(String(state.draftId))
-        return keys
-    }
+    readonly property var shownDraftKeys: JSON.parse(coreObject.shownDraftKeys(
+        JSON.stringify(drafts), JSON.stringify([replyState, sheetState, closedReply].concat(windows.map(w => w.state))),
+        JSON.stringify(threadMessages), sendFactsJson, threadMessages.length ? -1 : message))
     // A message of the thread (view::MessageView) that is the server copy of such a draft.
-    function coversDraft(m) { return m.draft === true && !!m.draft_key && shownDraftKeys.includes(m.draft_key) }
+    function coversDraft(m) {
+        if (m?.draft !== true || !m?.draft_key) return false
+        return coreObject.coversDraft(messageFacts(m), JSON.stringify(shownDraftKeys))
+    }
     // The same for a thread in a window of its own, which has no draft line or box: only a draft
     // that a composer holds now is not shown there.
     function holdsDraft(m) {
-        return m.draft === true && !!m.draft_key
-            && [replyState, sheetState].concat(windows.map(w => w.state)).some(s => !!s?.draftId && String(s.draftId) === m.draft_key)
+        return coreObject.holdsDraft(messageFacts(m),
+            JSON.stringify([replyState, sheetState].concat(windows.map(w => w.state))))
+    }
+    function messageFacts(m) {
+        return JSON.stringify({ id: m?.id ?? -1, draft_key: m?.draft_key ?? "", draft: m?.draft === true })
     }
     // A draft card's Edit draft: its local draft, else the server draft (imported as a local one).
     // `inWindow`: the card is in a thread's own window, and the draft opens in a window too.
     function editDraftMessage(m, inWindow = false) {
-        const saved = savedDraft(m.draft_key)
-        if (inWindow) awaiting = saved ? { draftId: saved.id, inWindow } : { serverMessage: m.id, inWindow }
-        if (saved) resumeDraft(saved.id)
+        const plan = JSON.parse(coreObject.editDraftPlan(messageFacts(m), JSON.stringify(drafts), inWindow))
+        if (plan.setAwaiting) awaiting = plan.awaiting
+        if (plan.action === "resume") resumeDraft(plan.state.id)
         else Composer.openServerDraft(m.id)
     }
     // A draft card's Discard: it opens the draft out of sight and discards it, with the toast's
     // Undo, as Discard on a draft line does.
     function discardDraftMessage(m) {
-        const saved = savedDraft(m.draft_key)
-        if (saved) {
-            discardSaved(saved.id)
-        } else if (!discarding.includes(String(m.id))) {
+        const plan = JSON.parse(coreObject.discardDraftMessagePlan(
+            messageFacts(m), JSON.stringify(drafts), JSON.stringify(discarding)))
+        if (plan.action === "discardSaved") discardSaved(plan.savedId)
+        else if (plan.action === "openServer") {
             // Once: the answer to a second press would open the discarded draft again.
-            discarding = discarding.concat([String(m.id)])
+            discarding = discarding.concat([plan.markId])
             Composer.openServerDraft(m.id)
         }
     }
@@ -206,23 +214,28 @@ Item {
     // Composer answers it (`asked`). Another draft or a new message can open before they come.
     property var discarding: []
     function discardSaved(id) {
-        if (discarding.includes(id)) return
-        if (!windowOf(id)) discarding = discarding.concat([id])
+        const plan = JSON.parse(coreObject.discardSavedPlan(
+            String(id), JSON.stringify(discarding), !!windowOf(id)))
+        if (plan.action !== "resume") return
+        if (plan.mark) discarding = discarding.concat([id])
         resumeDraft(id)
     }
     // Whether `asked` came to be discarded; it is not expected any more.
     function takeDiscarding(asked) {
-        if (!discarding.includes(asked)) return false
-        discarding = discarding.filter(x => x !== asked)
+        const result = JSON.parse(coreObject.takeDiscarding(String(asked), JSON.stringify(discarding)))
+        if (!result.found) return false
+        discarding = result.remaining
         return true
     }
     function openLine() {
-        if (closedReply && inThread(closedReply.message)) show(closedReply)
-        else if (storedReply) open(storedReply.kind, storedReply.message)
+        const plan = JSON.parse(coreObject.openLinePlan(JSON.stringify(closedReply), JSON.stringify(storedReply),
+            JSON.stringify(threadMessages), sendFactsJson, threadMessages.length ? -1 : message))
+        if (plan.action === "showClosed") show(plan.state)
+        else if (plan.action === "openStored") open(plan.kind, plan.message)
     }
     // Discard on the open reply box. A reply on its way to the Outbox stays with its send.
     function discardReply() {
-        if (!replyState || sends.submitting(replyState.key)) return
+        if (!coreObject.replyNotSubmitting(!!replyState, replyState ? sends.submitting(replyState.key) : false)) return
         const state = replyFields()
         replyState = null
         discard(state)
@@ -230,9 +243,11 @@ Item {
     }
     // Discards the saved draft `id`, wherever it is: in the reply box, on the closed line or stored.
     function discardDraft(id) {
-        if (replyState?.draftId === id) {
+        const target = coreObject.discardDraftTarget(id == null ? "" : String(id),
+            replyState?.draftId ?? "", closedReply?.draftId ?? "")
+        if (target === "reply") {
             discardReply()
-        } else if (closedReply?.draftId === id) {
+        } else if (target === "closed") {
             const state = closedReply
             closedReply = null
             discard(state)
@@ -241,12 +256,13 @@ Item {
         }
     }
     function discardLine() {
-        if (closedReply && inThread(closedReply.message)) {
-            const state = closedReply
+        const plan = JSON.parse(coreObject.discardLinePlan(JSON.stringify(closedReply), JSON.stringify(storedReply),
+            JSON.stringify(threadMessages), sendFactsJson, threadMessages.length ? -1 : message))
+        if (plan.action === "closed") {
             closedReply = null
-            discard(state)
-        } else if (storedReply) {
-            discardSaved(storedReply.id)
+            discard(plan.state)
+        } else if (plan.action === "stored") {
+            discardSaved(plan.id)
         }
     }
     readonly property bool inlineEditing: replying && (replyEditor.editor.activeFocus
@@ -297,23 +313,27 @@ Item {
     }
     // The composer whose composition matches `test`, or null.
     function hostWhere(test) { return hosts().find(h => { const s = stateOf(h); return !!s && test(s) }) ?? null }
-    function windowOf(draftId) { return windows.find(w => w.state.draftId === draftId) ?? null }
+    function windowOf(draftId) {
+        const index = coreObject.windowDraftIndex(JSON.stringify(windows.map(w => w.state?.draftId ?? "")),
+            draftId == null ? "" : String(draftId))
+        return index >= 0 ? windows[index] : null
+    }
     // Assign revisions in UI event order, including discards and edits after Undo.
     property var versions: ({})
     property var writes: ({})
     property bool hydrating: false
     function revision(state) {
-        return Math.max(state.revision ?? 0, versions[state.draftId] ?? 0)
+        return coreObject.revision(JSON.stringify(state ?? null), JSON.stringify(versions))
     }
     function submit(state, remove) {
-        const id = state.draftId
-        if (!id || (!remove && !account(state.account)) || (remove && !revision(state))) return 0
-        const version = revision(state) + 1
-        versions[id] = version
-        writes[id] = {state, remove}
-        if (remove) Composer.discardDraft(id, version)
-        else Composer.saveDraft(id, JSON.stringify(state), version)
-        return version
+        const plan = JSON.parse(coreObject.submitPlan(JSON.stringify(state ?? null), !!remove,
+            JSON.stringify(versions), JSON.stringify(accounts)))
+        if (plan.action === "none") return 0
+        versions = plan.versions
+        writes[state.draftId] = {state, remove}
+        if (plan.action === "discard") Composer.discardDraft(state.draftId, plan.version)
+        else Composer.saveDraft(state.draftId, JSON.stringify(state), plan.version)
+        return plan.version
     }
     property var showDraftThread: null
     // Shows the reader when only the list shows.
@@ -329,10 +349,10 @@ Item {
     // `beside`: in a window of its own; the main window keeps its place.
     function openSaved(state, beside = false) {
         // A draft that answered your own message on its way answers its copy once that is known.
-        if (state.message < -1) state = Object.assign({}, state, { message: sends.resolve(state.message) })
-        if (beside) state = Object.assign({}, state, { inWindow: true })
-        else if (isReply(state.kind) && state.thread > 0 && state.message !== message
-                && showDraftThread && showDraftThread(state.account, state.thread)) {
+        const plan = JSON.parse(coreObject.openSavedPlan(JSON.stringify(state ?? null), !!beside, sendFactsJson, message))
+        state = plan.state
+        if (plan.action === "thread" && showDraftThread
+                && showDraftThread(state.account, state.thread)) {
             openingReply = state
             replyLoadDeadline.restart()
             return
@@ -349,10 +369,11 @@ Item {
     // An offline or missing original still allows editing the saved text in the sheet.
     Timer { id: replyLoadDeadline; interval: 1500; onTriggered: flow.finishOpeningReply() }
     function restored(state) {
-        state.key = nextKey++
-        if (state.signature === undefined) state.signature = null
-        if (!state.draftId) state.draftId = Composer.newDraftId()
+        const plan = JSON.parse(coreObject.restoredPlan(JSON.stringify(state ?? null), nextKey++))
+        state = plan.state
+        if (plan.needsDraftId) state.draftId = Composer.newDraftId()
         show(state)
+        return state
     }
     component DraftWriter: Timer {
         id: writer
@@ -385,7 +406,8 @@ Item {
             stop()
             if (!state || (!dirty && !failed)) return
             const snapshot = flow.fieldsOf(host, false)
-            if (!flow.account(snapshot.account) && !flow.empty(snapshot)) return
+            if (coreObject.stateAccountMissing(JSON.stringify(snapshot ?? null), JSON.stringify(flow.accounts))
+                    && !flow.empty(snapshot)) return
             dirty = false
             failed = false
             flow.submit(snapshot, flow.empty(snapshot))
@@ -410,7 +432,8 @@ Item {
     function flushDrafts(reportError = true) {
         for (const host of [sheet].concat(windows)) {
             const state = stateOf(host)
-            if (state && !account(state.account) && !empty(fieldsOf(host, false))) {
+            if (state && coreObject.stateAccountMissing(JSON.stringify(state), JSON.stringify(accounts))
+                    && !empty(fieldsOf(host, false))) {
                 if (reportError) notify(qsTr("Choose a From account to save this draft"), slotOf(host))
                 if (host !== sheet) raiseWindow(host)
                 return false
@@ -425,7 +448,7 @@ Item {
     // The composition that waits for `started`.
     property var awaiting: null
     // Whether the draft that `asked` names (Composer.draftOpened) is the one that `awaiting` waits for.
-    function awaits(asked) { return !!awaiting && asked === String(awaiting.serverMessage ?? awaiting.draftId) }
+    function awaits(asked) { return coreObject.awaits(JSON.stringify(awaiting ?? null), String(asked)) }
     property int nextKey: 1
     // A toast's "slot": the flow for the app's toast, or a compose window for its own. Each has
     // these properties.
@@ -447,7 +470,8 @@ Item {
     property bool pillCovered: false
     // The Outbox Message whose undo time a hovered or focused countdown toast holds, or -1.
     readonly property real pauseOutbox: {
-        const paused = slot => slot.toast && slot.toast.visible && slot.toast.counting && slot.toast.paused
+        // `held` is the quit question's hold, not the pointer's or the focus's: never feed it back.
+        const paused = slot => slot.toast && slot.toast.visible && slot.toast.counting && slot.toast.paused && !slot.toast.held
         if (visible && paused(flow)) return toastOutbox
         const win = windowPool.find(paused)
         return win ? win.toastOutbox : -1
@@ -502,7 +526,7 @@ Item {
     signal leaving()
 
     // A new message sends from the Account used last (owner decision).
-    Settings {
+    MailboxSettings {
         id: settings
         location: AppInfo.settingsFile
         category: "compose"
@@ -531,16 +555,16 @@ Item {
     property var canReplyAllTo: id => true
     function replyByKey(other) {
         const target = keyTarget()
-        if (target === -1) return
-        const all = defaultReplyAll !== other
-        const kind = all && canReplyAllTo(target) ? "replyAll" : "reply"
-        answer(kind, target)
+        const kind = coreObject.replyKeyKind(target, defaultReplyAll, !!other,
+            target !== -1 && canReplyAllTo(target))
+        if (kind) answer(kind, target)
     }
     // Reply to list (Ctrl Shift L): only to mail that came through a list people can post to.
     property var canReplyListTo: id => false
     function replyToList() {
         const target = keyTarget()
-        if (target !== -1 && canReplyListTo(target)) answer("replyList", target)
+        const kind = coreObject.replyListKind(target, target !== -1 && canReplyListTo(target))
+        if (kind) answer(kind, target)
     }
     // Focus is in the reply box, also on its buttons: its own keys (Ctrl Shift L) win.
     readonly property bool replyFocused: {
@@ -575,42 +599,24 @@ Item {
     // The parts of a mailto: link: { to, cc, bcc, subject, body }. The link is the sender's
     // text: an escape that does not decode stays as it is written, and nothing throws.
     function mailtoFields(link) {
-        const text = String(link).replace(/^mailto:/i, "")
-        const query = text.indexOf("?")
-        const decode = part => { try { return decodeURIComponent(part) } catch (e) { return part } }
-        const fields = { to: [decode(query < 0 ? text : text.slice(0, query))], cc: [], bcc: [], subject: [], body: [] }
-        for (const pair of query < 0 ? [] : text.slice(query + 1).split("&")) {
-            const equals = pair.indexOf("=")
-            const name = decode(equals < 0 ? pair : pair.slice(0, equals)).toLowerCase()
-            if (Object.prototype.hasOwnProperty.call(fields, name)) fields[name].push(equals < 0 ? "" : decode(pair.slice(equals + 1)))
-        }
-        const list = values => values.filter(v => v.trim() !== "").join(", ")
-        return { to: list(fields.to), cc: list(fields.cc), bcc: list(fields.bcc),
-                 subject: fields.subject[0] ?? "", body: (fields.body[0] ?? "").replace(/\r\n?/g, "\n") }
+        return JSON.parse(coreObject.mailtoFields(String(link)))
     }
 
-    function isReply(kind) { return kind === "reply" || kind === "replyAll" || kind === "replyList" }
-    function keyOf(state) {
-        return state.kind === "new" ? (state.address ? "new:" + state.address : "new") : (isReply(state.kind) ? "reply:" : "forward:") + state.message
+    function isReply(kind) { return coreObject.isReply(String(kind ?? "")) }
+    function keyOf(state) { return coreObject.keyOf(JSON.stringify(state ?? null)) }
+    function account(id) {
+        if (typeof id !== "number") return null
+        return JSON.parse(coreObject.account(id, JSON.stringify(accounts)))
     }
-    function account(id) { return accounts.find(a => a.id === id) ?? null }
-    function accountAt(address) { return accounts.find(a => a.address === address) ?? accounts[0] ?? null }
-    function title(state) { return state.subject.trim() !== "" ? state.subject.trim() : qsTr("No subject") }
+    function accountAt(address) {
+        return JSON.parse(coreObject.accountAt(String(address ?? ""), JSON.stringify(accounts)))
+    }
+    function title(state) {
+        const subject = coreObject.subjectOf(JSON.stringify(state ?? null))
+        return subject !== "" ? subject : qsTr("No subject")
+    }
     // Nothing written: a reply's recipients and a reply's or a forward's subject come with it.
-    function empty(state) {
-        if (Object.values(state.pendingInputs ?? {}).some(s => s.trim()) || (state.attachments ?? []).some(f => !f.forwarded) || typedText(state).trim() !== "")
-            return false
-        if (isReply(state.kind)) {
-            // An edit can affect only Reply all, even if the person closes in Reply mode.
-            return ["reply", "replyAll", "replyList"].every(kind => {
-                const recipients = withReplyMode(state, kind).recipients
-                const defaults = state.replies[kind] ?? []
-                return recipients.length === defaults.length && recipients.every(r =>
-                    defaults.some(d => d.field === r.field && d.email.toLowerCase() === r.email.toLowerCase()))
-            })
-        }
-        return state.recipients.length === 0 && (state.kind === "forward" || state.subject.trim() === "")
-    }
+    function empty(state) { return coreObject.empty(JSON.stringify(state ?? null)) }
 
     // Signatures (artboard Signatures, docs/adr/0025). A composition gets its sender's signature
     // as one block under the text, not as text in the editor: new mail always (unless a migrated
@@ -624,41 +630,29 @@ Item {
     // there. While the text still ends with it, a change of From takes it out for the new
     // sender's block; once the person changed it, it is their text and From changes leave it.
     function signatureFor(state) {
-        const sender = senderOf(state)
-        const sig = sender?.signature
-        if (!sig || !(state.kind === "new" ? sig.forNew : sig.forReplies)) return null
-        return { address: sender.address, stored: sig.stored, below: state.kind !== "new" && !sig.aboveQuote, block: true }
+        return JSON.parse(coreObject.signatureFor(JSON.stringify(state ?? null), JSON.stringify(accounts)))
     }
     // The text without a signature Mailbox put there and the person left as it is.
-    function typedText(state) {
-        const suffix = state.signature?.suffix ?? ""
-        return suffix && state.text.endsWith(suffix) ? state.text.slice(0, state.text.length - suffix.length) : state.text
-    }
+    function typedText(state) { return coreObject.typedText(JSON.stringify(state ?? null)) }
     // The signature of a composition that has none decided yet (`signature` undefined).
     function withSignature(editor, state) {
-        if (state.signature !== undefined) return state
-        return Object.assign({}, state, { signature: signatureFor(state) })
+        return JSON.parse(coreObject.withSignature(JSON.stringify(state ?? null), JSON.stringify(accounts)))
     }
     // From changed to `next` (a state with the new account and address): the signature follows.
     function swapSignature(editor, next) {
-        const old = next.signature
-        if (next.signatureOff) return next
-        if (old && !old.block && old.suffix) {
-            const body = editor.content()
-            if (!body.text.endsWith(old.suffix))
-                return Object.assign({}, next, { signature: null, signatureOff: true })
-            editor.remove(editor.length - old.suffix.length, editor.length)
+        const plan = JSON.parse(coreObject.signatureSwapPlan(
+            JSON.stringify(next ?? null), editor.content().text, JSON.stringify(accounts)))
+        if (plan.action === "remove") {
+            editor.remove(editor.length - plan.suffixLength, editor.length)
             const now = editor.content()
-            return Object.assign({}, next, { signature: signatureFor(next), text: now.text, html: now.html })
+            return Object.assign({}, plan.state, { text: now.text, html: now.html })
         }
-        return Object.assign({}, next, { signature: signatureFor(next) })
+        return plan.state
     }
     // The signature a request sends: a block's stored form, or the editor HTML of a draft from
     // before the block.
     function signatureUse(state) {
-        const sig = state.signature
-        if (!sig || state.signatureOff) return null
-        return sig.block ? { stored: sig.stored, below: sig.below } : { html: sig.html, below: sig.below }
+        return JSON.parse(coreObject.signatureUse(JSON.stringify(state ?? null)))
     }
     // "Remove from this message": the block goes for this composition; the toast's Undo puts it back.
     function removeSignature(x) {
@@ -678,27 +672,23 @@ Item {
     // "Edit signature": the signature window for the composition's From address.
     signal signatureEditRequested(real account, int tone, string address, string name)
     function editSignature(x) {
-        const state = stateOf(x)
-        const sender = senderOf(state)
-        if (!sender) return
-        const acc = account(sender.account)
-        signatureEditRequested(sender.account, sender.tone, sender.address, sender.name || acc?.name || "")
+        const target = JSON.parse(coreObject.signatureEditTarget(
+            JSON.stringify(stateOf(x) ?? null), JSON.stringify(accounts)))
+        if (!target) return
+        signatureEditRequested(target.account, target.tone, target.address, target.name)
     }
     // The signature window saved: an open composition that shows the sender's block shows the new
     // one. A saved draft that is not open keeps the signature it carries.
     function refreshSignatures() {
         for (const host of hosts()) {
             const state = stateOf(host)
-            const sig = state?.signature
-            if (!sig || !sig.block || state.signatureOff) continue
-            const sender = senderOf(state)
-            if (!sender?.signature || !sameAddress(sender.address, sig.address)) continue
-            if (JSON.stringify(sender.signature.stored) === JSON.stringify(sig.stored)) continue
-            setState(host, Object.assign({}, state, { signature: Object.assign({}, sig, { stored: sender.signature.stored }) }))
+            if (!state) continue
+            const next = JSON.parse(coreObject.signatureRefresh(JSON.stringify(state), JSON.stringify(accounts)))
+            if (next) setState(host, next)
         }
     }
     // The block a composer shows for `state`.
-    function blockOf(state) { return state?.signature?.block && !state.signatureOff ? state.signature : null }
+    function blockOf(state) { return JSON.parse(coreObject.blockOf(JSON.stringify(state ?? null))) }
     // The person picked `address` in a From picker of `host` (`true`: the reply, `false`: the
     // sheet, or a window).
     function chooseFrom(host, address) {
@@ -720,49 +710,42 @@ Item {
     function open(kind, msg, address = "", link = null, selection = "", via = "button") {
         if (kind !== "new") answering()
         // The thread's box holds a reply on its way to the Outbox: R and F wait for it.
-        if (kind !== "new" && replyState && sends.submitting(replyState.key) && inThread(msg)) return
-        if (kind !== "new" && replyState && inThread(msg)) {
-            // One box per thread. On its own Message only the mode changes.
-            if (replyState.message === msg) {
-                replyEditor.mode = kind
-                focusReply()
-                return
-            }
-            commitCompleteInputs(replyEditor.recipientEditor)
-            const current = replyFields(false)
-            if (!empty(current)) {
-                // It moves with its text and mode; the new Message's recipients come with `started`.
-                awaiting = { kind: current.kind, message: msg, moveFrom: current }
-                Composer.start(current.kind, msg)
-                return
-            }
-            // Nothing written: it closes here, with no draft, and opens there.
-            replyWriter.stop()
-            if (revision(current)) submit(current, true)
-            replyState = null
-        }
-        if (kind !== "new" && closedReply && closedReply.message === msg && inThread(msg)) {
-            show(withReplyMode(closedReply, kind))
+        const check = coreObject.openReplyCheck(String(kind ?? ""), msg, JSON.stringify(replyState ?? null),
+            inThread(msg), replyState ? sends.submitting(replyState.key) : false)
+        if (check === "ignore") return
+        if (check === "same") {
+            replyEditor.mode = kind
+            focusReply()
             return
         }
-        if (kind !== "new") {
-            const writing = Object.values(writes).find(w => !w.remove && w.state.kind !== "new" && w.state.message === msg)
-            if (writing) {
-                show(withReplyMode(writing.state, kind))
-                return
-            }
-            const saved = JSON.parse(Composer.draftsJson).find(d => d.message === msg && d.kind !== "new")
-            if (saved && windowOf(saved.id)) {
-                raiseWindow(windowOf(saved.id))
-                return
-            }
-            if (saved) {
-                awaiting = {draftId: saved.id, kind: kind}
-                resumeDraft(saved.id)
-                return
-            }
+        let current = null
+        let reply = null
+        if (check === "commit") {
+            commitCompleteInputs(replyEditor.recipientEditor)
+            current = replyFields(false)
+            reply = { message: replyState.message, fields: current }
         }
-        awaiting = { kind: kind, message: msg, address: address, link: link, selection: selection }
+        const plan = JSON.parse(coreObject.openPlan(JSON.stringify({
+            kind: kind, message: msg, address: address, link: link, selection: selection,
+            currentMessage: message, threadMessages: JSON.stringify(threadMessages),
+            sendRecords: sendFactsJson, versionsJson: JSON.stringify(versions), reply: reply,
+            closedReply: closedReply ?? null,
+            writes: Object.entries(writes).map(([id, w]) => ({ remove: w.remove, state: w.state })),
+            drafts: JSON.parse(Composer.draftsJson),
+            windowDraftIds: windows.map(w => w.state?.draftId ?? "")
+        })))
+        if (plan.clearReply) {
+            // Nothing written: it closes here, with no draft, and opens there.
+            replyWriter.stop()
+            if (plan.submitRemove) submit(current, true)
+            replyState = null
+        }
+        if (plan.action === "switchMode") { replyEditor.mode = kind; focusReply(); return }
+        if (plan.action === "move") { awaiting = plan.awaiting; Composer.start(plan.startKind, msg); return }
+        if (plan.action === "showClosed" || plan.action === "showWriting") { show(plan.state); return }
+        if (plan.action === "raise") { raiseWindow(windows[plan.windowIndex]); return }
+        if (plan.action === "resume") { awaiting = plan.awaiting; resumeDraft(plan.draftId); return }
+        awaiting = plan.awaiting
         Composer.start(kind, msg)
     }
     // As open(), from a thread in a window of its own (ReaderWindow): the composition opens in a
@@ -770,33 +753,34 @@ Item {
     // its Account's address. One draft per Message, as in the reader: one that the main window
     // holds moves to a window.
     function openBeside(origin, kind, msg, address = "", link = null, selection = "") {
-        if (kind !== "new") {
-            const host = hostWhere(s => s.kind !== "new" && s.message === msg)
-            if (host) {
-                if (sends.submitting(stateOf(host).key)) return
-                if (windows.includes(host)) {
-                    raiseWindow(host)
-                } else {
-                    switchMode(host, kind)
-                    popOut(host)
-                }
-                return
-            }
-            const writing = closedReply?.message === msg ? closedReply
-                : Object.values(writes).find(w => !w.remove && w.state.kind !== "new" && w.state.message === msg)?.state
-            if (writing) {
-                if (writing === closedReply) closedReply = null
-                openWindow(withReplyMode(writing, kind))
-                return
-            }
-            const saved = drafts.find(d => d.message === msg && d.kind !== "new")
-            if (saved) {
-                awaiting = { draftId: saved.id, kind, inWindow: true }
-                resumeDraft(saved.id)
-                return
-            }
+        const list = hosts()
+        const plan = JSON.parse(coreObject.openBesidePlan(JSON.stringify({
+            kind: kind, message: msg, address: address, link: link, selection: selection,
+            origin: origin ?? null,
+            hosts: list.map(h => {
+                const state = stateOf(h)
+                return { state: state ?? null, isWindow: windows.includes(h),
+                         submitting: state ? sends.submitting(state.key) : false }
+            }),
+            closedReply: closedReply ?? null,
+            writes: Object.entries(writes).map(([id, w]) => ({ remove: w.remove, state: w.state })),
+            drafts: drafts
+        })))
+        if (plan.action === "ignore") return
+        if (plan.action === "raise") { raiseWindow(list[plan.hostIndex]); return }
+        if (plan.action === "switchPopOut") {
+            const host = list[plan.hostIndex]
+            switchMode(host, kind)
+            popOut(host)
+            return
         }
-        awaiting = { kind, message: msg, address, link, selection, origin }
+        if (plan.action === "openWindow") {
+            if (plan.clearClosed) closedReply = null
+            openWindow(plan.state)
+            return
+        }
+        if (plan.action === "resume") { awaiting = plan.awaiting; resumeDraft(plan.draftId); return }
+        awaiting = plan.awaiting
         Composer.start(kind, msg)
     }
     // A reply from the reader (R, Shift R, Reply, Reply all, Reply to list): with text selected
@@ -804,7 +788,7 @@ Item {
     // done)` gives the message's selection to `done` ("" for none); without it, no selection.
     property var selectionOf: null
     function answer(kind, msg) {
-        if (!selectionOf || (replyState && replyState.message === msg)) {
+        if (!coreObject.answerNeedsSelection(!!selectionOf, JSON.stringify(replyState ?? null), msg)) {
             open(kind, msg)
             return
         }
@@ -815,18 +799,20 @@ Item {
     // else in the sheet.
     function show(state, inSheet) {
         readSnippets()
-        state = withAvailableSender(state)
-        const open = windowOf(state.draftId)
-        if (open) {
-            raiseWindow(open)
-            return
-        }
+        const plan = JSON.parse(coreObject.showPlan(JSON.stringify({
+            state: state ?? null, inSheet: !!inSheet, sheetVisible: sheet.visible,
+            accountsJson: JSON.stringify(accounts),
+            windowDraftIds: windows.map(w => w.state?.draftId ?? ""),
+            threadMessagesJson: JSON.stringify(threadMessages), sendRecordsJson: sendFactsJson,
+            currentMessage: message,
+            sheetState: sheetState ?? null,
+            sheetEmpty: sheetState ? empty(sheetFields(false)) : true
+        })))
+        state = plan.state
+        if (plan.action === "raise") { raiseWindow(windows[plan.windowIndex]); return }
         // A draft last written in a window opens in a window again (Undo after a send from one).
-        if (state.inWindow) {
-            openWindow(state)
-            return
-        }
-        if (state.account >= 0 && state.kind !== "new" && inThread(state.message) && !sheet.visible && !inSheet) {
+        if (plan.action === "window") { openWindow(state); return }
+        if (plan.action === "reply") {
             if (showOpenThread) showOpenThread()
             if (replyState) closeReply(false)
             closedReply = null
@@ -852,8 +838,7 @@ Item {
         }
         // Another message while the sheet holds one: the one there moves to its own window, as
         // Gmail keeps each open draft on screen. An empty one just goes.
-        if (sheetState && sheetState.draftId !== state.draftId && !empty(sheetFields(false)))
-            popOut(sheet, false)
+        if (plan.popOutSheet) popOut(sheet, false)
         if (sheetState) sheetWriter.flush()
         hydrating = true
         sheetState = state
@@ -884,25 +869,24 @@ Item {
     // The composer's title: its mode, or "New message".
     function titleOf(state) {
         if (!state) return ""
-        if (state.kind === "forward" || state.forwardedMessage >= 0) return qsTr("Forward")
-        return state.kind === "replyAll" ? qsTr("Reply all") : state.kind === "replyList" ? qsTr("Reply to list")
-            : isReply(state.kind) ? qsTr("Reply") : qsTr("New message")
+        const key = coreObject.titleKey(JSON.stringify(state))
+        if (key === "forward") return qsTr("Forward")
+        if (key === "replyAll") return qsTr("Reply all")
+        if (key === "replyList") return qsTr("Reply to list")
+        if (key === "reply") return qsTr("Reply")
+        return qsTr("New message")
     }
     // The modes a reply or a forward can switch to in the sheet or a window, as the reply box's
     // switch shows them: Reply all when it adds people, Reply to list for list mail.
     function modesOf(state) {
-        if (!state || state.kind === "new" || state.message === -1 || !state.replies) return []
-        const emails = list => (list ?? []).map(r => r.email.toLowerCase()).sort().join()
-        const blocked = forwardBlocked(state.message)
-        return [{ value: "reply", label: qsTr("Reply") }].concat(
-            emails(state.replies.replyAll) !== emails(state.replies.reply) ? [{ value: "replyAll", label: qsTr("Reply all") }] : [],
-            (state.replies.replyList ?? []).length ? [{ value: "replyList", label: qsTr("Reply to list") }] : [],
-            [{ value: "forward", label: qsTr("Forward"), disabled: !!blocked && state.kind !== "forward", reason: blocked }])
+        if (!state) return []
+        const labels = JSON.stringify({ reply: qsTr("Reply"), replyAll: qsTr("Reply all"),
+            replyList: qsTr("Reply to list"), forward: qsTr("Forward") })
+        return JSON.parse(coreObject.modesOf(JSON.stringify(state), forwardBlocked(state.message), labels))
     }
 
     function linkRecipients(link) {
-        const field = (text, name) => JSON.parse(Composer.recipients(text)).map(r => Object.assign(r, { field: name }))
-        return field(link.cc, "cc").concat(field(link.bcc, "bcc"))
+        return JSON.parse(coreObject.linkRecipients(link?.cc ?? "", link?.bcc ?? ""))
     }
 
     // A composition's body into an editor: its formatted HTML, or its text (plain text mode, and
@@ -923,28 +907,18 @@ Item {
     property var imageRequests: ({})
     function withInline(editor, state) {
         const shown = editor.plainText ? [] : editor.format.imageIds()
-        const files = (state.inlineFiles ?? []).filter(f =>
-            f.original ? !state.quoteInText || shown.includes(f.contentId) : shown.includes(f.contentId))
-        let pos = nextFilePosition(state)
-        for (const id of shown) {
-            const image = pastedImages[id]
-            if (image && !files.some(f => f.contentId === id))
-                files.push({ fileId: "stored:" + pos++, contentId: id, name: image.name, sourceUrl: image.sourceUrl, size: 0, state: "adding" })
-        }
-        return Object.assign({}, state, { inlineFiles: files, nextFilePos: pos })
+        return JSON.parse(coreObject.withInline(JSON.stringify(state ?? null), JSON.stringify(shown),
+            JSON.stringify(pastedImages)))
     }
     // The first free stored file position after the chips and the pasted images.
     function nextFilePosition(state) {
-        const ids = (state.attachments ?? []).map((f, i) => f.fileId ?? "stored:" + i)
-            .concat((state.inlineFiles ?? []).filter(f => !f.original).map(f => f.fileId))
-        return ids.reduce((n, id) => Math.max(n, Number(String(id).slice(7)) + 1), state.nextFilePos ?? 0)
+        return coreObject.nextFilePosition(JSON.stringify(state ?? null))
     }
     // The first free position for the images of an original, apart from the files above. A reply
     // that moved never uses a position again: the draft's store may still hold the image of the
     // message it left there, and would send that one.
     function nextOriginalPosition(state) {
-        return (state.inlineFiles ?? []).filter(f => f.original)
-            .reduce((n, f) => Math.max(n, Number(String(f.fileId).slice(7)) + 1), state.nextOriginalPos ?? 1000000)
+        return coreObject.nextOriginalPosition(JSON.stringify(state ?? null))
     }
     // The images of `state` into `editor`: from their file, else from the draft's store.
     function showInline(editor, state) {
@@ -956,10 +930,7 @@ Item {
             }
         }
     }
-    function fileName(url) {
-        const tail = String(url).split("/").filter(Boolean).pop() ?? ""
-        try { return decodeURIComponent(tail) } catch (e) { return tail }
-    }
+    function fileName(url) { return coreObject.fileName(String(url)) }
     // Image files into the text of composer `x` at `position` (the caret when left out).
     // The path of a composer, for the counts: the reply in the reader, the sheet or a window.
     function pathOf(x) {
@@ -993,8 +964,8 @@ Item {
     // The composition that waits for its quote to go in its text: { draftId, kind } (kind reply,
     // forward or selection), or null.
     property var quoteWaiting: null
-    function quoteKind(state) { return isReply(state.kind) ? "reply" : "forward" }
-    function canUnfold(state) { return !!state && state.kind !== "new" && state.message !== -1 && !state.quoteInText }
+    function quoteKind(state) { return coreObject.quoteKind(String(state.kind ?? "")) }
+    function canUnfold(state) { return coreObject.canUnfold(JSON.stringify(state ?? null)) }
     function loadQuote(state) {
         if (canUnfold(state) && !quotes[quoteKind(state) + ":" + state.message])
             Composer.loadQuote(quoteKind(state), state.message)
@@ -1004,10 +975,7 @@ Item {
     // files once they are known ([] for none). They come after the composer opens; the draft keeps
     // both, so one that closed in that time asks again when it opens. A forward from before
     // `loading`, or one that an agent wrote, asks too: it never leaves without them (originalStatus).
-    function needsOriginal(state) {
-        return !!state && state.kind !== "new" && state.message !== -1 && state.loading !== "nothing" && !state.originalFiles
-            && (state.kind === "forward" || ["body", "files", "failed"].includes(state.loading))
-    }
+    function needsOriginal(state) { return coreObject.needsOriginal(JSON.stringify(state ?? null)) }
     // The Messages whose original is on its way: each has one download at a time, and its answer is
     // for every composition of that Message.
     property var originalsAsked: ({})
@@ -1020,10 +988,11 @@ Item {
     // reply waits for the text it quotes while that downloads, never for the files, and leaves
     // without the text when it could not come.
     function originalStatus(state) {
-        if (!needsOriginal(state)) return ""
-        if (state.loading === "body") return qsTr("Downloading the original message…")
-        if (state.kind !== "forward") return ""
-        return state.originalError || qsTr("Adding files…")
+        const status = coreObject.originalStatus(JSON.stringify(state ?? null))
+        if (status === "downloading") return qsTr("Downloading the original message…")
+        if (status === "adding") return qsTr("Adding files…")
+        if (status.startsWith("error:")) return status.slice(6)
+        return ""
     }
     // The tooltip of a Send that waits: the footer can be too narrow for all of `originalStatus`.
     function sendReason(state) { return textEditor.sendReason(state) || originalStatus(state) }
@@ -1084,7 +1053,6 @@ Item {
         if (editor.plainText === on) return
         const state = stateOf(host)
         const shown = editor.format.imageIds()
-        const images = on ? (state.inlineFiles ?? []).filter(f => !f.original && shown.includes(f.contentId)) : []
         if (on) {
             const text = Composer.plainText(editor.format.html())
             editor.plainText = true
@@ -1094,32 +1062,25 @@ Item {
         }
         const next = fieldsOf(host, false)
         setState(host, next)
-        if (!images.length) return
-        let pos = nextFilePosition(next)
-        const files = (next.attachments ?? []).concat(images.map(f => ({
-            fileId: "stored:" + pos++, name: f.name, mimeType: f.mimeType, size: f.size,
-            sourceUrl: f.sourceUrl ?? pastedImages[f.contentId]?.sourceUrl, state: "adding"
-        })).filter(f => f.sourceUrl))
-        changeFiles(next, files, pos)
+        const plan = JSON.parse(coreObject.plainTextPlan(JSON.stringify(state ?? null),
+            JSON.stringify(next ?? null), JSON.stringify(shown), JSON.stringify(pastedImages)))
+        if (!plan.changed) return
+        changeFiles(next, plan.attachments, plan.nextFilePos)
     }
     // Snippets (Settings › Compose › Snippets): [{ name, subject, html, text }] as JSON in the
     // settings file. The settings page writes the file at once; the composers read it again when
     // a composition opens. In a composer, ";" at the start of a word or Ctrl ; picks one
     // (SnippetPicker), which goes in at the caret with its variables filled (snippetValues).
     property var snippets: []
-    readonly property var snippetRows: snippets.map(s => ({ name: s.name ?? "",
-        hint: (s.subject || String(s.text ?? "").split("\n").find(line => line.trim()) || "").trim() }))
+    readonly property var snippetRows: JSON.parse(coreObject.snippetRows(JSON.stringify(snippets)))
     function readSnippets() {
-        try { snippets = JSON.parse(String(settings.value("snippets", "[]"))) }
-        catch (e) { snippets = [] }
+        snippets = JSON.parse(coreObject.parseSnippets(String(settings.value("snippets", "[]"))))
     }
     // The values of a snippet's variables in `state`: the first To recipient's name, first name
     // and address, the sender's name and today's date. One with no value stays a placeholder.
     function snippetValues(state) {
-        const to = state.recipients.find(r => r.field === "to") ?? null
-        const name = to && to.name && !to.name.includes("@") ? to.name.trim() : ""
-        return { first_name: name.split(/\s+/)[0] ?? "", name, email: to?.email ?? "",
-                 my_name: senderOf(state)?.name ?? "", date: new Date().toLocaleDateString(Qt.locale(), Locale.LongFormat) }
+        return JSON.parse(coreObject.snippetValues(JSON.stringify(state ?? null), JSON.stringify(accounts),
+            new Date().toLocaleDateString(Qt.locale(), Locale.LongFormat)))
     }
     // Snippet `index` in composer `x` in place of its text from `from` to `to`; its subject too
     // when the message has none.
@@ -1150,8 +1111,7 @@ Item {
         for (const field of ["to", "cc", "bcc"]) {
             const row = fields.rowFor(field)
             if (!row.input.text.trim()) continue
-            const recipients = JSON.parse(Composer.recipients(row.input.text))
-            if (recipients.length && recipients.every(recipient => !recipient.invalid)) row.commit()
+            if (coreObject.completeRecipientsShouldCommit(Composer.recipients(row.input.text))) row.commit()
         }
     }
     function restoreInputs(fields, state) {
@@ -1198,26 +1158,12 @@ Item {
     // including removing a default or moving someone out of the visible headers into Bcc.
     // Forward suggests nobody.
     function withReplyMode(state, kind) {
-        if (kind === "new" || state.kind === "new" || state.kind === kind) return state
-        const edited = state.editedEmails ?? []
-        const automatic = (kind === "forward" ? [] : state.replies?.[kind] ?? []).filter(r => !edited.includes(r.email.toLowerCase()))
-        const manual = state.recipients.filter(r => edited.includes(r.email.toLowerCase()))
-        // An original that did not come is asked for again, and the new mode says what that means
-        // for it: a reply waits for that answer, then leaves without its quote.
-        const loading = ["failed", "gone"].includes(state.loading) ? "body" : state.loading
-        return withForwardedFiles(Object.assign({}, state, { kind, recipients: automatic.concat(manual), subject: modeSubject(state, kind),
-            loading, originalError: "" }))
+        return JSON.parse(coreObject.withReplyMode(JSON.stringify(state ?? null), kind))
     }
     // The subject in mode `kind`: the mode's own while the person left it, else their subject
     // with "Re:" or "Fwd:" in place of the prefix it has.
     function modeSubject(state, kind) {
-        const subjects = state.subjects
-        if (!subjects) return state.subject
-        const from = state.kind === "forward" ? subjects.forward : subjects.reply
-        const to = kind === "forward" ? subjects.forward : subjects.reply
-        if (from === to || state.subject.trim() === from.trim()) return to
-        const bare = state.subject.trim().replace(/^(re|fwd?|aw|wg|sv|vs|tr|antw)\s*:\s*/i, "")
-        return ((kind === "forward" ? "Fwd: " : "Re: ") + bare).trim()
+        return coreObject.modeSubject(JSON.stringify(state ?? null), kind)
     }
     // The mode switch of a reply in the reader, the sheet or a window (Reply, Reply all, Reply to
     // list, Forward): the text stays; the recipients, the subject, a forward's files and the quote
@@ -1242,56 +1188,31 @@ Item {
     // other's place while the text ends with it as Mailbox put it there (`quotePlaced`). Once
     // the person changed it, it is their text and stays.
     function withModeQuote(host, next) {
-        if (!next.quoteInText || !next.quotePlaced || next.quotePlaced.kind === quoteKind(next)
-                || (next.quotePlaced.kind === "selection" && isReply(next.kind)))
-            return next
         const editor = editorOf(host)
-        const placed = next.quotePlaced.text
-        if (!editor.content().text.endsWith(placed)) return Object.assign({}, next, { quotePlaced: null })
+        const plan = JSON.parse(coreObject.modeQuotePlan(JSON.stringify(next ?? null), editor.content().text))
+        if (plan.action === "keep") return next
+        if (plan.action === "clearPlaced") return plan.state
         const caret = editor.cursorPosition
-        editor.remove(editor.length - placed.length, editor.length)
+        editor.remove(editor.length - plan.removeLength, editor.length)
         editor.cursorPosition = Math.min(caret, editor.length)
         const body = editor.content()
         const folded = Object.assign({}, next, { text: body.text, html: body.html, quoteInText: false, quotePlaced: null })
         // Back to a reply from a forward of a selection quote: the selection again.
-        const quote = isReply(next.kind) && next.selectionQuote ? next.selectionQuote : quotes[quoteKind(next) + ":" + next.message]
-        if (quote) return placeQuote(editor, folded, quote, isReply(next.kind) && next.selectionQuote ? "selection" : quoteKind(next))
-        quoteWaiting = { draftId: next.draftId, kind: quoteKind(next) }
-        Composer.loadQuote(quoteKind(next), next.message)
+        const quote = plan.useSelectionQuote ? next.selectionQuote : quotes[plan.quoteKind + ":" + next.message]
+        if (quote) return placeQuote(editor, folded, quote, plan.useSelectionQuote ? "selection" : plan.quoteKind)
+        quoteWaiting = { draftId: plan.draftId, kind: plan.quoteKind }
+        Composer.loadQuote(plan.quoteKind, next.message)
         return folded
     }
     // A forward carries the original's files as chips the person can remove; a reply does not.
     // Chips from the original have `forwarded`. They are ready at once: the bytes are
     // already on disk, and the first draft save (a send saves first) stores them.
     function withForwardedFiles(state) {
-        const own = (state.attachments ?? []).filter(f => !f.forwarded)
-        if (state.kind !== "forward")
-            return Object.assign({}, state, {attachments: own})
-        if ((state.attachments ?? []).some(f => f.forwarded))
-            return state
-        const files = (state.attachments ?? []).map((f,i) => Object.assign({}, f, {fileId:f.fileId ?? "stored:" + i}))
-        let pos = files.reduce((n, f) => Math.max(n, Number(f.fileId.slice(7))+1), state.nextFilePos ?? 0)
-        const forwarded = (state.originalFiles ?? []).filter(f => !f.contentId).map(f =>
-            ({fileId: "stored:" + pos++, name: f.name, mimeType: f.mimeType, size: f.size, sourceUrl: f.sourceUrl, state: "ready", forwarded: true}))
-        return Object.assign({}, state, {attachments: files.concat(forwarded), nextFilePos: pos})
+        return JSON.parse(coreObject.withForwardedFiles(JSON.stringify(state ?? null)))
     }
     // The box answers another Message of the thread: its mode, text and hand-added recipients stay.
     function moved(state, s) {
-        const edited = state.editedEmails ?? []
-        const automatic = (state.kind === "forward" ? [] : state.kind === "replyAll" ? s.replyAll
-            : state.kind === "replyList" && s.replyList.length ? s.replyList : s.reply)
-            .filter(r => !edited.includes(r.email.toLowerCase()))
-        const manual = state.recipients.filter(r => edited.includes(r.email.toLowerCase()))
-        return Object.assign({}, state, {
-            message: s.message, account: s.account >= 0 ? s.account : state.account,
-            replies: { reply: s.reply, replyAll: s.replyAll, replyList: s.replyList },
-            subjects: { reply: s.replySubject, forward: s.forwardSubject },
-            subject: state.kind === "forward" ? s.forwardSubject : s.replySubject,
-            recipients: automatic.concat(manual), inBcc: s.inBcc,
-            // The new Message's files follow with `originalFiles`.
-            loading: s.loading, originalError: "", originalFiles: undefined, inlineFiles: [], nextOriginalPos: nextOriginalPosition(state),
-            attachments: (state.attachments ?? []).filter(f => !f.forwarded)
-        })
+        return JSON.parse(coreObject.moved(JSON.stringify(state ?? null), JSON.stringify(s ?? null)))
     }
     // The box goes to another Message with its text; the toast's Undo brings it back to `from`
     // with its old recipients.
@@ -1308,23 +1229,16 @@ Item {
             if (replyState?.draftId !== from.draftId || !inThread(from.message)) return
             const now = replyFields(false)
             // The original's files go back with its message; the files added since then stay.
-            const files = (from.attachments ?? []).filter(f => f.forwarded).concat((now.attachments ?? []).filter(f => !f.forwarded))
-            const images = (from.inlineFiles ?? []).filter(f => f.original).concat((now.inlineFiles ?? []).filter(f => !f.original))
-            moveReply(Object.assign({}, now, {
-                message: from.message, kind: from.kind, recipients: from.recipients, editedEmails: from.editedEmails,
-                replies: from.replies, subjects: from.subjects, subject: from.subject, account: from.account,
-                // Files that did not come before the move are asked for again (loadOriginal).
-                loading: from.loading, originalError: from.originalError,
-                originalFiles: from.originalFiles, attachments: files, inlineFiles: images, nextOriginalPos: nextOriginalPosition(now)
-            }), now)
+            moveReply(JSON.parse(coreObject.moveReplyUndoState(JSON.stringify(now), JSON.stringify(from))), now)
         })
     }
     // Focus into the box: the body with the caret at `caret`, or To for a new forward.
     function focusReply(caret = -1) {
-        if (!workspaceActive) return
-        if (replyState?.kind === "forward" && replyState.recipients.length === 0 && replyEditor.editor.length === 0) {
+        const target = coreObject.focusReplyTarget(workspaceActive, JSON.stringify(replyState ?? null),
+            replyEditor.editor.length)
+        if (target === "to") {
             replyEditor.recipientEditor.toInput.forceActiveFocus()
-        } else {
+        } else if (target === "body") {
             replyEditor.editor.forceActiveFocus()
             if (caret >= 0) replyEditor.editor.cursorPosition = Math.min(caret, replyEditor.editor.length)
         }
@@ -1333,26 +1247,14 @@ Item {
     function editRecipients(host, entries, field, removeIndex = -1) {
         const state = stateOf(host)
         if (!state) return
-        let recipients = state.recipients.slice()
-        const edited = new Set(state.editedEmails ?? [])
-        if (removeIndex >= 0 && removeIndex < recipients.length) {
-            edited.add(recipients[removeIndex].email.toLowerCase())
-            recipients.splice(removeIndex, 1)
-        }
-        for (const entry of entries) {
-            const key = entry.email.toLowerCase()
-            edited.add(key)
-            const recipient = Object.assign({}, entry, { field })
-            const existing = recipients.findIndex(r => r.email.toLowerCase() === key)
-            if (existing < 0) recipients.push(recipient)
-            else recipients[existing] = recipient
-        }
-        setState(host, Object.assign({}, state, { recipients, editedEmails: Array.from(edited) }))
+        setState(host, JSON.parse(coreObject.editRecipients(JSON.stringify(state),
+            JSON.stringify(entries ?? []), field ?? "", removeIndex)))
     }
 
     function suggest(text, state) {
-        if (!state || !text.trim()) return []
-        return JSON.parse(Composer.suggest(text, JSON.stringify(state.recipients.map(r => r.email))))
+        const plan = JSON.parse(coreObject.suggestInput(JSON.stringify(state ?? null), String(text ?? "")))
+        if (!plan.ok) return []
+        return JSON.parse(Composer.suggest(plan.query, JSON.stringify(plan.emails)))
     }
 
     function acceptPerson(host, person, field) {
@@ -1364,14 +1266,15 @@ Item {
     // draft stays. `focusBack`: focus goes to the Reply button of its Message. A reply on its way
     // to the Outbox stays with its send, also when its thread goes (J, K): it is no draft line.
     function closeReply(focusBack = true) {
-        if (!replyState || sends.submitting(replyState.key))
+        if (!coreObject.replyNotSubmitting(!!replyState, replyState ? sends.submitting(replyState.key) : false))
             return
         commitCompleteInputs(replyEditor.recipientEditor)
-        const state = Object.assign(replyFields(false), { cursor: replyEditor.editor.cursorPosition })
+        const plan = JSON.parse(coreObject.closeReplyState(JSON.stringify(replyFields(false)),
+            replyEditor.editor.cursorPosition))
         replyWriter.flush()
-        closedReply = empty(state) ? null : state
+        closedReply = plan.closedReply
         replyState = null
-        if (focusBack) replyLeft(state.message)
+        if (focusBack) replyLeft(plan.message)
     }
 
     function discard(state) {
@@ -1384,7 +1287,8 @@ Item {
     function send(state, options = {}) {
         // The person's own editor still writes the text: Send waits until it quits. A composition
         // on its way to the Outbox goes there once.
-        if (fileStatus(state) || sends.submitting(state.key) || !accounts.some(a => a.id === state.account) || textEditor.locked(state))
+        if (coreObject.sendBlocked(fileStatus(state), sends.submitting(state.key),
+                accounts.some(a => a.id === state.account), textEditor.locked(state)))
             return
         if (!options.checked && askBeforeSend(state, options))
             return
@@ -1395,37 +1299,29 @@ Item {
         writer.dirty = false
         submit(state, false)
         const origin = host === replyEditor ? "reply" : host === sheet ? "sheet" : "window"
-        const undoMs = options.at ? null : undoSeconds() > 0 ? undoSeconds() * 1000 + foldMs(origin) : 0
+        const undoMs = JSON.parse(coreObject.sendUndoPlan(!!options.at, undoSeconds(), origin, Theme.motionScale))
         // The keys go to the reader while the reply is on its way: Z takes it back, J and K go on.
         // Before the box goes inert, which keeps the keys it has.
         if (host === replyEditor && inlineEditing) forceActiveFocus()
         const r = sends.begin(state, options, origin, slotOf(host), undoMs)
         // After the checks no click or key pressed Send: its press plays now.
         stage?.press(r, !!options.checked)
-        Composer.send(state.key, JSON.stringify({
-            draftId: state.draftId, kind: state.kind, account: state.account, recipients: state.recipients,
-            subject: state.subject, text: state.text, html: state.html ?? "", plain: !!state.plain, message: state.message,
-            from: senderOf(state)?.address ?? "",
-            signature: flow.signatureUse(state),
-            quoteInText: !!state.quoteInText, inlineFiles: inlineIds(state), filesAdded: !needsOriginal(state),
-            at: options.at ? Math.floor(options.at.getTime() / 1000) : null,
-            remindAt: watch.remindAt, cancelOnReply: watch.cancelOnReply, undoMs
-        }))
+        Composer.send(state.key, coreObject.sendRequest(JSON.stringify(state), JSON.stringify(accounts),
+            options.at ? options.at.getTime() / 1000 : -1,
+            watch.remindAt == null ? "" : String(watch.remindAt), !!watch.cancelOnReply,
+            undoMs == null ? -1 : undoMs))
     }
     // The fold of the reply box or the sheet into its countdown belongs to the undo window, so the
     // countdown lands with the whole time the person chose. A window does not fold.
-    function foldMs(origin) {
-        if (origin === "window") return 0
-        return Theme.motionScale > 0 ? 940 : 470
-    }
+    function foldMs(origin) { return coreObject.foldMs(String(origin), Theme.motionScale) }
     // The images a send shows by `cid:` (compose::InlineFile).
-    function inlineIds(state) { return (state.inlineFiles ?? []).map(f => ({ contentId: f.contentId })) }
+    function inlineIds(state) { return JSON.parse(coreObject.inlineIds(JSON.stringify(state ?? null))) }
     // The send menu's "Remind me if no reply" and "Cancel if someone replies" for a send at `at`
     // (a Date, or null for now): { remindAt (Unix seconds or null), cancelOnReply }. Cancel
     // goes with Send later only.
     function watchOf(button, at) {
         const remind = button?.remindFor(at) ?? null
-        return { remindAt: remind ? Math.floor(remind.getTime() / 1000) : null, cancelOnReply: !!at && !!button?.cancelOnReply }
+        return JSON.parse(coreObject.watchValues(remind ? remind.getTime() : -1, !!button?.cancelOnReply, !!at))
     }
     // Send and archive takes this thread out of the Inbox once the mail is in the Outbox; its
     // Undo brings the thread back, and the reply opens in it again.
@@ -1434,7 +1330,10 @@ Item {
     // Whether Send and archive can take `thread` out of the Inbox (it is there, and its account
     // can archive). The shell knows; without one, Send and archive does not show.
     property var canArchive: thread => false
-    function canSendAndArchive(state) { return !!state && isReply(state.kind) && state.thread > 0 && canArchive(state.thread) }
+    function canSendAndArchive(state) {
+        if (!state) return false
+        return coreObject.canSendAndArchive(JSON.stringify(state), state.thread > 0 ? canArchive(state.thread) : false)
+    }
     // Settings › Appearance › Compose › Undo send: 0 (off), 5, 10, 20 or 30 seconds. The
     // settings page writes the file at once; each send takes the value as it goes.
     function undoSeconds() { return Number(settings.value("undoSend", 5)) }
@@ -1444,8 +1343,7 @@ Item {
     // The addresses of a composition outside those domains, lower case: their chips.
     function externalOf(state) {
         if (!state || !internalDomains.length) return []
-        const domains = JSON.stringify(internalDomains)
-        return state.recipients.filter(r => Composer.isExternal(r.email ?? "", domains)).map(r => r.email.toLowerCase())
+        return JSON.parse(coreObject.externalOf(JSON.stringify(state), JSON.stringify(internalDomains)))
     }
     Binding { target: sheet.recipientEditor; property: "externalEmails"; value: flow.externalOf(flow.sheetState) }
     Binding { target: flow.replyEditor?.recipientEditor ?? null; property: "externalEmails"; value: flow.externalOf(flow.replyState) }
@@ -1458,15 +1356,8 @@ Item {
     // Bcc, many people. Anything found asks first; true when the dialog opened.
     readonly property alias sendCheck: popups.sendCheck
     function askBeforeSend(state, options) {
-        const problems = JSON.parse(Composer.sendProblems(JSON.stringify({
-            kind: state.kind, account: state.account, recipients: state.recipients, subject: state.subject,
-            text: state.text, html: state.html ?? "", plain: !!state.plain,
-            signature: flow.signatureUse(state),
-            quoteInText: !!state.quoteInText, inlineFiles: inlineIds(state),
-            // A pasted image is a file the text can mention.
-            files: (state.attachments ?? []).length + (state.inlineFiles ?? []).filter(f => !f.original).length,
-            inBcc: !!state.inBcc, internal: internalDomains
-        })))
+        const problems = JSON.parse(Composer.sendProblems(
+            coreObject.sendCheckInput(JSON.stringify(state), JSON.stringify(internalDomains))))
         if (!problems.length) return false
         const sendCheck = popupsOf(hostWhere(s => s.key === state.key)).sendCheck
         sendCheck.composition = state
@@ -1680,63 +1571,45 @@ Item {
         const host = hostWhere(s => s.draftId === draftId)
         const state = stateOf(host)
         if (!state || !urls.length) return
-        const files = (state.attachments ?? []).map((f,i) => Object.assign({}, f, {fileId:f.fileId ?? "stored:" + i}))
-        let pos = files.reduce((n, f) => Math.max(n, Number(f.fileId.slice(7))+1), state.nextFilePos ?? 0)
-        let added = false
-        for (const url of urls) {
-            const sourceUrl = String(url)
-            if (!sourceUrl.startsWith("file:")) continue
-            const prior = files.findIndex(f => f.sourceUrl === sourceUrl)
-            if (prior >= 0) {
-                formOf(host).attachmentChipAt(prior)?.forceActiveFocus()
-                showToast({message: qsTr("%1 is already attached").arg(files[prior].name)}, null, slotOf(host))
-                continue
-            }
-            const tail = sourceUrl.split("/").filter(Boolean).pop() ?? ""
-            let name = tail
-            try { name = decodeURIComponent(tail) } catch (e) { name = tail }
-            files.push({fileId:"stored:" + pos++, name, sourceUrl, size:0, state:"adding"})
-            added = true
+        const plan = JSON.parse(coreObject.addFilesPlan(JSON.stringify(state), JSON.stringify(urls)))
+        for (const duplicate of plan.duplicates) {
+            formOf(host).attachmentChipAt(duplicate.index)?.forceActiveFocus()
+            showToast({message: qsTr("%1 is already attached").arg(duplicate.name)}, null, slotOf(host))
         }
-        if (!added) return
-        changeFiles(state, files, pos)
+        if (!plan.changed) return
+        changeFiles(state, plan.attachments, plan.nextFilePos)
     }
     function removeFile(state, index) {
         if (!state) return
-        const files = (state.attachments ?? []).map((f,i) => Object.assign({}, f, {fileId:f.fileId ?? "stored:" + i}))
-        changeFiles(state, files.filter((_, i) => i !== index), state.nextFilePos ?? files.length)
+        const plan = JSON.parse(coreObject.removeFilePlan(JSON.stringify(state), index))
+        changeFiles(state, plan.attachments, plan.nextFilePos)
     }
     function previewFile(state, host, i) {
         popupsOf(host).fileViewer.showFiles(filesOf(state), i, index => host.attachmentChipAt(index))
     }
     // Send needs a recipient: a chip, or typed text that becomes chips on send.
     function hasRecipient(state, fields) {
-        if ((state?.recipients ?? []).length > 0) return true
-        return !!fields && [fields.toInput, fields.ccInput, fields.bccInput].some(input => input && input.text.trim() !== "")
+        const pending = fields ? {
+            to: fields.toInput?.text ?? "", cc: fields.ccInput?.text ?? "", bcc: fields.bccInput?.text ?? ""
+        } : {}
+        return coreObject.hasRecipient(JSON.stringify(state ?? null), JSON.stringify(pending))
     }
     function fileStatus(state) {
-        const files = state?.attachments ?? []
-        // The images in the text are parts of the mail too.
-        const parts = files.concat(state?.inlineFiles ?? [])
-        const unreadable = files.find(f => f.state === "unreadable")
-        // A folder over the zip limits carries why; its name says which chip to remove.
-        if (unreadable?.reason) return qsTr("Remove %1 to send.").arg(unreadable.name)
-        if (unreadable) return qsTr("Remove or replace the unreadable file to send.")
-        if (parts.some(f => f.state === "adding")) return qsTr("Adding files…")
-        const original = originalStatus(state)
-        if (original) return original
-        const sender = state ? account(state.account) : null
-        if (!sender || !parts.length) return ""
-        const server = sender.server ?? ""
-        const gmail = sender.provider === "google" || server.includes("smtp.gmail.com")
-        const limit = Composer.sendLimit(state.account)
-        if (parts.reduce((n,f) => n + 4 * Math.ceil(f.size / 3), 0) > limit * 1000000)
-            return qsTr("These files exceed the %1 MB sending limit. Remove a file to send.").arg(limit)
-        // Provider file-type policy differs from the desktop launch guard (Gmail Help 6590).
-        const blocked = /\.(ade|adp|apk|appx|appxbundle|bat|cab|chm|cmd|com|cpl|diagcab|diagcfg|diagpkg|dll|dmg|ex|ex_|exe|hta|img|ins|iso|isp|jar|jnlp|js|jse|lib|lnk|mde|mjs|msc|msi|msix|msixbundle|msp|mst|nsh|pif|ps1|scr|sct|shb|sys|vb|vbe|vbs|vhd|vxd|wsc|wsf|wsh|xll)$/i
-        if (gmail && files.some(f => blocked.test(f.name.trim())))
-            return qsTr("Gmail blocks this file type. Remove it to send.")
-        return ""
+        if (!state) return ""
+        const sender = account(state.account)
+        const limit = sender ? Composer.sendLimit(state.account) : 0
+        const status = JSON.parse(coreObject.fileStatus(JSON.stringify(state), JSON.stringify(sender), limit))
+        switch (status.kind) {
+        case "unreadableReason": return qsTr("Remove %1 to send.").arg(status.name)
+        case "unreadable": return qsTr("Remove or replace the unreadable file to send.")
+        case "adding": return qsTr("Adding files…")
+        case "downloading": return qsTr("Downloading the original message…")
+        case "originalError": return status.text
+        case "originalAdding": return qsTr("Adding files…")
+        case "tooLarge": return qsTr("These files exceed the %1 MB sending limit. Remove a file to send.").arg(status.limit)
+        case "gmailBlocked": return qsTr("Gmail blocks this file type. Remove it to send.")
+        default: return ""
+        }
     }
 
     // Undo of a send. `via` is the way the person took: toast (the pill's Undo), z, card, outbox
@@ -1751,7 +1624,10 @@ Item {
     }
     // `r` left its box or its sheet with the stage's fold, and comes back the same way, unless it
     // only comes back to be deleted.
-    function unfolds(r, via) { return !!stage && !!r && r.mode === "now" && r.origin !== "window" && r.detached && via !== "delete" }
+    function unfolds(r, via) {
+        const facts = r ? { mode: r.mode, origin: r.origin, detached: r.detached } : null
+        return coreObject.unfolds(!!stage, JSON.stringify(facts), String(via ?? ""))
+    }
     // "Delete draft" in the Outbox (C12, C15): the Message comes back as its draft, which is
     // discarded at once with the usual "Draft discarded" and Undo.
     function deleteOutbox(outbox) { undo(outbox, flow, "delete") }
@@ -1778,14 +1654,15 @@ Item {
     // its own (the stage carries it in).
     function showToast(options, action, slot = flow) {
         const toast = slot.toast
-        if (toast.visible && (slot.toastClosing || (options.tone !== "error" && toast.error))) {
+        if (coreObject.toastWaitDecision(toast.visible, slot.toastClosing, toast.error, options.tone ?? "")) {
             slot.waitingToast = { options: options, action: action }
             return
         }
         // A pill shows while its send counts down or is on its way: it may have waited behind an
         // error.
         const pill = options.pill !== undefined ? sends.recordFor(options.pill) : null
-        if (options.pill !== undefined && !(pill && ["pending", "sending", "queued", "failed", "delivered"].includes(sends.target(pill))))
+        if (options.pill !== undefined
+                && !coreObject.pillAccept(!!pill, pill ? sends.target(pill) : ""))
             return
         slot.pillCovered = slot.pillCovered || (toast.visible && slot.pillShown && !pill)
         slot.pillShown = !!pill
@@ -1862,7 +1739,7 @@ Item {
     // counts down (Undo send off: with neither). `quiet`: it opens with no motion of its own.
     function showPill(r, quiet = false) {
         const slot = r.slot
-        const counts = r.undoMs > 0 && sends.target(r) === "pending"
+        const counts = coreObject.pillCounts(r.undoMs, sends.target(r))
         showToast({ message: qsTr("Sending “%1”").arg(title(r.state)), icon: "send", action: counts ? qsTr("Undo") : "",
                     kbd: counts ? Keymap.hint("app.undo") : "", countdown: counts, undo: counts, outbox: r.outbox, pill: r.key, quiet },
                   via => flow.undo(r.outbox, slot, via ?? "toast"), slot)
@@ -1870,33 +1747,37 @@ Item {
     // The composer lets the composition go once it is in the Outbox. The sheet leaves with no
     // motion of its own when the stage carries it into the pill; a Send later goes with its own.
     function leave(r) {
+        const plan = JSON.parse(coreObject.leavePlan(JSON.stringify({ key: r.key, mode: r.mode }),
+            sheetState?.key ?? -1, replyState?.key ?? -1,
+            JSON.stringify(windows.map(w => w.state?.key ?? -1)), !!stage))
         sends.detach(r.key)
-        if (sheetState?.key === r.key) {
+        if (plan.sheet) {
             sheetState = null
-            if (r.mode === "now" && stage) sheet.leaveQuietly()
+            if (plan.sheetQuiet) sheet.leaveQuietly()
             else sheet.close()
         }
-        if (replyState?.key === r.key) {
+        if (plan.reply) {
             replyState = null
             replyLeft(r.state.message)
         }
         // A window stays with its toast until the message leaves.
-        const win = windows.find(w => w.state.key === r.key)
-        if (win) keepSentWindow(win, r.outbox)
+        if (plan.windowIndex >= 0) keepSentWindow(windows[plan.windowIndex], r.outbox)
     }
     // Undo brought back send `r`, which folded away from its box or its sheet: the composition is
     // there again with the caret at its end, with no motion of its own and no focus yet (the stage
     // unfolds it and gives it the focus as it lands). The composer that holds it, or null after
     // Send and archive: the reply then waits for its thread to come back (openingReply).
     function restoreSend(r) {
-        const state = Object.assign({}, r.state)
-        if (r.archived && isReply(state.kind)) {
-            openingReply = state
+        const plan = JSON.parse(coreObject.restoreSendPlan(JSON.stringify(r ? {
+            state: r.state ?? null, archived: !!r.archived
+        } : null)))
+        if (plan.action === "waitReply") {
+            openingReply = plan.state
             replyLoadDeadline.restart()
             return null
         }
         restoringSend = true
-        restored(state)
+        const state = restored(plan.state)
         restoringSend = false
         return hostWhere(s => s.key === state.key)
     }
@@ -1905,9 +1786,10 @@ Item {
     // before its ack): the composer is the person's again. A reply whose thread went (J, K)
     // waits as its draft line.
     function resume(r) {
-        if (replyState?.key !== r.key) return
-        if (inThread(replyState.message)) focusReply()
-        else closeReply(false)
+        const plan = coreObject.resumeSendPlan(replyState?.key ?? -1, r.key,
+            replyState?.message ?? -1, JSON.stringify(threadMessages), sendFactsJson, message)
+        if (plan === "focus") focusReply()
+        else if (plan === "close") closeReply(false)
     }
     // A send that left or came back: the toasts about it have nothing to undo any more.
     function closeToastsAbout(outbox) {
@@ -1930,33 +1812,32 @@ Item {
     function pillContent(r, target) {
         const subject = title(r.state)
         const slot = r.slot
+        const info = JSON.parse(coreObject.pillKind(
+            JSON.stringify({ account: r.account, state: { subject: r.state?.subject ?? "" } }),
+            String(target ?? ""), slot === flow, JSON.stringify(accounts)))
         const undo = via => flow.undo(r.outbox, slot, via ?? "toast")
-        switch (target) {
-        case "queued":
+        if (info.kind === "queued")
             return { message: qsTr("Queued “%1” until you are back online").arg(subject), icon: "clock",
                      action: qsTr("Undo"), kbd: Keymap.hint("app.undo"), tone: "", undo: true, act: undo }
-        case "failed":
+        if (info.kind === "failed")
             // The main window's pill opens the Outbox, where the send waits; a compose window's
             // gives its form back there.
-            return { message: qsTr("%1 rejected “%2”").arg(providerOf(r.account)).arg(subject), icon: "alert",
+            return { message: qsTr("%1 rejected “%2”").arg(info.provider).arg(subject), icon: "alert",
                      action: slot === flow ? qsTr("Open Outbox") : qsTr("Edit"), kbd: "", tone: "error", undo: false,
                      act: slot === flow ? () => flow.outboxRequested() : () => editInWindow(slot, r) }
-        case "delivered":
+        if (info.kind === "delivered")
             // A compose window goes once its send has left: its pill has no View.
             return { message: qsTr("Sent “%1”").arg(subject), icon: "check", action: slot === flow ? qsTr("View") : "",
                      kbd: "", tone: "", undo: false, act: () => {
                          slot.toast.close()
                          flow.viewSentRequested(r)
                      } }
-        default:
-            return { message: qsTr("Sending “%1”").arg(subject), icon: "send", action: "", kbd: "", tone: "",
-                     undo: false, act: null }
-        }
+        return { message: qsTr("Sending “%1”").arg(subject), icon: "send", action: "", kbd: "", tone: "",
+                 undo: false, act: null }
     }
     // Who answers for an Account's mail, in "Gmail rejected …".
     function providerOf(id) {
-        const a = account(id)
-        return !a || a.signIn === "google" ? "Gmail" : a.providerName || a.name
+        return coreObject.providerOf(typeof id === "number" ? id : -1, JSON.stringify(accounts))
     }
     // Edit on a compose window's error pill: the pill goes at once, and the window waits for its
     // form (the pill's close does not end the window's send).
@@ -1997,9 +1878,9 @@ Item {
     // A compose window that shows its send's failure closes: the failure waits for the main
     // window's failure toasts.
     function handFailure(win) {
-        const item = outbox.find(m => m.id === win.sentOutbox && m.state === "failed")
-        if (!item || pendingFailures.some(m => m.id === item.id)) return
-        pendingFailures = pendingFailures.concat([item])
+        const plan = JSON.parse(coreObject.failureHand(JSON.stringify(outbox), win.sentOutbox, JSON.stringify(pendingFailures)))
+        if (!plan.queued) return
+        pendingFailures = plan.pending
         showNextFailure()
     }
 
@@ -2009,8 +1890,9 @@ Item {
         if (quitting) return true
         // Here too: a close of the main window can end the app with no quit flow after this.
         leaving()
-        if (!flushDrafts()) return false
-        if (outbox.length + sends.unackedWaiting === 0) return true
+        const plan = coreObject.quitPlan(false, flushDrafts(), outbox.length, sends.unackedWaiting)
+        if (plan === "allow") return true
+        if (plan === "refuse") return false
         sends.holdForQuit()
         quitDialog.open()
         return false
@@ -2039,14 +1921,10 @@ Item {
         quitWhenSent = false
     }
     function checkQuit() {
-        if (!quitWhenSent)
-            return
-        if (outbox.some(m => m.state === "failed" && !failuresWhenQuitting.includes(m.id))) {
-            stopQuit()
-            return
-        }
-        if (!outbox.some(m => m.state !== "failed") && sends.unackedWaiting === 0)
-            quit()
+        const plan = coreObject.checkQuitPlan(quitWhenSent, JSON.stringify(outbox),
+            JSON.stringify(failuresWhenQuitting), sends.unackedWaiting)
+        if (plan === "stop") stopQuit()
+        else if (plan === "quit") quit()
     }
     onOutboxChanged: {
         if (noticesReady) refreshFailures()
@@ -2056,45 +1934,41 @@ Item {
     // Failed sends survive a restart. Read them from the same snapshot as the Outbox
     // badge so recovery works whether the workspace or the database is ready first.
     function refreshFailures() {
-        const failed = outbox.filter(m => m.state === "failed")
-        const ids = failed.map(m => m.id)
-        const fresh = failed.filter(m => !previousFailures.includes(m.id))
-        previousFailures = ids
+        const plan = JSON.parse(coreObject.failureRefreshPlan(JSON.stringify(outbox),
+            JSON.stringify(previousFailures), JSON.stringify(pendingFailures),
+            JSON.stringify(sends.records.map(r => r.outbox)), sendingNow || quitWhenSent,
+            toast.visible && toast.error, toastOutbox))
+        previousFailures = plan.previous
         // A send of this run shows its own failure, in its card or its pill (SendStage).
-        pendingFailures = pendingFailures.filter(m => ids.includes(m.id)).concat(fresh.filter(m => !sends.tracks(m.id)))
-        if (fresh.length && (sendingNow || quitWhenSent)) {
+        pendingFailures = plan.pending
+        if (plan.stopQuit) {
             stopQuit()
             quitDialog.close()
         }
-        if (toast.visible && toast.error && toastOutbox >= 0 && !ids.includes(toastOutbox))
-            toast.close()
-        else
-            showNextFailure()
+        if (plan.closeToast) toast.close()
+        else showNextFailure()
     }
 
     function openFailedMessage(id) {
-        const item = outbox.find(m => m.id === id && m.state === "failed")
-        if (!item) return
-        pendingFailures = pendingFailures.filter(m => m.id !== id)
-        if (toast.visible && toast.error && toastOutbox !== id) {
-            pendingFailures.unshift(item)
-            toast.close()
-        } else {
-            showFailure(item)
-        }
+        const plan = JSON.parse(coreObject.failureOpen(JSON.stringify(outbox), id,
+            JSON.stringify(pendingFailures), toast.visible && toast.error, toastOutbox))
+        if (!plan.found) return
+        pendingFailures = plan.pending
+        if (plan.closeToast) toast.close()
+        else if (plan.show) showFailure(plan.item)
     }
 
     function reopenFailures() {
-        pendingFailures = outbox.filter(m => m.state === "failed" && m.id !== toastOutbox)
+        pendingFailures = JSON.parse(coreObject.failureReopen(JSON.stringify(outbox), toastOutbox)).pending
         showNextFailure()
     }
 
     function showNextFailure() {
-        if (!canShowFailures || !pendingFailures.length || (toast.visible && toast.error))
-            return false
-        const item = pendingFailures[0]
-        pendingFailures = pendingFailures.slice(1)
-        showFailure(item)
+        const plan = JSON.parse(coreObject.failureNext(canShowFailures,
+            JSON.stringify(pendingFailures), toast.visible && toast.error))
+        if (!plan.show) return false
+        pendingFailures = plan.pending
+        showFailure(plan.item)
         return true
     }
 
@@ -2107,10 +1981,13 @@ Item {
 
     // A reply stays with its thread: opening another thread keeps it and closes it.
     onThreadMessagesChanged: {
-        if (replyState && !inThread(replyState.message)) closeReply(false)
-        if (closedReply && !inThread(closedReply.message)) closedReply = null
+        const plan = JSON.parse(coreObject.threadChangePlan(JSON.stringify(replyState ?? null),
+            JSON.stringify(closedReply ?? null), JSON.stringify(threadMessages), sendFactsJson, message))
+        if (plan.closeReply) closeReply(false)
+        if (plan.clearClosed) closedReply = null
     }
-    onMessageChanged: if (openingReply && threadId === openingReply.thread && message >= 0) finishOpeningReply()
+    onMessageChanged: if (coreObject.openingReplyReady(JSON.stringify(openingReply ?? null), threadId, message))
+        finishOpeningReply()
     // A hidden editor must not keep the focus: it would take the keys of the shortcuts.
     onReplyingChanged: if (!replying && replyEditor.editor.activeFocus) forceActiveFocus()
 
@@ -2133,19 +2010,17 @@ Item {
         target: Composer
 
         function onDraftOpened(json, asked) {
-            let state = JSON.parse(json)
+            const plan = JSON.parse(coreObject.draftOpenedPlan(JSON.stringify(flow.discarding),
+                JSON.stringify(flow.awaiting), String(asked), json, JSON.stringify(flow.accounts)))
+            flow.discarding = plan.discarding
             // Discard on a draft's card or line.
-            if (flow.takeDiscarding(asked)) {
-                flow.discard(state)
+            if (plan.action === "discard") {
+                flow.discard(plan.state)
                 return
             }
             // A server draft's card, or a saved draft's line or card.
-            const wanted = flow.awaits(asked) ? flow.awaiting : null
-            if (wanted) {
-                flow.awaiting = null
-                if (wanted.kind) state = flow.withReplyMode(state, wanted.kind)
-            }
-            flow.openSaved(state, wanted?.inWindow === true)
+            if (plan.awaitingCleared) flow.awaiting = null
+            flow.openSaved(plan.state, plan.inWindow)
         }
         function onDraftOpenFailed(text, asked) {
             if (!flow.takeDiscarding(asked) && flow.awaits(asked)) flow.awaiting = null
@@ -2185,24 +2060,24 @@ Item {
         function onDraftFileProgress(id, fileId, name, progress) {
             const host = flow.hostWhere(s => s.draftId === id)
             const state = host ? flow.stateOf(host) : null
-            const files = state?.attachments ?? []
-            const at = files.findIndex(f => f.fileId === fileId && f.state === "adding")
-            if (at < 0) return
+            const plan = JSON.parse(coreObject.draftFileProgress(JSON.stringify(state ?? null),
+                String(fileId ?? ""), String(name ?? ""), progress))
+            if (!plan.changed) return
             flow.hydrating = true
-            flow.setState(host, Object.assign({}, state, {attachments: files.map((f, i) => i !== at ? f
-                : Object.assign({}, f, {name, progress, zipping: true}))}))
+            flow.setState(host, plan.state)
             flow.hydrating = false
         }
         function onDraftFilesSaved(id, version, json, notice) {
             if (version !== flow.versions[id]) return
             const saved = JSON.parse(json)
-            const files = { attachments: saved.attachments, inlineFiles: saved.inlineFiles }
             flow.hydrating = true
             const host = flow.hostWhere(s => s.draftId === id)
             if (host)
-                flow.setState(host, Object.assign({}, flow.stateOf(host), files))
+                flow.setState(host, JSON.parse(coreObject.mergeSavedFiles(
+                    JSON.stringify(flow.stateOf(host) ?? null), json)))
             if (flow.closedReply?.draftId === id)
-                flow.closedReply = Object.assign({}, flow.closedReply, files)
+                flow.closedReply = JSON.parse(coreObject.mergeSavedFiles(
+                    JSON.stringify(flow.closedReply), json))
             flow.hydrating = false
             if (saved.warning) flow.notify(saved.warning, flow.slotOf(host))
             else if (notice) flow.showToast({message: notice}, null, flow.slotOf(host))
@@ -2236,8 +2111,8 @@ Item {
         function onOriginalText(message) {
             for (const host of flow.hosts()) {
                 const state = flow.stateOf(host)
-                if (state?.message !== message || !flow.needsOriginal(state)) continue
-                const next = Object.assign({}, state, {loading: "files", originalError: state.kind === "forward" ? "" : state.originalError})
+                const next = JSON.parse(coreObject.originalTextState(JSON.stringify(state ?? null), message))
+                if (!next) continue
                 flow.hydrating = true
                 flow.setState(host, next)
                 flow.hydrating = false
@@ -2248,34 +2123,21 @@ Item {
         // shows go with the quoted HTML and have no chip; a forward gets the others as chips.
         function onOriginalFiles(message, json, forwardError, replyError) {
             delete flow.originalsAsked[message]
-            const files = json ? JSON.parse(json) : null
             for (const host of flow.hosts()) {
                 const state = flow.stateOf(host)
-                if (!state || state.kind === "new" || state.message !== message || state.originalFiles) continue
-                if (!files) {
-                    // The footer of a forward says why it waits (originalStatus). A reply does not
-                    // wait: a toast says it once, and each later try is quiet. The reader's reply
-                    // box has a note for it while the account is offline.
-                    const error = state.kind === "forward" ? forwardError : replyError
-                    const noted = host === replyEditor && replyEditor.quoteMissing
-                    if (error && state.kind !== "forward" && state.originalError !== error && !noted) flow.notify(error, flow.slotOf(host))
-                    flow.hydrating = true
-                    flow.setState(host, Object.assign({}, state, {loading: json ? "gone" : "failed", originalError: error}))
-                    flow.hydrating = false
-                    continue
-                }
-                const first = flow.nextOriginalPosition(state)
-                const inlineFiles = files.filter(f => f.contentId).map((f, i) =>
-                    Object.assign({}, f, {fileId: "stored:" + (first + i), original: true}))
-                // The pasted images stay; the original's own come with its files.
-                const pasted = (state.inlineFiles ?? []).filter(f => !f.original)
-                const next = flow.withForwardedFiles(Object.assign({}, state, {loading: "nothing", originalError: "", originalFiles: files, inlineFiles: pasted.concat(inlineFiles)}))
+                const decision = JSON.parse(coreObject.originalFilesDecision(
+                    JSON.stringify(state ?? null), message, json, forwardError, replyError,
+                    host === flow.replyEditor && !!flow.replyEditor.quoteMissing))
+                if (decision.action === "skip") continue
+                if (decision.notify) flow.notify(decision.notify, flow.slotOf(host))
+                const next = decision.state
                 flow.hydrating = true
                 flow.setState(host, next)
                 flow.hydrating = false
+                if (!decision.files) continue
                 flow.loadQuote(next)
                 // The saved draft has the original's text from now on.
-                if (!files.length) {
+                if (decision.filesEmpty) {
                     if (flow.revision(next) > 0) flow.writerOf(host).edit()
                     continue
                 }
@@ -2285,60 +2147,45 @@ Item {
             }
         }
         function onMessageAttached(message, json, error) {
-            if (flow.awaiting?.attachedMessage !== message) return
-            const inWindow = flow.awaiting.inWindow
+            const plan = JSON.parse(coreObject.attachedAwaiting(JSON.stringify(flow.awaiting ?? null), message))
+            if (!plan.match) return
             flow.awaiting = null
             if (error) {
                 flow.notify(error)
                 return
             }
-            const a = JSON.parse(json)
-            const file = Object.assign({}, a.file, { fileId: "stored:0", state: "ready" })
-            flow.show({
-                key: flow.nextKey++, draftId: Composer.newDraftId(), thread: -1, kind: "new", message: -1,
-                account: a.account, from: a.from, forwardedMessage: message,
-                replies: { reply: [], replyAll: [] }, recipients: [], subject: a.subject, text: "",
-                plain: flow.plainByDefault(), attachments: [file], nextFilePos: 1, inWindow
-            })
+            flow.show(JSON.parse(coreObject.attachedState(json, message, plan.inWindow,
+                flow.nextKey++, Composer.newDraftId(), flow.plainByDefault())))
         }
         function onStarted(json) {
             const s = JSON.parse(json)
-            if (!flow.awaiting || flow.awaiting.kind !== s.kind || flow.awaiting.message !== s.message)
-                return
-            const address = flow.awaiting.address
-            const link = flow.awaiting.link
-            const moving = flow.awaiting.moveFrom
-            const selection = flow.awaiting.selection ?? ""
-            const origin = flow.awaiting.origin ?? null
+            const context = {
+                accountsJson: JSON.stringify(flow.accounts),
+                lastFrom: settings.lastFrom,
+                threadAccount: flow.threadAccount,
+                threadId: flow.threadId,
+                key: flow.nextKey,
+                plainDefault: flow.plainByDefault(),
+                replyStateJson: JSON.stringify(flow.replyState ?? null),
+                replyFieldsJson: flow.replyState ? JSON.stringify(flow.replyFields(false)) : "null"
+            }
+            const plan = JSON.parse(coreObject.startedPlan(
+                JSON.stringify(flow.awaiting), json, JSON.stringify(context)))
+            if (plan.action === "ignore") return
             flow.awaiting = null
-            if (moving) {
-                if (flow.replyState?.draftId === moving.draftId) flow.moveReply(flow.moved(flow.replyFields(false), s), moving)
+            if (plan.action === "clear") return
+            if (plan.action === "move") {
+                flow.moveReply(plan.state, plan.moving)
                 return
             }
-            // A reply sends from the thread's Account (in `s`); a forward from the open thread's
-            // Account; a new message from the address used last. A reply or a forward is from the
-            // address the original was sent to (`s.from`) when it is of that Account.
-            const from = s.kind === "new" ? flow.senderAt(settings.lastFrom) ?? flow.accountAt(settings.lastFrom)
-                : flow.accountAt(origin ? origin.account : flow.threadAccount)
-            const accountId = s.account >= 0 ? s.account : from ? (from.account ?? from.id) : -1
-            const original = flow.senders.find(x => x.account === accountId && flow.sameAddress(x.address, s.from))
+            flow.nextKey++
             const draftId = Composer.newDraftId()
-            flow.show({
-                key: flow.nextKey++, draftId, thread: s.kind === "new" ? -1 : origin ? origin.thread : flow.threadId, kind: s.kind, message: s.message, address: address,
-                account: accountId,
-                from: s.kind === "new" ? (from?.address ?? "") : (original?.address ?? ""),
-                replies: { reply: s.reply, replyAll: s.replyAll, replyList: s.replyList },
-                subjects: { reply: s.replySubject, forward: s.forwardSubject },
-                recipients: (address ? JSON.parse(Composer.recipients(address)) : s.kind === "replyAll" ? s.replyAll
-                    : s.kind === "replyList" ? s.replyList : s.kind === "forward" ? [] : s.reply).concat(link ? flow.linkRecipients(link) : []),
-                ccShown: !!link?.cc, bccShown: !!link?.bcc,
-                subject: link?.subject || s.subject, text: link?.body ?? "", plain: flow.plainByDefault(),
-                inBcc: s.inBcc, inWindow: origin !== null, loading: s.loading
-            })
+            plan.state.draftId = draftId
+            flow.show(plan.state)
             // Text selected in the reader: the reply quotes only it, in its text.
-            if (selection && flow.isReply(s.kind)) {
+            if (plan.quoteSelection) {
                 flow.quoteWaiting = { draftId, kind: "selection" }
-                Composer.loadSelectionQuote(s.message, selection)
+                Composer.loadSelectionQuote(s.message, plan.selection)
             } else {
                 // "Write every message in <editor>": once the composer shows (after the quote).
                 Qt.callLater(() => textEditor.openNew(draftId))
@@ -2354,30 +2201,31 @@ Item {
             const from = flow.senderOf(r.state)
             if (from)
                 settings.lastFrom = from.address
-            // Undo was asked before the ack: the composer keeps the composition until it is back.
-            if (r.undoing)
-                return
-            // The stage lets the composer go as it folds the send into its pill (a window shows
-            // its own pill), and sends Send and archive's thread away once the pill shows.
-            if (r.mode === "now" && flow.stage)
+            const plan = JSON.parse(coreObject.sentPlan(JSON.stringify({
+                mode: r.mode, undoing: !!r.undoing, undoMs: r.undoMs ?? 0,
+                thread: r.thread ?? -1, options: { archive: !!r.options?.archive }
+            }), !!flow.stage))
+            // Undo was asked before the ack, or the stage lets the composer go as it folds the
+            // send into its pill (a window shows its own pill).
+            if (plan.action !== "show")
                 return
             flow.leave(r)
             const slot = r.slot
-            if (r.options.archive) {
+            if (plan.archive) {
                 flow.sends.markArchived(key)
-                flow.archiveRequested(r.thread)
+                flow.archiveRequested(plan.thread)
             }
             // Undo works until it leaves, also offline.
-            if (r.mode === "later") {
+            if (plan.showToast === "later") {
                 flow.showToast({ message: qsTr("Mailbox sends it %1 when it is open").arg(Format.sendTime(r.options.at.getTime() / 1000, false)),
                                  icon: "clock", action: qsTr("Undo"), kbd: Keymap.hint("app.undo"), undo: true, outbox: outbox },
                                via => flow.undo(outbox, slot, via ?? "toast"), slot)
-            } else if (r.undoMs === 0) {
+            } else if (plan.showToast === "sending") {
                 flow.showToast({ message: qsTr("Sending “%1”").arg(flow.title(r.state)), icon: "send" }, null, slot)
-                flow.sends.markShown(key, "sending")
+                flow.sends.markShown(key, plan.mark)
             } else {
                 flow.showPill(r)
-                flow.sends.markShown(key, "pending")
+                flow.sends.markShown(key, plan.mark)
             }
         }
         // A scheduled reply that someone answered first is a draft again.
@@ -2395,57 +2243,57 @@ Item {
             flow.notify(text, slot !== flow && !slot.visible ? flow : slot)
             // The quit question counted this send. With nothing left to send, it asks nothing,
             // and a quit from the system gets its answer.
-            if (flow.quitDialog.visible && !flow.quitDialog.busy && flow.outbox.length + flow.sends.unackedWaiting === 0)
+            if (coreObject.refusedRejectDialog(flow.quitDialog.visible, flow.quitDialog.busy,
+                    flow.outbox.length, flow.sends.unackedWaiting))
                 flow.quitDialog.reject()
             flow.checkQuit()
         }
         function onUndone(outbox, json) {
             const end = flow.sends.undone(outbox, json)
             const r = end.record
+            const plan = JSON.parse(coreObject.undoPlan(JSON.stringify(r ? {
+                state: r.state ?? null, archived: !!r.archived, thread: r.thread ?? -1,
+                detached: !!r.detached, mode: r.mode ?? "", origin: r.origin ?? ""
+            } : null), json, String(end.via ?? ""), flow.nextKey, !!flow.stage))
             // Undo from elsewhere (the Outbox, another toast): a toast about it goes too. A send
             // that folded opens back from its pill.
-            const unfolds = flow.unfolds(r, end.via)
-            if (!unfolds) flow.closeToastsAbout(outbox)
-            if (r?.archived) flow.archiveUndone(r.thread)
-            const draft = JSON.parse(json)
-            const state = Object.assign({}, r?.state ?? (draft.draftId ? draft : {
-                key: flow.nextKey++, kind: "new", message: -1, account: draft.account,
-                replies: { reply: [], replyAll: [] }, recipients: draft.recipients,
-                subject: draft.subject, text: draft.text.replace(/\n$/, "")
-            }))
-            if (end.via === "delete") {
-                if (r) flow.sends.release(r.key)
-                flow.discard(state)
+            if (plan.closeToasts) flow.closeToastsAbout(outbox)
+            if (plan.archiveUndone) flow.archiveUndone(plan.archiveThread)
+            if (plan.nextKeyIncrement) flow.nextKey++
+            if (plan.action === "discard") {
+                if (plan.release) flow.sends.release(r.key)
+                flow.discard(plan.state)
                 return
             }
             // Undo opens a draft and cancels a pending quit.
-            if (flow.quitDialog.visible) {
+            if (plan.stopQuit && flow.quitDialog.visible) {
                 flow.stopQuit()
                 flow.quitDialog.close()
             }
             // Taken back before its ack: its composer still holds it.
-            if (r && !r.detached) {
-                flow.sends.release(r.key)
+            if (plan.action === "resume") {
+                if (plan.release) flow.sends.release(r.key)
                 flow.resume(r)
                 return
             }
             // The stage gives it back to its composer as the pill opens back into it.
-            if (unfolds)
+            if (plan.action === "waitUnfold")
                 return
             // The thread comes back first: the reply opens in it when it shows again.
-            if (r?.archived && flow.isReply(state.kind)) {
-                flow.openingReply = state
+            if (plan.action === "waitThread") {
+                flow.openingReply = plan.state
                 replyLoadDeadline.restart()
             } else
-                flow.restored(state)
-            if (r) flow.sends.release(r.key)
+                flow.restored(plan.state)
+            if (plan.release) flow.sends.release(r.key)
         }
         function onUndoFailed(outbox, text) {
             const r = flow.sends.undoFailed(outbox)
             // Too late for an Undo asked before the ack: the send goes on without its composer.
             if (r?.undoing && !r.detached) flow.leave(r)
             // A window that sent it says so, and goes when its toast closes.
-            const win = flow.windowPool.find(w => w.sentOutbox === outbox)
+            const index = coreObject.undoFailedWindow(JSON.stringify(flow.windowPool.map(w => w.sentOutbox)), outbox)
+            const win = index >= 0 ? flow.windowPool[index] : null
             if (win) win.undoing = false
             flow.notify(text, win ?? flow)
         }
@@ -2709,7 +2557,11 @@ Item {
     // it shows another composition at once).
     function popOut(x, close = true) {
         const host = hostOf(x)
-        if (!stateOf(host) || sends.submitting(stateOf(host).key) || (host !== sheet && host !== replyEditor)) return
+        const hostState = stateOf(host)
+        const plan = JSON.parse(coreObject.popOutPlan(!!hostState,
+            hostState ? sends.submitting(hostState.key) : false,
+            host === sheet, host === replyEditor))
+        if (!plan.allowed) return
         const state = Object.assign(fieldsOf(host, false), { cursor: editorOf(host).cursorPosition })
         writerOf(host).flush()
         if (host === replyEditor) {
@@ -2727,10 +2579,14 @@ Item {
     signal windowClosed()
     function openWindow(state) {
         readSnippets()
-        state = Object.assign(withAvailableSender(state), { inWindow: true })
+        state = JSON.parse(coreObject.windowState(JSON.stringify(state ?? null), JSON.stringify(accounts)))
         // Undo of a send from a window opens it there again.
-        let win = windowPool.find(w => w.sentOutbox >= 0 && w.state?.draftId === state.draftId) ?? windowPool.find(w => !w.state)
-        if (win) {
+        const choice = JSON.parse(coreObject.windowPoolPlan(JSON.stringify(windowPool.map(w => ({
+            draftId: w.state?.draftId ?? "", sentOutbox: w.sentOutbox ?? -1, empty: !w.state
+        }))), state.draftId ?? ""))
+        let win
+        if (choice.index >= 0) {
+            win = windowPool[choice.index]
             win.sentOutbox = -1
             win.undoing = false
             win.leaving = false
@@ -2775,9 +2631,10 @@ Item {
     function handOver(win) {
         const r = sends.recordOf(win.sentOutbox)
         const target = r ? sends.target(r) : ""
-        if ((target !== "pending" && target !== "sending") || !mainShows()) return
+        const plan = JSON.parse(coreObject.handOverPlan(String(target ?? ""), mainShows()))
+        if (!plan.move) return
         const moved = sends.moveSlot(r.key, flow)
-        if (target === "pending") showPill(moved)
+        if (plan.present === "pill") showPill(moved)
         else flow.stage?.pills?.jump(moved, toast, "sending")
     }
     function finishSent(win) {
@@ -2796,18 +2653,23 @@ Item {
     // Esc, the close button or the window's close: the draft stays, as for the sheet. A draft
     // that cannot be saved keeps its window open and says why.
     function closeWindow(win) {
-        if (win.sentOutbox >= 0) {
+        const plan = JSON.parse(coreObject.closeWindowPlan(JSON.stringify({
+            sentOutbox: win.sentOutbox, hasState: !!win.state,
+            submitting: !!win.state && sends.submitting(win.state.key),
+            mainShows: mainShows()
+        })))
+        if (plan.action === "finishSent") {
             handFailure(win)
             handOver(win)
             finishSent(win)
             return
         }
-        if (!win.state) return
+        if (plan.action === "none") return
         // Its send waits for the app: no draft stays. Its pill (the countdown, Undo) comes in the
         // main window when that window shows, as for a window that closes during its countdown.
         // No composer holds it any more: an Undo before the ack opens it again.
-        if (sends.submitting(win.state.key)) {
-            if (mainShows()) sends.moveSlot(win.state.key, flow)
+        if (plan.action === "releaseSubmitting") {
+            if (plan.moveSlot) sends.moveSlot(win.state.key, flow)
             sends.detach(win.state.key)
             releaseWindow(win)
             return
@@ -2815,19 +2677,20 @@ Item {
         commitCompleteInputs(win.form.recipientEditor)
         const state = fieldsOf(win, false)
         win.writer.flush()
-        if (empty(state)) {
-            releaseWindow(win)
-            return
-        }
-        const problem = !account(state.account) ? qsTr("Choose a From account to save this draft")
-            : Composer.flushDrafts() !== "" ? qsTr("Mailbox could not save the draft") : ""
-        if (problem) {
+        const isEmpty = empty(state)
+        const hasAccount = !isEmpty && !!account(state.account)
+        const flushOk = !isEmpty && hasAccount ? Composer.flushDrafts() === "" : true
+        const draftPlan = JSON.parse(coreObject.closeWindowDraftPlan(isEmpty, hasAccount, flushOk))
+        if (draftPlan.action === "failed") {
             win.writer.failed = true
-            win.writer.statusText = problem
+            win.writer.statusText = draftPlan.problem === "account"
+                ? qsTr("Choose a From account to save this draft")
+                : qsTr("Mailbox could not save the draft")
             return
         }
         releaseWindow(win)
-        showToast({message: qsTr("Draft saved"), action: qsTr("Open")}, () => resumeDraft(state.draftId))
+        if (draftPlan.action === "saved")
+            showToast({message: qsTr("Draft saved"), action: qsTr("Open")}, () => resumeDraft(state.draftId))
     }
     Component {
         id: windowMaker
@@ -2950,8 +2813,9 @@ Item {
     Dialog {
         id: quitDialog
 
-        readonly property bool canSendNow: !flow.offline && flow.waiting > 0
-        readonly property int messages: flow.waiting + flow.failedCount
+        readonly property var info: JSON.parse(coreObject.quitDialogState(flow.waiting, flow.failedCount, flow.offline))
+        readonly property bool canSendNow: info.canSendNow
+        readonly property int messages: info.messages
 
         title: messages === 1 ? qsTr("1 message is waiting to be sent")
             : messages > 1 ? qsTr("%1 messages are waiting to be sent").arg(messages)
@@ -2974,12 +2838,13 @@ Item {
         busy: flow.sendingNow || flow.quitWhenSent
         busyText: qsTr("Sending…")
         onAccepted: {
-            if (!canSendNow) {
+            const plan = JSON.parse(coreObject.quitSendNowPlan(canSendNow, JSON.stringify(flow.outbox)))
+            if (plan.action === "quit") {
                 flow.quit()
                 return
             }
             flow.sends.releaseQuitHolds()
-            flow.failuresWhenQuitting = flow.outbox.filter(m => m.state === "failed").map(m => m.id)
+            flow.failuresWhenQuitting = plan.failures
             flow.sendingNow = true
             Composer.sendNow()
         }

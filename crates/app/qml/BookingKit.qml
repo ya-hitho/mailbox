@@ -9,6 +9,8 @@ import Mailbox.Ui
 // copy is parsed once per change, however many screens show it.
 QtObject {
     id: kit
+    // Pure booking rules live in mailbox_app_core::booking_ui (JSON in, JSON out).
+    function core(op, args) { return JSON.parse(Booking.uiCall(op, JSON.stringify(args ?? {}))) }
     // How often the copy was parsed (tst_BookingSpeed checks once per change).
     readonly property var stats: ({ parses: 0 })
     readonly property var snapshot: {
@@ -29,12 +31,8 @@ QtObject {
     readonly property string reach: snapshot.reach ?? "ok"
     // The computer is offline: the service cannot be reached and no account syncs (the demo
     // can switch it on).
-    readonly property bool offline: (snapshot.offline ?? false) || reach === "unreachable" && mailOffline
-    readonly property bool mailOffline: {
-        const off = JSON.parse(MailService.offlineJson || "[]")
-        const all = JSON.parse(MailService.accountsJson || "[]")
-        return all.length > 0 && off.length >= all.length
-    }
+    readonly property bool offline: core("kit.offline", { snapshotOffline: snapshot.offline ?? false, reach: reach, mailOffline: mailOffline })
+    readonly property bool mailOffline: core("kit.mailOffline", { offline: MailService.offlineJson || "[]", accounts: MailService.accountsJson || "[]" })
     // The accounts whose calendars booking can check, with their calendars from this computer:
     // [{ id, name, address, tone, kind: "google"|"caldav", calendars: [{ remoteId, name, primary,
     // writable }] }] (Booking.loadAccounts()).
@@ -54,15 +52,15 @@ QtObject {
     readonly property bool hour12: MailService.nowMs > 0 || /a/i.test(Format.locale.timeFormat(Locale.ShortFormat))
 
     // Booking is paused: it is on, but no calendar takes new bookings.
-    readonly property bool paused: turnedOn && !calendars.some(c => c.target && connections.some(x => x.id === c.connectionId))
+    readonly property bool paused: core("kit.paused", { turnedOn: turnedOn, calendars: calendars, connections: connections })
     // A calendar access that stopped working (a revoked token): its connection.
-    readonly property var brokenConnection: connections.find(c => c.status === "error") ?? null
+    readonly property var brokenConnection: core("kit.brokenConnection", { connections: connections })
 
     function account(id) { return accounts.find(a => String(a.id) === String(id)) ?? null }
     function eventType(id) { return (snapshot.eventTypes ?? []).find(e => e.id === id) ?? null }
     function schedule(id) { return schedules.find(s => s.id === id) ?? null }
     function bookings(view) { return (snapshot.bookings ?? {})[view] ?? [] }
-    function shortUrl(url) { return String(url ?? "").replace(/^https?:\/\//, "") }
+    function shortUrl(url) { return core("kit.shortUrl", { url: url ?? "" }) }
     // The upcoming bookings and the ones that wait for the host's OK.
     readonly property int upcomingCount: bookings("upcoming").length + bookings("pending").length
     // The bookings by their times ("start|end" in UTC ms), built once per change for the
@@ -82,8 +80,7 @@ QtObject {
         if (!event || event.allDay) return null
         const found = byTimes.get(event.startMs + "|" + event.endMs) ?? []
         if (!found.length) return null
-        const emails = (event.guests ?? []).map(g => String(g.email).toLowerCase())
-        return found.find(b => emails.includes(b.email.toLowerCase())) ?? null
+        return core("kit.bookingMatch", { event: event, candidates: found })
     }
 
     // Today: the demo's booking clock (Thursday 2026-11-12 at 14:20 in Berlin, `demo_now` in
@@ -153,11 +150,7 @@ QtObject {
     }
     // A schedule's zone over its week: "Berlin, UTC+1" (this computer's zone), else "Lisbon".
     function zoneLabel(zone) {
-        const name = String(zone).split("/").pop().replace(/_/g, " ")
-        if (zone !== Booking.zone) return name
-        const minutes = -new Date().getTimezoneOffset()
-        const h = Math.floor(Math.abs(minutes) / 60), m = Math.abs(minutes) % 60
-        return name + ", UTC" + (minutes < 0 ? "−" : "+") + h + (m ? ":" + String(m).padStart(2, "0") : "")
+        return core("zone.label", { zone: zone ?? "", computerZone: Booking.zone, minutes: -new Date().getTimezoneOffset() })
     }
     // Lengths: "30 min", "60 or 90 min".
     function lengths(durations) {
@@ -189,9 +182,7 @@ QtObject {
     // The calendar color of an event type (1 to 4), as an event block's bar.
     function color(n) { return [Theme.cal1Bar, Theme.cal2Bar, Theme.cal3Bar, Theme.cal4Bar][Math.max(0, Math.min(3, (n || 1) - 1))] }
     // "SR" from "Sam Rivera".
-    function initials(name) {
-        return String(name ?? "").trim().split(/\s+/).map(w => w[0] ?? "").slice(0, 2).join("").toUpperCase() || "?"
-    }
+    function initials(name) { return core("kit.initials", { name: name ?? "" }) }
     // The prototype's --well (a recessed track: the free-times rows, the week): the surface.
     readonly property color well: Theme.surface
     readonly property color wellLine: Theme.line

@@ -12,7 +12,7 @@
 mod display;
 mod paging;
 mod rows;
-mod selection;
+pub use mailbox_app_core::thread_list_model::selection;
 mod server_search;
 
 #[cxx_qt::bridge]

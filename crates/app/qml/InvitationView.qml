@@ -9,6 +9,7 @@ import Mailbox.Ui
 // `answer_invitation`; the REPLY waits the undo-send time, so a changed answer sends one mail.
 ColumnLayout {
     id: root
+    CalendarEditorsCore { id: core }
 
     property real messageId: -1
     property real accountId: -1
@@ -27,7 +28,10 @@ ColumnLayout {
     property bool refused: false
     // The answer picked last, shown until the engine's data says it.
     property string asked
-    onInviteChanged: asked = ""
+    onInviteChanged: {
+        const plan = JSON.parse(core.invitationAnswerPlan("inviteChanged", "", true))
+        asked = plan.asked
+    }
     property var day: null
     readonly property var card: cardLoader.item
 
@@ -46,8 +50,9 @@ ColumnLayout {
         reload()
     }
     function reload() {
-        refusal = ""
-        refused = false
+        const plan = JSON.parse(core.invitationAnswerPlan("reload", "", true))
+        refusal = plan.refusal
+        refused = plan.refused
         model.load(messageId, accountId)
     }
 
@@ -55,9 +60,10 @@ ColumnLayout {
         target: root.model
         // The answer did not go: the card shows the answer it had before.
         function onAnswerFailed(text, retry) {
-            root.refusal = text
-            root.refused = !retry
-            root.asked = ""
+            const plan = JSON.parse(core.invitationAnswerPlan("answerFailed", text ?? "", retry === true))
+            root.refusal = plan.refusal
+            root.refused = plan.refused
+            root.asked = plan.asked
         }
     }
 
@@ -86,8 +92,9 @@ ColumnLayout {
         sourceComponent: InvitationCard {
             card: root.invite ? root.state(root.invite, root.day, MailService.nowMs > 0 ? MailService.nowMs : Date.now()) : ({})
             onAnswered: value => {
-                root.refusal = ""
-                root.asked = value
+                const plan = JSON.parse(core.invitationAnswerPlan("answered", value ?? "", true))
+                root.refusal = plan.refusal
+                root.asked = plan.asked
                 root.model.answer(value)
             }
             onOpenCalendarClicked: root.openCalendarRequested()
@@ -108,16 +115,19 @@ ColumnLayout {
         if (suffix && from.endsWith(suffix[0])) from = from.slice(0, -suffix[0].length)
         return from + dash + to
     }
-    function weekly(c) { return c.rrule.length === 1 && /FREQ=WEEKLY/.test(c.rrule[0]) && !/BYDAY=[^;]*,/.test(c.rrule[0]) }
+    function weekly(c) { return core.invitationWeekly(JSON.stringify(c ?? {})) }
     function when(c, start, end) {
-        if (c.allDay) return qsTr("%1 · All day").arg(new Date(c.startDate + "T12:00:00").toLocaleDateString(Format.locale, "dddd, MMMM d"))
+        const plan = JSON.parse(core.invitationWhen(JSON.stringify(c ?? {})))
+        if (plan.kind === "allDay")
+            return qsTr("%1 · All day").arg(new Date(c.startDate + "T12:00:00").toLocaleDateString(Format.locale, "dddd, MMMM d"))
         const time = span(start, end, "–")
-        if (weekly(c)) return qsTr("%1s · %2").arg(start.toLocaleDateString(Format.locale, "dddd")).arg(time)
+        if (plan.kind === "weekly") return qsTr("%1s · %2").arg(start.toLocaleDateString(Format.locale, "dddd")).arg(time)
         return start.toLocaleDateString(Format.locale, "dddd, MMMM d") + " · " + time
     }
     function repeat(c, start) {
-        if (c.rrule.length === 0) return ""
-        if (weekly(c)) return qsTr("Every %1 from %2").arg(start.toLocaleDateString(Format.locale, "dddd"))
+        const plan = JSON.parse(core.invitationRepeat(JSON.stringify(c ?? {})))
+        if (plan.kind === "none") return ""
+        if (plan.kind === "weekly") return qsTr("Every %1 from %2").arg(start.toLocaleDateString(Format.locale, "dddd"))
             .arg(start.toLocaleDateString(Format.locale, "MMMM d"))
         return qsTr("Repeats from %1").arg(start.toLocaleDateString(Format.locale, "MMMM d"))
     }
@@ -128,61 +138,67 @@ ColumnLayout {
         return verb ? qsTr("%1 invited you and %2").arg(who).arg(others) : qsTr("%1 and %2").arg(who).arg(others)
     }
     function notice(c) {
+        const plan = JSON.parse(core.invitationNotice(JSON.stringify(c ?? {})))
+        if (!plan) return null
         const org = "**" + name(c.organizer) + "**"
-        if (c.method === "cancel")
+        if (plan.kind === "cancel")
             return { icon: "x", text: qsTr("%1 cancelled this event. It is removed from your calendar.").arg(org) }
-        if (c.method === "reply") {
-            const a = c.answers[0]
-            if (!a) return null
-            const said = { yes: qsTr("%1 said yes."), maybe: qsTr("%1 said maybe."), no: qsTr("%1 said no.") }[a.answer]
-            return said ? { icon: a.answer === "yes" ? "check" : "info", tone: a.answer === "yes" ? "success" : "",
-                            text: said.arg("**" + name(a) + "**") } : null
+        if (plan.kind === "reply") {
+            const said = { yes: qsTr("%1 said yes."), maybe: qsTr("%1 said maybe."), no: qsTr("%1 said no.") }[plan.answer]
+            return said ? { icon: plan.answer === "yes" ? "check" : "info", tone: plan.answer === "yes" ? "success" : "",
+                            text: said.arg("**" + name(plan.person) + "**") } : null
         }
-        if (c.outcome === "older") return { icon: "info", text: qsTr("A newer update came later. This is the event as it is now.") }
-        if (c.organizerChanged) return { icon: "info", text: qsTr("%1 is now the organizer of this event.").arg(org) }
-        if (c.updated) return { icon: "info", text: c.answer === "" ? qsTr("%1 changed this event. Answer again.").arg(org)
-                                                                     : qsTr("%1 changed this event.").arg(org) }
+        if (plan.kind === "older") return { icon: "info", text: qsTr("A newer update came later. This is the event as it is now.") }
+        if (plan.kind === "organizerChanged") return { icon: "info", text: qsTr("%1 is now the organizer of this event.").arg(org) }
+        if (plan.kind === "updated") return { icon: "info", text: plan.answer === "" ? qsTr("%1 changed this event. Answer again.").arg(org)
+                                                                                     : qsTr("%1 changed this event.").arg(org) }
         return null
     }
     function status(c, ended) {
-        if (refusal !== "") return { icon: "info", text: refusal }
-        if (ended) return { icon: "clock", text: qsTr("This event has ended.") }
-        switch (c.delivery) {
-        case "queued":
-            if (offline) return { icon: "wifi-off", text: qsTr("Sends when you are online") }
-            return { icon: "spinner", tone: "busy", text: qsTr("Sending…") }
+        const plan = JSON.parse(core.invitationStatus(JSON.stringify({ c, refusal, offline, ended: !!ended })))
+        if (!plan) return null
+        switch (plan.kind) {
+        case "refusal": return { icon: "info", text: refusal }
+        case "ended": return { icon: "clock", text: qsTr("This event has ended.") }
+        case "queuedOffline": return { icon: "wifi-off", text: qsTr("Sends when you are online") }
         case "sending": return { icon: "spinner", tone: "busy", text: qsTr("Sending…") }
-        case "failed": return { icon: "alert", tone: "danger", text: qsTr("Not sent. %1").arg(c.reason) }
-        case "sent":
-            if (weekly(c)) return { icon: "check", tone: "success",
-                text: qsTr("Sent. Your answer is for every %1.").arg(new Date(c.startMs).toLocaleDateString(Format.locale, "dddd")) }
-            return { icon: "check", tone: "success", text: qsTr("Sent to %1").arg(name(c.organizer)) }
+        case "failed": return { icon: "alert", tone: "danger", text: qsTr("Not sent. %1").arg(plan.reason) }
+        case "sentWeekly": return { icon: "check", tone: "success",
+            text: qsTr("Sent. Your answer is for every %1.").arg(new Date(plan.startMs).toLocaleDateString(Format.locale, "dddd")) }
+        case "sent": return { icon: "check", tone: "success", text: qsTr("Sent to %1").arg(name(plan.organizer)) }
+        case "answered": return { icon: "check", text: qsTr("You answered in another app") }
         }
-        return c.answer !== "" ? { icon: "check", text: qsTr("You answered in another app") } : null
+        return null
     }
     // The day view: the invitation and the person's timed events around it, one or two columns.
     function agenda(c, start, end, day, answer, pending) {
-        if (c.allDay || !c.startMs) return null
         const hours = d => d.getHours() + d.getMinutes() / 60
-        const mine = { title: c.title, time: span(start, end, " – "), start: hours(start), end: Math.max(hours(start) + 0.25, hours(end)),
-                       tone: accountTone, response: c.method === "cancel" ? "" : answer || "none", pending }
-        const from = Math.max(0, Math.floor(mine.start) - 1)
-        const to = Math.min(24, Math.max(from + 4, Math.ceil(mine.end) + 1))
-        const others = (day?.events ?? []).filter(e => !e.allDay && e.startMs && e.endMs
-                && !(e.title === c.title && e.startMs === c.startMs))
-            .map(e => ({ title: e.title, time: span(new Date(e.startMs), new Date(e.endMs), " – "), start: e.startMinute / 60,
-                         end: e.endMinute / 60, tone: e.tone, shade: e.shade, response: e.response, pending: e.pending }))
-            .filter(e => e.end > from && e.start < to)
-        const clash = c.method === "cancel" ? null : others.find(e => e.start < mine.end && e.end > mine.start) ?? null
-        if (clash) {
-            Object.assign(mine, { cols: 2, col: 0 })
-            Object.assign(clash, { cols: 2, col: 1 })
-        }
-        const events = c.method === "cancel" ? others : others.concat([mine])
-        return { agenda: { day: start.toLocaleDateString(Format.locale, "ddd, MMM d"), from, to, px: clash ? 44 : 36, events }, clash }
+        const plan = JSON.parse(core.invitationAgenda(JSON.stringify({
+            c, events: day?.events ?? [],
+            startHours: hours(start), endHours: hours(end),
+            answer: answer || "", pending: pending === true
+        })))
+        if (!plan || plan.exists !== true) return null
+        const items = plan.others.map(o => {
+            const e = o.event
+            const item = { title: e.title, time: span(new Date(e.startMs), new Date(e.endMs), " – "),
+                           start: o.start, end: o.end, tone: e.tone, shade: e.shade,
+                           response: e.response, pending: e.pending }
+            if (o.cols !== undefined) { item.cols = o.cols; item.col = o.col }
+            return item
+        })
+        const mine = { title: c.title, time: span(start, end, " – "),
+                       start: plan.mine.start, end: plan.mine.end, tone: accountTone,
+                       response: plan.mine.response, pending }
+        if (plan.mine.cols !== undefined) { mine.cols = plan.mine.cols; mine.col = plan.mine.col }
+        const events = plan.cancel ? items : items.concat([mine])
+        const clash = plan.clash && plan.clashIndex >= 0 ? items[plan.clashIndex] ?? null : null
+        return { agenda: { day: start.toLocaleDateString(Format.locale, "ddd, MMM d"),
+                           from: plan.from, to: plan.to, px: plan.px, events }, clash }
     }
     function state(c, day, now) {
-        switch (c.kind) {
+        const early = core.invitationEarlyKind(JSON.stringify(c ?? {}))
+        switch (early) {
         case "notVouched":
             return { slim: true, icon: "shield-off", tone: "warning",
                      text: qsTr("Mailbox cannot confirm that this invitation is from its organizer."),
@@ -196,36 +212,37 @@ ColumnLayout {
         }
         const start = c.allDay ? new Date(c.startDate + "T00:00:00") : new Date(c.startMs)
         const end = c.allDay ? new Date(c.endDate + "T00:00:00") : new Date(c.endMs)
-        const ended = end.getTime() <= now
-        const cancelled = c.method === "cancel"
-        const reply = c.method === "reply"
-        const pending = c.delivery === "queued" || c.delivery === "sending"
-        const answer = asked || c.answer
+        const plan = JSON.parse(core.invitationState(JSON.stringify({
+            c, now, asked, refused,
+            endMs: isNaN(end.getTime()) ? null : end.getTime()
+        })))
+        const pending = plan.pending
+        const answer = plan.answer
         const around = agenda(c, start, end, day, answer, pending)
-        const tally = [[c.tally.yes, qsTr("yes")], [c.tally.maybe, qsTr("maybe")], [c.tally.no, qsTr("no")], [c.tally.none, qsTr("no answer")]]
-            .filter(t => t[0] > 0).map(t => [String(t[0]), t[1]])
+        const words = { yes: qsTr("yes"), maybe: qsTr("maybe"), no: qsTr("no"), none: qsTr("no answer") }
+        const tally = plan.tallyKeys.map(key => [String(c.tally ? (c.tally[key] ?? 0) : 0), words[key]])
         return {
             title: c.title || qsTr("(No title)"),
             mon: start.toLocaleDateString(Format.locale, "MMM"),
             day: start.toLocaleDateString(Format.locale, "d"),
             when: when(c, start, end),
             place: c.location,
-            video: cancelled ? "" : c.joinName,
+            video: plan.cancelled ? "" : c.joinName,
             videoUrl: c.joinUrl,
             repeat: repeat(c, start),
-            who: reply ? "" : invited(c, !cancelled),
+            who: plan.reply ? "" : invited(c, !plan.cancelled),
             sentBy: c.sentBy ? qsTr("Sent by **%1** on behalf of %2").arg(c.sentBy).arg(name(c.organizer)) : "",
-            tally: reply && tally.length > 0 ? tally : null,
-            calendar: cancelled || reply ? null : { tone: accountTone, text: accountName },
+            tally: plan.reply && tally.length > 0 ? tally : null,
+            calendar: plan.cancelled || plan.reply ? null : { tone: accountTone, text: accountName },
             conflict: around?.clash ? qsTr("Same time as “%1”").arg(around.clash.title) : "",
             notice: notice(c),
-            status: cancelled ? null : status(c, ended),
+            status: plan.cancelled ? null : status(c, plan.ended),
             answer,
-            disabled: ended || refused || c.id < 0,
-            cancelled,
-            reply,
-            bar: !cancelled,
-            openCal: reply || c.delivery === "failed",
+            disabled: plan.disabled,
+            cancelled: plan.cancelled,
+            reply: plan.reply,
+            bar: plan.bar,
+            openCal: plan.openCal,
             agenda: around?.agenda ?? null,
         }
     }

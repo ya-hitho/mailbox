@@ -10,6 +10,9 @@ import Mailbox.Ui
 FocusScope {
     id: root
 
+    // Parts tree, name, icon and inspection decisions live in Mailbox's ReaderWindowsCore.
+    ReaderWindowsCore { id: partsCore }
+
     required property OriginalMessage message
     required property var parts
     // The colors of the code (OriginalFrame).
@@ -24,42 +27,40 @@ FocusScope {
     property bool decoded: true
     readonly property var part: parts[current] ?? null
     // The rows that show: [{ part, at }].
-    readonly property var rows: {
-        const out = []
-        let hidden = -1
-        for (let i = 0; i < parts.length; ++i) {
-            const depth = parts[i].depth
-            if (hidden >= 0 && depth > hidden) continue
-            hidden = closed[i] ? depth : -1
-            out.push({ part: parts[i], at: i })
-        }
-        return out
-    }
+    readonly property var rows: JSON.parse(partsCore.visibleRows(JSON.stringify(parts ?? []), JSON.stringify(closed ?? {})))
     signal wrapToggled(bool on)
     signal sourceRequested(real at)
     signal previewRequested(int part)
     signal saveRequested(int part)
 
     function nameOf(p) {
-        if (p.multipart) return p.mime
-        if (p.name) return Format.fileName(p.name)
-        const [kind] = p.mime.split("/")
-        return { "text/plain": qsTr("Plain text"), "text/html": qsTr("HTML"), "text/calendar": qsTr("Calendar event"),
-                 "message/rfc822": qsTr("Attached message") }[p.mime] ?? (kind === "image" ? qsTr("Image") : p.mime)
+        const plan = JSON.parse(partsCore.partNamePlan(JSON.stringify(p ?? null)))
+        if (plan.kind === "fileName") return Format.fileName(plan.value)
+        if (plan.kind === "label") {
+            switch (plan.labelKey) {
+            case "plainText": return qsTr("Plain text")
+            case "html": return qsTr("HTML")
+            case "calendar": return qsTr("Calendar event")
+            case "attachedMessage": return qsTr("Attached message")
+            case "image": return qsTr("Image")
+            }
+            return plan.fallback
+        }
+        return plan.value ?? ""
     }
-    function iconOf(p) {
-        const [kind] = p.mime.split("/")
-        return p.mime === "text/html" ? "code" : p.mime === "message/rfc822" ? "mail" : kind === "image" ? "image" : kind === "text" && !p.name ? "file" : "paperclip"
-    }
-    function encodingOf(p) { return ["", "7bit", "8bit", "binary"].includes(p.encoding) ? "" : p.encoding }
+    function iconOf(p) { return partsCore.partIcon(JSON.stringify(p ?? null)) }
+    function encodingOf(p) { return partsCore.partEncoding(JSON.stringify(p ?? null)) }
     function choose(at) {
-        if (parts[at].multipart) {
-            closed = Object.assign({}, closed, { [at]: !closed[at] })
+        const plan = JSON.parse(partsCore.choosePlan(JSON.stringify(parts ?? []), JSON.stringify(closed ?? {}),
+            JSON.stringify(found ?? {}), at))
+        if (plan.kind === "toggle") {
+            closed = Object.assign({}, closed, { [plan.at]: plan.closed })
             return
         }
-        current = at
+        if (plan.kind !== "select") return
+        current = plan.current
         decoded = true
-        if (!found[at]) message.inspect(at)
+        if (plan.inspect) message.inspect(plan.current)
     }
     readonly property var facts: {
         if (!part) return []
@@ -82,9 +83,8 @@ FocusScope {
 
     Component.onCompleted: {
         // The part that the reader shows is the first to look at.
-        const shown = parts.findIndex(p => p.shown)
-        const at = shown >= 0 ? shown : parts.findIndex(p => !p.multipart)
-        if (at >= 0 && !narrow) choose(at)
+        const at = partsCore.initialPart(JSON.stringify(parts ?? []), narrow)
+        if (at >= 0) choose(at)
     }
     onCurrentChanged: text.reload()
     onDecodedChanged: text.reload()
@@ -92,7 +92,8 @@ FocusScope {
     Connections {
         target: root.message
         function onInspected(part, info) {
-            if (info) root.found = Object.assign({}, root.found, { [part]: JSON.parse(info) })
+            const plan = JSON.parse(partsCore.inspectedPlan(JSON.stringify(root.found ?? {}), part, String(info ?? "")))
+            if (plan.changed) root.found = Object.assign({}, root.found, { [plan.part]: plan.info })
         }
     }
 
@@ -279,7 +280,11 @@ FocusScope {
                 wrap: root.wrap
                 name: qsTr("The text of the part")
                 lines: SourceLines { colors: root.colors }
-                function reload() { if (root.part?.text) lines.show(root.message.key, root.current, root.decoded) }
+                function reload() {
+                    const plan = JSON.parse(partsCore.reloadPlan(JSON.stringify(root.parts ?? []), root.current,
+                        root.message.key, root.decoded))
+                    if (plan.show) lines.show(plan.key, plan.part, plan.decoded)
+                }
                 Component.onCompleted: reload()
             }
             Item {

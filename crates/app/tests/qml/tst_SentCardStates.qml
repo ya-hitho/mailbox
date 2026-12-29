@@ -76,7 +76,7 @@ Item {
         sends.accountStates = Qt.binding(() => JSON.parse(MailService.accountStatesJson))
     }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Connections {
         target: shell
         function onOpenAccountSettings(account) { test.asked = account }

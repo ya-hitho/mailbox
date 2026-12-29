@@ -19,6 +19,8 @@ import Mailbox.Ui
 ColumnLayout {
     id: root
 
+    SettingsMiscCore { id: core }
+
     required property var account
     // "Google", "Fastmail", "IMAP": who must allow an alias.
     property string providerName
@@ -27,17 +29,18 @@ ColumnLayout {
     // For tests and captures: the sent mail the "No signature yet" row searches (SignatureView).
     property string sentFixture
 
-    readonly property var addresses: account?.addresses ?? []
-    readonly property var own: addresses.find(a => a.own) ?? { address: account?.address ?? "", name: "", own: true, signature: null }
-    readonly property var aliases: addresses.filter(a => !a.own)
-    readonly property bool google: account?.signIn === "google"
+    readonly property var accountState: JSON.parse(core.accountSendingState(JSON.stringify(account ?? null)))
+    readonly property var addresses: accountState.addresses
+    readonly property var own: accountState.own
+    readonly property var aliases: accountState.aliases
+    readonly property bool google: accountState.google
 
     // The address whose signature shows.
     property string chosen: own.address
-    readonly property var current: addresses.find(a => a.address.toLowerCase() === chosen.toLowerCase()) ?? own
+    readonly property var current: JSON.parse(core.accountSendingCurrent(JSON.stringify(addresses), JSON.stringify(own), chosen))
     readonly property var signature: current.signature ?? null
     // The name a new signature starts from.
-    readonly property string startName: current.name || own.name || account?.name || ""
+    readonly property string startName: core.accountSendingStartName(JSON.stringify(current), JSON.stringify(own), JSON.stringify(account ?? null))
 
     // For the tests and captures.
     readonly property alias nameField: nameField
@@ -69,13 +72,13 @@ ColumnLayout {
     spacing: 48
 
     function commitName() {
-        const name = nameField.text.trim()
-        if (name !== (own.name ?? "")) senderNameSaved(name)
+        const plan = JSON.parse(core.accountSendingCommitName(nameField.text, root.own.name ?? ""))
+        if (plan.save) senderNameSaved(plan.name)
     }
-    function restoreName() { nameField.text = own.name ?? "" }
+    function restoreName() { nameField.text = core.accountSendingRestoreName(root.own.name ?? "") }
 
     // With no signature, the sent mail says which start the window offers.
-    readonly property string searchKey: signature || !account ? "" : account.id + ":" + current.address
+    readonly property string searchKey: core.accountSendingSearchKey(!!signature, JSON.stringify(account ?? null), JSON.stringify(current ?? null))
     onSearchKeyChanged: if (searchKey) sentSearch.lookForSent(account.id, current.address)
     Component.onCompleted: if (searchKey) sentSearch.lookForSent(account.id, current.address)
     SignatureView {
@@ -275,8 +278,9 @@ ColumnLayout {
         id: removeDialog
         property string address
         function ask(address) {
-            removeDialog.address = address
-            open()
+            const plan = JSON.parse(core.accountSendingAsk(address))
+            removeDialog.address = plan.address
+            if (plan.open) open()
         }
         title: qsTr("Remove the signature?")
         body: qsTr("Mailbox stops adding it to mail from %1.").arg(address)
@@ -292,9 +296,10 @@ ColumnLayout {
         readonly property alias addressField: addressField
         readonly property alias aliasNameField: aliasNameField
         function edit(alias) {
-            editing = alias
-            addressField.text = alias?.address ?? ""
-            aliasNameField.text = alias?.name ?? ""
+            const plan = JSON.parse(core.accountSendingEdit(JSON.stringify(alias ?? null)))
+            editing = plan.editing
+            addressField.text = plan.address
+            aliasNameField.text = plan.name
             open()
         }
         title: editing ? qsTr("Edit %1").arg(editing.address) : qsTr("Add an address")
@@ -317,8 +322,8 @@ ColumnLayout {
         ]
         onOpened: (editing ? aliasNameField : addressField).input.forceActiveFocus(Qt.OtherFocusReason)
         onAccepted: {
-            const address = editing ? editing.address : addressField.text.trim()
-            if (address !== "") root.identitySaved(address, aliasNameField.text.trim())
+            const plan = JSON.parse(core.accountSendingEditAccept(JSON.stringify(editing ?? null), addressField.text, aliasNameField.text))
+            if (plan.save) root.identitySaved(plan.address, plan.name)
         }
     }
 }

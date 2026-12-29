@@ -38,7 +38,7 @@ SettingGroup {
     }
     function remove(index) { save(snippets.filter((_, i) => i !== index)) }
 
-    Settings {
+    MailboxSettings {
         id: prefs
         location: AppInfo.settingsFile
         category: "compose"

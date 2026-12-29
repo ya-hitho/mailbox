@@ -55,6 +55,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "useDemo"]
         fn use_demo(self: &Booking, name: &QString);
+        /// Pure Booking screen rules (mailbox_app_core::booking_ui): JSON args in, JSON out.
+        #[qinvokable]
+        #[cxx_name = "uiCall"]
+        fn ui_call(&self, op: &QString, args: &QString) -> QString;
 
         #[qsignal]
         fn answered(
@@ -274,6 +278,11 @@ impl qobject::Booking {
     fn use_demo(&self, name: &QString) {
         let name = name.to_string();
         service().spawn(async move { bookings().use_demo(&name).await });
+    }
+
+    fn ui_call(&self, op: &QString, args: &QString) -> QString {
+        let out = mailbox_app_core::booking_ui::dispatch(&op.to_string(), &args.to_string());
+        QString::from(out.as_str())
     }
 }
 

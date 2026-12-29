@@ -32,7 +32,7 @@ Item {
         + "base04: \"9da9a0\"\nbase05: \"d3c6aa\"\nbase06: \"e4e1cd\"\nbase07: \"fdf6e3\"\nbase08: \"e67e80\"\nbase09: \"e69875\"\nbase0A: \"dbbc7f\"\n"
         + "base0B: \"a7c080\"\nbase0C: \"83c092\"\nbase0D: \"7fbbb3\"\nbase0E: \"d699b6\"\nbase0F: \"9da9a0\"\n"
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.mode)
         look.setValue("theme", test.state === "picker-stock" ? "stock:nord" : test.state === "picker" ? "mailbox" : "custom:moss-000001")

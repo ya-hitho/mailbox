@@ -7,6 +7,7 @@ import Mailbox.Ui
 FocusScope {
     id: root
     objectName: "calendarWeekPage"
+    CalendarWeekPageCore { id: pageCore }
     signal mailRequested(int reason)
     signal settingsRequested(int reason)
     // A booking page that lives in Settings › Booking: "setup", "new", "et:<id>".
@@ -51,7 +52,7 @@ FocusScope {
     // The accounts whose calendar group is open in the panel: none at first, then as the person
     // left them (sidebar.md S11).
     property var openGroups: []
-    Settings {
+    MailboxSettings {
         location: AppInfo.settingsFile
         category: "calendar"
         property string openGroups: "[]"
@@ -73,23 +74,28 @@ FocusScope {
         expanded: root.docked && root.sidebarExpanded
         animate: root.activePage && root.docked
     }
+    function applyFocusTarget(target, reason) {
+        if (target === "back") toolbar.backButton.forceActiveFocus(reason)
+        else if (target === "navigationPanel") expandedNav.item?.focusDestination(reason)
+        else if (target === "railToggle") appRail?.focusToggle(reason)
+        else if (target === "railCurrent") appRail?.focusCurrent(reason)
+        else if (target === "railSettings") appRail?.focusSettings(reason)
+        else if (target === "workspace") workspaceFocus.forceActiveFocus(reason)
+    }
     function focusNavigationToggle(reason = Qt.TabFocusReason) {
-        if (compact) toolbar.backButton.forceActiveFocus(reason)
-        else appRail?.focusToggle(reason)
+        applyFocusTarget(pageCore.focusNavigationToggle(compact), reason)
     }
     function focusDestination(reason = Qt.TabFocusReason) {
-        if (compact && !navigationOpen) toolbar.backButton.forceActiveFocus(reason)
-        else if (navigationOpen || docked && sidebarExpanded) expandedNav.item?.focusDestination(reason)
-        else appRail?.focusCurrent(reason)
+        applyFocusTarget(pageCore.focusDestination(compact, navigationOpen, docked, sidebarExpanded), reason)
     }
     function toggleNavigation(reason = Qt.TabFocusReason) {
-        if (!activePage) return
-        if (docked) {
-            const next = !sidebarExpanded
-            if (!embedded) sidebarExpanded = next
-            sidebarExpansionRequested(next)
+        const plan = JSON.parse(pageCore.toggleNavigationPlan(activePage, embedded, docked, navigationOpen, sidebarExpanded))
+        if (plan.action === "none") return
+        if (plan.action === "dock") {
+            if (plan.applySidebar) sidebarExpanded = plan.sidebarExpanded
+            sidebarExpansionRequested(plan.expandRequested)
             Qt.callLater(() => focusNavigationToggle(reason))
-        } else if (navigationOpen) closeNavigation(reason)
+        } else if (plan.action === "close") closeNavigation(reason)
         else {
             returnFromNavigation = root.Window.window?.activeFocusItem
             navigationOpen = true
@@ -102,47 +108,44 @@ FocusScope {
         closeNavigation(reason)
     }
     function closeNavigation(reason = Qt.TabFocusReason) {
-        if (!navigationOpen) return
+        const plan = JSON.parse(pageCore.closeNavigationPlan(navigationOpen, activePage,
+            !!returnFromNavigation?.visible && !!returnFromNavigation?.enabled))
+        if (!plan.changed) return
         navigationOpen = false
-        if (!activePage) return
-        if (returnFromNavigation?.visible && returnFromNavigation.enabled)
-            returnFromNavigation.forceActiveFocus(reason)
-        else focusNavigationToggle(reason)
-        returnFromNavigation = null
+        if (plan.focus === "return") returnFromNavigation.forceActiveFocus(reason)
+        else if (plan.focus === "toggle") focusNavigationToggle(reason)
+        if (plan.clearReturn) returnFromNavigation = null
     }
     function restoreWorkspaceFocus(reason = Qt.TabFocusReason) {
-        if (!activePage) return
-        if (workspaceFocus?.visible && workspaceFocus.enabled)
-            workspaceFocus.forceActiveFocus(reason)
-        else focusDestination(reason)
-        workspaceFocus = null
+        const plan = JSON.parse(pageCore.workspaceFocusPlan(activePage,
+            !!workspaceFocus?.visible && !!workspaceFocus?.enabled, compact, navigationOpen, docked, sidebarExpanded))
+        if (plan.focus !== "none") applyFocusTarget(plan.focus, reason)
+        if (plan.clear) workspaceFocus = null
     }
     function readRetainedDraft() {
         if (ready) drafts.read()
     }
     onEmbeddedChanged: readRetainedDraft()
     function restoreAfterSettings(reason = Qt.TabFocusReason) {
-        if (settingsFromNavigation && !docked) navigationOpen = true
+        if (pageCore.restoreAfterSettingsReopen(settingsFromNavigation, docked)) navigationOpen = true
         settingsFromNavigation = false
         Qt.callLater(() => {
-            if (!activePage) return
-            if (settingsFooterOpener) {
-                if (appRail) appRail.focusSettings(reason)
-                else focusDestination(reason)
-                workspaceFocus = null
-            } else restoreWorkspaceFocus(reason)
-            settingsFooterOpener = false
+            const plan = JSON.parse(pageCore.afterSettingsPlan(activePage, settingsFooterOpener, !!appRail,
+                !!workspaceFocus?.visible && !!workspaceFocus?.enabled, compact, navigationOpen, docked, sidebarExpanded))
+            if (plan.focus !== "none") applyFocusTarget(plan.focus, reason)
+            if (plan.clearWorkspace) workspaceFocus = null
+            if (plan.clearFooter) settingsFooterOpener = false
         })
     }
     function currentDraft() {
         if (quickCreate.item?.visible) {
             const form = quickCreate.item
-            return { version: 1, kind: "create", calendarKey: form.calendarKey,
-                day: Qt.formatDate(draftDay,"yyyy-MM-dd"), first: draftFirst, last: draftLast, fields: form.draftFields() }
+            return JSON.parse(pageCore.draftCreate(form.calendarKey, draftDay.getFullYear(), draftDay.getMonth() + 1,
+                draftDay.getDate(), draftFirst, draftLast, JSON.stringify(form.draftFields())))
         }
         if (eventEditor.item?.visible) {
             const form = eventEditor.item
-            return { version: 1, kind: "edit", calendarKey: form.occurrence.calendarKey, fields: form.draftFields() }
+            return JSON.parse(pageCore.draftEdit(form.occurrence.calendarKey, JSON.stringify(form.draftFields())))
         }
         return null
     }
@@ -162,31 +165,37 @@ FocusScope {
     }
     function cancelWorkspaceLeave() { drafts.cancelLeave() }
     function prepareWorkspaceLeave(destination = "mail", reason = Qt.TabFocusReason) {
-        if (!drafts.leaveApproved) {
+        const focusItem = root.Window.window?.activeFocusItem
+        const plan = JSON.parse(pageCore.leavePreparePlan(drafts.leaveApproved, destination, navigationOpen,
+            focusItem?.objectName ?? ""))
+        if (plan.captureFocus) {
             leaveReason = reason
-            workspaceFocus = root.Window.window?.activeFocusItem
-            settingsFromNavigation = destination === "settings" && navigationOpen
-            settingsFooterOpener = destination === "settings" && workspaceFocus?.objectName === "workspaceSettings"
+            workspaceFocus = focusItem
+            settingsFromNavigation = plan.settingsFromNavigation
+            settingsFooterOpener = plan.settingsFooterOpener
         }
         return drafts.prepareLeave(destination)
     }
     function resumeDraft() {
         const draft = drafts.retained
-        if (!draft || !activePage || suspending || !draftAvailable) return
-        if (!accounts.some(account => account.calendars.some(cal => cal.key === draft.calendarKey && cal.writable))) {
+        if (!draft) return
+        const plan = JSON.parse(pageCore.resumeDraftPlan(JSON.stringify(draft), activePage, suspending,
+            draftAvailable, scope, accountsText))
+        if (plan.action === "ignore") return
+        if (plan.action === "unavailable") {
             actionToast.message = qsTr("This calendar is no longer available to edit.")
             actionToast.show()
             return
         }
         drafts.retained = null
-        if (draft.kind === "create") {
-            if (!writableCalendars.some(cal => cal.value === draft.calendarKey)) chooseScope(draft.calendarKey)
+        if (plan.action === "create") {
+            if (plan.chooseScope) chooseScope(plan.calendarKey)
             quickCreate.active = true
-            draftDay = parseDate(draft.day); draftFirst = draft.first; draftLast = draft.last
+            draftDay = parseDate(plan.day); draftFirst = plan.first; draftLast = plan.last
             formAnchor = null
             quickCreate.item.restoreFields(draft.fields)
         } else {
-            selectedKey = draft.fields.occurrence.key
+            selectedKey = plan.selectedKey
             eventEditor.active = true
             eventEditor.item.restoreFields(draft.fields)
         }
@@ -215,15 +224,16 @@ FocusScope {
     // The booking an event is (BookingKit's index by times).
     function bookingOf(event) { return BookingKit.bookingOf(event) }
     function openBooking(view, booking = "", action = "") {
-        if (view !== "bookings") return root.bookingSettingsRequested(view)
-        if (!activePage && !embedded) return
-        dismissDraft()
-        if (details.item?.visible) details.item.close()
+        const plan = JSON.parse(pageCore.openBookingPlan(view, activePage, embedded, !!details.item?.visible))
+        if (plan.action === "settings") { root.bookingSettingsRequested(view); return }
+        if (plan.action === "none") return
+        if (plan.dismissDraft) dismissDraft()
+        if (plan.closeDetails && details.item?.visible) details.item.close()
         bookingToOpen = booking
         bookingAction = action
         bookingView = view
-        closeNavigation()
-        Qt.callLater(() => bookingPane.forceActiveFocus(Qt.OtherFocusReason))
+        if (plan.closeNavigation) closeNavigation()
+        if (plan.focusLater) Qt.callLater(() => bookingPane.forceActiveFocus(Qt.OtherFocusReason))
     }
     // A booking change while the window is active, with "Show".
     function bookingNotice(text, open) {
@@ -259,8 +269,9 @@ FocusScope {
     // A view change from a person animates (M5); one from a new window width does not.
     property bool viewChangeAnimated: false
     function changeView(mode, immediate = false, via = "") {
-        if (mode === viewMode) return
-        viewChangeAnimated = !immediate
+        const plan = JSON.parse(pageCore.changeViewPlan(viewMode, mode, immediate))
+        if (!plan.changed) return
+        viewChangeAnimated = plan.animated
         if (compact) compactViewMode = mode
         else wideViewMode = mode
     }
@@ -271,16 +282,16 @@ FocusScope {
     }
     // `kind` "adopt": the month a sideways swipe or wheel already slid into place (no motion).
     function stepRange(step, immediate = false, kind = "range") {
-        if (viewMode === "month") {
-            const last = new Date(viewDate.getFullYear(), viewDate.getMonth()+step+1,0).getDate()
-            selectDate(new Date(viewDate.getFullYear(),viewDate.getMonth()+step,Math.min(last,viewDate.getDate()),12), kind, immediate)
-        } else selectDate(addDays(viewDate, step * (viewMode === "day" ? 1 : 7)), "range", immediate)
+        const target = parseDate(pageCore.stepDate(viewMode, viewDate.getFullYear(), viewDate.getMonth() + 1,
+            viewDate.getDate(), step))
+        selectDate(target, viewMode === "month" ? kind : "range", immediate)
     }
     // M4: Today also puts the now line a third from the top, once the frame with today shows.
     function goToday(immediate = false) {
-        scrollToNow = viewMode !== "month"
+        scrollToNow = pageCore.goTodayScrollToNow(viewMode)
         selectDate(today, "range", immediate)
-        if (scrollToNow && frame.mode === viewMode && utcDay(weekOf(today)) === utcDay(frame.start)) {
+        if (pageCore.goTodayScrollNow(scrollToNow, viewMode, Qt.formatDate(today, "yyyy-MM-dd"), frame.mode,
+            Qt.formatDate(frame.start, "yyyy-MM-dd"), firstDay)) {
             scrollToNow = false
             range.scrollToNow()
         }
@@ -301,52 +312,32 @@ FocusScope {
         accounts = list
     }
     readonly property var events: week.events ?? []
-    readonly property string scopeName: {
-        for (const account of accounts) {
-            if (scope === account.key) return account.name
-            const calendar = account.calendars.find(cal => cal.key === scope)
-            if (calendar) return calendar.name + " · " + account.name
-        }
-        return ""
-    }
+    readonly property string scopeName: pageCore.scopeName(accountsText, scope)
     readonly property string windowTitle: (scopeName || qsTr("Unified Calendar")) + " · Mailbox"
-    readonly property var busyDays: {
-        const counts = Array(band.mode === "month" ? 42 : 7).fill(0)
-        for (const event of band.data.events ?? []) {
-            const limit = Math.min(counts.length, event.day + (event.allDay ? event.span : 1))
-            for (let day = event.day; day < limit; ++day) counts[day]++
-        }
-        return counts
-    }
-    readonly property string searchText: toolbar.search.text.trim().toLocaleLowerCase()
+    readonly property var busyDays: JSON.parse(pageCore.busyDays(JSON.stringify(band.data.events ?? []),
+        band.mode === "month" ? 42 : 7))
+    readonly property string searchText: pageCore.searchText(toolbar.search.text)
     function matches(e) {
-        return !searchText || (e.title + " " + e.location + " " + e.calendar).toLocaleLowerCase().includes(searchText)
+        return pageCore.matches(searchText, e.title ?? "", e.location ?? "", e.calendar ?? "")
     }
     readonly property var visibleEvents: events.filter(e =>
         (shownMode !== "day" || (e.day <= firstVisibleDay && e.day + e.span > firstVisibleDay)) && matches(e))
     readonly property int hourHeight: range.hourHeight
-    readonly property int todayColumn: Math.round((utcDay(today) - utcDay(rangeStart)) / 86400000)
+    readonly property int todayColumn: pageCore.dayColumn(Qt.formatDate(today, "yyyy-MM-dd"),
+        Qt.formatDate(rangeStart, "yyyy-MM-dd"))
     readonly property date clock: demoMode ? new Date(today.getFullYear(), today.getMonth(), today.getDate(), 14, 20)
                                            : new Date(Format.clockMs)
     readonly property int nowMinute: clock.getHours() * 60 + clock.getMinutes()
     property string selectedKey: ""
-    readonly property var writableCalendars: {
-        const choices = []
-        for (const account of accounts) {
-            for (const cal of account.calendars) {
-                if (cal.writable && (!scope || account.key === scope || cal.key === scope))
-                    choices.push({value: cal.key, label: cal.name, hint: cal.name.trim().toLowerCase() === account.name.trim().toLowerCase() ? "" : account.name,
-                        account: account.tone, accountKey: account.key, address: account.address ?? "", primary: cal.primary, shade: cal.shade,
-                        // The calendar's color, as the sidebar shows it.
-                        color: eventPalette.eventColors(account.tone, cal.shade, cal.key).bar})
-            }
-        }
-        return choices
+    readonly property string writableCalendarsJson: pageCore.writableCalendars(accountsText, scope)
+    readonly property var writableCalendars: JSON.parse(writableCalendarsJson).map(choice => Object.assign({}, choice, {
+        // The calendar's color, as the sidebar shows it.
+        color: eventPalette.eventColors(choice.account, choice.shade, choice.value).bar
+    }))
+    readonly property var defaultCalendar: {
+        const index = pageCore.defaultCalendarIndex(writableCalendarsJson, scope)
+        return index >= 0 ? writableCalendars[index] : undefined
     }
-    readonly property var defaultCalendar: writableCalendars.find(c => c.value === scope)
-        || writableCalendars.find(c => c.accountKey === scope && c.primary)
-        || writableCalendars.find(c => c.accountKey === scope)
-        || writableCalendars.find(c => c.primary) || writableCalendars[0]
     property date draftDay: rangeStart
     property int draftColumn: 0
     property int draftFirst: 0
@@ -356,14 +347,16 @@ FocusScope {
     readonly property bool creating: quickCreate.item?.visible ?? false
     function cancelPicking() { if (range.front) range.front.picking = false }
     function createOnDate(date, minute = 540, anchor = null, point = null) {
-        if (!activePage || !defaultCalendar || creating || editing || !draftAvailable) return
-        if (hasRetainedDraft) { resumeDraft(); return }
-        const column = Math.round((utcDay(date) - utcDay(rangeStart)) / 86400000)
+        const plan = JSON.parse(pageCore.createOnDatePlan(activePage, !!defaultCalendar, creating, editing,
+            draftAvailable, hasRetainedDraft, Qt.formatDate(date, "yyyy-MM-dd"), Qt.formatDate(rangeStart, "yyyy-MM-dd"),
+            minute, !!anchor, shownMode, firstVisibleDay, dayCount, !!range.front))
+        if (plan.action === "none") return
+        if (plan.action === "resume") { resumeDraft(); return }
         draftDay = date
-        draftColumn = column
-        draftFirst = Math.max(0, Math.min(1425, Math.floor(minute / 15) * 15))
-        draftLast = Math.min(1440, draftFirst + 60)
-        if (!anchor && shownMode !== "month" && column >= firstVisibleDay && column < firstVisibleDay + dayCount && range.front) {
+        draftColumn = plan.column
+        draftFirst = plan.first
+        draftLast = plan.last
+        if (plan.slotAnchor) {
             const grid = range.front.grid
             const top = draftFirst * hourHeight / 60
             if (top < grid.contentY || top + hourHeight > grid.contentY + grid.height)
@@ -373,8 +366,9 @@ FocusScope {
         openQuickCreate(anchor || (root.compact ? toolbar.backButton : navHost), point)
     }
     function openQuickCreate(anchor, point = null) {
-        if (!draftAvailable || !defaultCalendar) return
-        if (hasRetainedDraft) { resumeDraft(); return }
+        const action = pageCore.openQuickCreateAction(draftAvailable, !!defaultCalendar, hasRetainedDraft)
+        if (action === "none") return
+        if (action === "resume") { resumeDraft(); return }
         if (details.item?.visible) details.item.close()
         tooltipAnchor = null
         formAnchor = anchor
@@ -389,36 +383,49 @@ FocusScope {
         if (quickCreate.item?.visible && !quickCreate.item.saving) quickCreate.item.close()
     }
     property Item tooltipAnchor: null
-    readonly property bool calendarsAvailable: accounts.some(a => a.calendars.length > 0 && (!scope.startsWith("a:") || scope === a.key))
-    readonly property var scopedAccounts: accounts.filter(a => !scope || a.key === scope || a.calendars.some(c => c.key === scope))
-    readonly property var syncAccounts: scopedAccounts.filter(a => a.connected).map(a => a.key)
-    readonly property var connectAccounts: scopedAccounts.filter(a => (a.google || a.caldav) && !a.connected)
+    readonly property bool calendarsAvailable: pageCore.calendarsAvailable(accountsText, scope)
+    readonly property var scopedAccounts: {
+        const list = accounts
+        return JSON.parse(pageCore.scopedAccounts(accountsText, scope)).map(index => list[index]).filter(Boolean)
+    }
+    readonly property var syncAccounts: JSON.parse(pageCore.syncAccounts(accountsText, scope))
+    readonly property var connectAccounts: {
+        const list = accounts
+        return JSON.parse(pageCore.connectAccounts(accountsText, scope)).map(index => list[index]).filter(Boolean)
+    }
     // The providers of the accounts that cannot have a calendar (Proton), each named once. A
     // Microsoft account is never one: its calendar comes with the Microsoft sign-in.
-    readonly property var calendarless: [...new Set(scopedAccounts
-        .filter(a => a.calendarless && !a.calendars.length)
-        .map(a => a.provider || a.service || a.name))]
+    readonly property var calendarless: JSON.parse(pageCore.calendarless(accountsText, scope))
     // The page scoped to one account that has no calendar and cannot turn one on, while another
     // account has a calendar or can turn one on (artboard CalendarTurnOn partial "proton").
     readonly property var calendarlessScope: {
-        const shown = a => a.connected || a.calendars.length > 0 || a.google || a.caldav
-        const account = scope.startsWith("a:") ? accounts.find(a => a.key === scope) : null
-        return account && !shown(account) && accounts.some(shown) ? account : null
+        const list = accounts
+        const index = pageCore.calendarlessScope(accountsText, scope)
+        return index >= 0 ? list[index] : null
     }
     // The account whose calendar connects now, or whose first sync and done play on the setup
     // page: it stays an off row until the week takes the page.
     readonly property string connectingKey: sync.authorizing || sync.connecting || setup.keeping
     // The sidebar (artboard CalendarTurnOn "partial"): the accounts with their calendars on, then
     // every account whose calendar can be turned on. Other accounts are not listed.
-    readonly property var offAccounts: accounts.filter(a => !a.connected && !a.calendars.length && (a.google || a.caldav) || a.key === connectingKey)
-    readonly property var calendarAccounts: accounts.filter(a => (a.connected || a.calendars.length > 0) && a.key !== connectingKey)
-    readonly property var sidebarAccounts: calendarAccounts.concat(offAccounts)
+    readonly property var offAccounts: {
+        const list = accounts
+        return JSON.parse(pageCore.offAccounts(accountsText, connectingKey)).map(index => list[index]).filter(Boolean)
+    }
+    readonly property var calendarAccounts: {
+        const list = accounts
+        return JSON.parse(pageCore.calendarAccounts(accountsText, connectingKey)).map(index => list[index]).filter(Boolean)
+    }
+    readonly property var sidebarAccounts: {
+        const list = accounts
+        return JSON.parse(pageCore.sidebarAccounts(accountsText, connectingKey)).map(index => list[index]).filter(Boolean)
+    }
     // The first calendar connected from the setup page: when its done has played, the accounts
     // still off pulse twice.
     property bool firstConnect: false
     property int offPulses: 0
     readonly property string weekStart: Qt.formatDate(requestedStart, "yyyy-MM-dd")
-    readonly property var weeksToSync: Array.from({length:viewMode === "month" ? 6 : 1},(_,i) => Qt.formatDate(addDays(requestedStart,i*7),"yyyy-MM-dd"))
+    readonly property var weeksToSync: JSON.parse(pageCore.weeksToSync(Qt.formatDate(requestedStart, "yyyy-MM-dd"), viewMode))
     property bool meetFailed: false
     property bool ready: false
     readonly property bool setupVisible: !demoMode && week.startDate !== undefined && !calendarsAvailable
@@ -472,12 +479,12 @@ FocusScope {
         hidden: root.hiddenCalendars
         active: root.activePage
         onCommitted: (next, old, update) => {
-            if (root.scrollToNow && next.mode !== "month" && next.mode === root.viewMode) {
+            if (pageCore.commitScrolls(root.scrollToNow, next.mode, root.viewMode)) {
                 root.scrollToNow = false
                 range.scrollToNow()
             }
             const data = next.data
-            if (root.scope && data.startDate && !(data.accounts || []).some(a => a.key === root.scope || a.calendars.some(c => c.key === root.scope)))
+            if (pageCore.scopeMissing(JSON.stringify(data.accounts ?? []), root.scope, data.startDate ?? ""))
                 Qt.callLater(root.resetMissingScope)
             if (root.selectedKey) Qt.callLater(root.updateOpenCard)
             if (root.foundConflicts.length) Qt.callLater(root.announceConflicts)
@@ -489,7 +496,7 @@ FocusScope {
     // What each write changed, by request: it decides how the grid shows the result (M11, M12, M14).
     readonly property var writeKinds: new Map()
     function queueAnswered(requestId, message) {
-        controller.nextKind = writeKinds.get(requestId) ?? "refresh"
+        controller.nextKind = pageCore.writeKindOrRefresh(writeKinds.get(requestId) ?? "")
         writeKinds.delete(requestId)
         actionToast.message = message
         actionToast.show()
@@ -501,19 +508,19 @@ FocusScope {
     readonly property var eventCard: details.item?.opened ? details.item : null
     property var foundConflicts: []
     function chooseConflict(event, keep) {
-        const c = event?.conflict
-        if (!c) return
+        const record = pageCore.conflictChoiceRecord(event ? JSON.stringify(event) : "", keep)
+        if (!record) return
+        const choice = JSON.parse(record)
         const request = weekModel.newEventId()
-        conflictChoices.set(request, { keep: keep, uid: c.uid, calendar: c.calendar, kind: c.kind,
-            title: c.title || event.title, provider: c.provider, key: event.key })
-        if (keep) weekModel.keepMine(c.calendar, c.uid, request)
-        else weekModel.useProvider(c.calendar, c.uid, request)
+        conflictChoices.set(request, choice)
+        if (keep) weekModel.keepMine(choice.calendar, choice.uid, request)
+        else weekModel.useProvider(choice.calendar, choice.uid, request)
     }
     function undoConflict(request) {
         const choice = conflictChoices.get(request)
         if (!choice) return
         const keep = weekModel.newEventId()
-        conflictChoices.set(keep, Object.assign({}, choice, { keep: true, undo: true }))
+        conflictChoices.set(keep, JSON.parse(pageCore.undoConflictRecord(JSON.stringify(choice))))
         weekModel.undoProvider(request, keep)
     }
     function blockFor(key, item = range.front) {
@@ -568,48 +575,47 @@ FocusScope {
         const choice = conflictChoices.get(request)
         if (!choice) return
         const card = details.item
-        const shown = card?.opened && card.conflict?.uid === choice.uid
-        if (shown && state !== "taken") card.choosing = ""
-        const title = choice.title, provider = choice.provider
-        switch (state) {
-        case "keeping":
-        case "undone":
-            conflictToastFor(choice.kind === "deleted" ? qsTr("Added “%1” to %2 again").arg(title).arg(provider)
-                : choice.kind === "deletedHere" ? qsTr("Deleted “%1”").arg(title)
-                : qsTr("Kept your version of “%1”").arg(title))
-            break
-        case "keptOffline":
-            conflictToastFor(qsTr("Kept your version of “%1”. It syncs when you are back online").arg(title), { icon: "wifi-off" })
-            break
-        case "taken":
-            if (shown) card.choosing = ""
-            conflictToastFor(choice.kind === "deleted" ? qsTr("Removed “%1”").arg(title)
-                : qsTr("Took the %1 version of “%2”").arg(provider).arg(title),
-                { action: qsTr("Undo"), kbd: Keymap.hint("app.undo"), lifetime: 6000, onAct: () => root.undoConflict(request) })
-            break
-        case "failed":
-            if (choice.keep && shown) {
-                card.refused = message
-            } else {
-                conflictToastFor(choice.keep ? qsTr("Mailbox could not keep your version of “%1”. %2 refused the change.").arg(title).arg(provider) : message,
-                    { tone: "error", action: choice.keep ? qsTr("Show") : "", onAct: () => root.showConflict(choice.key) })
+        const shown = !!card?.opened && card.conflict?.uid === choice.uid
+        const plan = JSON.parse(pageCore.conflictChoicePlan(JSON.stringify(choice), state, shown))
+        if (!plan.present) return
+        if (plan.clearChoosing && card) card.choosing = ""
+        if (plan.cardRefused && card) card.refused = message
+        if (plan.toast) {
+            const t = plan.toast, title = choice.title, provider = choice.provider
+            let text = ""
+            if (t.kind === "keepingDeleted") text = qsTr("Added “%1” to %2 again").arg(title).arg(provider)
+            else if (t.kind === "keepingDeletedHere") text = qsTr("Deleted “%1”").arg(title)
+            else if (t.kind === "keeping") text = qsTr("Kept your version of “%1”").arg(title)
+            else if (t.kind === "keptOffline") text = qsTr("Kept your version of “%1”. It syncs when you are back online").arg(title)
+            else if (t.kind === "takenDeleted") text = qsTr("Removed “%1”").arg(title)
+            else if (t.kind === "taken") text = qsTr("Took the %1 version of “%2”").arg(provider).arg(title)
+            else if (t.kind === "keepFailed") text = qsTr("Mailbox could not keep your version of “%1”. %2 refused the change.").arg(title).arg(provider)
+            else text = message
+            const options = {}
+            if (t.icon !== "") options.icon = t.icon
+            if (t.tone !== "") options.tone = t.tone
+            if (t.action === "undo") {
+                options.action = qsTr("Undo")
+                options.kbd = Keymap.hint("app.undo")
+                options.lifetime = t.lifetime
+                options.onAct = () => root.undoConflict(request)
+            } else if (t.action === "show") {
+                options.action = qsTr("Show")
+                options.onAct = () => root.showConflict(choice.key)
             }
-            conflictChoices.delete(request)
-            break
-        default:
-            conflictChoices.delete(request)
+            conflictToastFor(text, options)
         }
+        if (plan.deleteChoice) conflictChoices.delete(request)
     }
     function announceConflicts() {
         if (!foundConflicts.length) return
-        const shown = foundConflicts.map(f => events.find(e => e.conflict?.calendar === f.calendar && e.conflict?.uid === f.uid)).filter(Boolean)
+        const plan = JSON.parse(pageCore.announceConflictsPlan(JSON.stringify(foundConflicts), JSON.stringify(events)))
         foundConflicts = []
-        if (!shown.length) return
-        const first = shown[0]
-        conflictToastFor(shown.length === 1
-            ? qsTr("%1 has a newer version of “%2”. Yours is kept.").arg(first.conflict.provider).arg(first.title)
-            : qsTr("%1 has newer versions of %2 events. Yours are kept.").arg(first.conflict.provider).arg(shown.length),
-            { icon: "alert", action: qsTr("Show"), onAct: () => root.showConflict(first.key) })
+        if (plan.none) return
+        conflictToastFor(plan.count === 1
+            ? qsTr("%1 has a newer version of “%2”. Yours is kept.").arg(plan.provider).arg(plan.title)
+            : qsTr("%1 has newer versions of %2 events. Yours are kept.").arg(plan.provider).arg(plan.count),
+            { icon: "alert", action: qsTr("Show"), onAct: () => root.showConflict(plan.key) })
     }
     function request(kind, immediate = false) {
         controller.request(kind, immediate, { mode: viewMode, date: viewDate, start: requestedStart })
@@ -618,77 +624,72 @@ FocusScope {
     function reload(kind = "refresh") { if (ready) request(kind) }
     function selectDate(date, kind = "range", immediate = false) {
         viewDate = date
-        requestedStart = controller.dataStart(viewMode, date)
+        requestedStart = parseDate(pageCore.dataStart(viewMode, date.getFullYear(), date.getMonth() + 1,
+            date.getDate(), firstDay))
         if (details.item?.opened) details.item.close()
         dismissDraft()
         request(kind, immediate)
     }
     // M3: a swipe or a sideways wheel moved the days by `days`.
     function shiftDays(days, settled) {
-        if (shownMode === "month" || !days) return
-        const firstDayShown = addDays(frame.start, frame.first + days)
-        viewDate = shownMode === "day" ? firstDayShown : addDays(viewDate, days)
-        requestedStart = shownMode === "day" ? weekOf(firstDayShown) : firstDayShown
+        const plan = JSON.parse(pageCore.shiftDaysPlan(shownMode, Qt.formatDate(frame.start, "yyyy-MM-dd"),
+            frame.first, Qt.formatDate(viewDate, "yyyy-MM-dd"), days, settled, firstDay))
+        if (!plan.active) return
+        viewDate = parseDate(plan.viewDate)
+        requestedStart = parseDate(plan.requestedStart)
         if (details.item?.opened) details.item.close()
         dismissDraft()
-        request(settled ? "adopt" : "shift")
+        request(plan.kind)
     }
     // The month moved by `weeks` rows: a swipe settled ("adopt", from the weeks on the screen) or
     // wheel notches ("notch", from the last weeks asked for). The month most in view leads.
     function shiftWeeks(weeks, kind) {
-        if (shownMode !== "month" || !weeks) return
-        requestedStart = addDays(kind === "adopt" ? frame.start : requestedStart, weeks * 7)
-        const focus = addDays(requestedStart, 17)
-        if (focus.getMonth() !== viewDate.getMonth() || focus.getFullYear() !== viewDate.getFullYear())
-            viewDate = new Date(focus.getFullYear(), focus.getMonth(), 1, 12)
+        const plan = JSON.parse(pageCore.shiftWeeksPlan(shownMode, Qt.formatDate(frame.start, "yyyy-MM-dd"),
+            Qt.formatDate(requestedStart, "yyyy-MM-dd"), Qt.formatDate(viewDate, "yyyy-MM-dd"), weeks, kind))
+        if (!plan.active) return
+        requestedStart = parseDate(plan.requestedStart)
+        if (plan.changeView) viewDate = parseDate(plan.viewDate)
         if (details.item?.opened) details.item.close()
         dismissDraft()
-        request(kind)
+        request(plan.requestKind)
     }
     function openDay(date) {
         viewDate = date
-        if (viewMode === "day") selectDate(date, "view")
+        if (pageCore.openDayAction(viewMode) === "select") selectDate(date, "view")
         else changeView("day", false, "button")
     }
     function resetMissingScope() {
-        if (scope && week.startDate && !accounts.some(a => a.key === scope || a.calendars.some(c => c.key === scope)))
-            chooseScope("")
+        if (pageCore.scopeMissing(accountsText, scope, week?.startDate ?? "")) chooseScope("")
     }
     function chooseScope(key) {
-        if (scope === key) return
+        const plan = JSON.parse(pageCore.chooseScopePlan(accountsText, key, scope, JSON.stringify(openGroups), accountScope))
+        if (!plan.changed) return
         dismissDraft()
         scope = key
         request("scope")
         // Going to a calendar opens its group, for the way back to all accounts.
-        const owner = accounts.find(a => a.calendars.some(c => c.key === key))
-        if (owner && !openGroups.includes(owner.key)) openGroups = openGroups.concat([owner.key])
-        const account = accountOf(key)
-        if (account !== accountScope) accountScopeRequested(account)
+        if (plan.addGroup) openGroups = openGroups.concat([plan.ownerKey])
+        if (plan.notifyAccount) accountScopeRequested(plan.account)
     }
     // The mail account id of a scope: an account's key ("a:3") or one of its calendars; -1 for all.
     function accountOf(key) {
-        const owner = accounts.find(a => a.key === key || a.calendars.some(c => c.key === key))
-        const id = (owner?.key ?? key).startsWith("a:") ? Number((owner?.key ?? key).slice(2)) : -1
-        return key === "" ? -1 : id
+        return pageCore.accountOf(accountsText, key)
     }
     // The rail chose an account: the calendar shows it, unless one of its calendars is chosen.
     onAccountScopeChanged: {
-        if (accountOf(scope) === accountScope) return
+        const plan = JSON.parse(pageCore.accountScopePlan(accountsText, scope, accountScope))
+        if (!plan.changed) return
         dismissDraft()
-        scope = accountScope < 0 ? "" : "a:" + accountScope
+        scope = plan.scope
         request("scope")
     }
     // Shows only this calendar of its account; when it is already the only one, all of them again.
     function showOnly(key) {
-        const others = (accounts.find(a => a.calendars.some(c => c.key === key))?.calendars ?? [])
-            .map(c => c.key).filter(k => k !== key)
-        const alone = !hiddenCalendars.includes(key) && others.every(k => hiddenCalendars.includes(k))
-        hiddenCalendars = alone ? hiddenCalendars.filter(k => !others.includes(k))
-            : [...hiddenCalendars.filter(k => k !== key && !others.includes(k)), ...others]
+        hiddenCalendars = JSON.parse(pageCore.showOnly(accountsText, JSON.stringify(hiddenCalendars), key))
         request("calendars")
     }
     function toggleCalendar(key) {
-        hiddenCalendars = hiddenCalendars.includes(key) ? hiddenCalendars.filter(k => k !== key) : [...hiddenCalendars, key]
+        hiddenCalendars = JSON.parse(pageCore.toggleCalendar(JSON.stringify(hiddenCalendars), key))
         request("calendars")
     }
     function clockText(minute, axis) {
@@ -708,51 +709,51 @@ FocusScope {
     // M11: an Event moves by drag when its calendar is writable. With guests, the move would send
     // updates, and that question has no design yet; recurring Events move this occurrence only.
     function canMove(e) {
-        return e.editable && !e.cancelled && !(e.guests ?? []).some(g => g.status !== "organizer")
+        return pageCore.canMove(!!e.editable, !!e.cancelled, JSON.stringify(e.guests ?? []))
     }
     function moveEvent(e, startMs, endMs) {
         const id = weekModel.newEventId()
         writeKinds.set(id, "move")
         range.settleKey = e.key
-        weekModel.updateEvent(JSON.stringify({ key: e.key, etag: e.etag ?? "", title: e.title, addMeet: false,
-            guests: (e.guests ?? []).map(g => g.email).filter(Boolean), removedGuests: [], startMs: startMs, endMs: endMs }), id)
+        weekModel.updateEvent(pageCore.moveEventPayload(JSON.stringify(e), startMs, endMs), id)
     }
     function showDetails(item, event, point = null) {
-        if (!event || editing || creating) return
+        if (!pageCore.canShowDetails(!!event, editing, creating)) return
         selectedKey = event.key
         details.active = true
         if (details.item) details.item.showFor(item, event, point)
     }
     function showMenu(anchor, occurrence, point = null) {
-        if (creating || editing || actionPanel.item?.visible) return
+        if (!pageCore.canShowMenu(creating, editing, !!actionPanel.item?.visible)) return
         eventMenu.active = true
         eventMenu.item.showFor(anchor, point, occurrence, eventActions(occurrence))
     }
     // An event's actions after "Open event", as its menu and the palette show them: { id (the
     // invokeEventAction name), label, icon, response (Accept, Maybe, Decline), current, danger }.
     function eventActions(o) {
-        const actions = [{id: "open", label: qsTr("Open event"), icon: "calendar"}]
-        if (!o.cancelled && /^https:\/\/[^\s]+$/i.test(o.joinUrl ?? ""))
-            actions.push({id: "join", label: o.meetingProvider ? qsTr("Join %1").arg(o.meetingProvider) : qsTr("Join meeting"), icon: "external"},
-                         {id: "copy", label: qsTr("Copy meeting link"), icon: "copy"})
-        if (o.editable)
-            actions.push({id: "edit", label: o.recurringInstance ? qsTr("Edit this occurrence") : qsTr("Edit event"), icon: "pencil"})
-        if (o.canRespond && !o.cancelled)
-            actions.push(...[["accepted", qsTr("Accept"), "yes", "check"], ["tentative", qsTr("Maybe"), "maybe", "clock"], ["declined", qsTr("Decline"), "no", "x"]]
-                .map(([id, label, response, icon]) => ({id, label, icon, response, current: o.response === response})))
-        if ((o.editable || o.canRemove) && !o.cancelled)
-            actions.push(o.editable ? {id: "delete", label: qsTr("Delete event"), icon: "trash", danger: true}
-                                    : {id: "remove", label: qsTr("Remove from my calendar"), icon: "trash", danger: true})
-        return actions
+        return JSON.parse(pageCore.eventActions(JSON.stringify(o))).map(action => {
+            switch (action.id) {
+            case "open": return {id: "open", label: qsTr("Open event"), icon: "calendar"}
+            case "join": return {id: "join", label: o.meetingProvider ? qsTr("Join %1").arg(o.meetingProvider) : qsTr("Join meeting"), icon: "external"}
+            case "copy": return {id: "copy", label: qsTr("Copy meeting link"), icon: "copy"}
+            case "edit": return {id: "edit", label: o.recurringInstance ? qsTr("Edit this occurrence") : qsTr("Edit event"), icon: "pencil"}
+            case "accepted": return {id: "accepted", label: qsTr("Accept"), icon: "check", response: "yes", current: action.current}
+            case "tentative": return {id: "tentative", label: qsTr("Maybe"), icon: "clock", response: "maybe", current: action.current}
+            case "declined": return {id: "declined", label: qsTr("Decline"), icon: "x", response: "no", current: action.current}
+            case "delete": return {id: "delete", label: qsTr("Delete event"), icon: "trash", danger: true}
+            default: return {id: "remove", label: qsTr("Remove from my calendar"), icon: "trash", danger: true}
+            }
+        })
     }
     function invokeEventAction(action, anchor, point, occurrence) {
-        if (!occurrence || creating || editing || actionPanel.item?.visible) return
-        if (action === "open") { showDetails(anchor, occurrence, point); return }
-        if (action === "copy" || action === "join") {
-            if (occurrence.cancelled || !/^https:\/\/[^\s]+$/i.test(occurrence.joinUrl ?? "")) return
+        const plan = JSON.parse(pageCore.invokeActionPlan(occurrence ? JSON.stringify(occurrence) : "", action,
+            creating, editing, !!actionPanel.item?.visible, draftAvailable, hasRetainedDraft, !!details.item?.visible))
+        if (plan.effect === "none") return
+        if (plan.effect === "open") { showDetails(anchor, occurrence, point); return }
+        if (plan.effect === "copy" || plan.effect === "join") {
             details.active = true
             const card = details.item
-            if (action === "copy") {
+            if (plan.effect === "copy") {
                 card.copyMeeting(occurrence.joinUrl)
                 actionToast.message = qsTr("Meeting link copied")
                 actionToast.show()
@@ -762,16 +763,13 @@ FocusScope {
             }
             return
         }
-        if (occurrence.cancelled) return
-        if (action === "remove" ? !occurrence.canRemove
-            : action === "delete" || action === "edit" ? !occurrence.editable : !occurrence.canRespond) return
-        if (action === "edit" && (!draftAvailable || hasRetainedDraft)) {
-            if (details.item?.visible) { details.item.anchorItem = null; details.item.close() }
-            if (hasRetainedDraft) resumeDraft()
+        if (plan.effect === "editBlocked") {
+            if (plan.closeDetails && details.item?.visible) { details.item.anchorItem = null; details.item.close() }
+            if (plan.resumeDraft) resumeDraft()
             return
         }
-        selectedKey = occurrence.key
-        if (action === "edit") {
+        if (plan.selectKey) selectedKey = occurrence.key
+        if (plan.effect === "edit") {
             eventEditor.active = true
             eventEditor.item.begin(occurrence, anchor, point)
         } else {
@@ -780,7 +778,7 @@ FocusScope {
         }
         // The card closes after the next one has taken the focus: a popup that still has the
         // focus when its exit fade ends gives it back to the item it came from (the block).
-        if (details.item?.visible) {
+        if (plan.closeDetails && details.item?.visible) {
             details.item.anchorItem = null
             details.item.close()
         }
@@ -861,11 +859,9 @@ FocusScope {
         function onAccountsJsonChanged() { root.reload() }
         function onOfflineJsonChanged() {
             const offline = JSON.parse(MailService.offlineJson || "[]")
-            for (const account of root.scopedAccounts) {
-                if (root.syncStates[account.key]?.state === "offline"
-                        && root.offlineMailAccounts.includes(account.address) && !offline.includes(account.address))
-                    root.refreshDue(account.key)
-            }
+            const keys = JSON.parse(pageCore.reconnectedAccounts(accountsText, root.scope,
+                JSON.stringify(root.syncStates), JSON.stringify(root.offlineMailAccounts), JSON.stringify(offline)))
+            for (const key of keys) root.refreshDue(key)
             root.offlineMailAccounts = offline
         }
     }
@@ -895,8 +891,8 @@ FocusScope {
     property var lastKey: ({ name: "", at: 0 })
     function repeated(name) {
         const now = Date.now()
-        const interval = 1000 / Math.max(1, Qt.styleHints.keyboardAutoRepeatRate || 30)
-        const result = lastKey.name === name && now - lastKey.at < Math.max(60, interval * 1.6)
+        const result = pageCore.isRepeated(lastKey.name, lastKey.at, now,
+            Qt.styleHints.keyboardAutoRepeatRate || 0, name)
         lastKey = { name: name, at: now }
         return result
     }
@@ -1126,10 +1122,6 @@ FocusScope {
                         property real steps: 0
                         property rect place: Qt.rect(0, 0, 0, 0)
 
-                        // The zoom level: month 0, week 1, day 2, then the hour steps.
-                        function level() {
-                            return root.viewMode === "month" ? 0 : root.viewMode === "week" ? 1 : 2 + Math.round(range.hourZoom)
-                        }
                         function begin(p, pointer) {
                             fadeOut.stop()
                             at = p
@@ -1152,8 +1144,9 @@ FocusScope {
                             } else {
                                 place = Qt.rect(0, 0, width, height)
                             }
-                            canIn = level() < 2 + range.maxHourZoom
-                            canOut = level() > 0
+                            const limits = JSON.parse(pageCore.zoomLimits(root.viewMode, range.hourZoom, range.maxHourZoom))
+                            canIn = limits.canIn
+                            canOut = limits.canOut
                             light.opacity = 0
                             shade.opacity = 0
                             opacity = 1
@@ -1166,7 +1159,7 @@ FocusScope {
                             shade.opacity = (s > 0 && canIn) || (s < 0 && canOut) ? k : 0
                         }
                         function release() {
-                            apply(Math.sign(steps) * Math.floor(Math.abs(steps) + 1 - Theme.gesture.commit))
+                            apply(pageCore.zoomReleaseSteps(steps, Theme.gesture.commit))
                             hide()
                         }
                         function hide() {
@@ -1176,16 +1169,13 @@ FocusScope {
                         }
                         // `n` steps in (positive) or out from the level now.
                         function apply(n) {
-                            const from = level()
-                            const to = Math.max(0, Math.min(2 + range.maxHourZoom, from + n))
-                            if (to === from) return
-                            if (from >= 2 && to >= 2) {
-                                range.zoomHours(to - from, at.y)
-                                return
-                            }
-                            range.hourZoom = Math.max(0, to - 2)
-                            if (to > from && date) root.viewDate = date
-                            root.changeView(["month", "week", "day"][Math.min(2, to)], false, "gesture")
+                            const plan = JSON.parse(pageCore.zoomApplyPlan(root.viewMode, range.hourZoom,
+                                range.maxHourZoom, n, date !== null))
+                            if (plan.action === "none") return
+                            if (plan.action === "hours") { range.zoomHours(plan.hourDelta, at.y); return }
+                            range.hourZoom = plan.hourZoom
+                            if (plan.setDate) root.viewDate = date
+                            root.changeView(plan.viewMode, false, "gesture")
                         }
                         // The keyboard zooms around the date on the screen and the middle of the hours.
                         function keyboard(n) {
@@ -1506,7 +1496,8 @@ FocusScope {
             onTimeEdited: (first, last) => { root.draftFirst = first; root.draftLast = last }
             onDayEdited: value => {
                 root.draftDay = value
-                root.draftColumn = Math.round((root.utcDay(value) - root.utcDay(root.rangeStart)) / 86400000)
+                root.draftColumn = pageCore.dayColumn(Qt.formatDate(value, "yyyy-MM-dd"),
+                    Qt.formatDate(root.rangeStart, "yyyy-MM-dd"))
             }
             onSaveRequested: (cal, title, start, end, id, guests, meet, recurrence) => {
                 root.writeKinds.set(id, "create")
@@ -1541,12 +1532,12 @@ FocusScope {
             quickCreate.item?.finish(requestId, error, uncertain)
             // What the write changed decides how the grid shows it (M11, M12, M14).
             const panel = actionPanel.item
-            const kind = root.writeKinds.get(requestId)
-                ?? (panel?.requestId === requestId && (panel.deleting || panel.removing) ? "delete" : "move")
-            root.writeKinds.set(requestId, kind)
-            if (!error) {
-                root.reload(kind)
-            } else if (kind === "move" && range.settleKey) {
+            const plan = JSON.parse(pageCore.eventCreatedPlan(root.writeKinds.get(requestId) ?? "",
+                panel?.requestId === requestId, !!panel?.deleting, !!panel?.removing, error, !!range.settleKey))
+            root.writeKinds.set(requestId, plan.kind)
+            if (plan.reloadKind !== "") {
+                root.reload(plan.reloadKind)
+            } else if (plan.errorMove) {
                 // A drop the server refused goes back to its place.
                 actionToast.message = error
                 actionToast.show()

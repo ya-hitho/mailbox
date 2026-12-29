@@ -10,6 +10,8 @@ SettingGroup {
     id: root
     objectName: "textEditorSettings"
 
+    SettingsMiscCore { id: core }
+
     // Main's `advancedSettings`: textEditor, editorCommand, editorEveryMessage.
     required property QtObject advanced
 
@@ -25,32 +27,41 @@ SettingGroup {
     readonly property string command: field.text.trim()
 
     function refresh() {
-        if (root.advanced.textEditor) request = TextEditor.check(command)
+        const plan = JSON.parse(core.textEditorRefresh(root.advanced.textEditor, field.text))
+        if (plan.check) request = TextEditor.check(plan.command)
     }
     // "<Name>" or "<Name>, in <terminal>".
     function where(c) {
-        if (!c.terminal) return c.name
-        return c.terminal === "your terminal" ? qsTr("%1, in your terminal").arg(c.name) : qsTr("%1, in %2").arg(c.name).arg(c.terminal)
+        const plan = JSON.parse(core.textEditorWhere(JSON.stringify(c ?? null)))
+        switch (plan.kind) {
+        case "yourTerminal": return qsTr("%1, in your terminal").arg(plan.name)
+        case "terminal": return qsTr("%1, in %2").arg(plan.name).arg(plan.terminal)
+        }
+        return plan.name
     }
     function problemText(c) {
-        switch (c.problem) {
-        case "notFound": return qsTr("Mailbox could not find %1 on this computer. Type a command such as nvim or gedit.").arg(c.program)
-        case "noWait": return qsTr("%1 closes at once, so Mailbox cannot tell when you are done. Add its wait flag: %2.").arg(c.name).arg(c.fix)
-        case "noTerminal": return qsTr("%1 runs in a terminal, and Mailbox found none. Install one, or set $TERMINAL.").arg(c.name)
+        const plan = JSON.parse(core.textEditorProblemKind(JSON.stringify(c ?? null)))
+        switch (plan.kind) {
+        case "notFound": return qsTr("Mailbox could not find %1 on this computer. Type a command such as nvim or gedit.").arg(plan.program)
+        case "noWait": return qsTr("%1 closes at once, so Mailbox cannot tell when you are done. Add its wait flag: %2.").arg(plan.name).arg(plan.fix)
+        case "noTerminal": return qsTr("%1 runs in a terminal, and Mailbox found none. Install one, or set $TERMINAL.").arg(plan.name)
         case "unreadable": return qsTr("Mailbox could not read this command. Check its quotes.")
         case "empty": return qsTr("Type the command of your editor, such as nvim or gedit.")
-        default: return ""
         }
+        return ""
     }
     // The status line: { tone: ok | info | danger, text }.
     readonly property var status: {
         if (tested) return tested
-        if (check.ok === undefined) return { tone: "", text: "" }
-        if (!check.ok) return { tone: "danger", text: problemText(check) }
-        if (check.fromEnv) return { tone: "info", text: qsTr("Empty: Mailbox uses %1: %2.").arg(check.fromEnv).arg(where(check)) }
-        if (!check.terminal) return { tone: "ok", text: check.name }
-        if (check.terminal === "your terminal") return { tone: "ok", text: where(check) }
-        return { tone: "ok", text: qsTr("%1 (your default terminal)").arg(where(check)) }
+        const plan = JSON.parse(core.textEditorStatus(JSON.stringify(check ?? null)))
+        switch (plan.kind) {
+        case "problem": return { tone: plan.tone, text: problemText(check) }
+        case "fromEnv": return { tone: plan.tone, text: qsTr("Empty: Mailbox uses %1: %2.").arg(plan.fromEnv).arg(where(check)) }
+        case "name": return { tone: plan.tone, text: plan.name }
+        case "yourTerminal": return { tone: plan.tone, text: where(check) }
+        case "defaultTerminal": return { tone: plan.tone, text: qsTr("%1 (your default terminal)").arg(where(check)) }
+        }
+        return { tone: plan.tone, text: "" }
     }
 
     function test() {
@@ -76,25 +87,27 @@ SettingGroup {
             if (request === root.request) root.check = JSON.parse(json)
         }
         function onHandedOff(draft) {
-            if (draft !== root.testDraft) return
+            if (!core.textEditorTestHandedOff(draft, root.testDraft)) return
             TextEditor.stop(root.testDraft)
             root.testing = false
             root.tested = { tone: "danger", text: qsTr("%1 closed at once, so Mailbox cannot tell when you are done. Add its wait flag.").arg(root.name) }
         }
         function onEnded(draft, outcome, detail) {
-            if (draft !== root.testDraft) return
+            const plan = JSON.parse(core.textEditorTestEnded(draft, root.testDraft, outcome, detail, JSON.stringify(root.check ?? null), root.name))
+            if (!plan.apply) return
             root.testing = false
-            if (outcome === "failed") {
-                root.tested = { tone: "danger", text: qsTr("%1 closed with an error (status %2).").arg(root.name).arg(detail) }
-            } else if (outcome === "notStarted") {
-                let p = null
-                try { p = JSON.parse(detail) } catch (e) { p = null }
-                const words = p ? root.problemText(Object.assign({ name: root.name }, p)) : ""
-                root.tested = { tone: "danger", text: words || qsTr("Mailbox could not start %1.").arg(root.name) }
+            if (plan.kind === "failed") {
+                root.tested = { tone: "danger", text: qsTr("%1 closed with an error (status %2).").arg(root.name).arg(plan.detail) }
+            } else if (plan.kind === "problem") {
+                root.tested = { tone: "danger", text: root.problemText(plan.problem) || qsTr("Mailbox could not start %1.").arg(root.name) }
+            } else if (plan.kind === "fallback") {
+                root.tested = { tone: "danger", text: qsTr("Mailbox could not start %1.").arg(root.name) }
+            } else if (plan.kind === "okTerminal") {
+                root.tested = { tone: "ok", text: qsTr("%1 opened in %2 and closed. It works.").arg(root.name).arg(plan.terminal === "your terminal" ? qsTr("your terminal") : plan.terminal) }
+            } else if (plan.kind === "okYourTerminal") {
+                root.tested = { tone: "ok", text: qsTr("%1 opened in %2 and closed. It works.").arg(root.name).arg(qsTr("your terminal")) }
             } else {
-                root.tested = { tone: "ok", text: root.check.terminal
-                    ? qsTr("%1 opened in %2 and closed. It works.").arg(root.name).arg(root.check.terminal === "your terminal" ? qsTr("your terminal") : root.check.terminal)
-                    : qsTr("%1 opened and closed. It works.").arg(root.name) }
+                root.tested = { tone: "ok", text: qsTr("%1 opened and closed. It works.").arg(root.name) }
             }
         }
     }

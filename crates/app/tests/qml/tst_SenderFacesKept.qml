@@ -11,7 +11,7 @@ Item {
     readonly property bool busy: driver.busy
     // The window that closed, until Qt has destroyed it (its Settings objects go with it).
     property var window: null
-    Settings { id: privacy; location: AppInfo.settingsFile; category: "privacy" }
+    MailboxSettings { id: privacy; location: AppInfo.settingsFile; category: "privacy" }
     Component { id: appWindow; Main { width: 1280; height: 800 } }
     Component.onCompleted: {
         privacy.setValue("gravatar", true)

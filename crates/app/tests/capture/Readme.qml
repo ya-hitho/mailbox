@@ -22,7 +22,7 @@ Item {
     TestEvent { id: events }
     // The app reads its look at load; QtCore Settings writes a changed property later, so
     // setValue() writes it first (docs/agents/qml.md, Settings).
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("theme", test.theme)
         look.setValue("layout", "islands")

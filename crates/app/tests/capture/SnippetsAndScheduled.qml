@@ -19,7 +19,7 @@ Rectangle {
     width: Number(parts[3])
     height: Number(parts[4])
     color: Theme.surface
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         Theme.current = test.parts[2]
         composeFile.setValue("snippets", JSON.stringify([

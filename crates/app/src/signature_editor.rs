@@ -186,9 +186,7 @@ pub mod qobject {
     impl cxx_qt::Threading for SignatureEditor {}
 }
 
-pub(crate) mod edit;
-mod logo;
-pub(crate) mod preview;
+pub(crate) use mailbox_app_core::signature::{edit, logo, preview};
 
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -1480,13 +1478,6 @@ impl qobject::SignatureEditor {
             _ => QString::default(),
         }
     }
-}
-
-/// The mail HTML of `sig` with its link icons on the image host, through the sanitizer (none:
-/// over 64 KB). The icons' addresses are the SHA-256 of their PNG, so they need no upload first.
-pub(crate) fn mail_html(sig: &Signature) -> Option<String> {
-    let mut cache = IconCache::default();
-    preview::mail_html(sig, &preview::icons(sig, &mut cache))
 }
 
 /// The stored form of `sig` with its mail HTML (the `mail` key), and the link icons' PNG files

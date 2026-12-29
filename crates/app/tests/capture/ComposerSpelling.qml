@@ -22,9 +22,9 @@ Item {
         + "see https://example.com/plan or mail lina@example.com.</p>"
         + "<blockquote><p>The gate can chnage on the day.</p></blockquote>"
         + "<p>Sam</p>"
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
-    Settings { id: compose; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: compose; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

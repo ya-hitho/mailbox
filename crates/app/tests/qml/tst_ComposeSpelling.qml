@@ -47,7 +47,7 @@ Item {
         for (let i = 0; i < spell.misses.count; i++) out.push(spell.misses.get(i).word)
         return out
     }
-    Settings { id: prefs; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: prefs; location: AppInfo.settingsFile; category: "compose" }
 
     AppShell { id: shell; anchors.fill: parent }
 

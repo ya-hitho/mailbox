@@ -118,7 +118,7 @@ Window {
 
     // The Appearance settings, kept between runs (settings.conf in the profile's home folder). One
     // object for the app, so a change in Settings reaches the mail at once.
-    Settings {
+    MailboxSettings {
         id: appearanceSettings
         location: AppInfo.settingsFile
         category: "appearance"
@@ -158,7 +158,7 @@ Window {
         onThemeChanged: window.applyTheme()
         onThemeLightChanged: window.applyTheme()
     }
-    Settings {
+    MailboxSettings {
         id: lastShownTheme
         location: AppInfo.settingsFile
         category: "lastShownTheme"
@@ -179,7 +179,7 @@ Window {
     Binding { target: Theme; property: "textScale"; value: ({ smaller: 0.92, larger: 1.125 })[appearanceSettings.textSize] ?? 1 }
     Binding { target: Theme; property: "windowActive"; value: window.active }
 
-    Settings {
+    MailboxSettings {
         id: advancedSettings
         location: AppInfo.settingsFile
         category: "advanced"
@@ -195,7 +195,7 @@ Window {
     }
 
     // Settings › Compose, for the mail: R and the reply buttons follow `defaultReply`.
-    Settings {
+    MailboxSettings {
         id: composeSettings
         location: AppInfo.settingsFile
         category: "compose"
@@ -211,7 +211,7 @@ Window {
     // cannot change these (not in AgentSettings' stores).
     // The keymap: the preset of built-in keys (empty: none chosen) and the person's own keys beside
     // them (the keymap's saved form; KeymapEngine).
-    Settings {
+    MailboxSettings {
         id: keyboardSettings
         location: AppInfo.settingsFile
         category: "keyboard"
@@ -224,7 +224,7 @@ Window {
         function onSavedChanged() { keyboardSettings.keymap = KeymapEngine.saved }
         function onSavedPresetChanged() { keyboardSettings.preset = KeymapEngine.savedPreset }
     }
-    Settings {
+    MailboxSettings {
         id: aiSettings
         location: AppInfo.settingsFile
         category: "ai"
@@ -243,7 +243,7 @@ Window {
         }
     }
 
-    Settings {
+    MailboxSettings {
         id: privacySettings
         location: AppInfo.settingsFile
         category: "privacy"
@@ -264,7 +264,7 @@ Window {
         }
     }
 
-    Settings {
+    MailboxSettings {
         id: notificationPrefs
         location: AppInfo.settingsFile
         category: "notifications"
@@ -452,7 +452,7 @@ Window {
         })
     }
 
-    Settings {
+    MailboxSettings {
         id: bookingPrefs
         location: AppInfo.settingsFile
         category: "booking"
@@ -475,7 +475,7 @@ Window {
         }
         onChanged: category => settingsView.item?.pages.reloadSettings(category)
     }
-    Settings {
+    MailboxSettings {
         id: viewPrefs
         location: AppInfo.settingsFile
         category: "viewOptions"
@@ -579,7 +579,7 @@ Window {
         settingsAccount = -1
     }
 
-    Settings {
+    MailboxSettings {
         id: placement
         location: AppInfo.settingsFile
         category: "window"

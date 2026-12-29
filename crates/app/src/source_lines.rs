@@ -2,7 +2,7 @@
 //! A row is a line or a fold (the rest of a long base64 body). The text of a row is made when it
 //! shows, so a message of 25 MB opens at once. A search runs on a worker thread.
 
-mod text;
+use mailbox_app_core::source_lines::text;
 
 #[cxx_qt::bridge]
 pub mod qobject {

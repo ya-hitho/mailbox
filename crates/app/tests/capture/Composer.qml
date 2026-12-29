@@ -27,8 +27,8 @@ Item {
     readonly property string short: "<p>Sounds good, <b>Friday</b> it is. See <a href=\"https://example.com/plan\">the plan</a>:</p>"
         + "<ul style=\"-qt-list-indent:1;list-style-type:disc\"><li>Car at <s>10:00</s> 10:30</li><li>Bring the code <code>B12-7</code></li></ul>"
         + "<blockquote><p>The gate can change on the day.</p></blockquote>"
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

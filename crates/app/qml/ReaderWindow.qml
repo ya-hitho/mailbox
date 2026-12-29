@@ -12,6 +12,9 @@ import Mailbox.Ui
 Window {
     id: win
 
+    // Routing, reply, toast and close decisions live in Mailbox's ReaderWindowsCore.
+    ReaderWindowsCore { id: winCore }
+
     // The mail screen: its accounts, reader settings and composer. No reply box or draft line
     // of the main window's reader shows here; a reply on its way shows in both.
     required property AppShell shell
@@ -38,7 +41,7 @@ Window {
     // The close itself is refused, as in ComposeWindow: Qt quits when the last visible window
     // closes, also with Mailbox in the background. Once the quit flow runs it closes at once.
     onClosing: close => {
-        if (shell.compose.quitting || !content.active) return
+        if (winCore.closingAllowed(shell.compose.quitting, content.active)) return
         close.accepted = false
         closeRequested()
     }
@@ -74,7 +77,7 @@ Window {
             property string subject: win.shell.rowHeader(win.threadId)?.subject ?? ""
             readonly property var origin: ({ thread: win.threadId, account: thread?.account.address ?? "" })
             readonly property bool menusOpen: actions.menusOpen || pane.stack.senderOpen || pane.stack.previewer.visible || pane.stack.fileMenu.visible
-            readonly property bool keys: thread !== null && !menusOpen
+            readonly property bool keys: winCore.readerKeysEnabled(thread !== null, menusOpen)
 
             // The sends cover their copies in this thread too (SendTracker.View).
             SendTracker.View {
@@ -111,31 +114,32 @@ Window {
             }
 
             function showToast(options, action) {
+                const plan = JSON.parse(winCore.showToastPlan(JSON.stringify(options ?? {}), !!action))
                 toast.perform = action ?? null
-                toast.message = options.message
-                toast.tone = options.tone ?? ""
-                toast.action = options.action ?? ""
+                toast.message = plan.message
+                toast.tone = plan.tone
+                toast.action = plan.action
                 toast.show()
             }
-            function notify(text) { showToast({ message: text, tone: "error" }) }
+            function notify(text) { showToast(JSON.parse(winCore.notifyPlan(String(text ?? "")))) }
             // A reply quotes the text selected in its message alone, as in the main window.
             function answer(kind, message) {
-                if (message < 0) return
-                if (kind === "forward") {
-                    const blocked = pane.stack.forwardBlocked(message)
-                    if (blocked) notify(blocked)
-                    else compose.openBeside(origin, kind, message)
-                    return
-                }
-                pane.stack.selectionIn(message, text => compose.openBeside(origin, kind, message, "", null, String(text ?? "").trim() ? String(text) : ""))
+                const stack = pane.stack
+                const blocked = kind === "forward" && message >= 0 ? stack.forwardBlocked(message) : ""
+                const plan = JSON.parse(winCore.answerPlan(String(kind ?? ""), message, String(blocked ?? "")))
+                if (plan.kind === "notify") { notify(plan.message); return }
+                if (plan.kind === "forward") { compose.openBeside(origin, plan.compose, plan.message); return }
+                if (plan.kind !== "selection") return
+                stack.selectionIn(plan.message, text => compose.openBeside(origin, plan.compose, plan.message, "", null, winCore.replySelection(String(text ?? ""))))
             }
             // Reply or Reply all, by the bar and the keys: Reply all only where there is more than one.
             function reply(all, message) {
-                answer(all && pane.stack.messageOf(message)?.can_reply_all === true ? "replyAll" : "reply", message)
+                const m = all ? pane.stack.messageOf(message) : null
+                answer(winCore.replyKind(!!all, m?.can_reply_all === true), message)
             }
 
             // R and Shift R, with Settings › Compose › Default reply as in ComposeFlow.replyByKey.
-            function replyByKey(other) { reply(win.shell.defaultReplyAll !== other, pane.stack.keyTarget()) }
+            function replyByKey(other) { reply(winCore.replyByKeyAll(other, win.shell.defaultReplyAll), pane.stack.keyTarget()) }
 
             ThreadReader { id: reader }
             ReaderState { id: reading; threadId: win.threadId }
@@ -171,16 +175,15 @@ Window {
                     }
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    visible: answered !== null && !root.messages.some(m => m.draft) && !root.compose.sends.holdsReplyBar(win.threadId)
+                    visible: winCore.replyBarVisible(answered !== null, root.messages.some(m => m.draft), root.compose.sends.holdsReplyBar(win.threadId))
                     name: {
                         const m = answered
-                        const to = m?.to?.[0]
-                        const who = !m ? "" : m.from !== "You" ? m.from : to ? (to.name || to.email.split("@")[0]) : ""
-                        return who.split(" ")[0]
+                        if (!m) return ""
+                        return winCore.replyBarName(String(m.from ?? ""), JSON.stringify(m.to ?? []))
                     }
                     canReplyAll: answered?.can_reply_all === true
                     replyAllFirst: win.shell.defaultReplyAll
-                    forwardOffline: answered !== null && pane.stack.forwardBlocked(answered.id) !== ""
+                    forwardOffline: winCore.replyBarForwardOffline(answered !== null, answered !== null && pane.stack.forwardBlocked(answered.id) !== "")
                     onReplyClicked: root.reply(false, answered.id)
                     onReplyAllClicked: root.reply(true, answered.id)
                     onForwardClicked: root.answer("forward", answered.id)
@@ -203,8 +206,8 @@ Window {
                 function onSendEditRequested(outbox) { root.compose.undo(outbox, root.compose, "card") }
                 function onOutgoingCardAdded(outbox, card) {
                     // A quick send is already on its way when its card shows.
-                    const launching = ["submitting", "pending", "sending"].includes(root.compose.sends.recordOf(outbox)?.shown)
-                    if (!launching || !pane.flickable.atYEnd) return
+                    const shown = root.compose.sends.recordOf(outbox)?.shown
+                    if (!winCore.outgoingCardFollow(String(shown ?? ""), pane.flickable.atYEnd)) return
                     pane.launched = card
                     pane.follow()
                 }
@@ -223,14 +226,14 @@ Window {
                 // "Always show images from …" holds in both readers. The list only grows, and two reads
                 // of one list are not the same object, so its length tells whether to copy it.
                 function onImagesFromChanged() {
-                    if (win.shell.messageStack.imagesFrom.length !== pane.stack.imagesFrom.length)
+                    if (winCore.imagesFromSync(pane.stack.imagesFrom.length, win.shell.messageStack.imagesFrom.length))
                         win.shell.messageStack.imagesFrom = pane.stack.imagesFrom
                 }
             }
             Connections {
                 target: win.shell.messageStack
                 function onImagesFromChanged() {
-                    if (pane.stack.imagesFrom.length !== win.shell.messageStack.imagesFrom.length)
+                    if (winCore.imagesFromSync(pane.stack.imagesFrom.length, win.shell.messageStack.imagesFrom.length))
                         pane.stack.imagesFrom = win.shell.messageStack.imagesFrom
                 }
             }
@@ -239,7 +242,7 @@ Window {
                 function onAccountsJsonChanged() { reader.refreshAccounts() }
                 // The thread is gone (deleted for good, its account removed).
                 function onThreadMenuReady(id, json) {
-                    if (id === win.threadId && markRead.asked && JSON.parse(json) === null) win.closeRequested()
+                    if (winCore.threadGone(win.threadId, id, markRead.asked, json)) win.closeRequested()
                 }
             }
 
@@ -248,7 +251,7 @@ Window {
                 windowed: true
                 stack: pane.stack
                 shell: actionShell
-                onMoved: ids => { if (ids.includes(win.threadId)) win.closeRequested() }
+                onMoved: ids => { if (winCore.movedIncludes(JSON.stringify(ids ?? []), win.threadId)) win.closeRequested() }
             }
             // What ReaderActions needs of a mail screen, for this window's thread alone.
             QtObject {

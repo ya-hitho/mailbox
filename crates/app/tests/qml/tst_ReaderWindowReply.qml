@@ -45,7 +45,7 @@ Item {
     }
     function bar() { return find(win?.pane, c => c instanceof ReplyBar) }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

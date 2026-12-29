@@ -30,7 +30,7 @@ Item {
     TestEvent { id: events }
     function key(k, modifiers) { events.keyClick(k, modifiers ?? Qt.NoModifier, -1) }
     function click(item) { events.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, -1) }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

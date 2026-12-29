@@ -58,7 +58,7 @@ Item {
               what + ": the card's height moved from its first frame: " + test.heights.slice(0, 6).join(", ") + " … " + final)
     }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Connections {
         target: shell
         function onMessagesChanged() { if (test.counting && test.idsOf(shell.messages) !== test.ids) test.idChanges++ }

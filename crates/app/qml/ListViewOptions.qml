@@ -27,7 +27,7 @@ Item {
     readonly property string scopeName: [shell.mailboxTitle]
         .concat(shell.scopeAccount && !shell.singleAccount ? [shell.scopeAccount.name] : []).join(" · ")
 
-    Settings {
+    MailboxSettings {
         id: stored
         location: AppInfo.settingsFile
         category: "viewOptions"

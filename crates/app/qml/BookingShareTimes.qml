@@ -21,8 +21,8 @@ Popover {
     property string via: ""
     readonly property int most: 6
 
-    readonly property var activeTypes: BookingKit.eventTypes.filter(t => t.active)
-    property string eventType: activeTypes[0]?.id ?? ""
+    readonly property var activeTypes: BookingKit.core("share.activeTypes", { eventTypes: BookingKit.eventTypes })
+    property string eventType: BookingKit.core("share.defaultEventType", { eventTypes: BookingKit.eventTypes })
     readonly property var type: BookingKit.eventType(eventType)
     readonly property int length: type?.config.defaultDuration ?? 30
     property date first: BookingKit.today
@@ -37,7 +37,10 @@ Popover {
     property int blockLength: 0
 
     function iso(date) { return Qt.formatDate(date, "yyyy-MM-dd") }
-    function shift(by) { first = new Date(first.getFullYear(), first.getMonth(), first.getDate() + by, 12) }
+    function shift(by) {
+        const day = BookingKit.core("date.addDays", { date: iso(first), days: by })
+        first = new Date(day + "T12:00:00")
+    }
     function load() {
         if (!eventType) return
         error = ""
@@ -59,30 +62,16 @@ Popover {
     BookingCall {
         id: slots
         // Five days with hours (weekends with none are left out), each with times an hour apart.
-        onDone: answer => {
-            // From the first day with a free time; weekend days with none are left out.
-            const all = answer.days ?? []
-            const start = Math.max(0, all.findIndex(d => d.slots.length))
-            const days = all.slice(start).filter(d => d.slots.length || new Date(d.date + "T12:00:00").getDay() % 6 !== 0)
-            root.days = days.slice(0, 5).map(d => {
-                const spaced = []
-                for (const s of d.slots) {
-                    const at = Date.parse(s.start)
-                    if (!spaced.length || at - Date.parse(spaced[spaced.length - 1].start) >= 3600000) spaced.push(s)
-                }
-                return { date: d.date, slots: spaced.slice(0, 5) }
-            })
-        }
+        onDone: answer => { root.days = BookingKit.core("share.days", { answer: answer }) }
         onFailed: text => root.error = text
     }
     function toggle(start) {
-        if (picked.includes(start)) picked = picked.filter(s => s !== start)
-        else if (picked.length < most) picked = picked.concat([start]).sort()
+        picked = BookingKit.core("share.toggle", { picked: picked, start: start, most: most })
         write()
     }
     // "Fri, Nov 13 · 11:30 – 11:50 AM"
     function range(start) {
-        const a = new Date(start), b = new Date(Date.parse(start) + root.length * 60000)
+        const a = new Date(start), b = new Date(BookingKit.core("share.rangeEnd", { start: start, minutes: root.length }))
         return BookingKit.day(start) + " · " + BookingKit.range(BookingKit.minutesOf(a), BookingKit.minutesOf(b))
     }
     function text() {
@@ -94,8 +83,10 @@ Popover {
     function write() {
         if (!editor || blockStart < 0) return
         const t = text()
-        editor.replaceText(blockStart, blockStart + blockLength, t)
-        blockLength = t.length
+        const plan = BookingKit.core("share.replacePlan", { blockStart: blockStart, blockLength: blockLength, text: t })
+        if (!plan.write) return
+        editor.replaceText(plan.start, plan.end, t)
+        blockLength = plan.blockLength
     }
     submit: () => {
         if (!picked.length) return
@@ -176,8 +167,9 @@ Popover {
                         delegate: Button {
                             id: slot
                             required property var modelData
-                            readonly property bool on: root.picked.includes(modelData.start)
-                            readonly property bool full: !on && root.picked.length >= root.most
+                            readonly property var state: BookingKit.core("share.slotState", { picked: root.picked, start: modelData.start, most: root.most })
+                            readonly property bool on: state.on
+                            readonly property bool full: state.full
                             objectName: "bookingShareSlot"
                             Layout.fillWidth: true
                             implicitHeight: 30

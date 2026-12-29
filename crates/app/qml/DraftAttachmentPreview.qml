@@ -9,6 +9,9 @@ import Mailbox.Ui
 AttachmentPreview {
     id: root
 
+    // Selection, cache and save/open decisions live in Mailbox's ReaderWindowsCore.
+    ReaderWindowsCore { id: winCore }
+
     property var attachments: []
     property var chipAt: null
     property var inspection: null
@@ -24,18 +27,18 @@ AttachmentPreview {
 
     readonly property var current: attachments[index] ?? null
     files: attachments.map(f => ({name: f.name, size: Format.size(f.size)}))
-    kind: inspection?.kind ?? (current ? desktop.kind(current.name, mime(current)) : "other")
-    phase: inspection ? localPhase(inspection) : "loading"
+    kind: winCore.draftKind(JSON.stringify(current ?? null), JSON.stringify(inspection ?? null))
+    phase: inspection ? winCore.localPhase(JSON.stringify(inspection)) : "loading"
     source: inspection ? localSource : ""
-    format: inspection?.format ?? (current?.name ?? "").split(".").pop().toUpperCase()
-    animated: format === "GIF" || format === "WebP"
-    runsCode: current ? desktop.runsCode(current.name) : false
-    saved: !!(current && savedFiles[key(current)])
+    format: winCore.draftFormat(JSON.stringify(current ?? null), JSON.stringify(inspection ?? null))
+    animated: winCore.draftAnimated(format)
+    runsCode: winCore.draftRunsCode(JSON.stringify(current ?? null))
+    saved: winCore.draftSaved(JSON.stringify(current ?? null), JSON.stringify(savedFiles ?? {}))
 
-    function mime(f) { return f.mime_type ?? f.mimeType ?? "" }
+    function mime(f) { return winCore.attachmentMime(JSON.stringify(f ?? null)) }
     // The downloaded copy of a forwarded file, by key, while its draft copy is asked for.
     property var downloaded: ({})
-    function key(f) { return JSON.stringify([f.draftId, f.fileId]) }
+    function key(f) { return winCore.draftKey(JSON.stringify(f ?? null)) }
     function warn(error) {
         if (visible) showToast(error, "", "error")
         else notification(error, true)
@@ -46,47 +49,51 @@ AttachmentPreview {
     }
     function localFile(f) {
         return new Promise((resolve, reject) => {
-            if (!f || !f.draftId || !f.fileId) {
+            if (!winCore.draftFileReady(JSON.stringify(f ?? null))) {
                 reject(qsTr("Could not read this attachment."))
                 return
             }
             const k = key(f)
-            if (localCopies[k]) {
+            const plan = JSON.parse(winCore.draftLocalPlan(JSON.stringify(f), !!localCopies[k], !!pending[k]))
+            if (plan.kind === "cache") {
                 resolve(localCopies[k])
                 return
             }
-            if (pending[k]) {
+            if (plan.kind === "pending") {
                 pending[k].push({resolve, reject})
                 return
             }
+            if (plan.kind !== "prepare") {
+                reject(qsTr("Could not read this attachment."))
+                return
+            }
             pending[k] = [{resolve, reject}]
-            downloaded[k] = f.forwarded && f.sourceUrl?.startsWith("file://") ? f.sourceUrl : ""
+            downloaded[k] = plan.downloaded
             Composer.prepareDraftFile(f.draftId, f.fileId, f.name)
         })
     }
     Connections {
         target: Composer
         function onDraftFilePrepared(draftId, fileId, path, error) {
-            const k = JSON.stringify([draftId, fileId])
+            const k = winCore.draftKey(JSON.stringify({draftId: draftId, fileId: fileId}))
             const calls = root.pending[k] ?? []
-            delete root.pending[k]
             // A forwarded file before the first draft save: the original's downloaded copy.
-            const copy = root.downloaded[k]
+            const plan = JSON.parse(winCore.preparedPlan(String(root.downloaded[k] ?? ""),
+                String(error ?? ""), String(path ?? ""), calls.length))
+            delete root.pending[k]
             delete root.downloaded[k]
-            if (error && copy) {
-                error = ""
-                path = Format.filePath(copy)
-            }
-            if (!calls.length) return
-            if (!error && path) root.localCopies[k] = {path: path, url: desktop.localUrl(path)}
+            if (plan.kind === "ignore") return
+            let localPath = plan.path
+            if (plan.useCopy) localPath = Format.filePath(plan.copy)
+            if (plan.kind === "store") root.localCopies[k] = {path: localPath, url: desktop.localUrl(localPath)}
             for (const call of calls) {
-                if (error || !path) call.reject(error || qsTr("Could not read this attachment."))
-                else call.resolve(root.localCopies[k])
+                if (plan.kind === "store") call.resolve(root.localCopies[k])
+                else call.reject(plan.error || qsTr("Could not read this attachment."))
             }
         }
     }
     function showFiles(items, at, focusItem) {
-        if (!items?.[at]) return
+        if (at === undefined || at === null || !winCore.draftShowAllowed(JSON.stringify(items ?? []), at)) return
         attachments = items
         chipAt = focusItem
         selectFile(at)
@@ -110,12 +117,13 @@ AttachmentPreview {
         })
     }
     function openFile(f, ask = false) {
-        if (!f || desktop.runsCode(f.name)) return
-        localFile(f).then(local => launchRequested(local.url, ask), warn)
+        const plan = JSON.parse(winCore.draftOpenPlan(JSON.stringify(f ?? null), !!ask))
+        if (plan.kind !== "launch") return
+        localFile(f).then(local => launchRequested(local.url, plan.ask), warn)
     }
     function copyFile(f) {
         localFile(f).then(local => {
-            desktop.copyFile(local.url, desktop.kind(f.name, mime(f)) === "image")
+            desktop.copyFile(local.url, winCore.draftCopyImage(JSON.stringify(f ?? null)))
             note(qsTr("Copied %1").arg(f.name))
         }, warn)
     }
@@ -123,10 +131,12 @@ AttachmentPreview {
         localFile(f).then(local => saveAs(local.url, f.name, key(f)), warn)
     }
     function saveAs(url, name, k) {
-        targetFile.source = url
-        targetFile.name = name
-        targetFile.fileKey = k
-        targetFile.selectedFile = targetFile.currentFolder + "/" + encodeURIComponent(desktop.safeName(name))
+        const plan = JSON.parse(winCore.saveDialogPlan(String(url ?? ""), String(name ?? ""), String(k ?? ""),
+            String(targetFile.currentFolder ?? "")))
+        targetFile.source = plan.source
+        targetFile.name = plan.name
+        targetFile.fileKey = plan.fileKey
+        targetFile.selectedFile = plan.selectedFile
         targetFile.open()
     }
     function saveAllTo(folder) {
@@ -159,7 +169,7 @@ AttachmentPreview {
     onTextNeeded: url => desktop.readText(url)
     onMailNeeded: url => desktop.readMail(url)
     onLinkActivated: url => {
-        if (["https", "http", "mailto"].includes(String(url).split(":")[0].toLowerCase())) Qt.openUrlExternally(url)
+        if (winCore.externalLinkAllowed(String(url ?? ""))) Qt.openUrlExternally(url)
     }
 
     AttachmentFiles {

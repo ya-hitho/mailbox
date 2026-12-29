@@ -13,7 +13,7 @@ use super::export::{Wanted, export};
 use super::import::{Done, Opened, Take, apply};
 use super::*;
 use crate::service::Service;
-use crate::service::tests::{imap_account, real_service};
+use crate::service::test_support::{imap_account, real_service};
 
 const ALL: Take = Take {
     accounts: true,

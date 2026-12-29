@@ -41,7 +41,7 @@ Item {
         return found
     }
 
-    Settings { id: keyboard; location: AppInfo.settingsFile; category: "keyboard" }
+    MailboxSettings { id: keyboard; location: AppInfo.settingsFile; category: "keyboard" }
     Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Component.onCompleted: {
         keyboard.setValue("keymap", test.saved)

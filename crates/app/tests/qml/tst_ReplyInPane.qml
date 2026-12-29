@@ -25,7 +25,7 @@ Item {
     property real key0: -1
     property real contentAt: 0
     TestEvent { id: input }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     AppShell { id: shell; width: test.width; height: test.height; readingPane: "bottom"; onReadingPaneRequested: v => readingPane = v }
 
     function check(ok, what) { if (!ok) console.error("FAIL: " + what) }

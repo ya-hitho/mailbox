@@ -190,7 +190,7 @@ use std::sync::Arc;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use mailbox_caldav::{CalDav, Candidate, Credentials, Found as DavFound, Net, Quirks, SystemNet};
+use mailbox_caldav::{CalDav, Candidate, Credentials, Found as DavFound, Net, SystemNet};
 use mailbox_core::contract::BoxFuture;
 use mailbox_core::contract::Error;
 use mailbox_core::contract::model::{AccountId, FolderRole, ProfileId};
@@ -204,6 +204,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
+use mailbox_app_core::caldav_setup::{caldav_discovered, caldav_host, find_home};
 use crate::file_url::local_path;
 use crate::service::bridge::Trusted;
 use crate::service::calendar::ConsentError;
@@ -911,34 +912,6 @@ fn calendar_profile(id: ProfileId, address: &str) -> &'static Profile {
     }
 }
 
-/// The CalDAV host of a provider profile, if its calendar is on CalDAV.
-pub(crate) fn caldav_host(profile: &Profile) -> Option<&'static str> {
-    match profile.calendar.as_ref()?.service {
-        CalendarService::CalDav(url) => Some(url),
-        _ => None,
-    }
-}
-
-/// The calendar home of `address`: its own discovery first; when that finds no home, the
-/// provider's CalDAV `host`. The provider's host decides about the password; its other failures
-/// leave the address's own answer.
-pub(crate) async fn find_home(
-    discovery: &mailbox_caldav::Discovery,
-    address: &str,
-    host: Option<&str>,
-) -> mailbox_core::contract::Result<DavFound> {
-    let found = discovery.find(address).await;
-    match (found, host.and_then(Candidate::typed)) {
-        (Ok(DavFound::Service(s)), _) => Ok(DavFound::Service(s)),
-        (found, Some(hint)) => match discovery.connect(hint).await {
-            Ok(DavFound::Service(s)) => Ok(DavFound::Service(s)),
-            Err(e @ Error::Auth(_)) => Err(e),
-            _ => found,
-        },
-        (found, None) => found,
-    }
-}
-
 /// The swatch of each calendar by the CalendarColors rule (`mailbox_tokens::calendar`): the
 /// server colors separated in the server's order, toned for the theme. A new account comes last
 /// in the calendar views, so its colors are placed the same way there, unless another account
@@ -964,19 +937,6 @@ fn swatches(colors: &[Option<String>], theme: &str) -> Vec<Option<String>> {
         .into_iter()
         .map(|placed| placed.map(|p| rule::tone(p, &grounds).bar.to_rgba().to_qml()))
         .collect()
-}
-
-/// The CalDAV calendar's `discovered` facts: the server's quirks, under the field names of
-/// `mailbox_caldav::Quirks`, for the backend to read back (docs/adr/0016 D2).
-pub fn caldav_discovered(quirks: &Quirks) -> Value {
-    json!({
-        "quirks": {
-            "one_get_at_a_time": quirks.one_get_at_a_time,
-            "auth_error_for_missing": quirks.auth_error_for_missing,
-            "multiget_omits_missing": quirks.multiget_omits_missing,
-            "may_miss_deletions": quirks.may_miss_deletions,
-        }
-    })
 }
 
 /// The `found` answer for what discovery found. Without settings, suggest conventional

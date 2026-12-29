@@ -49,8 +49,8 @@ Item {
         { action: "mail.goStarred", keys: "G,G" }, { action: "mail.star", keys: "Ctrl+S" },
         { action: "calendar.newEvent", keys: "Ctrl+N" }, { action: "mail.snooze", keys: "Z,S" }])
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: keyboard; location: AppInfo.settingsFile; category: "keyboard" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: keyboard; location: AppInfo.settingsFile; category: "keyboard" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
         look.setValue("theme", "mailbox")

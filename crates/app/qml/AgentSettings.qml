@@ -20,41 +20,52 @@ QtObject {
     // After a request's writes, once per category: pages that keep their own copy read again.
     signal changed(string category)
 
+    property SettingsMiscCore core: SettingsMiscCore { id: coreObject }
+
     function store(category) {
-        const s = stores[category]
-        if (!s) throw new Error("Mailbox has no settings named " + category + ".")
-        return s
+        const error = String(core.agentStoreError(category, JSON.stringify(Object.keys(stores))))
+        if (error !== "") throw new Error(error)
+        return stores[category]
     }
     // A declared property is the live value; any other key is read from the file's cache.
     function read(category, name) {
         const s = store(category)
-        const value = name in s ? s[name] : s.value(name, null)
+        const plan = JSON.parse(core.agentReadPlan(category, name, name in s, JSON.stringify(Object.keys(stores))))
+        if (plan.error !== undefined) throw new Error(plan.error)
+        const value = plan.source === "property" ? s[name] : s.value(name, null)
         return value === undefined ? null : value
     }
-    function write(values) {
-        const before = values.map(([category, name]) => read(category, name))
-        const changed = []
-        for (const [category, name, value] of values) {
-            if (value === null || value === undefined) continue
-            const s = store(category)
-            if (name in s) s[name] = value
+    function applyAgentWrite(plan) {
+        const before = []
+        for (const item of plan.beforeReads) before.push(read(item.category, item.name))
+        for (const item of plan.writes) {
+            const s = store(item.category)
+            if (item.name in s) s[item.name] = item.value
             // Written at once: the composer and the other Settings objects read the file.
-            s.setValue(name, value)
-            root.written(category, name, value)
-            if (!changed.includes(category)) changed.push(category)
+            s.setValue(item.name, item.value)
+            root.written(item.category, item.name, item.value)
         }
-        for (const category of changed) root.changed(category)
+        for (const category of plan.changed) root.changed(category)
         return before
     }
+    function write(values) {
+        const plan = JSON.parse(core.agentWritePlan(JSON.stringify(values ?? null), JSON.stringify(Object.keys(stores))))
+        if (plan.error !== undefined) throw new Error(plan.error)
+        return applyAgentWrite(plan)
+    }
     function run(op, args) {
-        switch (op) {
-        case "read": return { values: args.keys.map(([category, name]) => read(category, name)) }
-        case "write": return { before: write(args.values) }
-        case "themes":
+        const plan = JSON.parse(core.agentRunPlan(op, JSON.stringify(args ?? null), JSON.stringify(Object.keys(stores))))
+        if (plan.error !== undefined) throw new Error(plan.error)
+        if (plan.op === "themes") {
             Themes.reload()
             return {}
         }
-        throw new Error("Mailbox cannot do " + op + " in the window.")
+        if (plan.op === "read") {
+            const values = []
+            for (const item of plan.reads) values.push(read(item.category, item.name))
+            return { values: values }
+        }
+        return { before: applyAgentWrite(plan) }
     }
 
     readonly property Connections _requests: Connections {

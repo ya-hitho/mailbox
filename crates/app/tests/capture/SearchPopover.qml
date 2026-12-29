@@ -15,8 +15,8 @@ Item {
     readonly property var parts: String(args[2]).split("/").pop().replace(/\.png$/, "")
         .match(/^(rest|focus|typing|picker|built|error|blurred)-(dark|light)-(\d+)x(\d+)$/)
     readonly property string state: parts[1]
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: search; location: AppInfo.settingsFile; category: "search" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: search; location: AppInfo.settingsFile; category: "search" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

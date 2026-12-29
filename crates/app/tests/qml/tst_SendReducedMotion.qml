@@ -27,7 +27,7 @@ Item {
     function check(ok, what) { if (!ok) console.error("FAIL: " + what) }
     TestEvent { id: events }
     function key(k, modifiers) { events.keyClick(k, modifiers ?? Qt.NoModifier, -1) }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     // Reduced motion before the shell exists: nothing may make a shell.
     Component.onCompleted: Theme.motionScale = 0
     Item {

@@ -62,7 +62,7 @@ QtObject {
     property list<QtObject> parts: [
         // The sidebar and its counts.
         Mailboxes { id: boxes },
-        Settings {
+        MailboxSettings {
             id: lookMarks
             location: AppInfo.settingsFile
             category: "counts"

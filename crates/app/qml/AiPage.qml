@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Mailbox
 import Mailbox.Ui
 
 // Settings › AI (Mailbox Screens, board Signatures, sections Settings and "Settings › AI: Advanced";
@@ -15,6 +16,8 @@ import Mailbox.Ui
 SettingsPage {
     id: root
 
+    SettingsMiscCore { id: core }
+
     // The choices: { enabled, backend, model, commands } (QtCore Settings in Main.qml). An empty `backend` is the
     // first backend that is ready; an empty `model` is the backend's own default.
     required property QtObject prefs
@@ -26,65 +29,60 @@ SettingsPage {
     property var openUrl: url => Qt.openUrlExternally(url)
 
     // The backend on show: the chosen one, else the first that is ready, else the first installed.
-    readonly property var backend: {
-        const chosen = backends.find(t => t.id === prefs.backend)
-        if (chosen) return chosen
-        return backends.find(t => t.state === "ready")
-            ?? backends.find(t => t.state === "signedOut" || t.state === "unknown")
-            ?? backends[0] ?? null
-    }
-    readonly property bool noBackend: looked && backends.length > 0 && backends.every(t => t.state === "missing" && t.problem === "")
+    readonly property var backend: JSON.parse(core.aiBackend(JSON.stringify(backends), prefs.backend ?? ""))
+    readonly property bool noBackend: core.aiNoBackend(looked, JSON.stringify(backends))
     readonly property string backendId: backend?.id ?? ""
 
     // The person's own command for the backend on show, as saved and as typed. It is saved when the
     // person leaves the field, never while they type: a half-typed command can be another program.
-    readonly property string command: commandsOf(prefs.commands)[backendId] ?? ""
+    readonly property string command: core.aiCommand(prefs.commands ?? "", backendId)
     property string commandDraft: command
-    readonly property bool commandTyped: commandDraft.trim() !== command
+    readonly property bool commandTyped: core.aiCommandTyped(commandDraft, command)
     // The look used this command.
-    readonly property bool commandChecked: looked && backend?.command === command
-    readonly property bool commandFails: commandChecked && command !== ""
-        && (backend.state === "missing" || backend.version === "")
+    readonly property bool commandChecked: core.aiCommandChecked(looked, JSON.stringify(backend ?? null), command)
+    readonly property bool commandFails: core.aiCommandFails(commandChecked, command, JSON.stringify(backend ?? null))
     property bool advancedOpen: false
     // Something to correct or to set: it opens on its own.
-    readonly property bool needsCommand: commandFails
-        || (commandChecked && prefs.backend === backendId && backend?.state === "missing")
+    readonly property bool needsCommand: core.aiNeedsCommand(commandFails, commandChecked, prefs.backend ?? "", backendId, JSON.stringify(backend ?? null))
     onNeedsCommandChanged: if (needsCommand) advancedOpen = true
     onBackendIdChanged: commandDraft = command
     onCommandChanged: commandDraft = command
 
     function commandsOf(json) {
-        try { return JSON.parse(json || "{}") } catch (e) { return ({}) }
+        return JSON.parse(core.aiCommandsOf(json || ""))
     }
     function saveCommand() {
-        if (!commandTyped || backendId === "") return
-        const all = commandsOf(prefs.commands)
-        const typed = commandDraft.trim()
-        if (typed !== "") all[backendId] = typed
-        else delete all[backendId]
+        if (!prefs) return
+        const plan = JSON.parse(core.aiSaveCommand(JSON.stringify({
+            backendId: backendId,
+            command: command,
+            commandDraft: commandDraft,
+            commands: prefs.commands ?? "",
+            visible: visible,
+            enabled: prefs.enabled
+        })))
+        if (!plan.apply) return
         // The backend with the command is the person's choice: the next look must not pick another.
-        prefs.backend = backendId
-        prefs.commands = Object.keys(all).length > 0 ? JSON.stringify(all) : ""
-        commandDraft = command
-        if (visible && prefs.enabled) lookRequested()
+        prefs.backend = plan.backend
+        prefs.commands = plan.commands
+        commandDraft = plan.draft
+        if (plan.look) lookRequested()
     }
     // The line under the command: { tone: "" | ok | warning | danger, text }.
     readonly property var commandStatus: {
-        const name = backend?.name ?? ""
-        if (commandTyped) return { tone: "", text: qsTr("Mailbox checks this command when you leave the field.") }
-        if (!commandChecked) return { tone: "", text: qsTr("Checking…") }
-        if (backend.problem === "unreadable")
-            return { tone: "danger", text: qsTr("Mailbox could not read this command. Check its quotes.") }
-        if (backend.problem === "noProgram")
-            return { tone: "danger", text: qsTr("There is no program %1. Correct the command, or clear the field.").arg(backend.program) }
-        if (backend.state === "missing")
-            return { tone: "warning", text: qsTr("%1 is not in the usual folders. Set its command if it is somewhere else.").arg(name) }
-        if (command === "") return { tone: "ok", text: qsTr("Found at %1").arg(backend.path) }
-        if (backend.version === "")
-            return { tone: "danger", text: qsTr("This command does not answer as %1. Correct it, or clear the field.").arg(name) }
-        const works = qsTr("%1 %2 works with this command.").arg(name).arg(backend.version)
-        return { tone: "ok", text: /^[A-Za-z_][A-Za-z0-9_]*=/.test(command)
-            ? works + " " + qsTr("Mailbox saves it as plain text in its settings file.") : works }
+        const info = JSON.parse(core.aiCommandStatus(commandTyped, commandChecked, command, JSON.stringify(backend ?? null)))
+        switch (info.kind) {
+        case "typing": return { tone: info.tone, text: qsTr("Mailbox checks this command when you leave the field.") }
+        case "checking": return { tone: info.tone, text: qsTr("Checking…") }
+        case "unreadable": return { tone: info.tone, text: qsTr("Mailbox could not read this command. Check its quotes.") }
+        case "noProgram": return { tone: info.tone, text: qsTr("There is no program %1. Correct the command, or clear the field.").arg(info.program) }
+        case "missing": return { tone: info.tone, text: qsTr("%1 is not in the usual folders. Set its command if it is somewhere else.").arg(info.name) }
+        case "found": return { tone: info.tone, text: qsTr("Found at %1").arg(info.path) }
+        case "notAnswer": return { tone: info.tone, text: qsTr("This command does not answer as %1. Correct it, or clear the field.").arg(info.name) }
+        case "worksPlain": return { tone: info.tone, text: qsTr("%1 %2 works with this command.").arg(info.name).arg(info.version) + " " + qsTr("Mailbox saves it as plain text in its settings file.") }
+        case "works": return { tone: info.tone, text: qsTr("%1 %2 works with this command.").arg(info.name).arg(info.version) }
+        }
+        return { tone: "", text: "" }
     }
     readonly property alias useAiSwitch: useAiSwitch
 
@@ -92,12 +90,12 @@ SettingsPage {
     signal lookRequested()
     signal modelsRequested(string backendId)
     function maybeRequestModels() {
-        if (visible && prefs.enabled && looked && backend
-                && backend.state !== "missing" && backend.state !== "signedOut") {
-            modelsRequested(backend.id)
-        }
+        if (!prefs) return
+        const plan = JSON.parse(core.aiRequestModels(visible, prefs.enabled, looked, JSON.stringify(backend ?? null)))
+        if (plan.request) modelsRequested(plan.id)
     }
     onVisibleChanged: {
+        if (!prefs) return
         if (!visible) saveCommand()
         if (visible && prefs.enabled) lookRequested()
         maybeRequestModels()
@@ -135,21 +133,30 @@ SettingsPage {
     }
 
     function backendHint(state) {
-        return state === "ready" ? qsTr("Signed in")
-            : state === "signedOut" ? qsTr("Not signed in")
-            : state === "missing" ? qsTr("Not found") : ""
+        switch (core.aiBackendHintKind(state)) {
+        case "ready": return qsTr("Signed in")
+        case "signedOut": return qsTr("Not signed in")
+        case "missing": return qsTr("Not found")
+        }
+        return ""
     }
     function backendWords(backend) {
-        if (noBackend) return qsTr("Choose the tool that you use.")
-        if (commandFails)
-            return qsTr("Mailbox cannot start %1 with your command. Correct it under Advanced.").arg(backend.name)
-        if (backend?.state === "signedOut")
-            return qsTr("%1 is not signed in. Sign in to it in a terminal: %2").arg(backend.name).arg(backend.signIn)
-        if (backend?.state === "missing")
-            return qsTr("Mailbox cannot find %1 on this computer. Install it, or set its command under Advanced.").arg(backend.name)
-        if (backend?.state === "unknown")
-            return qsTr("Mailbox could not check the sign-in of %1. It checks again when you open this page.").arg(backend.name)
+        switch (core.aiBackendWordsKind(noBackend, commandFails, JSON.stringify(backend ?? null))) {
+        case "choose": return qsTr("Choose the tool that you use.")
+        case "commandFails": return qsTr("Mailbox cannot start %1 with your command. Correct it under Advanced.").arg(backend.name)
+        case "signedOut": return qsTr("%1 is not signed in. Sign in to it in a terminal: %2").arg(backend.name).arg(backend.signIn)
+        case "missing": return qsTr("Mailbox cannot find %1 on this computer. Install it, or set its command under Advanced.").arg(backend.name)
+        case "unknown": return qsTr("Mailbox could not check the sign-in of %1. It checks again when you open this page.").arg(backend.name)
+        }
         return qsTr("It uses your own sign-in. Mailbox has no AI account of its own.")
+    }
+    function agentStatus(agent) {
+        switch (core.aiAgentStatusKind(root.allowed, Boolean(agent.connected), Number(agent.used ?? 0))) {
+        case "paused": return qsTr("Paused")
+        case "connected": return qsTr("Connected")
+        case "notConnected": return qsTr("Not connected")
+        }
+        return qsTr("Waiting to connect")
     }
 
     SettingGroup {
@@ -401,9 +408,7 @@ SettingsPage {
                         Label {
                             style: Theme.text.caption
                             color: root.allowed && agentRow.modelData.connected ? Theme.fgSubtle : Theme.fgMuted
-                            text: !root.allowed ? qsTr("Paused")
-                                : agentRow.modelData.connected ? qsTr("Connected")
-                                : agentRow.modelData.used > 0 ? qsTr("Not connected") : qsTr("Waiting to connect")
+                            text: root.agentStatus(agentRow.modelData)
                         }
                     }
                 }

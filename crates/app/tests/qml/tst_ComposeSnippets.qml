@@ -29,7 +29,7 @@ Item {
     readonly property string today: new Date().toLocaleDateString(Qt.locale(), Locale.LongFormat)
 
     QtObject { id: fakeWindow; signal closing(var close); function close() {} }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Component.onCompleted: {
         composeFile.setValue("snippets", JSON.stringify([
             { name: "Thanks", subject: "Thanks, {first_name}", text: "Hi {first_name}",

@@ -20,43 +20,38 @@ FocusScope {
     property var draft: JSON.parse(JSON.stringify(saved ?? fresh()))
     property var original: JSON.parse(JSON.stringify(saved ?? fresh()))
     function fresh() {
-        return {
-            id: Booking.newId("et"), slug: "", title: "", description: "", secret: false, active: true,
-            kind: "standard", position: BookingKit.eventTypes.length,
-            config: { durations: [30], defaultDuration: 30, locations: [{ kind: "meet" }], scheduleId: BookingKit.schedules[0]?.id ?? "",
-                      bufferBefore: 0, bufferAfter: 0, minNotice: 240, horizon: { kind: "rolling", days: 60 }, maxPerDay: null,
-                      maxPerWeek: null, increment: 30, questions: [], allowGuests: true, maxGuests: 10, seats: 1, showSeatsLeft: true,
-                      requiresApproval: false, changeNotice: 1440, allowInviteeCancel: true, allowInviteeReschedule: true,
-                      redirectUrl: null, passDetailsToRedirect: false, confirmationNote: "",
-                      reminders: [{ before: 1440, to: "invitee" }, { before: 60, to: "invitee" }], followup: null, emails: {},
-                      notifyHost: true, color: Math.min(4, BookingKit.eventTypes.length % 4 + 1), fixedSlots: null }
-        }
+        return BookingKit.core("editor.fresh", {
+            id: Booking.newId("et"),
+            typeCount: BookingKit.eventTypes.length,
+            scheduleId: BookingKit.schedules[0]?.id ?? ""
+        })
     }
-    readonly property bool dirty: JSON.stringify(draft) !== JSON.stringify(original)
+    readonly property bool dirty: BookingKit.core("editor.dirty", { draft: draft, original: original })
     // The link is taken: by another event type (known here) or the service said so.
     property string slugError: ""
-    readonly property var clash: BookingKit.eventTypes.find(t => t.id !== draft.id && t.slug === draft.slug) ?? null
+    readonly property var clash: BookingKit.core("editor.clash", { draft: draft, eventTypes: BookingKit.eventTypes })
     property bool savedFlash: false
     property bool saving: false
     property string tab: "basics"
 
     // "24 hours before" (as the artboard writes a day), "1 hour before", "30 min before".
     function before(m) {
-        return m % 60 === 0 ? BookingKit.count(m / 60, qsTr("1 hour before"), qsTr("%1 hours before")) : qsTr("%1 min before").arg(m)
+        const plan = BookingKit.core("editor.beforePlan", { minutes: m })
+        return plan.unit === "hours" ? BookingKit.count(plan.value, qsTr("1 hour before"), qsTr("%1 hours before")) : qsTr("%1 min before").arg(plan.value)
     }
-    function set(fields) { draft = Object.assign({}, draft, fields); slugError = "" }
-    function setConfig(fields) { draft = Object.assign({}, draft, { config: Object.assign({}, draft.config, fields) }) }
-    function cleanSlug(text) {
-        return String(text).toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-{2,}/g, "-").slice(0, 40)
-    }
+    function set(fields) { draft = BookingKit.core("editor.set", { draft: draft, fields: fields }); slugError = "" }
+    function setConfig(fields) { draft = BookingKit.core("editor.setConfig", { draft: draft, fields: fields }) }
+    function cleanSlug(text) { return BookingKit.core("slug.clean", { text: text }) }
     function save() {
-        if (!dirty && !slugError) return
-        if (clash || draft.slug.length < 1) {
-            slugError = clash ? qsTr("Your %1 uses this link.").arg(clash.title) : qsTr("Enter a link name.")
+        const plan = BookingKit.core("editor.savePlan", { draft: draft, dirty: dirty, hasSlugError: slugError !== "", clash: clash })
+        if (plan.action === "noop") return
+        if (plan.action === "error") {
+            slugError = plan.errorKind === "clash" ? qsTr("Your %1 uses this link.").arg(plan.clashTitle) : qsTr("Enter a link name.")
             tab = "basics"
             return
         }
-        const toSave = Object.assign({}, draft, { title: draft.title.trim() || qsTr("Untitled") })
+        const toSave = plan.eventType
+        if (plan.needTitle) toSave.title = qsTr("Untitled")
         Booking.edit(JSON.stringify({ op: "putEventType", eventType: toSave }))
         original = JSON.parse(JSON.stringify(toSave))
         draft = JSON.parse(JSON.stringify(toSave))
@@ -64,14 +59,16 @@ FocusScope {
         savedFlash = true
         savedLater.restart()
     }
-    function discard() { draft = JSON.parse(JSON.stringify(original)); slugError = "" }
+    function discard() { draft = BookingKit.core("editor.discard", { original: original }); slugError = "" }
     Timer { id: savedLater; interval: 1200; onTriggered: root.savedFlash = false }
     Connections {
         target: Booking
         function onRefused(target, field, text) {
-            if (target !== root.draft.id) return
-            if (field === "slug") { root.slugError = text; root.tab = "basics" }
-            else root.message(text, "alert")
+            const plan = BookingKit.core("editor.refused", { draftId: root.draft.id ?? "", target: target, field: field, text: text })
+            if (!plan.apply) return
+            if (plan.setSlugError) root.slugError = plan.slugError
+            if (plan.tab !== "") root.tab = plan.tab
+            if (plan.hasMessage) root.message(plan.message, "alert")
         }
     }
     KeyAction { action: "booking.save"; enabled: root.visible; onActivated: root.save() }
@@ -104,9 +101,10 @@ FocusScope {
                 checked: root.draft.active
                 onToggled: {
                     // On and off apply at once, as in the list.
-                    root.original = Object.assign({}, root.original, { active: checked })
-                    root.set({ active: checked })
-                    if (root.saved) Booking.edit(JSON.stringify({ op: "putEventType", eventType: Object.assign({}, root.saved, { active: checked }) }))
+                    const plan = BookingKit.core("editor.activeToggle", { original: root.original, saved: root.saved, checked: checked })
+                    root.original = plan.original
+                    root.set(plan.fields)
+                    if (plan.edit) Booking.edit(JSON.stringify({ op: "putEventType", eventType: plan.edit }))
                 }
             },
             Label { Layout.rightMargin: 8; style: Theme.text.control; color: Theme.fgMuted; text: root.draft.active ? qsTr("On") : qsTr("Off") },
@@ -268,8 +266,7 @@ FocusScope {
                 text: root.draft.title
                 onTextChanged: if (text !== root.draft.title) {
                     // A new event type's link follows its name until the link is edited.
-                    const follow = !root.saved && root.draft.slug === root.cleanSlug(root.draft.title)
-                    root.set(follow ? { title: text, slug: root.cleanSlug(text) } : { title: text })
+                    root.set(BookingKit.core("editor.titleChange", { draft: root.draft, saved: !!root.saved, text: text }))
                 }
             }
             ColumnLayout {
@@ -303,12 +300,7 @@ FocusScope {
                     spacing: 6
                     Label { style: Theme.text.caption; color: Theme.fgMuted; text: qsTr("Free links:") }
                     Repeater {
-                        model: {
-                            const base = root.cleanSlug(root.draft.title) || "meeting"
-                            const words = base.split("-")
-                            const tries = [words.slice(0, 2).join("-"), words[words.length - 1] + "-" + words[0], base + "-2", base + "-call"]
-                            return tries.filter((s, i) => s && tries.indexOf(s) === i && !BookingKit.eventTypes.some(t => t.slug === s)).slice(0, 2)
-                        }
+                        model: BookingKit.core("editor.suggestions", { title: root.draft.title, eventTypes: BookingKit.eventTypes })
                         delegate: Button {
                             required property string modelData
                             objectName: "bookingEditorSuggestion"
@@ -346,8 +338,8 @@ FocusScope {
                             Accessible.role: Accessible.CheckBox
                             Accessible.checked: on
                             onClicked: {
-                                const d = on ? root.draft.config.durations.filter(x => x !== modelData) : root.draft.config.durations.concat([modelData]).sort((a, b) => a - b)
-                                if (d.length) root.setConfig({ durations: d, defaultDuration: d.includes(root.draft.config.defaultDuration) ? root.draft.config.defaultDuration : d[0] })
+                                const plan = BookingKit.core("editor.toggleDuration", { config: root.draft.config, minutes: modelData })
+                                if (plan) root.setConfig(plan)
                             }
                         }
                     }
@@ -371,17 +363,13 @@ FocusScope {
                             hideLabel: true
                             options: BookingKit.places.map(p => ({ value: p.value, label: p.label, icon: p.icon ?? "", hint: p.value === "meet" ? qsTr("a new link for each booking") : "" }))
                             value: placeRow.modelData.kind
-                            onActivated: v => {
-                                const list = root.draft.config.locations.slice()
-                                list[placeRow.index] = { kind: v }
-                                root.setConfig({ locations: list })
-                            }
+                            onActivated: v => root.setConfig({ locations: BookingKit.core("editor.locationSet", { locations: root.draft.config.locations, index: placeRow.index, kind: v }) })
                         }
                         IconButton {
                             size: "sm"; icon.name: "x"
                             text: qsTr("Remove %1").arg(BookingKit.placeOf(placeRow.modelData))
                             enabled: root.draft.config.locations.length > 1
-                            onClicked: root.setConfig({ locations: root.draft.config.locations.filter((_, i) => i !== placeRow.index) })
+                            onClicked: root.setConfig({ locations: BookingKit.core("editor.locationRemove", { locations: root.draft.config.locations, index: placeRow.index }) })
                         }
                     }
                 }
@@ -389,7 +377,7 @@ FocusScope {
                     Layout.leftMargin: 2
                     variant: "ghost"; size: "sm"; icon.name: "plus"
                     text: qsTr("Add a place")
-                    onClicked: root.setConfig({ locations: root.draft.config.locations.concat([{ kind: "phone_invitee" }]) })
+                    onClicked: root.setConfig({ locations: BookingKit.core("editor.locationAdd", { locations: root.draft.config.locations, kind: "phone_invitee" }) })
                 }
             }
             Group {
@@ -570,11 +558,11 @@ FocusScope {
                     open()
                 }
                 submit: () => {
-                    if (!label.trim()) return
-                    const list = root.draft.config.questions.slice()
-                    const q = { id: index >= 0 ? list[index].id : Booking.newId("q"), label: label.trim(), kind: kind, required: required }
-                    if (index >= 0) list[index] = Object.assign({}, list[index], q)
-                    else list.push(q)
+                    const list = BookingKit.core("editor.questionSubmit", {
+                        questions: root.draft.config.questions, index: index, label: label, kind: kind,
+                        required: required, newId: label.trim() ? Booking.newId("q") : ""
+                    })
+                    if (!list) return
                     root.setConfig({ questions: list })
                     accept()
                 }
@@ -609,7 +597,7 @@ FocusScope {
                         title: root.before(modelData.before)
                         actions: [IconButton {
                             size: "sm"; icon.name: "x"; text: qsTr("Remove the reminder")
-                            onClicked: root.setConfig({ reminders: root.draft.config.reminders.filter(r => !(r.to === "invitee" && r.before === reminder.modelData.before)) })
+                            onClicked: root.setConfig({ reminders: BookingKit.core("editor.removeReminder", { reminders: root.draft.config.reminders, before: reminder.modelData.before }) })
                         }]
                     }
                 }
@@ -621,11 +609,11 @@ FocusScope {
                 Menu {
                     id: reminderMenu
                     Repeater {
-                        model: [10, 30, 60, 120, 1440, 2880].filter(m => !root.draft.config.reminders.some(r => r.to === "invitee" && r.before === m))
+                        model: BookingKit.core("editor.reminderOptions", { reminders: root.draft.config.reminders })
                         delegate: MenuItem {
                             required property int modelData
                             text: root.before(modelData)
-                            onTriggered: root.setConfig({ reminders: root.draft.config.reminders.concat([{ before: modelData, to: "invitee" }]).sort((a, b) => b.before - a.before) })
+                            onTriggered: root.setConfig({ reminders: BookingKit.core("editor.addReminder", { reminders: root.draft.config.reminders, minutes: modelData }) })
                         }
                     }
                 }
@@ -634,7 +622,7 @@ FocusScope {
                 label: qsTr("Remind me too")
                 hint: qsTr("The same reminders, by email to you.")
                 checked: root.draft.config.reminders.some(r => r.to === "host")
-                onToggled: on => root.setConfig({ reminders: root.draft.config.reminders.filter(r => r.to === "invitee").concat(on ? root.draft.config.reminders.filter(r => r.to === "invitee").map(r => ({ before: r.before, to: "host" })) : []) })
+                onToggled: on => root.setConfig({ reminders: BookingKit.core("editor.toggleHostReminders", { reminders: root.draft.config.reminders, on: on }) })
             }
             SwitchRow {
                 label: qsTr("Email me about each booking")

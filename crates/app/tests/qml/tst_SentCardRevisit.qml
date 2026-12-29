@@ -35,7 +35,7 @@ Item {
     function threadShown() { return shell.currentThread === test.thread && shell.thread !== null && stack.newestCard !== null }
     function noPendingIds() { return shell.allMessages.every(m => m.id >= 0) }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

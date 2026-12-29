@@ -33,6 +33,7 @@ fn main() {
         mailbox::configure_rendering();
         mailbox::platform::configure_qt();
     }
+    mailbox::diagnostics::apply_qml_runtime_fixes();
     // Real mail by default; `--demo` shows the demo Accounts (never touching real data).
     let demo = std::env::args().any(|a| a == "--demo");
     let silent = args
@@ -73,6 +74,7 @@ fn main() {
         mailbox::service::Mode::Demo => None,
     };
     mailbox::service::set_mode(mode);
+    mailbox::settings_store::init(instance.as_ref().map(|instance| instance.profile_lock()));
     mailbox::agents::start();
     let qml_preview = mailbox::qml_dev::requested();
     if qml_preview {

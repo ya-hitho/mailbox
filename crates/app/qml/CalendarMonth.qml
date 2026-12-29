@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Templates as T
 import QtQuick.Layouts
+import Mailbox
 import Mailbox.Ui
 
 // The Month view: the weeks as rows on one continuous vertical list, under the weekday names
@@ -53,6 +54,10 @@ Item {
     // Rows given a week (tests count them: a landing gives none).
     property int assigns: 0
 
+    // The pure month rules live in Mailbox's CalendarMonthCore
+    // (`crates/app-core/src/calendar_month.rs`). QML keeps rows, focus and motion.
+    CalendarMonthCore { id: calendarCore }
+
     function wantsMenu(key) {
         return key.key === Qt.Key_Menu || (key.key === Qt.Key_F10 && key.modifiers === Qt.ShiftModifier)
     }
@@ -61,50 +66,67 @@ Item {
     }
 
     // Weeks are numbered from a fixed week start, so a row keeps its week while the list moves.
-    function dayNumber(value) { return Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()) / 86400000 }
-    function startOfWeek(value) { return new Date(value.getFullYear(), value.getMonth(), value.getDate() - (value.getDay() - firstDay + 7) % 7, 12) }
-    readonly property date epoch: startOfWeek(new Date(2001, 0, 1, 12))
-    function weekOf(value) { return Math.round((dayNumber(value) - dayNumber(epoch)) / 7) }
-    function weekDate(week) { return new Date(epoch.getFullYear(), epoch.getMonth(), epoch.getDate() + week * 7, 12) }
+    // The arithmetic is in Rust (`calendar_month.rs`); QML makes local-noon Date values.
+    function dateOfDay(day) {
+        const utc = new Date(day * 86400000)
+        return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), 12)
+    }
+    function dayNumber(value) {
+        return calendarCore.dayNumber(value.getFullYear(), value.getMonth() + 1, value.getDate())
+    }
+    function startOfWeek(value) {
+        return dateOfDay(calendarCore.startOfWeek(value.getFullYear(), value.getMonth() + 1, value.getDate(), firstDay))
+    }
+    readonly property int epochDay: calendarCore.epochDay(firstDay)
+    readonly property date epoch: dateOfDay(epochDay)
+    function weekOf(value) { return calendarCore.weekOf(dayNumber(value), epochDay) }
+    function weekDate(week) { return dateOfDay(calendarCore.weekDate(epochDay, week)) }
     readonly property real todayNumber: dayNumber(today)
     function focusRange(value) {
-        return [dayNumber(new Date(value.getFullYear(), value.getMonth(), 1, 12)),
-                dayNumber(new Date(value.getFullYear(), value.getMonth() + 1, 0, 12))]
+        const year = value.getFullYear(), month = value.getMonth() + 1
+        return [calendarCore.monthFirst(year, month), calendarCore.monthLast(year, month)]
     }
 
     // The events of a week, one sorted list per day: from `prefer` (a frame) when it holds the
     // week, else the frame on the screen, else the layout of the six weeks on the fixed grid.
     function source(start, prefer) {
         const n = dayNumber(start)
-        for (const f of [prefer, frame]) {
-            if (!f?.data?.events) continue
-            const offset = n - dayNumber(f.start)
-            if (offset >= 0 && offset + 7 <= 42) return { data: f.data, offset: offset }
-        }
-        const week = weekOf(start)
-        const first = Math.floor(week / 6) * 6
-        const data = block(weekDate(first))
-        return data ? { data: data, offset: (week - first) * 7 } : null
+        const preferHasEvents = !!prefer?.data?.events
+        const frameHasEvents = !!frame?.data?.events
+        const choice = JSON.parse(calendarCore.source(
+            n,
+            preferHasEvents ? dayNumber(prefer.start) : 0, preferHasEvents,
+            frameHasEvents ? dayNumber(frame.start) : 0, frameHasEvents,
+            epochDay))
+        if (choice.kind === "prefer") return { data: prefer.data, offset: choice.offset }
+        if (choice.kind === "frame") return { data: frame.data, offset: choice.offset }
+        const data = block(weekDate(choice.week))
+        return data ? { data: data, offset: choice.offset } : null
     }
     function daysOf(src) {
         const days = [[], [], [], [], [], [], []]
         if (!src) return days
-        for (const e of src.data.events ?? []) {
+        const events = src.data.events ?? []
+        const rows = []
+        for (let i = 0; i < events.length; ++i) {
+            const e = events[i]
             if (!matches(e)) continue
-            const from = Math.max(e.day, src.offset)
-            const to = Math.min(e.day + e.span, src.offset + 7)
-            for (let d = from; d < to; ++d) days[d - src.offset].push(e)
+            rows.push({ index: i, day: e.day, span: e.span, allDay: !!e.allDay,
+                        startMinute: e.startMinute ?? 0, title: e.title ?? "" })
         }
-        for (const day of days)
-            day.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.startMinute - b.startMinute || a.title.localeCompare(b.title))
+        if (!rows.length) return days
+        const order = JSON.parse(calendarCore.daysOf(JSON.stringify(rows), src.offset))
+        for (let d = 0; d < 7; ++d)
+            for (const i of order[d]) days[d].push(events[i])
         return days
     }
     // A row takes `week` and its events. Only the view at rest calls this, or a jump.
     function assign(row, week, prefer = null) {
-        const start = weekDate(week)
+        const startDay = calendarCore.weekDate(epochDay, week)
+        const start = dateOfDay(startDay)
         const src = source(start, prefer)
         row.start = start
-        row.firstNumber = dayNumber(start)
+        row.firstNumber = startDay
         row.days = daysOf(src)
         row.week = week
         row.pending = !src
@@ -124,35 +146,36 @@ Item {
         for (let i = 0; i < group.rows.count; ++i) if (group.rows.itemAt(i)) list.push(group.rows.itemAt(i))
         return list
     }
+    function rowStates(list) {
+        const states = []
+        for (const r of list)
+            states.push({ week: r.week, stamp: r.stamp, pending: !!r.pending, seen: r.seen })
+        return JSON.stringify(states)
+    }
     // A row that shows `week` now (current data), or null.
     function rowFor(group, week) {
-        return rowsOf(group).find(r => r.week === week && r.stamp === revision && !r.pending) ?? null
+        const all = rowsOf(group)
+        const index = calendarCore.rowFor(rowStates(all), week, revision)
+        return index >= 0 ? all[index] : null
     }
     // A row that holds `week` with current data.
-    function current(r, week) { return r.week === week && r.stamp === revision && (!r.pending || r.seen === dataEpoch) }
+    function current(r, week) {
+        return calendarCore.rowCurrent(r.week, r.stamp, r.pending, r.seen, week, revision, dataEpoch)
+    }
     // The row of `list` to give `week`: the one that holds it already (old data, in its place),
     // else the one farthest from `centre`. Each week is then in one row only, so two rows never
     // lie on the same place.
     function spare(list, week, keep, centre) {
-        return list.find(r => r.week === week && !keep.includes(r))
-            ?? list.filter(r => !keep.includes(r)).sort((a, b) => Math.abs(b.week - centre) - Math.abs(a.week - centre))[0]
-            ?? null
+        const keepIndexes = []
+        for (let i = 0; i < list.length; ++i) if (keep.includes(list[i])) keepIndexes.push(i)
+        const index = calendarCore.spare(rowStates(list), week, JSON.stringify(keepIndexes), centre)
+        return index >= 0 ? list[index] : null
     }
     // The six weeks from `top` in `group` are given now (a show or a jump).
     function fill(group, top, prefer = null) {
         const all = rowsOf(group)
-        const keep = []
-        for (let w = top; w < top + 6; ++w) {
-            const have = all.find(r => current(r, w))
-            if (have) keep.push(have)
-        }
-        for (let w = top; w < top + 6; ++w) {
-            if (keep.some(r => r.week === w)) continue
-            const free = spare(all, w, keep, top + 2.5)
-            if (!free) return
-            assign(free, w, prefer)
-            keep.push(free)
-        }
+        const plan = JSON.parse(calendarCore.fillPlan(rowStates(all), top, revision, dataEpoch))
+        for (const [index, week] of plan) assign(all[index], week, prefer)
     }
     function refreshScreen() {
         if (frame) fill(rows, anchor)
@@ -168,17 +191,12 @@ Item {
         if (!frame || moving || !visible) return
         const lo = anchor - margin, hi = anchor + 6 + margin
         const all = rowsOf(rows)
-        const kept = all.filter(r => r.week >= lo && r.week < hi && current(r, r.week))
-        const missing = []
-        for (let w = lo; w < hi; ++w) if (!kept.some(r => r.week === w)) missing.push(w)
-        missing.sort((a, b) => Math.abs(a - anchor - 2.5) - Math.abs(b - anchor - 2.5))
-        if (missing.length) {
-            const free = spare(all, missing[0], kept, anchor + 2.5)
-            if (free) {
-                assign(free, missing[0])
-                prepareSoon.restart()
-                return
-            }
+        const need = calendarCore.rowNeed(rowStates(all), lo, hi, anchor + 2.5, revision, dataEpoch)
+        if (need !== "") {
+            const [index, week] = JSON.parse(need)
+            assign(all[index], week)
+            prepareSoon.restart()
+            return
         }
         for (const side of [1, -1]) {
             const group = side > 0 ? next : previous
@@ -191,12 +209,10 @@ Item {
                 setFocus(group, focusRange(f.viewDate))
             }
             const groupRows = rowsOf(group)
-            const kept = groupRows.filter(r => r.week >= top && r.week < top + 6 && current(r, r.week))
-            for (let w = top; w < top + 6; ++w) {
-                if (kept.some(r => r.week === w)) continue
-                const free = spare(groupRows, w, kept, top + 2.5)
-                if (!free) break
-                assign(free, w, f)
+            const groupNeed = calendarCore.groupNeed(rowStates(groupRows), top, 6, top + 2.5, revision, dataEpoch)
+            if (groupNeed !== "") {
+                const [index, week] = JSON.parse(groupNeed)
+                assign(groupRows[index], week, f)
                 prepareSoon.restart()
                 return
             }
@@ -496,7 +512,7 @@ Item {
                 required property int index
                 Layout.fillWidth: true; Layout.preferredWidth: 1
                 leftPadding: 8; style: Theme.text.caption; color: Theme.fgMuted
-                text: Format.locale.toString(new Date(month.epoch.getFullYear(), month.epoch.getMonth(), month.epoch.getDate() + index, 12), "ddd")
+                text: Format.locale.toString(month.dateOfDay(month.epochDay + index), "ddd")
             }
         }
     }
@@ -603,7 +619,7 @@ Item {
                             // Remains live while event details are open, including after the day list closes.
                             property var occurrence: null
                             readonly property real dayNumber: row.firstNumber + index
-                            readonly property date date: new Date(row.start.getFullYear(), row.start.getMonth(), row.start.getDate() + index, 12)
+                            readonly property date date: month.dateOfDay(row.firstNumber + index)
                             readonly property int hijriDay: Format.hijriDay(date)
                             readonly property var entries: row.days[index]
                             readonly property int slots: Math.max(0, Math.floor((height - 30) / 21))

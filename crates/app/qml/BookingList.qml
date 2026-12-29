@@ -25,7 +25,7 @@ FocusScope {
     property bool offline: false
     property string selected: openId
     readonly property var current: rows.find(b => b.id === selected) ?? rows[0] ?? null
-    readonly property bool hasPending: BookingKit.bookings("pending").length > 0 || view === "pending"
+    readonly property bool hasPending: BookingKit.core("list.hasPending", { pending: BookingKit.bookings("pending").length, view: view })
     Keys.onEscapePressed: root.closed()
     Component.onCompleted: { reload(); Qt.callLater(() => backButton.forceActiveFocus()) }
     onOpenIdChanged: if (openId) { selected = openId; detailCall.run("booking", { id: openId }) }
@@ -40,16 +40,17 @@ FocusScope {
         id: list
         onDone: answer => {
             // "Needs your OK" shows the pending bookings in Upcoming too, as the artboard does.
-            root.rows = root.view === "upcoming" && !search.text && !root.eventType
-                ? answer.bookings.concat(BookingKit.bookings("pending")).sort((a, b) => a.start.localeCompare(b.start))
-                : answer.bookings
+            root.rows = BookingKit.core("list.mergeRows", {
+                view: root.view, answer: answer, pending: BookingKit.bookings("pending"),
+                search: search.text, eventType: root.eventType
+            })
             root.offline = answer.offline
         }
         onFailed: text => root.message(text, "alert")
     }
     BookingCall {
         id: detailCall
-        onDone: booking => { if (!root.rows.some(b => b.id === booking.id)) root.rows = [booking].concat(root.rows) }
+        onDone: booking => { root.rows = BookingKit.core("list.insertBooking", { rows: root.rows, booking: booking }) }
     }
     Connections {
         target: Booking
@@ -74,10 +75,12 @@ FocusScope {
 
     // "Tomorrow · Friday, November 13"
     function dayTitle(iso) {
-        const d = new Date(iso), today = BookingKit.today
-        const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000)
+        const kind = BookingKit.core("list.dayKind", {
+            date: Qt.formatDate(new Date(iso), "yyyy-MM-dd"),
+            today: Qt.formatDate(BookingKit.today, "yyyy-MM-dd")
+        })
         const long = BookingKit.dayLong(iso)
-        return days === 0 ? qsTr("Today · %1").arg(long) : days === 1 ? qsTr("Tomorrow · %1").arg(long) : long
+        return kind === "today" ? qsTr("Today · %1").arg(long) : kind === "tomorrow" ? qsTr("Tomorrow · %1").arg(long) : long
     }
     readonly property var groups: {
         const out = []

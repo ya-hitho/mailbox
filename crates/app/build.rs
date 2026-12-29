@@ -198,24 +198,42 @@ fn main() {
             .qt_module("Quick")
             .qt_module("Pdf")
             .files([
+                "src/account_order.rs",
+                "src/account_page.rs",
                 "src/account_setup.rs",
+                "src/add_account.rs",
+                "src/agent_access.rs",
                 "src/agent_settings.rs",
                 "src/ai_backends.rs",
                 "src/booking.rs",
                 "src/app_info.rs",
+                "src/app_shell.rs",
                 "src/instance.rs",
+                "src/keyboard_settings.rs",
                 "src/attachment_files.rs",
                 "src/clock.rs",
                 "src/fold_rule.rs",
+                "src/calendar_editors.rs",
+                "src/calendar_month.rs",
                 "src/calendar_week.rs",
+                "src/calendar_week_page.rs",
+                "src/search_assistant.rs",
+                "src/send_pill_motion.rs",
+                "src/send_stage.rs",
+                "src/send_tracker.rs",
+                "src/settings_misc.rs",
+                "src/settings_pages.rs",
                 "src/original_message.rs",
                 "src/sender_photo.rs",
                 "src/signature_editor.rs",
                 "src/signature_view.rs",
                 "src/composer.rs",
+                "src/compose_flow.rs",
                 "src/mail_service.rs",
                 "src/invitation_card.rs",
                 "src/mailboxes.rs",
+                "src/message_attachments.rs",
+                "src/message_stack.rs",
                 "src/migrate.rs",
                 "src/mailbox_file.rs",
                 "src/system_setup.rs",
@@ -223,6 +241,9 @@ fn main() {
                 "src/platform_qml.rs",
                 "src/desktop_theme.rs",
                 "src/text_editor.rs",
+                "src/text_editor_flow.rs",
+                "src/theme_editor.rs",
+                "src/theme_state.rs",
                 "src/themes.rs",
                 "src/source_lines.rs",
                 "src/spelling.rs",
@@ -233,6 +254,8 @@ fn main() {
                 "src/tray.rs",
                 "src/wheel.rs",
                 "src/qml_dev.rs",
+                "src/reader_actions.rs",
+                "src/reader_windows.rs",
             ])
             .cpp_file("cpp/instance.cpp")
             .cpp_file("cpp/quit.cpp")
@@ -243,6 +266,8 @@ fn main() {
             .cpp_file("cpp/qml_dev.cpp")
             .cpp_file("cpp/clipboard_file.cpp")
             .cpp_file("cpp/attachment_cache.cpp")
+            .cpp_file("cpp/mailbox_settings.h")
+            .cpp_file("cpp/mailbox_settings.cpp")
             .cc_builder(|cc| {
                 // Avoid a temporary assembly file for each generated QML source.
                 cc.flag_if_supported("-pipe");

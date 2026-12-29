@@ -25,7 +25,7 @@ Item {
     readonly property string mode: parts[2]
     readonly property string dir: out.replace(/\.png$/, "")
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.mode)
         look.setValue("theme", "mailbox")

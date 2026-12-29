@@ -10,6 +10,7 @@ use mailbox_providers::{GENERIC, GOOGLE, MICROSOFT_365, PROTON, Profile};
 use serde_json::{Value, json};
 use std::path::Path;
 
+use mailbox_app_core::migrate_accounts::{clean, kept_label};
 use crate::account_setup::found_json;
 use crate::compose::sender;
 
@@ -115,23 +116,6 @@ pub(crate) fn kept_names(
 
 fn same_name(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
-}
-
-/// The other app's label as an account name: cleaned, and not when it is only the address.
-pub(crate) fn kept_label(address: &str, label: &str) -> Option<String> {
-    clean(label).filter(|l| !l.eq_ignore_ascii_case(address.trim()))
-}
-
-/// The longest name the import takes, in characters.
-const MAX_NAME: usize = 80;
-
-fn clean(text: &str) -> Option<String> {
-    let text = text
-        .split(|c: char| c.is_whitespace() || c.is_control())
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ");
-    (!text.is_empty() && text.chars().count() <= MAX_NAME).then_some(text)
 }
 
 /// What `AccountSetup.found` gives for the account's address, with the other app's servers.

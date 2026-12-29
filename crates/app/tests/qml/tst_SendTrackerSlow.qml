@@ -24,7 +24,7 @@ Item {
     TestEvent { id: events }
     function key(k, modifiers) { events.keyClick(k, modifiers ?? Qt.NoModifier, -1) }
     function phase() { return compose.sends.recordOf(test.outbox)?.phase ?? "gone" }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

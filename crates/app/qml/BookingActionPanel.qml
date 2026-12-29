@@ -17,9 +17,9 @@ ColumnLayout {
     signal failed(string text)
     spacing: 8
 
-    readonly property string first: String(booking?.name ?? "").split(" ")[0]
+    readonly property string first: BookingKit.core("action.first", { name: booking?.name ?? "" })
     readonly property var eventType: BookingKit.eventType(booking?.eventTypeId)
-    readonly property int length: Math.round((Date.parse(booking?.end) - Date.parse(booking?.start)) / 60000) || 30
+    readonly property int length: BookingKit.core("action.length", { start: booking?.start ?? "", end: booking?.end ?? "" })
 
     BookingCall {
         id: act
@@ -29,13 +29,10 @@ ColumnLayout {
         onFailed: text => root.failed(text)
     }
     function confirm() {
-        if (act.busy) return
-        if (mode === "move") {
-            if (!picked) return
-            act.run("act", { id: booking.id, action: "reschedule", value: picked })
-        } else {
-            act.run("act", { id: booking.id, action: mode === "ask" ? "ask" : "cancel", value: message.text.trim() })
-        }
+        const plan = BookingKit.core("action.confirmPlan", {
+            mode: mode, id: booking?.id ?? "", picked: picked, message: message.text, busy: act.busy
+        })
+        if (plan.run) act.run(plan.op, plan.args)
     }
     KeyAction { action: "booking.confirm"; enabled: root.visible && root.mode === "cancel"; onActivated: root.confirm() }
     Component.onCompleted: {
@@ -49,22 +46,19 @@ ColumnLayout {
     property string picked: ""
     function load() {
         if (mode !== "move" || !eventType) return
-        const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6, 12)
-        slots.run("slots", { eventType: eventType.id, from: Qt.formatDate(from, "yyyy-MM-dd"), to: Qt.formatDate(to, "yyyy-MM-dd"), timezone: Booking.zone, duration: root.length })
+        const fromIso = Qt.formatDate(from, "yyyy-MM-dd")
+        const toIso = BookingKit.core("date.addDays", { date: fromIso, days: 6 })
+        slots.run("slots", { eventType: eventType.id, from: fromIso, to: toIso, timezone: Booking.zone, duration: root.length })
+    }
+    function shiftFrom(days) {
+        const iso = Qt.formatDate(from, "yyyy-MM-dd")
+        const shifted = BookingKit.core("date.addDays", { date: iso, days: days })
+        from = new Date(shifted + "T12:00:00")
     }
     onFromChanged: load()
     BookingCall {
         id: slots
-        onDone: answer => {
-            root.days = (answer.days ?? []).filter(d => d.slots.length).slice(0, 3).map(d => {
-                const spaced = []
-                for (const s of d.slots) {
-                    if (s.start === root.booking.start) continue
-                    if (!spaced.length || Date.parse(s.start) - Date.parse(spaced[spaced.length - 1].start) >= 3600000) spaced.push(s)
-                }
-                return { date: d.date, slots: spaced.slice(0, 3) }
-            })
-        }
+        onDone: answer => { root.days = BookingKit.core("action.moveDays", { answer: answer, bookingStart: root.booking?.start ?? "" }) }
     }
     Component.onDestruction: slots.cancel()
 
@@ -82,12 +76,12 @@ ColumnLayout {
             visible: root.mode === "move"
             size: "sm"; icon.name: "chevron-left"; text: qsTr("Earlier days")
             enabled: root.from > BookingKit.today
-            onClicked: root.from = new Date(root.from.getFullYear(), root.from.getMonth(), root.from.getDate() - 7, 12)
+            onClicked: root.shiftFrom(-7)
         }
         IconButton {
             visible: root.mode === "move"
             size: "sm"; icon.name: "chevron-right"; text: qsTr("Later days")
-            onClicked: root.from = new Date(root.from.getFullYear(), root.from.getMonth(), root.from.getDate() + 7, 12)
+            onClicked: root.shiftFrom(7)
         }
     }
     BalancedLabel {

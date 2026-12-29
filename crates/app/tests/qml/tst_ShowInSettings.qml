@@ -14,7 +14,7 @@ Item {
         if (!ok) console.error("FAIL: " + what)
     }
 
-    Settings { id: notifications; location: AppInfo.settingsFile; category: "notifications" }
+    MailboxSettings { id: notifications; location: AppInfo.settingsFile; category: "notifications" }
     Component.onCompleted: {
         notifications.setValue("version", 1)
         notifications.setValue("menuBar", false)

@@ -13,6 +13,8 @@ import Mailbox.Ui
 SettingsPage {
     id: root
 
+    SettingsMiscCore { id: core }
+
     // The accounts here.
     property var accounts: []
     // Every setting now, as JSON (MovedSettings.all).
@@ -30,10 +32,11 @@ SettingsPage {
     title: qsTr("Import and export")
     lede: qsTr("Move your Mailbox to another computer, or keep a copy of it.")
 
-    readonly property var exporting: JSON.parse(file.exportState)
-    readonly property bool importing: ["running", "done"].includes(JSON.parse(file.importState).state)
-    readonly property string exported: exporting.state ?? ""
-    readonly property bool working: exported === "running"
+    readonly property var pageState: JSON.parse(core.importExportState(file.exportState, file.importState))
+    readonly property var exporting: pageState.exporting
+    readonly property bool importing: pageState.importing
+    readonly property string exported: pageState.exported
+    readonly property bool working: pageState.working
 
     // ---- What goes into the file ----
 
@@ -41,29 +44,39 @@ SettingsPage {
     property bool withSettings: true
     property bool withSignIns: false
     property bool lockChosen: false
-    readonly property bool anything: withAccounts || withSettings || withSignIns
+    readonly property string choiceState: JSON.stringify({
+        accounts: withAccounts, settings: withSettings, signIns: withSignIns, lock: lockChosen
+    })
+    readonly property var ready: JSON.parse(core.importExportReady(choiceState, password.text, repeat.text, repeat.input.activeFocus))
+    readonly property bool anything: ready.anything
     // A file with sign-ins always has a password.
-    readonly property bool locked: withSignIns || lockChosen
-    readonly property bool passwordReady: !locked || (password.text !== "" && password.text === repeat.text)
-    readonly property bool passwordsDiffer: repeat.text !== "" && password.text !== repeat.text
-        && !(repeat.input.activeFocus && password.text.startsWith(repeat.text))
+    readonly property bool locked: ready.locked
+    readonly property bool passwordReady: ready.passwordReady
+    readonly property bool passwordsDiffer: ready.passwordsDiffer
 
+    function applyChoice(updates) {
+        if ("accounts" in updates) root.withAccounts = updates.accounts
+        if ("settings" in updates) root.withSettings = updates.settings
+        if ("signIns" in updates) root.withSignIns = updates.signIns
+        if ("lock" in updates) root.lockChosen = updates.lock
+    }
     // A new choice: what the last export said is about another file.
     function choose(change) {
-        if (working) return
+        const step = JSON.parse(core.importExportChoose(working, exported))
+        if (!step.apply) return
         change()
-        if (exported !== "") file.closeExport()
+        if (step.closeExport) file.closeExport()
     }
     function exportTo(url) {
-        file.exportFile(JSON.stringify({ accounts: withAccounts, settings: withSettings,
-            signIns: withSignIns, password: locked ? password.text : "", file: String(url) }), settings())
+        file.exportFile(core.importExportPayload(choiceState, locked, password.text, String(url)), settings())
     }
     onExportedChanged: {
-        if (exported !== "done") return
+        const step = JSON.parse(core.importExportExported(exported, JSON.stringify(pageState.exporting ?? null)))
+        if (!step.done) return
         password.text = ""
         repeat.text = ""
-        const path = exporting.file
-        notice(qsTr("Exported to %1").arg(path.split(/[\\/]/).pop()), qsTr("Show in folder"), () => file.showInFolder(path))
+        const path = step.path
+        notice(qsTr("Exported to %1").arg(step.base), qsTr("Show in folder"), () => file.showInFolder(path))
     }
 
     FileDialog {
@@ -77,43 +90,50 @@ SettingsPage {
     }
     function chooseTarget() {
         const folder = StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
-        dialog.selectedFile = folder + "/" + encodeURIComponent("Mailbox " + Qt.formatDate(new Date(), "yyyy-MM-dd") + ".mailbox")
+        const name = core.importExportTargetName(Qt.formatDate(new Date(), "yyyy-MM-dd"))
+        dialog.selectedFile = folder + "/" + encodeURIComponent(name)
         openDialog(dialog)
     }
 
     // ---- The words under the parts ----
 
     // The line under the parts: { tone: "" | ok | danger, text }.
+    readonly property var statusInfo: JSON.parse(core.importExportStatus(exported, anything))
     readonly property var status: {
-        const e = exporting
-        switch (exported) {
+        const info = statusInfo
+        switch (info.kind) {
         case "done": {
+            const e = exporting
             const at = new Date(e.at)
             const today = Format.startOfDay(at) === Format.startOfDay(new Date())
             const day = today ? qsTr("today") : qsTr("on %1").arg(Format.monthDay(at, false))
             const time = at.toLocaleTimeString(Format.locale, Locale.ShortFormat)
-            return { tone: "ok", text: qsTr("Exported %1 at %2 to %3").arg(day).arg(time).arg(e.folder) }
+            return { tone: info.tone, text: qsTr("Exported %1 at %2 to %3").arg(day).arg(time).arg(e.folder) }
         }
-        case "full": return { tone: "danger", text: qsTr("The disk is full. Free some space, then export again.") }
-        case "failed": return { tone: "danger", text: qsTr("Mailbox could not write the file. Choose another folder, then export again.") }
+        case "full": return { tone: info.tone, text: qsTr("The disk is full. Free some space, then export again.") }
+        case "failed": return { tone: info.tone, text: qsTr("Mailbox could not write the file. Choose another folder, then export again.") }
+        case "empty": return { tone: info.tone, text: qsTr("Choose at least one part") }
+        case "ready": return { tone: info.tone, text: qsTr("About 60 KB") }
         }
-        if (!anything) return { tone: "", text: qsTr("Choose at least one part") }
-        return { tone: "", text: qsTr("About 60 KB") }
+        return { tone: "", text: "" }
     }
 
     // ---- Other mail apps ----
 
-    readonly property var offered: (mailApps ?? []).map(app => ({ name: app.name,
-        addresses: app.accounts.filter(a => !a.added && a.kind !== "pop").map(a => a.address.toLowerCase()) })).filter(a => a.addresses.length > 0)
-    readonly property int offeredCount: new Set(offered.reduce((all, a) => all.concat(a.addresses), [])).size
+    readonly property var appsInfo: JSON.parse(core.importExportApps(mailApps === null || mailApps === undefined ? "null" : JSON.stringify(mailApps)))
+    readonly property var offered: appsInfo.offered
+    readonly property int offeredCount: appsInfo.count
     readonly property string appsText: {
-        if (mailApps === null) return qsTr("Looking for other mail apps on this computer")
-        if (mailApps.length === 0) return qsTr("No other mail apps found on this computer")
-        if (offeredCount === 0) return qsTr("Every account of your other mail apps is here already")
-        const names = offered.map(a => a.name).filter((n, i, all) => all.indexOf(n) === i)
+        const info = appsInfo
+        switch (info.kind) {
+        case "looking": return qsTr("Looking for other mail apps on this computer")
+        case "none": return qsTr("No other mail apps found on this computer")
+        case "allHere": return qsTr("Every account of your other mail apps is here already")
+        }
+        const names = info.names.slice()
         const last = names.pop()
         const who = names.length > 0 ? qsTr("%1 and %2").arg(names.join(", ")).arg(last) : last
-        return offeredCount === 1 ? qsTr("%1: 1 account you can add").arg(who) : qsTr("%1: %2 accounts you can add").arg(who).arg(offeredCount)
+        return info.count === 1 ? qsTr("%1: 1 account you can add").arg(who) : qsTr("%1: %2 accounts you can add").arg(who).arg(info.count)
     }
 
     // For tests.
@@ -217,17 +237,14 @@ SettingsPage {
                 description: qsTr("Servers, names, colors and signatures")
                 meta: root.accounts.length === 1 ? qsTr("1 account") : qsTr("%1 accounts").arg(root.accounts.length)
                 on: root.withAccounts
-                onToggled: root.choose(() => {
-                    root.withAccounts = !root.withAccounts
-                    if (!root.withAccounts) root.withSignIns = false
-                })
+                onToggled: root.choose(() => root.applyChoice(JSON.parse(core.importExportToggle("accounts", root.choiceState, false))))
             }
             Part {
                 id: settingsPart
                 name: qsTr("Settings")
                 description: qsTr("Appearance, keyboard, notifications, privacy and your themes")
                 on: root.withSettings
-                onToggled: root.choose(() => root.withSettings = !root.withSettings)
+                onToggled: root.choose(() => root.applyChoice(JSON.parse(core.importExportToggle("settings", root.choiceState, false))))
             }
             Part {
                 id: signInsPart
@@ -235,10 +252,7 @@ SettingsPage {
                 description: qsTr("You do not sign in again on the other computer.")
                 on: root.withSignIns
                 // A sign-in is nothing without its account.
-                onToggled: root.choose(() => {
-                    root.withSignIns = !root.withSignIns
-                    if (root.withSignIns) root.withAccounts = true
-                })
+                onToggled: root.choose(() => root.applyChoice(JSON.parse(core.importExportToggle("signIns", root.choiceState, false))))
             }
             SettingRow {
                 title: qsTr("Lock the file with a password")
@@ -253,7 +267,7 @@ SettingsPage {
                     checked: root.locked
                     onToggled: {
                         const on = checked
-                        root.choose(() => root.lockChosen = on)
+                        root.choose(() => root.applyChoice(JSON.parse(core.importExportToggle("lock", root.choiceState, on))))
                         checked = Qt.binding(() => root.locked)
                     }
                 }

@@ -42,23 +42,25 @@ import Mailbox.Ui
 Rectangle {
     id: root
 
+
+    // The state snapshot and all business rules live in Mailbox's AddAccountCore
+    // (`crates/app-core/src/add_account.rs`). QML keeps the visual tree, motion, timers, focus,
+    // dialogs, localized copy, bridge calls and the QML property mutations the plans ask for.
+    AddAccountCore { id: core }
+
     // First run needs an account. A person adding another can close the provider chooser.
     property bool firstRun: true
     // This flow started as first-run setup: it keeps its pages after the account is saved, when
     // `firstRun` turns false.
     property bool onboarding: false
     onFirstRunChanged: if (firstRun) onboarding = true
-    // welcome (the chooser) | address (Other provider) | manual | limits | calendar | google |
-    // microsoft | microsoftConfirm | gmail (the Gmail page) | gmailPassword | gmailHelp (Google
-    // shows no App passwords page) | ownApp (your own Google app) | gmailCalendar (after an app
-    // password connects) | ownAppTesting (Google ends the own app's sign-in in 7 days) |
-    // importChoose | importSignIn | importSummary (accounts from other mail apps)
+    // welcome | address | manual | limits | calendar | google | microsoft | microsoftConfirm |
+    // gmail | gmailPassword | gmailHelp | ownApp | gmailCalendar | ownAppTesting | importChoose |
+    // importSignIn | importSummary.
     property string step: "welcome"
     // "" | finding | imap | smtp | calendar | saving | keyring | cancelling (Google)
     property string busy: ""
-    // What went wrong, or null. From the test: { kind: offline | password | not_found |
-    // certificate | connect | keyring, side: imap | smtp, reason }; else { kind: duplicate |
-    // microsoft | failed | invalid | google, text }.
+    // What went wrong, or null. From the test: { kind, side, reason }; else { kind, text }.
     property var problem: null
     // The browser sign-in the person picked: google | microsoft, or "".
     property string profile: ""
@@ -70,104 +72,47 @@ Rectangle {
     property var checked: null
     // The account is saved: "Connected" shows for min-spinner, then `added` (T7).
     property bool connected: false
-    // The calendar step: AccountSetup's `calendarFound` answer that needs the person ({ kind,
-    // host, url }), or null.
+    // The calendar step: AccountSetup's `calendarFound` answer that needs the person, or null.
     property var calendarProblem: null
-    // The calendar address the person types, and the calendar's own app password.
     property string calendarUrl: ""
     property string calendarPassword: ""
-    // The running request: { url, own } (own: it sends the calendar's own password).
     property var calendarRequest: null
-    // The calendar found ({ home_set, host, discovered, calendars, own }), or null.
     property var calendar: null
-    // The step that ran the mail check: Back from limits goes there.
     property string checkStep: "address"
-    // The step that ran the calendar check: a refused save goes back there.
     property string mailStep: "address"
-    // The browser sign-in page (Google or Microsoft), to open it again.
     property string googleUrl: ""
     // Opens a page in the browser; a test puts its own function here.
     property var openUrl: url => Qt.openUrlExternally(url)
-    // A Microsoft sign-in that waits for "Add account": { address, mail, sending }, or null.
     property var microsoftSignedIn: null
-    // Which browser sign-in the keyring check is for: google | microsoft.
     property string browserIssuer: "google"
-    // How a browser sign-in (Google or Microsoft) ended badly (journey spec G4):
-    // { state, text, details }, or null. The Connecting card shows it with its next step.
     property var googleError: null
-    // No answer while the browser is open: Google may show "Access blocked". The banner shows
-    // after `blockedAfter` ms, or when the window is active again after the browser was open
-    // for `returnAfter` ms, whichever comes first; a due banner waits for the active window.
-    // The wait goes on.
     property bool googleBlocked: false
     property int blockedAfter: 60000
     property int returnAfter: 15000
     property bool blockDue: false
-    // When the browser opened (Date.now()), or 0.
     property double browserSince: 0
     property bool showDetails: false
-    readonly property bool hasDetails: googleError !== null && googleError.details !== ""
-    // The step that opened a browser sign-in: Cancel after an error goes back there.
     property string googleFrom: "welcome"
-    // Proton Mail Bridge (SetupProton): looking | notRunning | password | trust, and the
-    // certificate Bridge showed (AccountSetup's `bridgeFound` answer).
     property string bridge: "looking"
     property var bridgeCertificate: null
-    // The re-check of a Bridge that is not running.
     property int bridgeRetryAfter: 5000
-    // A browser sign-in waits or ended badly (Connecting, SetupMicrosoft waiting).
-    readonly property bool inBrowser: step === "google" || step === "microsoft"
-    readonly property string googleState: step === "google" && googleError ? googleError.state : ""
-    // Google refused the sign-in (the limit for apps in review, a Workspace admin), the person
-    // said no, or the consent did not allow mail: each has its own page.
-    readonly property bool googleRefusal: ["refused", "refusedAdmin", "denied", "partial"].includes(googleState)
-    readonly property var googleBanner: {
-        if (!googleError) return null
-        const st = googleError.state
-        return {
-            tone: st === "offline" || st === "partial" ? "warning" : st === "duplicate" ? "" : "danger",
-            icon: st === "offline" ? "wifi-off" : st === "keyring" ? "lock" : st === "duplicate" ? "check" : "alert",
-            text: st === "refused" ? limitText : googleError.text
-        }
-    }
-    readonly property string limitText: qsTr("Until Google ends its review of Mailbox, Google limits how many people can sign in to Mailbox, and that limit is full. An app\u00a0password still connects mail and sending.")
-
-    // ---- Gmail (artboard GmailConnect) ----
-
-    // Mailbox's own Google sign-in. Google lets an unverified app sign in only a fixed number of
-    // people for the life of the project, and that number is almost used up. Until Google's
-    // security assessment (CASA) of Mailbox ends, every Gmail entry opens the app password page,
-    // as after a refusal for the limit; the person's own Google app stays a quiet link.
+    // Mailbox's own Google sign-in (off until Google's review of Mailbox ends).
     property bool googleSignIn: false
-    // Where the Gmail page came from: welcome (the chooser) | address (a typed Google address).
     property string gmailFrom: "welcome"
-    // How Google refused this setup's last browser sign-in: none | limit | admin. Set by a refusal,
-    // and back to none (limit while the Google sign-in is off) when a new browser sign-in starts.
     readonly property string noRefusal: googleSignIn ? "none" : "limit"
     property string refusedBy: noRefusal
-    // The refusal page to go back to from the app password and the own app paths.
     property var lastRefusal: null
-    // The app password page: the person tried to go on, so a short password says why.
     property bool passwordTried: false
-    // Your own Google app: the file chosen (a path or file URL), what it is ({ ok, file, project,
-    // kind }, or null), and the four steps opened again after a good file.
     property string clientFileUrl: ""
     property var clientFile: null
     property bool ownSteps: false
-    // The own app adds only the calendar to the account saved with an app password.
     property bool ownForCalendar: false
-    // The project of the person's own Google app, when one is kept; a test sets its own.
     property string ownProject: AccountSetup.googleProject
-    // The account an app password saved ({ id, name }), for its calendar.
     property var savedAccount: null
-    // Its calendar sign-in: "" | waiting | connected | failed, with the copy of a failure.
     property string calendarSignIn: ""
     property string calendarSignInText: ""
-    // Google ends the sign-in of the own app's account (ms since the epoch): ownAppTesting.
     property double testingEnds: 0
     property int testingAccount: -1
-    // An answer that waits for the window to be active (Google answered while the browser had
-    // the focus); the picture keeps waiting until then.
     property var pendingAnswer: null
     property bool windowActive: Window.active
     // Brings the window to the front; Main gives its own (`bringToFront`), a test its own.
@@ -183,34 +128,6 @@ Rectangle {
     // A focus that follows a key (Enter, Esc) shows its ring; one after a click does not.
     property bool keyArrival: false
 
-    readonly property bool googleAddress: found !== null && (found.known === "gmail" || found.profile === "google")
-    readonly property bool workspace: domain !== "" && !["gmail.com", "googlemail.com"].includes(domain)
-    // A 16-letter app password; Google shows it in four groups, so spaces do not count.
-    readonly property string appPasswordText: password.replace(/\s+/g, "")
-    readonly property bool appPasswordValid: /^[A-Za-z]{16}$/.test(appPasswordText)
-    readonly property string gmailPasswordError: step !== "gmailPassword" ? ""
-        : problemKind === "password" && !sendingProblem ? qsTr("Google did not accept this app password.")
-        : passwordTried && password !== "" && !appPasswordValid ? qsTr("App passwords have 16\u00a0letters. This one does not.")
-        : ""
-
-    readonly property var warnSteps: [
-        [qsTr("On the warning page, select "), { strong: qsTr("Advanced") }, qsTr(", then "), { strong: qsTr("Go to Mailbox (unsafe)") }, "."],
-        [qsTr("Check "), { strong: qsTr("Select all") }, qsTr(", then select "), { strong: qsTr("Continue") }, "."]
-    ]
-    readonly property var ownAppSteps: [
-        [qsTr("Make a project, then turn on the "), { strong: qsTr("Gmail API") }, qsTr(" and the "), { strong: qsTr("Google Calendar API") }, "."],
-        [qsTr("In "), { strong: qsTr("Google Auth Platform") }, qsTr(", select "), { strong: qsTr("Get\u00a0started") }, qsTr(": app name "), { strong: "Mailbox" }, qsTr(", your email address, Audience "), { strong: qsTr("External") }, "."],
-        [qsTr("In "), { strong: qsTr("Clients") }, qsTr(", make a "), { strong: qsTr("Desktop\u00a0app") }, qsTr(" client and download its JSON file.")],
-        [qsTr("In "), { strong: qsTr("Audience") }, qsTr(", select "), { strong: qsTr("Publish\u00a0app") }, qsTr(". In Testing, Google ends the sign-in every 7\u00a0days.")]
-    ]
-    // Google's pages for each path.
-    readonly property var googlePages: ({
-        appPasswords: "https://myaccount.google.com/apppasswords",
-        twoStep: "https://myaccount.google.com/signinoptions/two-step-verification",
-        cloud: "https://console.cloud.google.com/auth/overview",
-        audience: "https://console.cloud.google.com/auth/audience"
-    })
-
     // The form. The ports follow the security until the person types one.
     property string address: ""
     property string password: ""
@@ -222,16 +139,12 @@ Rectangle {
     property int smtpPort: 465
     property string smtpSecurity: "tls"
     property bool sentCopy: true
+    // The server form focuses the sending server when the problem is about it.
+    property bool focusSmtp: false
 
     // ---- Accounts from other mail apps (artboard MoveIn, docs/adr/0027) ----
-
-    // Migrate's answer: [{ app, name, install, place, profile_name, accounts }], or null until it comes. Each
-    // account that Mailbox can add carries `found`, the answer `fill()` takes.
     property var mailApps: null
-    // The choose step's rows that are on, by key "<group>/<row>" (ImportList).
     property var importChecked: ({})
-    // The accounts the person chose ([{ account, app }]), the place in them (-1: none runs), and
-    // what came of each one: [{ address, kind, name, calendars, done, reason }].
     property var importQueue: []
     property int importIndex: -1
     property var importResults: []
@@ -240,28 +153,10 @@ Rectangle {
     readonly property string importApp: importing ? importQueue[importIndex].app : ""
     readonly property string importKind: importAccount ? importAccount.kind : ""
     readonly property string importCheck: importAccount ? importAccount.check : ""
-    // The pages of one account in the queue: each has Skip this account.
     readonly property var importSkipViews: ["importSignIn", "manual", "proton", "trust", "gmail", "gmailPassword", "gmailHelp", "ownApp", "browserError"]
-    // Every account found, as rows of the choose step.
-    readonly property var importRows: {
-        const rows = []
-        const apps = mailApps ?? []
-        for (let g = 0; g < apps.length; g++)
-            for (let i = 0; i < apps[g].accounts.length; i++)
-                rows.push({ key: g + "/" + i, app: apps[g], account: apps[g].accounts[i] })
-        return rows
-    }
-    // Opened for the other mail apps (Settings › Import and export): their accounts show first, and
-    // Back closes the page.
+    readonly property var importRows: JSON.parse(core.importRows(JSON.stringify(mailApps ?? [])))
     property bool fromApps: false
-    // The other apps by name (two Thunderbird profiles are one app).
-    readonly property var importAppNames: (mailApps ?? []).map(a => a.name).filter((name, i, all) => all.indexOf(name) === i)
-    // The addresses Mailbox can add: the same address in two apps is one account.
-    readonly property var importAddresses: importRows.filter(r => canImport(r.account))
-        .map(r => r.account.address.toLowerCase()).filter((a, i, all) => all.indexOf(a) === i)
-    readonly property bool importOffered: importAddresses.length > 0
-    // The found card unfolds on the chooser when the answer comes (0 to 1); elsewhere it is
-    // there at once.
+    // The found card unfolds on the chooser when the answer comes (0 to 1).
     property real importReveal: importOffered ? 1 : 0
     Behavior on importReveal {
         enabled: root.shownView === "welcome" && root.settled
@@ -270,151 +165,11 @@ Rectangle {
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easing.standard
         }
     }
-    readonly property int importCount: importRows.filter(r => importChecked[r.key] === true && canImport(r.account)).length
-    // The summary: each account that came in, and each one skipped with why.
-    readonly property var importSteps: importResults.map(r => r.done
-        ? { state: "done", label: r.address, meta: r.kind === "google" ? qsTr("Gmail") : r.kind === "microsoft" ? qsTr("Outlook") : qsTr("IMAP") }
-        : { state: "info", label: r.address, meta: qsTr("skipped"), detail: r.reason !== "" ? r.reason : qsTr("Add it later in Settings › Accounts.") })
-    readonly property int importDone: importResults.filter(r => r.done).length
-    // An IMAP account's servers as the sign-in step shows them.
-    readonly property var importFacts: [
-        { label: qsTr("Incoming"), value: imapHost + " · " + securityName(imapSecurity) },
-        { label: qsTr("Outgoing"), value: smtpHost + " · " + securityName(smtpSecurity) }
-    ]
-    function securityName(security) { return security === "tls" ? "TLS" : "STARTTLS" }
-    function canImport(account) { return !account.added && account.kind !== "pop" && !!account.found }
-    function sameAddress(a, b) { return a.trim().toLowerCase() === b.trim().toLowerCase() }
     readonly property string signedInAlreadyIn: qsTr("The account you signed in to is already in Mailbox.")
-
-    // "Add them": the choose step, with each address on once (its first app's row).
-    function chooseImports() {
-        const on = {}
-        const seen = []
-        for (const r of importRows) {
-            const address = r.account.address.toLowerCase()
-            if (!canImport(r.account) || seen.includes(address)) continue
-            seen.push(address)
-            on[r.key] = true
-        }
-        importChecked = on
-        problem = null
-        step = "importChoose"
-    }
-    // A row click: one row per address is on, so an address never comes in twice.
-    function toggleImport(key) {
-        const row = importRows.find(r => r.key === key)
-        if (!row || !canImport(row.account)) return
-        const on = Object.assign({}, importChecked)
-        if (on[key]) delete on[key]
-        else {
-            for (const r of importRows)
-                if (r.key !== key && sameAddress(r.account.address, row.account.address)) delete on[r.key]
-            on[key] = true
-        }
-        importChecked = on
-    }
-    // "Add N accounts": the queue, in the order of the list.
-    function startImport() {
-        importQueue = importRows.filter(r => importChecked[r.key] === true && canImport(r.account))
-            .map(r => ({ account: r.account, app: r.app.name }))
-        importResults = []
-        importIndex = -1
-        importNext(null)
-    }
-    // Ends the account on show with its result, then starts the next one, or the summary.
-    function importNext(result) {
-        if (result !== null && importing) {
-            const account = importAccount
-            const row = Object.assign({ address: account.address, kind: importKind,
-                name: "", calendars: [], done: false, reason: "" }, result)
-            const saved = result.saved ?? ""
-            if (result.done && saved !== "" && !sameAddress(saved, account.address)) {
-                // A browser sign-in picked another account: that one came in and keeps its
-                // own names; the asked account is not in Mailbox.
-                importResults = importResults.concat([Object.assign({}, row, { address: saved }),
-                    Object.assign({}, row, { done: false, calendars: [], reason: qsTr("You signed in to %1 instead.").arg(saved) })])
-            } else {
-                // The account came in: it takes the other app's label and sender name, and the
-                // inbox and its toast name it so.
-                if (result.done) {
-                    const kept = Migrate.keepNames(account.address, account.label ?? "", account.name ?? "")
-                    if (kept !== "") row.name = kept
-                }
-                importResults = importResults.concat([row])
-            }
-        }
-        connectedHold.stop()
-        connected = false
-        busy = ""
-        problem = null
-        checked = null
-        calendar = null
-        calendarProblem = null
-        googleError = null
-        microsoftSignedIn = null
-        password = ""
-        passwordTried = false
-        googleBlocked = false
-        refusedBy = noRefusal
-        lastRefusal = null
-        bridgeCertificate = null
-        importIndex += 1
-        if (!importing) return endImport()
-        const account = importAccount
-        // An address that came in earlier in this queue (a browser sign-in can pick another
-        // account than the one asked for) is not added again; the summary shows it once.
-        if (importResults.some(r => r.done && sameAddress(r.address, account.address)))
-            return importNext(null)
-        address = account.address
-        // Every kind takes its servers: a Gmail account that goes on with an app password
-        // checks Gmail's servers, never the previous account's.
-        fill(account.found)
-        profile = account.kind === "google" ? "google" : account.kind === "microsoft" ? "microsoft" : ""
-        // Proton Mail through Bridge: Bridge's own steps (its certificate), as for a typed address.
-        if (account.found.profile === "proton") {
-            Qt.callLater(focusStep)
-            return setUpBridge()
-        }
-        // Servers that need a check open the server form first, with its reason.
-        step = account.needs_check ? "manual"
-            : account.kind === "google" && !googleSignIn ? "gmailPassword" : "importSignIn"
-        Qt.callLater(focusStep)
-    }
-    // "Skip this account": no account is saved; the summary says why.
-    function skipImport(reason) {
-        // After an app password save, the own app page adds only the calendar: the account is in.
-        if (!importing || busy === "saving" || connected || ownForCalendar) return
-        if (working || step === "proton") AccountSetup.cancel()
-        lookingHold.stop()
-        importNext({ done: false, reason: reason ?? "" })
-    }
-    // The queue ended: the summary, or the chooser again when nothing came in.
-    function endImport() {
-        importIndex = -1
-        importQueue = []
-        if (importDone > 0) {
-            step = "importSummary"
-            return
-        }
-        importResults = []
-        address = ""
-        found = null
-        profile = ""
-        step = "welcome"
-    }
-    // "Open the inbox": the app, with the first account that came in.
-    function openInbox() {
-        const done = importResults.filter(r => r.done)
-        if (done.length === 0 || handedOff) return
-        handedOff = true
-        added(done[0].name, done.reduce((all, r) => all.concat(r.calendars ?? []), []))
-    }
 
     // "Import a Mailbox file" on the first page (docs/adr/0030): FileImport over this page.
     property bool importingFile: false
-    // Every setting now, as JSON (MovedSettings.all).
     property var everySetting: () => "{}"
-    // A seam for tests: the dialog that picks the file.
     property var openFileDialog: d => d.open()
     function fileIn(name) {
         if (handedOff) return
@@ -422,9 +177,7 @@ Rectangle {
         added(name, [])
     }
 
-    // Back at the first step of a flow opened from the app, or "Open it" for an added address.
     signal closed()
-    // The account is saved and syncs; `calendars` ([{ name, color }]) are the ones it connected.
     signal added(string name, var calendars)
 
     // For the tests: the controls they click and read.
@@ -473,7 +226,6 @@ Rectangle {
     readonly property alias backButton: backButton
     readonly property alias primaryButton: primaryButton
     readonly property alias googleBannerItem: googleBannerItem
-    // The quiet "Use an app password" link of a browser sign-in that ended badly.
     readonly property Item appPasswordButton: quietLinks.link("password")
     readonly property alias anotherAccountButton: anotherAccountButton
     readonly property alias detailsButton: detailsButton
@@ -493,42 +245,6 @@ Rectangle {
     readonly property alias importSummarySteps: importSummarySteps
     readonly property alias importCheckBanner: importCheckBanner
 
-    readonly property string preset: found && found.known ? found.known : ""
-    readonly property string domain: address.indexOf("@") >= 0 ? address.slice(address.lastIndexOf("@") + 1).trim().toLowerCase() : ""
-    readonly property string providerName: found && found.name ? found.name : domain
-    readonly property bool hasSettings: found !== null && found.settings !== null && found.settings !== undefined
-    // Servers from DNS: the person confirms them before the password goes there (ADR 0016 D8).
-    readonly property bool unverified: found !== null && found.source !== "none" && found.verified === false
-    readonly property bool working: busy !== ""
-    readonly property string problemKind: problem ? problem.kind : ""
-    readonly property bool sendingProblem: problem !== null && problem.side === "smtp"
-    // The mail check, its calendar check (before the calendar step) and the save (T7).
-    readonly property bool connecting: ["imap", "smtp", "saving"].includes(busy) || (busy === "calendar" && step !== "calendar")
-    // A CalDAV calendar: the profile names its host, or an unknown provider may have one.
-    // Google's calendar uses Google's sign-in.
-    readonly property bool wantsCalendar: found !== null && (!!found.calendar_host || found.profile === "generic")
-    readonly property string calendarKind: calendarProblem ? calendarProblem.kind : ""
-    // SetupCalendar notFound, checking, notCalendar: the calendar address to type.
-    readonly property bool calendarAddressCard: ["not_found", "not_calendar", "invalid", "offline"].includes(calendarKind)
-    readonly property string calendarHost: calendarProblem && calendarProblem.host ? calendarProblem.host : ""
-    // Before discovery answers: the profile's CalDAV host, else the domain.
-    readonly property string calendarStart: found && found.calendar_host ? found.calendar_host : domain
-
-    // What the address step found (SetupAddress): "" while typing or looking | provider (an
-    // app password with its how-to) | google | microsoft | proton (Proton Mail Bridge) |
-    // gmailPassword | unverified | settings (published, no profile) | notFound.
-    readonly property string result: {
-        if (step !== "address" || !found || busy === "finding") return ""
-        if (googleAddress) return "google"
-        if (found.profile === "microsoft") return "microsoft"
-        if (found.profile === "proton") return "proton"
-        if (found.source === "none") return "notFound"
-        if (appPasswordHint !== "") return "provider"
-        return unverified ? "unverified" : "settings"
-    }
-    // The address step asks for the password.
-    readonly property bool wantsPassword: ["provider", "settings"].includes(result) || (result === "unverified" && confirmed)
-
     // Islands: the page is one island on the chrome.
     readonly property bool islands: Theme.islands && width >= Theme.widthMedium
     color: islands ? Theme.navGround : Theme.canvas
@@ -539,124 +255,37 @@ Rectangle {
         color: Theme.island
     }
 
-    // The words of each preset (journey spec "Provider presets").
+    // ---- Localized copy (QML keeps qsTr; core selects the kind) ----
+    readonly property string limitText: qsTr("Until Google ends its review of Mailbox, Google limits how many people can sign in to Mailbox, and that limit is full. An app\u00a0password still connects mail and sending.")
+    readonly property var warnSteps: [
+        [qsTr("On the warning page, select "), { strong: qsTr("Advanced") }, qsTr(", then "), { strong: qsTr("Go to Mailbox (unsafe)") }, "."],
+        [qsTr("Check "), { strong: qsTr("Select all") }, qsTr(", then select "), { strong: qsTr("Continue") }, "."]
+    ]
+    readonly property var ownAppSteps: [
+        [qsTr("Make a project, then turn on the "), { strong: qsTr("Gmail API") }, qsTr(" and the "), { strong: qsTr("Google Calendar API") }, "."],
+        [qsTr("In "), { strong: qsTr("Google Auth Platform") }, qsTr(", select "), { strong: qsTr("Get\u00a0started") }, qsTr(": app name "), { strong: "Mailbox" }, qsTr(", your email address, Audience "), { strong: qsTr("External") }, "."],
+        [qsTr("In "), { strong: qsTr("Clients") }, qsTr(", make a "), { strong: qsTr("Desktop\u00a0app") }, qsTr(" client and download its JSON file.")],
+        [qsTr("In "), { strong: qsTr("Audience") }, qsTr(", select "), { strong: qsTr("Publish\u00a0app") }, qsTr(". In Testing, Google ends the sign-in every 7\u00a0days.")]
+    ]
+    readonly property var googlePages: ({
+        appPasswords: "https://myaccount.google.com/apppasswords",
+        twoStep: "https://myaccount.google.com/signinoptions/two-step-verification",
+        cloud: "https://console.cloud.google.com/auth/overview",
+        audience: "https://console.cloud.google.com/auth/audience"
+    })
     readonly property var help: ({
         "": qsTr("Some providers need an app password. Your provider’s help pages say if yours does.")
     })
-    readonly property string passwordError: step === "gmailPassword" ? gmailPasswordError
-        : problemKind !== "password" || sendingProblem ? ""
-        : appPasswordErrors[preset] ?? qsTr("%1 did not accept this password. Check it, or make a new one.").arg(providerName)
-    // A provider that needs an app password says so again when it refuses one: people type
-    // their sign-in password, and "check it" then reads as "it is wrong".
     readonly property var appPasswordErrors: ({
         fastmail: qsTr("Fastmail did not accept this app password. Your Fastmail password does not work here: make an app password in your Fastmail settings."),
         icloud: qsTr("Apple did not accept this app-specific password. Your Apple Account password does not work here: make an app-specific password in your Apple Account."),
         yahoo: qsTr("Yahoo did not accept this app password. Your Yahoo password does not work here: make an app password in your Yahoo account security settings.")
     })
-
-    // The providers that need an app password (MailOnboard password): the hint under the field.
-    // "Open <Provider> settings" opens the profile's page.
     readonly property var appPasswordHints: ({
         fastmail: qsTr("Fastmail needs an app password for mail apps. Make one in your Fastmail settings."),
         icloud: qsTr("Apple needs an app-specific password for mail apps. Make one in your Apple Account."),
         yahoo: qsTr("Yahoo needs an app password for mail apps. Make one in your Yahoo account security settings.")
     })
-    readonly property string appPasswordHint: appPasswordHints[preset] ?? ""
-    function helpPage(name) {
-        return found && found.help ? found.help[name] ?? "" : ""
-    }
-
-    // The host of the JMAP server, which reads and sends on one host: the one found until the
-    // check answers, then the one the check passed. Empty when the person typed servers by
-    // hand, none was found, or the server refused JMAP and the check passed IMAP instead.
-    readonly property string jmapSession: checked ? checked.jmap ?? ""
-        : found && found.jmap && step !== "manual" && checkStep !== "manual" ? found.jmap : ""
-    readonly property string jmapHost: jmapSession.replace(/^https:\/\/([^/:?#]+).*$/, "$1")
-    readonly property string mailHostShown: jmapHost !== "" ? jmapHost : imapHost
-    readonly property string sendHostShown: jmapHost !== "" ? jmapHost : smtpHost
-
-    function serverFact(s) {
-        return s.host + " · " + s.port + " · " + (s.security === "tls" ? "TLS" : "STARTTLS")
-    }
-    // What Mailbox found, and what to do next: the title over the scene, the rest in a help card.
-    readonly property var foundInfo: {
-        const known = found && found.from === "profile"
-        const browser = qsTr("Sign in with %1 in your browser. Mailbox gets mail, sending and calendar from one sign-in, and never sees your password.")
-        const servers = () => jmapHost !== ""
-            ? [{ label: qsTr("Mail"), value: jmapHost + " · JMAP" }, { label: qsTr("Sending"), value: jmapHost + " · JMAP" }]
-            : [{ label: qsTr("Mail"), value: serverFact(settings().imap) },
-               { label: qsTr("Sending"), value: serverFact(settings().smtp) }]
-        switch (result) {
-        case "provider":
-            return {
-                icon: "check", tone: "success", title: qsTr("%1 account found").arg(providerName),
-                subtitle: known ? qsTr("From the known providers") : qsTr("%1 uses %2").arg(domain).arg(providerName),
-                text: appPasswordHint, facts: []
-            }
-        case "microsoft":
-            return {
-                icon: "microsoft", tone: "", title: qsTr("Microsoft account found"),
-                subtitle: known ? qsTr("From the known providers") : qsTr("%1 uses %2").arg(domain).arg(providerName),
-                text: browser.arg("Microsoft"), facts: []
-            }
-        case "proton":
-            // A custom domain found by its mail server records: DNS has no proof, so the
-            // person says yes to Bridge on this computer before Mailbox connects to it.
-            return known ? {
-                icon: "check", tone: "success", title: qsTr("Proton account found"), subtitle: qsTr("From the known providers"),
-                text: qsTr("Proton Mail works in Mailbox through Proton Mail Bridge, an app from Proton that runs on this computer. The next step shows how to set it up."),
-                facts: []
-            } : {
-                icon: "alert", tone: "warning", title: qsTr("Proton account found"),
-                subtitle: qsTr("From the mail server records of %1").arg(domain),
-                text: qsTr("Proton Mail works in Mailbox through Proton Mail Bridge on this computer. Continue only if you use Bridge here: Mailbox sends your Bridge password to it."),
-                facts: [{ label: qsTr("Mail"), value: qsTr("Proton Mail Bridge on this computer") }]
-            }
-        case "unverified":
-            return {
-                icon: "alert", tone: "warning", title: qsTr("Servers found, not confirmed"),
-                subtitle: found.from === "probe" ? qsTr("Found by trying the usual server names of %1").arg(domain)
-                    : qsTr("From the mail server records of %1").arg(domain),
-                text: qsTr("%1 does not publish its settings. Use these servers only if they belong to your provider: Mailbox sends your password to them.").arg(domain),
-                facts: servers()
-            }
-        case "settings":
-            return {
-                icon: "check", tone: "success", title: qsTr("Settings found"),
-                subtitle: qsTr("Published by %1").arg(domain), text: "", facts: servers()
-            }
-        case "notFound":
-            return {
-                icon: "info", tone: "", title: qsTr("No settings found"), subtitle: domain,
-                text: qsTr("Mailbox did not find the servers for this address. Type them yourself: the help pages of your provider show them. Also check the address for a spelling error."),
-                facts: []
-            }
-        default:
-            return null
-        }
-    }
-    // SetupCalendar's words for each state.
-    readonly property string calendarTitle: calendarKind === "other_host" ? qsTr("Your calendar is on another server")
-        : calendarKind === "password" ? qsTr("This password is for mail only")
-        : qsTr("No calendar found")
-    readonly property string calendarBody: calendarKind === "other_host" ? qsTr("%1 says its calendars are on another server. Mailbox sends your password there only if you say yes.").arg(domain)
-        : calendarKind === "password" ? qsTr("%1 did not let this app password open your calendars. Mail keeps working with it.").arg(providerName)
-        : qsTr("Mailbox could not find a calendar for %1. If your provider has one, paste its calendar address. Your provider’s help pages list it, often as the CalDAV address.").arg(domain)
-    // The host a running re-check asks.
-    readonly property string checkingHost: {
-        const url = calendarRequest && calendarRequest.url ? calendarRequest.url : ""
-        const match = url.match(/^https?:\/\/([^\/:?#]+)/i)
-        return match ? match[1] : calendarStart
-    }
-    // SetupProton: the Bridge certificate as the trust card shows it.
-    readonly property var bridgeFacts: [
-        { label: qsTr("Address"), value: imapHost },
-        { label: qsTr("Valid from"), value: bridgeCertificate ? Format.certificateDate(bridgeCertificate.valid_from) : "" }
-    ].filter(f => f.value !== "")
-    readonly property var bridgeDetails: bridgeCertificate
-        ? [{ label: "SHA-256", value: Format.fingerprint(bridgeCertificate.fingerprint), mono: true }] : []
-    readonly property string bridgePasswordError: problemKind === "password" && step === "proton"
-        ? qsTr("Bridge did not accept this password. In Bridge, open Mailbox details and copy it again.") : ""
     readonly property string keyringText: qsTr("Mailbox keeps your password in the system keyring, but no keyring is running. Start one, for example GNOME Keyring or KeePassXC.")
     readonly property var certificateReasons: ({
         unknown_issuer: qsTr("is not from a trusted authority (it may be self‑signed)"),
@@ -664,604 +293,555 @@ Rectangle {
         wrong_name: qsTr("is for a different server"),
         other: qsTr("is not valid")
     })
+    readonly property string chooserBody: qsTr("Read Gmail, Outlook, iCloud and all your other mail in one fast inbox.")
 
-    // The host and port a problem is about.
-    function problemHost() { return sendingProblem ? smtpHost : imapHost }
-    function problemPort() { return sendingProblem ? smtpPort : imapPort }
+    // ---- State snapshot and derived decisions ----
+    function stateObject(includeShownView = true) {
+        const state = {
+            firstRun: firstRun, onboarding: onboarding, step: step, busy: busy, problem: problem,
+            profile: profile, found: found, confirmed: confirmed, checked: checked,
+            connected: connected, calendarProblem: calendarProblem, calendarUrl: calendarUrl,
+            calendarPassword: calendarPassword, calendarRequest: calendarRequest, calendar: calendar,
+            checkStep: checkStep, mailStep: mailStep, googleUrl: googleUrl,
+            microsoftSignedIn: microsoftSignedIn, browserIssuer: browserIssuer,
+            googleError: googleError, googleBlocked: googleBlocked, blockDue: blockDue,
+            browserSince: browserSince, returnAfter: returnAfter, blockedAfter: blockedAfter,
+            showDetails: showDetails, googleFrom: googleFrom,
+            bridge: bridge, bridgeCertificate: bridgeCertificate, googleSignIn: googleSignIn,
+            gmailFrom: gmailFrom, refusedBy: refusedBy, lastRefusal: lastRefusal,
+            passwordTried: passwordTried, clientFileUrl: clientFileUrl, clientFile: clientFile,
+            ownSteps: ownSteps, ownForCalendar: ownForCalendar, ownProject: ownProject,
+            savedAccount: savedAccount, calendarSignIn: calendarSignIn,
+            calendarSignInText: calendarSignInText, testingEnds: testingEnds,
+            testingAccount: testingAccount,
+            pendingAnswer: pendingAnswer !== null ? true : null,
+            address: address, password: password, user: user, imapHost: imapHost,
+            imapPort: imapPort, imapSecurity: imapSecurity, smtpHost: smtpHost,
+            smtpPort: smtpPort, smtpSecurity: smtpSecurity, sentCopy: sentCopy,
+            mailApps: mailApps, importChecked: importChecked, importQueue: importQueue,
+            importIndex: importIndex, importResults: importResults, fromApps: fromApps,
+            handedOff: handedOff, hold: hold, addedName: addedName, addedAddress: addedAddress,
+            waitedEnough: waitedEnough, shownEnough: shownEnough, accountStates: accountStates,
+            syncingJson: AccountSetup.syncing, lookingShown: lookingShown,
+            lookingSince: lookingSince, focusSmtp: focusSmtp,
+            addressValid: AccountSetup.isAddress(address), motionScale: Theme.motionScale
+        }
+        if (includeShownView) state.shownView = shownView
+        return state
+    }
+    function currentStateJson() { return JSON.stringify(stateObject()) }
+    readonly property string stateJson: JSON.stringify(stateObject(false))
+    readonly property var d: JSON.parse(core.deriveWithShown(stateJson, shownView))
 
-    // The banner of a problem that has no field of its own (F8–F13).
+    readonly property bool hasDetails: d.hasDetails
+    readonly property bool inBrowser: d.inBrowser
+    readonly property string googleState: d.googleState
+    readonly property bool googleRefusal: d.googleRefusal
+    readonly property bool googleAddress: d.googleAddress
+    readonly property bool workspace: d.workspace
+    readonly property string appPasswordText: d.appPasswordText
+    readonly property bool appPasswordValid: d.appPasswordValid
+    readonly property string appPasswordHint: appPasswordHints[d.preset] ?? ""
+    readonly property string preset: d.preset
+    readonly property string domain: d.domain
+    readonly property string providerName: d.providerName
+    readonly property bool hasSettings: d.hasSettings
+    readonly property bool unverified: d.unverified
+    readonly property bool working: d.working
+    readonly property string problemKind: d.problemKind
+    readonly property bool sendingProblem: d.sendingProblem
+    readonly property bool connecting: d.connecting
+    readonly property bool wantsCalendar: d.wantsCalendar
+    readonly property string calendarKind: d.calendarKind
+    readonly property bool calendarAddressCard: d.calendarAddressCard
+    readonly property string calendarHost: d.calendarHost
+    readonly property string calendarStart: d.calendarStart
+    readonly property string result: d.result
+    readonly property bool wantsPassword: d.wantsPassword
+    readonly property string jmapSession: d.jmapSession
+    readonly property string jmapHost: d.jmapHost
+    readonly property string mailHostShown: d.mailHostShown
+    readonly property string sendHostShown: d.sendHostShown
+    readonly property string checkingHost: d.checkingHost
+    readonly property string view: d.view
+    readonly property string viewKey: d.viewKey
+    readonly property string sceneMode: d.sceneMode
+    readonly property bool compactScene: d.compactScene
+    readonly property bool formView: d.formView
+    readonly property bool bannerView: d.bannerView
+    readonly property bool keepOpen: d.keepOpen || !!(fileImport.item && fileImport.item.busy)
+    readonly property bool locked: d.locked
+    readonly property bool waitingForGoogle: d.waitingForGoogle
+    readonly property bool primaryVisible: d.primaryVisible
+    readonly property bool backVisible: d.backVisible
+    readonly property bool backEnabled: d.backEnabled
+    readonly property string backText: d.backTextKey === "skipCalendar" ? qsTr("Skip the calendar")
+        : d.backTextKey === "cancel" ? qsTr("Cancel") : qsTr("Back")
+    readonly property bool importOffered: d.importOffered
+    readonly property var importAppNames: d.importAppNames
+    readonly property var importAddresses: d.importAddresses
+    readonly property int importCount: d.importCount
+    readonly property int importDone: d.importDone
+    readonly property var importSteps: (d.importSteps ?? []).map(row => ({
+        state: row.state,
+        label: row.label,
+        meta: row.state === "done"
+            ? (row.providerKind === "google" ? qsTr("Gmail") : row.providerKind === "microsoft" ? qsTr("Outlook") : qsTr("IMAP"))
+            : qsTr("skipped"),
+        detail: row.state === "info"
+            ? (row.reasonKind === "signedInInstead" ? qsTr("You signed in to %1 instead.").arg(row.reasonArg)
+                : row.reason !== "" ? row.reason : qsTr("Add it later in Settings › Accounts."))
+            : ""
+    }))
+    readonly property var importFacts: [
+        { label: qsTr("Incoming"), value: imapHost + " · " + securityName(imapSecurity) },
+        { label: qsTr("Outgoing"), value: smtpHost + " · " + securityName(smtpSecurity) }
+    ]
+    readonly property var googleBanner: {
+        if (!d.googleBanner) return null
+        return {
+            tone: d.googleBanner.tone,
+            icon: d.googleBanner.icon,
+            text: d.googleBanner.textKind === "limit" ? limitText : (googleError ? googleError.text : "")
+        }
+    }
+    readonly property string gmailPasswordError: d.gmailPasswordErrorKind === "googleRejected"
+        ? qsTr("Google did not accept this app password.")
+        : d.gmailPasswordErrorKind === "googleShort"
+            ? qsTr("App passwords have 16\u00a0letters. This one does not.") : ""
+    readonly property string passwordError: {
+        const kind = d.passwordErrorKind
+        if (kind === "") return ""
+        if (kind === "googleRejected") return qsTr("Google did not accept this app password.")
+        if (kind === "googleShort") return qsTr("App passwords have 16\u00a0letters. This one does not.")
+        if (kind === "fastmail") return appPasswordErrors.fastmail
+        if (kind === "icloud") return appPasswordErrors.icloud
+        if (kind === "yahoo") return appPasswordErrors.yahoo
+        return qsTr("%1 did not accept this password. Check it, or make a new one.").arg(providerName)
+    }
     readonly property var banner: {
-        switch (problemKind) {
-        case "connect":
-            return sendingProblem
-                ? { tone: "danger", icon: "alert", action: qsTr("Edit sending settings"),
-                    text: qsTr("Reading mail works, but sending does not: Mailbox cannot connect to %1 on port %2.").arg(smtpHost).arg(smtpPort) }
-                : { tone: "danger", icon: "alert", action: qsTr("Edit"),
-                    text: qsTr("Mailbox cannot connect to %1 on port %2. Check the port and security.").arg(imapHost).arg(imapPort) }
-        case "password":
-            return sendingProblem
-                ? { tone: "danger", icon: "alert", action: qsTr("Edit sending settings"),
-                    text: qsTr("Reading mail works, but sending does not: %1 did not accept the password.").arg(smtpHost) }
-                : null
+        const b = d.banner
+        if (!b) return null
+        switch (b.kind) {
+        case "connectSmtp":
+            return { tone: "danger", icon: "alert", action: qsTr("Edit sending settings"),
+                text: qsTr("Reading mail works, but sending does not: Mailbox cannot connect to %1 on port %2.").arg(b.host).arg(b.port) }
+        case "connectImap":
+            return { tone: "danger", icon: "alert", action: qsTr("Edit"),
+                text: qsTr("Mailbox cannot connect to %1 on port %2. Check the port and security.").arg(b.host).arg(b.port) }
+        case "passwordSmtp":
+            return { tone: "danger", icon: "alert", action: qsTr("Edit sending settings"),
+                text: qsTr("Reading mail works, but sending does not: %1 did not accept the password.").arg(b.host) }
         case "certificate":
             return { tone: "danger", icon: "shield-off", action: qsTr("Edit"),
-                     text: qsTr("The certificate of %1 %2. Mailbox connects only to servers it can verify. Check the server name.")
-                         .arg(problemHost()).arg(certificateReasons[problem.reason] ?? certificateReasons.other) }
+                text: qsTr("The certificate of %1 %2. Mailbox connects only to servers it can verify. Check the server name.")
+                    .arg(b.host).arg(certificateReasons[b.reasonKind] ?? certificateReasons.other) }
         case "offline":
             return { tone: "warning", icon: "wifi-off", action: "", text: qsTr("You are offline. Connect to the internet.") }
         case "keyring":
             return { tone: "danger", icon: "lock", action: "", text: keyringText }
         case "duplicate":
-            return { tone: "", icon: "check", action: "", text: qsTr("%1 is already in Mailbox.").arg(address.trim()) }
+            return { tone: "", icon: "check", action: "", text: qsTr("%1 is already in Mailbox.").arg(b.address) }
         case "failed":
             return { tone: "danger", icon: "alert", action: "", text: qsTr("Mailbox could not save the account. Try again.") }
         default:
             return null
         }
     }
-
+    readonly property string primaryLoadingText: {
+        switch (d.primaryLoadingTextKey) {
+        case "looking": return qsTr("Looking…")
+        case "waiting": return qsTr("Waiting for Google…")
+        case "working": return qsTr("Working…")
+        default: return qsTr("Connecting…")
+        }
+    }
     readonly property string primaryText: {
-        if (connected) return qsTr("Connected")
-        if (step === "importChoose") return importCount === 1 ? qsTr("Add 1 account") : qsTr("Add %1 accounts").arg(importCount)
-        if (step === "importSummary") return qsTr("Open the inbox")
-        if (step === "importSignIn") {
-            if (importKind === "google") return qsTr("Continue with Google")
-            if (importKind === "microsoft") return qsTr("Continue with Microsoft")
-            return ["password", "connect", "offline", "keyring", "failed"].includes(problemKind) ? qsTr("Try again") : qsTr("Continue")
-        }
-        if (step === "calendar") return calendarKind === "other_host" ? qsTr("Use %1").arg(calendarHost)
-            : calendarKind === "offline" ? qsTr("Try again") : qsTr("Connect")
-        if (step === "gmail") return qsTr("Continue with Google")
-        if (step === "gmailPassword") return problemKind === "password" && !sendingProblem ? qsTr("Try again") : qsTr("Continue")
-        if (step === "gmailHelp") return qsTr("Open 2\u2011Step Verification")
-        if (step === "ownApp") return clientFile === null ? qsTr("Choose the JSON file…")
-            : clientFile.ok ? qsTr("Continue with Google") : qsTr("Choose another JSON file…")
-        if (step === "gmailCalendar") return refusedBy === "none" && calendarSignIn !== "connected" ? qsTr("Sign in for the calendar")
-            : importing ? qsTr("Continue") : qsTr("Go to your mail")
-        if (step === "ownAppTesting") return qsTr("Sign in again")
-        if (googleState === "refused" || googleState === "refusedAdmin") return qsTr("Use an app password")
-        if (googleState === "denied" || googleState === "partial") return qsTr("Sign in again")
-        if (inBrowser) return googleError && googleError.state === "duplicate" ? qsTr("Open it") : qsTr("Try again")
-        if (step === "microsoftConfirm") return busy === "saving" ? qsTr("Adding…") : qsTr("Add account")
-        if (problemKind === "duplicate") return qsTr("Open it")
-        if (step === "limits") return qsTr("Continue")
-        if (step === "proton") {
-            if (bridge === "trust") return qsTr("Trust and connect")
-            if (bridge === "notRunning" || bridge === "looking") return qsTr("Try again")
-        }
-        if (step === "address") {
-            if (result === "proton") return found.from === "profile" ? qsTr("Set up Bridge") : qsTr("Use Bridge on this computer")
-            if (result === "google") return googleSignIn ? qsTr("Continue with Google") : qsTr("Continue")
-            if (result === "microsoft") return qsTr("Continue with Microsoft")
-            if (result === "notFound") return qsTr("Type settings")
-            if (result === "unverified" && !confirmed) return qsTr("Use these servers")
-            if (!wantsPassword) return qsTr("Continue")
-            return ["password", "connect", "offline", "keyring", "failed"].includes(problemKind) ? qsTr("Try again") : qsTr("Continue")
-        }
-        if (["connect", "offline", "keyring", "failed"].includes(problemKind)) return qsTr("Try again")
-        return qsTr("Connect")
-    }
-    // The primary button runs: Looking…, Connecting…, a calendar check (T3a, T4), Bridge looked for.
-    readonly property bool primaryLoading: !connected && (busy === "finding" || connecting || (step === "calendar" && busy === "calendar")
-        || (step === "proton" && bridge === "looking") || busy === "client" || calendarSignIn === "waiting")
-    readonly property string primaryLoadingText: busy === "finding" || (step === "proton" && bridge === "looking") ? qsTr("Looking…")
-        : calendarSignIn === "waiting" ? qsTr("Waiting for Google…") : busy === "client" ? qsTr("Working…") : qsTr("Connecting…")
-    readonly property string primaryIcon: connected ? "check"
-        : ["gmail", "ownAppTesting"].includes(step) || googleState === "denied" || googleState === "partial"
-          || (step === "ownApp" && clientFile?.ok === true) || (step === "gmailCalendar" && primaryText === qsTr("Sign in for the calendar")) ? "google"
-        : googleState === "refused" || googleState === "refusedAdmin" ? "lock"
-        : step === "gmailHelp" ? "external"
-        : step === "ownApp" ? "file"
-        : step === "importSignIn" && importKind === "google" ? "google"
-        : result === "microsoft" || (step === "importSignIn" && importKind === "microsoft") ? "microsoft" : ""
-    readonly property bool primaryEnabled: {
-        if (connected) return true
-        if (working) return false
-        if (problemKind === "duplicate") return true
-        if (step === "importChoose") return importCount > 0
-        if (step === "importSignIn") return importKind !== "imap" || password !== ""
-        if (step === "address") return wantsPassword ? password !== "" : result !== "" || AccountSetup.isAddress(address)
-        if (step === "manual") return password !== "" && imapHost.trim() !== "" && smtpHost.trim() !== "" && user.trim() !== ""
-        if (step === "gmailPassword") return AccountSetup.isAddress(address) && appPasswordValid
-        if (step === "proton" && bridge === "password") return password !== ""
-        if (step === "calendar") return calendarKind === "password" ? calendarPassword !== ""
-            : calendarKind === "offline" || calendarKind === "other_host" || calendarUrl.trim() !== ""
-        return true
-    }
-
-    // ---- Actions ----
-
-    // A chooser button. Google and Microsoft sign in in the browser with no lookup; Other provider
-    // asks for the address. What was typed and found before stays.
-    function pick(key) {
-        profile = key === "other" ? "" : key
-        problem = null
-        switch (key) {
-        case "google": openGmail("welcome"); break
-        case "microsoft": continueWithMicrosoft(); break
-        case "other": step = "address"; break
+        const p = d.primaryText
+        switch (p.key) {
+        case "connected": return qsTr("Connected")
+        case "addOneAccount": return qsTr("Add 1 account")
+        case "addAccounts": return qsTr("Add %1 accounts").arg(p.count)
+        case "openInbox": return qsTr("Open the inbox")
+        case "continueGoogle": return qsTr("Continue with Google")
+        case "continueMicrosoft": return qsTr("Continue with Microsoft")
+        case "tryAgain": return qsTr("Try again")
+        case "continue": return qsTr("Continue")
+        case "useHost": return qsTr("Use %1").arg(p.host)
+        case "openTwoStep": return qsTr("Open 2\u2011Step Verification")
+        case "chooseJson": return qsTr("Choose the JSON file…")
+        case "chooseAnotherJson": return qsTr("Choose another JSON file…")
+        case "signInCalendar": return qsTr("Sign in for the calendar")
+        case "goToMail": return qsTr("Go to your mail")
+        case "signInAgain": return qsTr("Sign in again")
+        case "useAppPassword": return qsTr("Use an app password")
+        case "adding": return qsTr("Adding…")
+        case "addAccount": return qsTr("Add account")
+        case "openIt": return qsTr("Open it")
+        case "trustConnect": return qsTr("Trust and connect")
+        case "setUpBridge": return qsTr("Set up Bridge")
+        case "useBridge": return qsTr("Use Bridge on this computer")
+        case "typeSettings": return qsTr("Type settings")
+        case "useTheseServers": return qsTr("Use these servers")
+        default: return qsTr("Connect")
         }
     }
-
-    function back() {
-        // A save cannot be stopped half-way; a Google cancel waits for its answer; "Connected"
-        // and the first sync close by themselves.
-        if (busy === "cancelling" || busy === "saving" || connected || hold !== "") return
-        if (step === "calendar") {
-            // Skip: the account is saved without a calendar.
-            skipCalendar()
-            return
-        }
-        // The pages after an app password or an own app save: the account is in; Esc does
-        // nothing.
-        if (step === "gmailCalendar" || step === "ownAppTesting") return
-        // Cancel stops a lookup or a test; the step stays.
-        if (working && !inBrowser && step !== "microsoftConfirm") {
-            AccountSetup.cancel()
-            lookingHold.stop()
-            busy = ""
-            return
-        }
-        problem = null
-        switch (step) {
-        case "welcome": if (!firstRun) closed(); break
-        case "address":
-            // What was found goes: the address again (MailOnboard address).
-            if (found !== null) forget()
-            else {
-                profile = ""
-                step = "welcome"
-            }
-            break
-        case "manual":
-            // An account that needs a check has no sign-in step to go back to: its form is
-            // the place to fix it, or Skip.
-            if (importing && importCheck !== "") break
-            step = importing ? "importSignIn" : "address"
-            break
-        // The queue goes on only by Continue or Skip; the summary only by Open the inbox.
-        case "importSignIn":
-        case "importSummary":
-            break
-        case "importChoose":
-            if (fromApps) return closed()
-            step = "welcome"
-            break
-        case "proton":
-            // In the queue, Bridge's steps go on only by Continue or Skip.
-            if (importing) break
-            AccountSetup.cancel()
-            bridgeCertificate = null
-            step = "address"
-            break
-        case "limits": step = checkStep; break
-        case "gmail": backFromGmail(); break
-        case "gmailPassword":
-            if (working) {
-                AccountSetup.cancel()
-                busy = ""
-                break
-            }
-            backFromPath()
-            break
-        case "ownApp": backFromPath(); break
-        case "gmailHelp": step = "gmailPassword"; break
-        case "google":
+    readonly property bool primaryLoading: d.primaryLoading
+    readonly property string primaryIcon: d.primaryIcon
+    readonly property bool primaryEnabled: d.primaryEnabled
+    readonly property var foundInfo: {
+        const fi = d.foundInfo
+        if (!fi) return null
+        const servers = () => [{ label: qsTr("Mail"), value: fi.mail }, { label: qsTr("Sending"), value: fi.sending }]
+        switch (fi.kind) {
+        case "provider":
+            return { icon: "check", tone: "success", title: qsTr("%1 account found").arg(fi.providerName),
+                subtitle: fi.known ? qsTr("From the known providers") : qsTr("%1 uses %2").arg(fi.domain).arg(fi.providerName),
+                text: appPasswordHint, facts: [] }
         case "microsoft":
-            if (googleError) {
-                // The sign-in has ended: back to where it started, with no message.
-                googleError = null
-                step = googleFrom
-                break
-            }
-            // The sign-in may be saving the account already: its signal says how it ended.
-            busy = "cancelling"
-            MailService.cancelSignIn()
-            break
-        case "microsoftConfirm":
-            // Escape: the sign-in is dropped (nothing was saved) and the step before the
-            // browser shows; the browser never opens again.
-            MailService.discardMicrosoftSignIn()
-            microsoftSignedIn = null
-            googleError = null
-            step = googleFrom
-            break
+            return { icon: "microsoft", tone: "", title: qsTr("Microsoft account found"),
+                subtitle: fi.known ? qsTr("From the known providers") : qsTr("%1 uses %2").arg(fi.domain).arg(fi.providerName),
+                text: qsTr("Sign in with %1 in your browser. Mailbox gets mail, sending and calendar from one sign-in, and never sees your password.").arg("Microsoft"),
+                facts: [] }
+        case "protonKnown":
+            return { icon: "check", tone: "success", title: qsTr("Proton account found"), subtitle: qsTr("From the known providers"),
+                text: qsTr("Proton Mail works in Mailbox through Proton Mail Bridge, an app from Proton that runs on this computer. The next step shows how to set it up."),
+                facts: [] }
+        case "protonCustom":
+            return { icon: "alert", tone: "warning", title: qsTr("Proton account found"),
+                subtitle: qsTr("From the mail server records of %1").arg(fi.domain),
+                text: qsTr("Proton Mail works in Mailbox through Proton Mail Bridge on this computer. Continue only if you use Bridge here: Mailbox sends your Bridge password to it."),
+                facts: [{ label: qsTr("Mail"), value: qsTr("Proton Mail Bridge on this computer") }] }
+        case "unverified":
+            return { icon: "alert", tone: "warning", title: qsTr("Servers found, not confirmed"),
+                subtitle: fi.fromProbe ? qsTr("Found by trying the usual server names of %1").arg(fi.domain)
+                    : qsTr("From the mail server records of %1").arg(fi.domain),
+                text: qsTr("%1 does not publish its settings. Use these servers only if they belong to your provider: Mailbox sends your password to them.").arg(fi.domain),
+                facts: servers() }
+        case "settings":
+            return { icon: "check", tone: "success", title: qsTr("Settings found"),
+                subtitle: qsTr("Published by %1").arg(fi.domain), text: "", facts: servers() }
+        case "notFound":
+            return { icon: "info", tone: "", title: qsTr("No settings found"), subtitle: fi.domain,
+                text: qsTr("Mailbox did not find the servers for this address. Type them yourself: the help pages of your provider show them. Also check the address for a spelling error."),
+                facts: [] }
+        default:
+            return null
+        }
+    }
+    readonly property string calendarTitle: d.calendarTitleKey === "otherHost" ? qsTr("Your calendar is on another server")
+        : d.calendarTitleKey === "password" ? qsTr("This password is for mail only")
+        : qsTr("No calendar found")
+    readonly property string calendarBody: d.calendarBodyKey === "otherHost"
+        ? qsTr("%1 says its calendars are on another server. Mailbox sends your password there only if you say yes.").arg(d.domain)
+        : d.calendarBodyKey === "password"
+            ? qsTr("%1 did not let this app password open your calendars. Mail keeps working with it.").arg(providerName)
+            : qsTr("Mailbox could not find a calendar for %1. If your provider has one, paste its calendar address. Your provider’s help pages list it, often as the CalDAV address.").arg(d.domain)
+    readonly property var bridgeFacts: [
+        { label: qsTr("Address"), value: imapHost },
+        { label: qsTr("Valid from"), value: bridgeCertificate ? Format.certificateDate(bridgeCertificate.valid_from) : "" }
+    ].filter(f => f.value !== "")
+    readonly property var bridgeDetails: bridgeCertificate
+        ? [{ label: "SHA-256", value: Format.fingerprint(bridgeCertificate.fingerprint), mono: true }] : []
+    readonly property string bridgePasswordError: d.bridgePasswordErrorKind === "bridgeRejected"
+        ? qsTr("Bridge did not accept this password. In Bridge, open Mailbox details and copy it again.") : ""
+    readonly property var shownLinks: (d.shownLinks ?? []).map(key => ({
+        key: key,
+        label: key === "password" ? qsTr("Use an app password")
+            : key === "ownapp" ? qsTr("Use your own Google app") : qsTr("Use the Google sign-in")
+    }))
+    readonly property string settingsText: d.settingsText
+        ? qsTr("Open %1 settings").arg(d.settingsText.providerName) : ""
+    readonly property string browserBody: browserIssuer === "microsoft"
+        ? qsTr("Sign in to Microsoft, then come back.") : qsTr("Sign in to Google, then come back.")
+    readonly property string testingDate: testingEnds > 0
+        ? Qt.formatDate(new Date(testingEnds), "d MMMM").replace(" ", "\u00a0") : ""
+    readonly property var words: {
+        const w = d.words
+        switch (w.key) {
+        case "welcomeFirst": return [qsTr("Add your first account"), chooserBody]
+        case "welcomeOther": return [qsTr("Add another account"), chooserBody]
+        case "waiting": return [qsTr("Continue in your browser"), browserBody]
+        case "googleRefused": return [qsTr("Google did not let Mailbox sign in"), qsTr("Nothing was added to Mailbox.")]
+        case "googleDenied": return [qsTr("Google did not give Mailbox access"), qsTr("Nothing was added to Mailbox.")]
+        case "googlePartial": return [qsTr("Mailbox needs access to mail"), w.address !== "" ? w.address : qsTr("Nothing was added to Mailbox.")]
+        case "gmail":
+            return [qsTr("Sign in with Google"), w.from !== "address" ? qsTr("One sign-in in your browser gives mail and calendar.")
+                : w.workspace ? qsTr("%1 uses Google Workspace.").arg(w.domain)
+                : qsTr("Sign in as %1 in your browser.").arg(w.address)]
+        case "gmailPassword": return [qsTr("Sign in with an app password"), qsTr("App passwords need 2\u2011Step Verification.")]
+        case "gmailHelp": return [qsTr("Google shows no App passwords page"), w.address]
+        case "ownApp": return [qsTr("Use your own Google app"), qsTr("Google’s limit for apps in review does not matter for an app with one user. Google still shows its warning once.")]
+        case "gmailCalendarOffer": return [qsTr("Add your calendar?"), qsTr("%1 is connected.").arg(w.address)]
+        case "gmailCalendarConnected": return [qsTr("Gmail is connected"), w.address]
+        case "ownAppTesting": return [qsTr("Your Google app is in Testing"), qsTr("Google ends the sign-in of %1 on %2.").arg(w.name).arg(testingDate)]
+        case "address": return [qsTr("Your email address"), qsTr("Mailbox finds the settings of your provider.")]
+        case "looking": return [qsTr("Looking for your provider"), w.address]
+        case "found": return [foundInfo ? foundInfo.title : "", w.address]
+        case "password": return [qsTr("Sign in to %1").arg(w.providerName), w.address]
+        case "checking": return [qsTr("Connecting to %1").arg(w.providerName), w.address]
+        case "manualCheck": return [qsTr("Server settings"), qsTr("Check the settings for %1. Your provider’s help pages list them.").arg(w.domain)]
+        case "manualNone": return [qsTr("Server settings"), qsTr("Mailbox found no settings for %1. Your provider’s help pages list them.").arg(w.domain)]
+        case "proton": return [qsTr("Add Proton Mail"), qsTr("Proton encrypts your mail, so mail apps read it through Proton Mail Bridge, an app from Proton on this computer.")]
+        case "trust": return [qsTr("Trust the Bridge certificate"), qsTr("Bridge makes its own certificate, so no authority can vouch for it. Mailbox trusts it for Bridge on this computer only, and stops if it ever changes.")]
+        case "limits": return [qsTr("Almost ready"), qsTr("The connection works. One thing to know first.")]
+        case "confirm": return [qsTr("Add this account?"), qsTr("Microsoft signed you in as %1.").arg(w.address)]
+        case "calendar": return [calendarTitle, calendarBody]
+        case "syncing": return [qsTr("Getting your mail"), qsTr("Your newest mail comes first.")]
+        case "done": return [qsTr("Your inbox is ready"), qsTr("%1 is on this computer.").arg(w.address)]
+        case "importChoose": return [qsTr("Add your accounts"), w.appNames.length === 1
+            ? qsTr("From %1 on this computer.").arg(w.appNames[0]) : qsTr("From the mail apps on this computer.")]
+        case "importSignIn": return [qsTr("Sign in to %1").arg(w.address),
+            qsTr("Account %1 of %2 from %3").arg(w.index).arg(w.total).arg(w.app)]
+        case "importSummary": return [qsTr("Your accounts are here"), w.done === 1
+            ? qsTr("1 account came in. Its mail syncs from the server.")
+            : qsTr("%1 accounts came in. Their mail syncs from the server.").arg(w.done)]
+        default: return ["", ""]
         }
     }
 
-    function primary() {
-        if (step === "gmailPassword" && !primaryEnabled && password !== "") passwordTried = true
-        if (!primaryEnabled || connected || hold !== "") return
-        switch (step) {
-        case "gmail": return continueWithGoogle()
-        case "gmailPassword": return connectAppPassword()
-        case "gmailHelp": return openUrl(googlePages.twoStep)
-        case "ownApp":
-            if (clientFile?.ok) return useClientFile()
-            return chooseClientFile()
-        case "gmailCalendar":
-            if (primaryText === qsTr("Sign in for the calendar")) return addCalendar()
-            return finishGmail()
-        case "ownAppTesting": return signInAgain()
-        case "importChoose": return startImport()
-        case "importSummary": return openInbox()
-        case "importSignIn":
-            if (importKind === "google") return continueWithGoogle()
-            if (importKind === "microsoft") return continueWithMicrosoft()
-            return connect()
+    // ---- Plan application ----
+    function applyUpdates(u) {
+        if (!u) return
+        if (u.resetPorts === true) {
+            imapPortField.typed = false
+            smtpPortField.typed = false
         }
-        if (googleState === "refused" || googleState === "refusedAdmin") return useAppPassword()
-        if (inBrowser) {
-            if (!googleError) return
-            if (googleError.state === "duplicate") closed()
-            else if (step === "microsoft") continueWithMicrosoft()
-            else continueWithGoogle()
-            return
+        if ("step" in u) root.step = u.step
+        if ("busy" in u) root.busy = u.busy
+        if ("problem" in u) root.problem = u.problem
+        if ("profile" in u) root.profile = u.profile
+        if ("found" in u) root.found = u.found
+        if ("confirmed" in u) root.confirmed = u.confirmed
+        if ("checked" in u) root.checked = u.checked
+        if ("connected" in u) root.connected = u.connected
+        if ("calendarProblem" in u) root.calendarProblem = u.calendarProblem
+        if ("calendarUrl" in u) root.calendarUrl = u.calendarUrl
+        if ("calendarPassword" in u) root.calendarPassword = u.calendarPassword
+        if ("calendarRequest" in u) root.calendarRequest = u.calendarRequest
+        if ("calendar" in u) root.calendar = u.calendar
+        if ("checkStep" in u) root.checkStep = u.checkStep
+        if ("mailStep" in u) root.mailStep = u.mailStep
+        if ("googleUrl" in u) root.googleUrl = u.googleUrl
+        if ("microsoftSignedIn" in u) root.microsoftSignedIn = u.microsoftSignedIn
+        if ("browserIssuer" in u) root.browserIssuer = u.browserIssuer
+        if ("googleError" in u) {
+            const e = u.googleError
+            root.googleError = e && e.textKey === "keyringText"
+                ? { state: e.state, text: root.keyringText, details: e.details ?? "" } : e
         }
-        if (step === "microsoftConfirm") {
-            busy = "saving"
-            MailService.confirmMicrosoftAccount()
-            return
+        if ("googleBlocked" in u) root.googleBlocked = u.googleBlocked
+        if ("blockDue" in u) root.blockDue = u.blockDue
+        if ("browserSince" in u) root.browserSince = u.browserSince
+        if ("showDetails" in u) root.showDetails = u.showDetails
+        if ("googleFrom" in u) root.googleFrom = u.googleFrom
+        if ("gmailFrom" in u) root.gmailFrom = u.gmailFrom
+        if ("bridge" in u) root.bridge = u.bridge
+        if ("bridgeCertificate" in u) root.bridgeCertificate = u.bridgeCertificate
+        if ("refusedBy" in u) root.refusedBy = u.refusedBy
+        if ("lastRefusal" in u) root.lastRefusal = u.lastRefusal
+        if ("passwordTried" in u) root.passwordTried = u.passwordTried
+        if ("clientFileUrl" in u) root.clientFileUrl = u.clientFileUrl
+        if ("clientFile" in u) root.clientFile = u.clientFile
+        if ("ownSteps" in u) root.ownSteps = u.ownSteps
+        if ("ownForCalendar" in u) root.ownForCalendar = u.ownForCalendar
+        if ("savedAccount" in u) root.savedAccount = u.savedAccount
+        if ("calendarSignIn" in u) root.calendarSignIn = u.calendarSignIn
+        if ("calendarSignInText" in u) root.calendarSignInText = u.calendarSignInText
+        if ("testingEnds" in u) root.testingEnds = u.testingEnds
+        if ("testingAccount" in u) root.testingAccount = u.testingAccount
+        if ("address" in u) root.address = u.address
+        if ("password" in u) root.password = u.password
+        if ("user" in u) root.user = u.user
+        if ("imapHost" in u) root.imapHost = u.imapHost
+        if ("imapSecurity" in u) root.imapSecurity = u.imapSecurity
+        if ("imapPort" in u) root.imapPort = u.imapPort
+        if ("smtpHost" in u) root.smtpHost = u.smtpHost
+        if ("smtpSecurity" in u) root.smtpSecurity = u.smtpSecurity
+        if ("smtpPort" in u) root.smtpPort = u.smtpPort
+        if ("sentCopy" in u) root.sentCopy = u.sentCopy
+        if ("importChecked" in u) root.importChecked = u.importChecked
+        if ("importQueue" in u) root.importQueue = u.importQueue
+        if ("importIndex" in u) root.importIndex = u.importIndex
+        if ("importResults" in u) root.importResults = materializeResults(u.importResults)
+        if ("handedOff" in u) root.handedOff = u.handedOff
+        if ("hold" in u) root.hold = u.hold
+        if ("addedName" in u) root.addedName = u.addedName
+        if ("addedAddress" in u) root.addedAddress = u.addedAddress
+        if ("waitedEnough" in u) root.waitedEnough = u.waitedEnough
+        if ("shownEnough" in u) root.shownEnough = u.shownEnough
+        if ("focusSmtp" in u) root.focusSmtp = u.focusSmtp
+    }
+    function materializeResults(rows) {
+        return (rows ?? []).map(r => {
+            if (r && r.reasonKind === "signedInInstead")
+                return Object.assign({}, r, { reason: qsTr("You signed in to %1 instead.").arg(r.reasonArg) })
+            return r
+        })
+    }
+    function applyPlan(plan) {
+        if (!plan) return
+        applyUpdates(plan.updates)
+        for (const action of (plan.actions ?? [])) runAction(action)
+    }
+    function runAction(a) {
+        switch (a.kind) {
+        case "none": break
+        case "added": added(a.name, a.calendars ?? []); break
+        case "closed": closed(); break
+        case "accountIn": accountIn(a.name, a.calendars ?? [], a.address); break
+        case "importNext": importNext(a.result); break
+        case "skipImport": skipImport(a.reasonKind === "signedInAlreadyIn" ? signedInAlreadyIn : (a.reason ?? "")); break
+        case "startImport": startImport(); break
+        case "openInbox": openInbox(); break
+        case "setUpBridge": setUpBridge(); break
+        case "findBridge": findBridge(); break
+        case "save": save(); break
+        case "afterCheck": afterCheck(); break
+        case "connect": connect(); break
+        case "find": find(); break
+        case "edit": edit(); break
+        case "connectAppPassword": connectAppPassword(); break
+        case "finishGmail": finishGmail(); break
+        case "addCalendar": addCalendar(); break
+        case "signInAgain": signInAgain(); break
+        case "useAppPassword": useAppPassword(); break
+        case "useOwnApp": useOwnApp(); break
+        case "useClientFile": useClientFile(); break
+        case "continueWithGoogle": continueWithGoogle(); break
+        case "continueWithMicrosoft": continueWithMicrosoft(); break
+        case "startBrowserSignIn": startBrowserSignIn(a.issuer); break
+        case "openGmail": openGmail(a.from); break
+        case "openUrl": openUrl(a.url); break
+        case "openUrlKey": openUrl(googlePages[a.key]); break
+        case "chooseClientFile": chooseClientFile(); break
+        case "forget": forget(); break
+        case "focusAddress": addressField.input.forceActiveFocus(); break
+        case "focusStepLater": Qt.callLater(focusStep); break
+        case "findCalendar": findCalendar(a.url, a.own); break
+        case "skipCalendar": skipCalendar(); break
+        case "accountSetupFind": AccountSetup.find(a.address); break
+        case "accountSetupCheck": AccountSetup.check(a.request, a.password); break
+        case "accountSetupSave": AccountSetup.save(a.request, a.password, a.calendarPassword); break
+        case "accountSetupFindCalendar": AccountSetup.findCalendar(a.request, a.password); break
+        case "accountSetupFindBridge": AccountSetup.findBridge(a.settings); break
+        case "accountSetupCheckKeyring": AccountSetup.checkKeyring(); break
+        case "accountSetupCancel": AccountSetup.cancel(); break
+        case "accountSetupCancelGoogleCalendar": AccountSetup.cancelGoogleCalendar(); break
+        case "accountSetupRefresh": AccountSetup.refresh(); break
+        case "accountSetupAddGoogleCalendar": AccountSetup.addGoogleCalendar(a.account); break
+        case "accountSetupReadGoogleClient": AccountSetup.readGoogleClient(a.file); break
+        case "accountSetupSaveGoogleClient": AccountSetup.saveGoogleClient(a.file); break
+        case "mailServiceCancelSignIn": MailService.cancelSignIn(); break
+        case "mailServiceDiscardMicrosoftSignIn": MailService.discardMicrosoftSignIn(); break
+        case "mailServiceConfirmMicrosoftAccount": MailService.confirmMicrosoftAccount(); break
+        case "mailServiceAddGmailAccount": MailService.addGmailAccount(a.hint); break
+        case "mailServiceAddMicrosoftAccount": MailService.addMicrosoftAccount(a.hint); break
+        case "mailServiceReconnectAccount": MailService.reconnectAccount(a.account); break
+        case "restartConnectedHold": connectedHold.restart(); break
+        case "stopConnectedHold": connectedHold.stop(); break
+        case "restartSyncCap": syncCap.restart(); break
+        case "restartSyncMin": syncMin.restart(); break
+        case "stopLookingHold": lookingHold.stop(); break
+        case "holdFirstSync": holdFirstSync(a.name, a.address); break
+        case "toInbox": toInbox(); break
+        case "handOff": handOff(); break
+        case "settleSync": settleSync(); break
+        case "finishOwnApp": finishOwnApp(a.name); break
+        case "accountInHold": holdFirstSync(a.name, a.address); break
         }
-        if (problemKind === "duplicate") {
-            closed()
-            return
-        }
-        if (step === "limits") return afterCheck()
-        if (step === "proton") {
-            if (bridge === "notRunning") return findBridge()
-            if (bridge === "password") {
-                problem = null
-                bridge = "trust"
-                return
-            }
-            if (bridge === "trust") {
-                user = address.trim()
-                return connect()
-            }
-            return
-        }
-        if (step === "calendar") {
-            if (calendarKind === "other_host") return findCalendar(calendarProblem.url, calendarRequest.own)
-            if (calendarKind === "password") return findCalendar(calendarRequest.url, true)
-            if (calendarKind === "offline" && calendarUrl.trim() === "") return findCalendar(calendarRequest.url, calendarRequest.own)
-            return findCalendar(calendarUrl.trim(), calendarRequest.own)
-        }
-        if (step === "address") {
-            switch (result) {
-            case "":
-                return find()
-            case "google":
-                profile = "google"
-                return googleSignIn ? continueWithGoogle() : openGmail("address")
-            case "microsoft":
-                profile = "microsoft"
-                return continueWithMicrosoft()
-            case "notFound":
-                return edit()
-            case "proton":
-                return setUpBridge()
-            case "unverified":
-                if (!confirmed) {
-                    confirmed = true
-                    return
-                }
-            }
-        }
-        connect()
     }
 
-    function find() {
-        if (!AccountSetup.isAddress(address)) {
-            problem = { kind: "invalid" }
-            addressField.input.forceActiveFocus()
-            return
-        }
-        problem = null
-        found = null
-        busy = "finding"
-        AccountSetup.find(address.trim())
-    }
-
-    // The lookup's answer, after the checks have shown for min-spinner (T4).
+    // ---- Actions (thin wrappers; core plans the transition) ----
+    function pick(key) { applyPlan(JSON.parse(core.pick(currentStateJson(), key))) }
+    function back() { applyPlan(JSON.parse(core.back(currentStateJson()))) }
+    function primary() { applyPlan(JSON.parse(core.primary(currentStateJson()))) }
+    function find() { applyPlan(JSON.parse(core.find(currentStateJson()))) }
     function applyFound(answer) {
-        lookingHold.stop()
-        busy = ""
-        if (answer.duplicate) {
-            problem = { kind: "duplicate" }
-            return
-        }
-        fill(answer)
-        if (step === "gmailPassword") {
-            if (hasSettings) connect()
-            else problem = { kind: "invalid" }
-        } else if (googleAddress) {
-            openGmail("address")
-        }
+        applyPlan(JSON.parse(core.applyFound(currentStateJson(), JSON.stringify(answer ?? null))))
     }
-
     function fill(answer) {
-        found = answer
-        confirmed = false
-        const s = answer.settings
-        user = s.user
-        imapHost = s.imap.host
+        applyUpdates(JSON.parse(core.fillFields(JSON.stringify(answer ?? null))))
         imapPortField.typed = false
-        imapSecurity = s.imap.security
-        imapPort = s.imap.port
-        smtpHost = s.smtp.host
         smtpPortField.typed = false
-        smtpSecurity = s.smtp.security
-        smtpPort = s.smtp.port
-        sentCopy = s.sent_copy
     }
-
-    function settings() {
-        const server = (host, port, security) => ({ host: host.trim(), port: port, security: security })
-        return {
-            imap: server(imapHost, imapPort, imapSecurity),
-            smtp: server(smtpHost, smtpPort, smtpSecurity),
-            user: user.trim(),
-            sent_copy: sentCopy
-        }
-    }
-
-    // SetupProton: Bridge on this computer, then its password, then its certificate.
+    function settings() { return JSON.parse(core.settings(currentStateJson())) }
+    function sentPassword() { return core.sentPassword(currentStateJson()) }
+    function checkRequest() { return JSON.parse(core.checkRequest(currentStateJson())) }
+    function saveRequest() { return JSON.parse(core.saveRequest(currentStateJson())) }
     function setUpBridge() {
         bridgeMissingTold = false
-        problem = null
-        password = ""
-        step = "proton"
-        findBridge()
+        applyPlan(JSON.parse(core.setUpBridge(currentStateJson())))
     }
-    // A certificate seen before is never offered again: the person trusts the one found now.
-    function findBridge() {
-        bridgeCertificate = null
-        bridge = "looking"
-        AccountSetup.findBridge(JSON.stringify(settings()))
-    }
-
-    function connect() {
-        problem = null
-        checkStep = step
-        busy = "imap"
-        AccountSetup.check(JSON.stringify(checkRequest()), sentPassword())
-    }
-    // Google shows an app password in four groups: the spaces are not part of it.
-    function sentPassword() { return checkStep === "gmailPassword" ? appPasswordText : password }
-    // What AccountSetup.check gets: the settings, Bridge's certificate the person trusted, and
-    // the JMAP server found, tried first (not after the person typed servers by hand).
-    function checkRequest() {
-        return { address: address.trim(), settings: settings(), fallback_user: found ? found.fallback_user : null,
-                 certificate: checkStep === "proton" ? bridgeCertificate : null,
-                 jmap: found && found.jmap && checkStep !== "manual" && checkStep !== "proton" ? found.jmap : null }
-    }
-
-    // The record AccountSetup.save gets: the passed settings, the profile and the calendar.
-    function saveRequest() {
-        return {
-            address: address.trim(), name: providerName, settings: checked.settings,
-            profile: found && found.profile ? found.profile : "generic",
-            calendar: calendar ? { home_set: calendar.home_set, discovered: calendar.discovered } : null,
-            certificate: checkStep === "proton" ? bridgeCertificate : null,
-            jmap: checked.jmap ?? null
-        }
-    }
-
-    function save() {
-        problem = null
-        busy = "saving"
-        AccountSetup.save(JSON.stringify(saveRequest()), sentPassword(), calendar && calendar.own ? calendarPassword : "")
-    }
-
-    // The mail check passed: the calendar next (in place, with the checks), then the save.
-    function afterCheck() {
-        calendar = null
-        mailStep = step
-        if (!wantsCalendar) return save()
-        calendarProblem = null
-        calendarUrl = ""
-        calendarPassword = ""
-        findCalendar(null, false)
-    }
-
-    // A calendar check: from the address (url null), a typed address or a host the person said
-    // yes to; with the mail password, or the calendar's own (`own`).
+    function findBridge() { applyPlan(JSON.parse(core.findBridge(currentStateJson()))) }
+    function connect() { applyPlan(JSON.parse(core.connect(currentStateJson()))) }
+    function save() { applyPlan(JSON.parse(core.save(currentStateJson()))) }
+    function afterCheck() { applyPlan(JSON.parse(core.afterCheck(currentStateJson()))) }
     function findCalendar(url, own) {
-        calendarRequest = { url: url, own: own }
-        busy = "calendar"
-        const request = { address: address.trim(), user: checked.settings.user, profile: found.profile, url: url }
-        AccountSetup.findCalendar(JSON.stringify(request), own ? calendarPassword : password)
+        applyPlan(JSON.parse(core.findCalendar(currentStateJson(), url === null || url === undefined ? "" : JSON.stringify(url), !!own)))
     }
-
-    // Skip: the account without a calendar.
-    function skipCalendar() {
-        if (busy === "calendar") AccountSetup.cancel()
-        busy = ""
-        calendar = null
-        save()
+    function skipCalendar() { applyPlan(JSON.parse(core.skipCalendar(currentStateJson()))) }
+    function edit() { applyPlan(JSON.parse(core.edit(currentStateJson()))) }
+    function continueWithGoogle() { startBrowserSignIn("google") }
+    function continueWithMicrosoft() { startBrowserSignIn("microsoft") }
+    function startBrowserSignIn(issuer) { applyPlan(JSON.parse(core.startBrowser(currentStateJson(), issuer))) }
+    function useAnotherAccount() { applyPlan(JSON.parse(core.useAnotherAccount(currentStateJson()))) }
+    function openGmail(from) { applyPlan(JSON.parse(core.openGmail(currentStateJson(), from))) }
+    function backFromGmail() { applyPlan(JSON.parse(core.back(currentStateJson()))) }
+    function leaveForPath() { applyPlan(JSON.parse(core.leaveForPath(currentStateJson()))) }
+    function useAppPassword() { applyPlan(JSON.parse(core.useAppPassword(currentStateJson()))) }
+    function useOwnApp() { applyPlan(JSON.parse(core.useOwnApp(currentStateJson()))) }
+    function backFromPath() { applyPlan(JSON.parse(core.backFromPath(currentStateJson()))) }
+    function connectAppPassword() { applyPlan(JSON.parse(core.connectAppPassword(currentStateJson()))) }
+    function finishGmail() { applyPlan(JSON.parse(core.finishGmail(currentStateJson()))) }
+    function addCalendar() { applyPlan(JSON.parse(core.addCalendar(currentStateJson()))) }
+    function readClientFile(url) { applyPlan(JSON.parse(core.readClientFile(currentStateJson(), url))) }
+    function useClientFile() { applyPlan(JSON.parse(core.useClientFile(currentStateJson()))) }
+    function signInAgain() { applyPlan(JSON.parse(core.signInAgain(currentStateJson()))) }
+    function accountIn(name, calendars, address) {
+        applyPlan(JSON.parse(core.accountIn(currentStateJson(), name ?? "", JSON.stringify(calendars ?? []), address ?? "")))
     }
-
-    // Edit, Type settings and the banners' Edit: the server form, with the field the problem is
-    // about.
-    function edit() {
-        if (!hasSettings) {
-            problem = { kind: "invalid" }
-            return
+    function handOff() { applyPlan(JSON.parse(core.handOff(currentStateJson()))) }
+    function holdFirstSync(name, address) {
+        applyPlan(JSON.parse(core.holdFirstSync(currentStateJson(), name ?? "", address ?? "")))
+    }
+    function toInbox() { applyPlan(JSON.parse(core.toInbox(currentStateJson()))) }
+    function settleSync() { applyPlan(JSON.parse(core.settleSync(currentStateJson()))) }
+    function chooseImports() {
+        applyPlan(JSON.parse(core.chooseImports(JSON.stringify(mailApps ?? []))))
+    }
+    function toggleImport(key) {
+        const r = JSON.parse(core.toggleImport(JSON.stringify(mailApps ?? []), JSON.stringify(importChecked), key))
+        if (r.changed) importChecked = r.checked
+    }
+    function startImport() { applyPlan(JSON.parse(core.startImport(currentStateJson()))) }
+    function importNext(result) {
+        const resultJson = result === null || result === undefined ? "null" : JSON.stringify(result)
+        let kept = ""
+        const request = core.importKeepRequest(currentStateJson(), resultJson)
+        if (request !== "") {
+            const r = JSON.parse(request)
+            kept = Migrate.keepNames(r.address, r.label, r.name)
         }
-        focusSmtp = sendingProblem
-        if (problemKind !== "not_found") problem = null
-        step = "manual"
-        Qt.callLater(focusStep)
+        applyPlan(JSON.parse(core.importNext(currentStateJson(), resultJson, kept ?? "")))
     }
-    // The server form focuses the sending server when the problem is about it.
-    property bool focusSmtp: false
-
-    // "Continue with Google": the keyring first (F12), so the browser never opens for a
-    // sign-in that cannot be kept.
-    function continueWithGoogle() {
-        startBrowserSignIn("google")
+    function skipImport(reason) { applyPlan(JSON.parse(core.skipImport(currentStateJson(), reason ?? ""))) }
+    function endImport() { applyPlan(JSON.parse(core.endImport(currentStateJson()))) }
+    function openInbox() { applyPlan(JSON.parse(core.openInbox(currentStateJson()))) }
+    function googleAnswered(state, text, details) {
+        applyPlan(JSON.parse(core.googleAnswered(currentStateJson(), state ?? "", text ?? "", details ?? "")))
     }
-
-    // "Continue with Microsoft": the same keyring check, then the browser sign-in and
-    // "Add this account?".
-    function continueWithMicrosoft() {
-        startBrowserSignIn("microsoft")
+    function finishOwnApp(name) { accountIn(name, [], name) }
+    function forget() { applyPlan(JSON.parse(core.forget())) }
+    function securityName(security) { return core.securityName(security) }
+    function canImport(account) { return core.canImport(JSON.stringify(account ?? null)) }
+    function sameAddress(a, b) { return core.sameAddress(a ?? "", b ?? "") }
+    function helpPage(name) { return found ? core.helpPage(JSON.stringify(found), name) : "" }
+    function serverFact(s) {
+        return s.host + " · " + s.port + " · " + (s.security === "tls" ? "TLS" : "STARTTLS")
     }
-
-    function startBrowserSignIn(issuer) {
-        if (!inBrowser && step !== "microsoftConfirm") googleFrom = step
-        browserIssuer = issuer
-        problem = null
-        googleError = null
-        googleBlocked = false
-        blockDue = false
-        browserSince = 0
-        showDetails = false
-        microsoftSignedIn = null
-        if (issuer === "google") {
-            refusedBy = noRefusal
-            lastRefusal = null
-        }
-        busy = "keyring"
-        AccountSetup.checkKeyring()
-    }
-
-    // "Use another account" on "Add this account?": the sign-in is dropped (nothing was saved)
-    // and a new one starts, where the person picks another account.
-    function useAnotherAccount() {
-        if (busy === "saving") return
-        MailService.discardMicrosoftSignIn()
-        continueWithMicrosoft()
-    }
-
-    // The Gmail page, from the chooser (`welcome`) or a typed Google address (`address`). While
-    // the Google sign-in is off, the app password page in its place.
-    function openGmail(from) {
-        gmailFrom = from
-        profile = "google"
-        problem = null
-        if (googleSignIn) {
-            step = "gmail"
-            return
-        }
-        password = ""
-        passwordTried = false
-        step = "gmailPassword"
-    }
-    // Back from the first page of the Gmail flow: to the import's sign-in, the address step or
-    // the chooser. In the import, the app password page is the first page while the sign-in is off.
-    function backFromGmail() {
-        if (importing) {
-            if (googleSignIn) step = "importSignIn"
-        } else if (gmailFrom === "address") {
-            // The address step, with the address kept; Continue looks it up again.
-            found = null
-            step = "address"
-        } else {
-            profile = ""
-            step = "welcome"
-        }
-    }
-
-    // Leaves a page of the Gmail flow for another path. A refusal page stays the place to go
-    // back to; a sign-in that still waits ends, so it cannot add the account behind this page.
-    function leaveForPath() {
-        if (step === "google" && !googleError) MailService.cancelSignIn()
-        if (googleState === "refused" || googleState === "refusedAdmin") lastRefusal = googleError
-        googleError = null
-        googleBlocked = false
-        busy = ""
-        problem = null
-    }
-
-    // "Use an app password": the app password page, with the typed address.
-    function useAppPassword() {
-        leaveForPath()
-        password = ""
-        passwordTried = false
-        step = "gmailPassword"
-    }
-
-    // "Use your own Google app". From the calendar page after an app password save, it adds
-    // only the calendar to that account.
-    function useOwnApp() {
-        ownForCalendar = step === "gmailCalendar"
-        leaveForPath()
-        clientFileUrl = ""
-        clientFile = null
-        ownSteps = false
-        step = "ownApp"
-    }
-
-    // Back from the app password or the own app page: to the page that offered it. After a
-    // refusal that is the refusal page, never the Gmail page whose sign-in failed.
-    function backFromPath() {
-        problem = null
-        if (ownForCalendar) {
-            ownForCalendar = false
-            step = "gmailCalendar"
-        } else if (refusedBy !== "none" && lastRefusal && step !== googleFrom) {
-            // The refusal page, unless this page started that sign-in: then its Back would
-            // come here again.
-            googleError = lastRefusal
-            step = "google"
-        } else if (googleSignIn) {
-            step = importing ? "importSignIn" : "gmail"
-        } else if (step === "ownApp") {
-            // The own app's link is on the app password page, the first page while the
-            // sign-in is off.
-            step = "gmailPassword"
-        } else {
-            backFromGmail()
-        }
-    }
-
-    // The app password's Continue: the Gmail servers for the address (a lookup when the address
-    // changed), then the usual check and save.
-    function connectAppPassword() {
-        if (found && found.address === address.trim() && hasSettings) return connect()
-        find()
-    }
-
-    // The account the app password saved, without its calendar: the first sync, or the app.
-    function finishGmail() {
-        if (calendarSignIn === "waiting") AccountSetup.cancelGoogleCalendar()
-        calendarSignIn = ""
-        accountIn(addedName, [], address.trim())
-    }
-
-    // "Sign in for the calendar": a Google sign-in for the saved account's calendar only.
-    function addCalendar() {
-        calendarSignIn = "waiting"
-        calendarSignInText = ""
-        AccountSetup.addGoogleCalendar(savedAccount.id)
-    }
-
-    // The own app's file: read it (nothing is kept until Continue).
-    function readClientFile(url) {
-        clientFileUrl = url
-        busy = "client"
-        AccountSetup.readGoogleClient(url)
-    }
-    // Continue with Google: the file's client is kept, then the sign-in (or the calendar only).
-    function useClientFile() {
-        busy = "client"
-        AccountSetup.saveGoogleClient(clientFileUrl)
-    }
-
-    // "Sign in again" after the own app is published: a new grant for the same account.
-    function signInAgain() {
-        googleFrom = "ownAppTesting"
-        browserIssuer = "google"
-        googleError = null
-        googleUrl = ""
-        step = "google"
-        MailService.reconnectAccount(testingAccount)
-    }
-
-    // Google answered while the browser had the focus: the window comes to the front, and the
-    // next page waits until the window is active.
+    function problemHost() { return sendingProblem ? smtpHost : imapHost }
+    function problemPort() { return sendingProblem ? smtpPort : imapPort }
     function whenActive(answer) {
         raiseWindow()
         if (windowActive) answer()
@@ -1274,12 +854,8 @@ Rectangle {
             pendingAnswer = null
             answer()
         }
-        // Back from the browser with no answer: it may show "Access blocked".
-        if (waitingForGoogle && (blockDue || (browserSince > 0 && Date.now() - browserSince >= returnAfter)))
-            googleBlocked = true
+        applyPlan(JSON.parse(core.windowActive(currentStateJson(), Date.now())))
     }
-    readonly property bool waitingForGoogle: step === "google" && browserIssuer === "google" && googleError === null
-        && busy === "" && pendingAnswer === null
     Timer {
         running: root.waitingForGoogle
         interval: root.blockedAfter
@@ -1296,45 +872,15 @@ Rectangle {
         interval: Theme.timing.minSpinner
         onTriggered: root.accountIn(root.addedName, root.calendar ? root.calendar.calendars : [], root.address.trim())
     }
-    // An account is saved: the next account of the import, the first sync, or the app.
-    function accountIn(name, calendars, address) {
-        if (importing) return importNext({ done: true, name: name, calendars: calendars, saved: address })
-        if (onboarding) holdFirstSync(name, address)
-        else added(name, calendars)
-    }
-    function handOff() {
-        added(addedName, calendar ? calendar.calendars : [])
-    }
 
     // ---- First-run: the first sync and done ----
-
     // syncing (the newest mail comes in) | done (the success sequence) | "": no hold.
     property string hold: ""
-    // The address the done line names.
     property string addedAddress: ""
-    // The longest "Getting your mail" waits before done (a big or slow first sync goes on in the
-    // inbox), and the shortest it shows.
     property int syncWaitMax: 15000
     property int syncShowMin: 1000
-    // Main keeps the page while it may still add the first account: AccountSetup's `needed`
-    // turns false when the account is saved, before the flow here ends.
-    readonly property bool keepOpen: connected || hold !== "" || inBrowser || step === "microsoftConfirm"
-        || step === "gmailCalendar" || step === "ownAppTesting" || (step === "ownApp" && ownForCalendar)
-        || importing || step === "importSummary" || !!fileImport.item?.busy
-
-    function holdFirstSync(name, address) {
-        addedName = name
-        addedAddress = address
-        waitedEnough = false
-        shownEnough = false
-        hold = "syncing"
-        syncCap.restart()
-        syncMin.restart()
-        settleSync()
-    }
     // Each account's sync state ({ name, state }) while the page holds; a test sets its own.
     property var accountStates: hold === "" ? [] : JSON.parse(MailService.accountStatesJson)
-    // The new account's sync state ({ state }) and its first sync's count ({ messages }).
     readonly property var heldState: accountStates.find(a => a.name === addedName) ?? null
     readonly property var heldProgress: hold === "" ? null
         : JSON.parse(AccountSetup.syncing).find(a => a.name === addedName) ?? null
@@ -1346,23 +892,6 @@ Rectangle {
     Timer { id: syncMin; interval: root.syncShowMin; onTriggered: { root.shownEnough = true; root.settleSync() } }
     // Once: the page goes on showing while Main fades it out.
     property bool handedOff: false
-    function toInbox() {
-        if (handedOff) return
-        handedOff = true
-        handOff()
-    }
-    // Done when the newest mail is in, the first sync ended, or it took long enough. An account
-    // that cannot sync goes to the inbox at once: its banner says why.
-    function settleSync() {
-        if (hold !== "syncing" || handedOff) return
-        const state = heldState ? heldState.state : ""
-        if (["offline", "signIn", "blocked", "busy", "failed"].includes(state)) return toInbox()
-        const mailIn = (heldProgress ? heldProgress.messages : 0) > 0
-        if (waitedEnough || (shownEnough && (mailIn || state === "idle"))) {
-            hold = "done"
-            if (Theme.motionScale === 0) toInbox()
-        }
-    }
     // 0-1700 ms: the scene's done sequence (the words rise at 600 ms). 1900 ms: the column fades
     // out (ease-exit); 2000 ms: the inbox takes the window (artboard CalendarOnboard's timings).
     SequentialAnimation {
@@ -1373,14 +902,15 @@ Rectangle {
         ScriptAction { script: root.toInbox() }
     }
 
+    // ---- Bridge and window answers (thin handlers) ----
     Connections {
         target: AccountSetup
         function onFound(json) {
             const answer = JSON.parse(json)
-            const wait = root.lookingShown ? root.lookingSince + Theme.timing.minSpinner - Date.now() : 0
-            if (wait > 0 && root.busy === "finding") {
+            const arrival = JSON.parse(core.foundArrival(root.currentStateJson(), Date.now(), Theme.timing.minSpinner))
+            if (!arrival.apply) {
                 root.pendingFound = answer
-                lookingHold.interval = wait
+                lookingHold.interval = arrival.delay
                 lookingHold.restart()
                 return
             }
@@ -1388,146 +918,47 @@ Rectangle {
         }
         function onStage(side) { root.busy = side }
         function onBridgeFound(json) {
-            if (root.step !== "proton" || root.bridge !== "looking") return
-            const answer = JSON.parse(json)
-            root.bridgeCertificate = answer.ok ? { fingerprint: answer.fingerprint, valid_from: answer.valid_from } : null
-            root.bridge = answer.ok ? "password" : "notRunning"
-            Qt.callLater(root.focusStep)
+            root.applyPlan(JSON.parse(core.bridgeFound(root.currentStateJson(), json)))
         }
         function onChecked(json) {
-            const answer = JSON.parse(json)
-            if (!answer.ok && root.step === "proton") {
-                root.busy = ""
-                if (answer.kind === "password") {
-                    root.problem = answer
-                    root.bridge = "password"
-                } else if (answer.kind === "certificate" && answer.reason === "changed") {
-                    // Bridge shows another certificate now: the person sees that one.
-                    root.problem = null
-                    root.findBridge()
-                } else if (answer.kind === "connect" || answer.kind === "offline") {
-                    root.problem = null
-                    root.bridge = "notRunning"
-                } else {
-                    root.problem = answer
-                }
-                return
-            }
-            if (!answer.ok) {
-                root.busy = ""
-                root.problem = answer
-                if (answer.kind === "not_found") root.edit()
-                return
-            }
-            root.checked = answer
-            root.user = answer.settings.user
-            root.sentCopy = answer.settings.sent_copy
-            if (!answer.can_move || !answer.has_archive) {
-                root.busy = ""
-                root.step = "limits"
-            } else {
-                // The calendar check or the save takes over the busy state (T7).
-                root.afterCheck()
-            }
+            root.applyPlan(JSON.parse(core.checked(root.currentStateJson(), json)))
         }
         function onCalendarFound(json) {
-            if (root.busy !== "calendar") return
-            root.busy = ""
-            const answer = JSON.parse(json)
-            if (answer.ok) {
-                root.calendar = Object.assign(answer, { own: root.calendarRequest.own })
-                root.save()
-                return
-            }
-            root.calendarProblem = answer
-            root.step = "calendar"
-            Qt.callLater(root.focusStep)
+            root.applyPlan(JSON.parse(core.calendarFound(root.currentStateJson(), json)))
         }
         function onSaved(json) {
-            root.busy = ""
-            const answer = JSON.parse(json)
-            if (answer.ok) {
-                root.addedName = answer.name
-                if (root.checkStep === "gmailPassword") {
-                    // The calendar needs the Google sign-in: the page after the save says so.
-                    root.savedAccount = { id: answer.id, name: answer.name }
-                    root.calendarSignIn = ""
-                    root.step = "gmailCalendar"
-                    return
-                }
-                root.connected = true
-                connectedHold.restart()
-                return
-            }
-            // The mail step shows why, with Try again.
-            if (root.step === "calendar") root.step = root.mailStep
-            root.problem = { kind: answer.kind }
+            root.applyPlan(JSON.parse(core.saved(root.currentStateJson(), json)))
         }
         function onKeyringChecked(ready) {
-            if (root.busy !== "keyring") return
-            root.busy = ""
-            if (!ready) {
-                if (root.inBrowser)
-                    root.googleError = { state: "keyring", text: root.keyringText, details: "" }
-                else
-                    root.problem = { kind: "keyring" }
-                return
-            }
-            root.googleUrl = ""
-            root.step = root.browserIssuer
-            const hint = AccountSetup.isAddress(root.address) ? root.address.trim() : ""
-            if (root.browserIssuer === "microsoft") MailService.addMicrosoftAccount(hint)
-            else MailService.addGmailAccount(hint)
+            root.applyPlan(JSON.parse(core.keyringChecked(root.currentStateJson(), ready)))
         }
     }
-
-    // The own app's client file, and the calendar sign-in after an app password save.
     Connections {
         target: AccountSetup
         function onGoogleClientRead(json) {
-            if (root.step !== "ownApp" || root.busy !== "client") return
-            const answer = JSON.parse(json)
-            // The portal had the focus: the card changes when the window is active again.
+            const plan = JSON.parse(core.googleClientRead(root.currentStateJson(), json))
+            if (!plan.apply) return
             root.whenActive(() => {
-                root.busy = ""
-                root.clientFile = answer
-                root.ownSteps = false
+                root.applyUpdates(plan.updates)
                 Qt.callLater(root.focusStep)
             })
         }
         function onGoogleClientSaved(json) {
-            if (root.step !== "ownApp" || root.busy !== "client") return
-            root.busy = ""
-            const answer = JSON.parse(json)
-            if (!answer.ok) {
-                root.clientFile = answer
-                return
-            }
-            if (root.ownForCalendar) {
-                root.ownForCalendar = false
-                root.step = "gmailCalendar"
-                root.addCalendar()
-            } else {
-                root.continueWithGoogle()
-            }
+            root.applyPlan(JSON.parse(core.googleClientSaved(root.currentStateJson(), json)))
         }
         function onCalendarSignIn(state, text, url) {
-            if (root.step !== "gmailCalendar" || root.calendarSignIn !== "waiting") return
-            if (state === "browser") {
-                root.openUrl(url)
+            const plan = JSON.parse(core.calendarSignIn(root.currentStateJson(), state ?? "", text ?? "", url ?? ""))
+            if (!plan.apply) return
+            if (plan.browser) {
+                root.openUrl(plan.url)
                 return
             }
             root.whenActive(() => {
-                root.calendarSignIn = state === "connected" ? "connected" : state === "cancelled" ? "" : "failed"
-                root.calendarSignInText = text
+                root.applyUpdates(plan.updates)
                 Qt.callLater(root.focusStep)
             })
         }
     }
-
-    // The browser sign-in for "Continue with Google" (`account` -1 is a new account, or the
-    // own app's account that signs in again). `done` says "<name> added"; any other end shows
-    // its page with the next step.
     Connections {
         target: MailService
         function onGoogleSignIn(account, state, text, url, details) {
@@ -1541,168 +972,59 @@ Rectangle {
             if (state === "waiting") return
             root.busy = ""
             if (state === "cancelled" || state === "replaced") {
-                // The person asked for it: no message (G4).
                 root.step = root.googleFrom
                 return
             }
             root.whenActive(() => root.googleAnswered(state, text, details))
         }
-
-        // "Continue with Microsoft" (`account` -1 is a new account). `signedIn` shows
-        // "Add this account?"; `done` (after "Add account") says "<name> added"; any other end
-        // shows Microsoft's words on the waiting card.
         function onMicrosoftSignIn(account, state, json) {
-            if (account !== -1 || (root.step !== "microsoft" && root.step !== "microsoftConfirm")) return
-            const step = JSON.parse(json)
-            if (state === "browser") {
-                root.googleUrl = step.url
-                root.openUrl(step.url)
-                return
-            }
-            if (state === "waiting") return
-            root.busy = ""
-            if (state === "signedIn") {
-                root.microsoftSignedIn = step
-                root.step = "microsoftConfirm"
-            } else if (state === "done") {
-                const name = step.text.endsWith(" added") ? step.text.slice(0, -" added".length) : "Microsoft"
-                root.accountIn(name, [], root.microsoftSignedIn ? root.microsoftSignedIn.address : name)
-                AccountSetup.refresh()
-            } else if (state === "cancelled" || state === "replaced") {
-                root.step = root.googleFrom
-            } else if (state === "duplicate" && root.importing) {
-                root.skipImport(root.signedInAlreadyIn)
-            } else {
-                // An error of the save comes back on the waiting card, with Try again.
-                root.step = "microsoft"
-                root.googleError = { state: state, text: step.text, details: step.details }
-                root.showDetails = false
-            }
+            root.applyPlan(JSON.parse(core.microsoftSignIn(root.currentStateJson(), account, state ?? "", json ?? "")))
         }
     }
-
-    // How a Google sign-in ended, once the window is active.
-    function googleAnswered(state, text, details) {
-        if (step !== "google") return
-        if (state === "done") {
-            // Saved first, as on the IMAP path: refresh() can close this screen. A Gmail
-            // account's name is its address.
-            const name = text.endsWith(" added") ? text.slice(0, -" added".length)
-                : text.endsWith(" is signed in again") ? text.slice(0, -" is signed in again".length) : "Gmail"
-            const signedIn = details !== "" ? JSON.parse(details) : { id: -1, ends: null }
-            if (googleFrom !== "ownAppTesting") AccountSetup.refresh()
-            // An own app in Testing: Google ends this sign-in in 7 days.
-            if (signedIn.ends) {
-                addedName = name
-                testingAccount = signedIn.id
-                testingEnds = signedIn.ends
-                step = "ownAppTesting"
-                return
-            }
-            if (googleFrom === "ownAppTesting") {
-                finishOwnApp(name)
-                return
-            }
-            accountIn(name, [], name)
-            return
-        }
-        if (state === "duplicate" && importing) return skipImport(signedInAlreadyIn)
-        // refused, refusedAdmin, denied, partial, wrongAccount, duplicate, timedOut, noClient,
-        // badClient, offline, keyring, failed: the page shows it with its next step.
-        if (state === "refused") refusedBy = "limit"
-        else if (state === "refusedAdmin") refusedBy = "admin"
-        googleError = { state: state, text: text, details: details }
-        googleBlocked = false
-        showDetails = false
-    }
-    // The own app's account after Testing: the first sync, or the app.
-    function finishOwnApp(name) {
-        accountIn(name, [], name)
-    }
-
-    // The address stays editable: a change removes what was found for the old one (T5), and
-    // Continue comes back.
     onAddressChanged: if (step === "address" && !working) forget()
-    function forget() {
-        found = null
-        checked = null
-        confirmed = false
-        password = ""
-        problem = null
-    }
-    // While Mailbox connects, every field is read-only: focus leaves the field, so none looks
-    // editable (Esc still cancels, a refused password focuses its field again).
-    readonly property bool locked: connecting || connected
     onLockedChanged: if (locked) forceActiveFocus()
-    onImapSecurityChanged: if (!imapPortField.typed) imapPort = imapSecurity === "tls" ? 993 : 143
-    onSmtpSecurityChanged: if (!smtpPortField.typed) smtpPort = smtpSecurity === "tls" ? 465 : 587
+    onImapSecurityChanged: if (!imapPortField.typed) imapPort = core.portForSecurity("imap", imapSecurity)
+    onSmtpSecurityChanged: if (!smtpPortField.typed) smtpPort = core.portForSecurity("smtp", smtpSecurity)
     // Each step shows with focus on its first field, or on its primary action; a refused
     // password is selected.
     function focusStep() {
-        if (locked) return
+        const f = JSON.parse(core.derive(currentStateJson())).focusTarget
+        if (f.target === "none") return
         const reason = keyArrival ? Qt.TabFocusReason : Qt.OtherFocusReason
-        switch (shownView) {
-        case "welcome": root.googleButton.forceActiveFocus(); break
-        case "waiting": sceneCancel.forceActiveFocus(reason); break
-        case "gmail":
-        case "gmailHelp":
-        case "gmailCalendar":
-        case "ownAppTesting":
+        switch (f.target) {
+        case "googleButton": root.googleButton.forceActiveFocus(); break
+        case "sceneCancel": sceneCancel.forceActiveFocus(reason); break
+        case "primary":
+            if (root.shownView === "ownApp" && stepsToggle.activeFocus) break
             primaryButton.forceActiveFocus(reason)
             break
-        case "ownApp":
-            if (!stepsToggle.activeFocus) primaryButton.forceActiveFocus(reason)
+        case "browserErrorPrimary":
+            (primaryButton.visible ? primaryButton : backButton).forceActiveFocus(reason)
             break
         case "gmailPassword":
-            if (problemKind === "password") {
-                passwordField.input.forceActiveFocus()
-                passwordField.input.selectAll()
-            } else if (AccountSetup.isAddress(address)) passwordField.input.forceActiveFocus()
-            else addressField.input.forceActiveFocus()
-            break
-        case "address": if (!working) addressField.input.forceActiveFocus(); break
         case "password":
             passwordField.input.forceActiveFocus()
-            if (problemKind === "password") passwordField.input.selectAll()
+            if (f.select) passwordField.input.selectAll()
             break
-        case "importSignIn":
-            if (importKind !== "imap") primaryButton.forceActiveFocus(reason)
-            else {
-                passwordField.input.forceActiveFocus()
-                if (problemKind === "password") passwordField.input.selectAll()
-            }
-            break
-        case "importChoose":
-            if (importCount > 0) primaryButton.forceActiveFocus(reason)
-            else importList.focusFirst(reason)
-            break
-        case "importSummary": primaryButton.forceActiveFocus(reason); break
-        case "manual":
+        case "address": addressField.input.forceActiveFocus(); break
+        case "importListFirst": importList.focusFirst(reason); break
+        case "imapHost":
+        case "smtpHost":
             if (!imapHostField.input.activeFocus && !smtpHostField.input.activeFocus)
-                (focusSmtp ? smtpHostField : imapHostField).input.forceActiveFocus()
+                (f.target === "smtpHost" ? smtpHostField : imapHostField).input.forceActiveFocus()
             focusSmtp = false
             break
-        case "proton":
-            if (bridge === "password") {
-                bridgePasswordField.input.forceActiveFocus()
-                if (problemKind === "password") bridgePasswordField.input.selectAll()
-            } else if (bridge === "looking") (backButton.visible ? backButton : importSkipButton).forceActiveFocus()
-            else primaryButton.forceActiveFocus()
+        case "bridgePassword":
+            bridgePasswordField.input.forceActiveFocus()
+            if (f.select) bridgePasswordField.input.selectAll()
             break
-        case "found":
-        case "trust":
-        case "limits":
-        case "confirm": primaryButton.forceActiveFocus(); break
-        case "browserError": (primaryButton.visible ? primaryButton : backButton).forceActiveFocus(reason); break
-        case "calendar":
-            if (calendarKind === "password") calendarPasswordField.input.forceActiveFocus()
-            else if (calendarAddressCard) calendarUrlField.input.forceActiveFocus()
-            else if (calendarKind === "other_host") primaryButton.forceActiveFocus()
+        case "protonLooking":
+            (backButton.visible ? backButton : importSkipButton).forceActiveFocus()
             break
+        case "calendarPassword": calendarPasswordField.input.forceActiveFocus(); break
+        case "calendarUrl": calendarUrlField.input.forceActiveFocus(); break
         }
     }
-    // The other mail apps' accounts, looked for again each time the chooser shows (an account
-    // added since then is no longer offered).
     Connections {
         target: Migrate
         function onScanned(json) { root.mailApps = JSON.parse(json) }
@@ -1713,8 +1035,6 @@ Rectangle {
         resizing.start()
         show()
     }
-
-    // Esc never saves: on a calendar card it does nothing (Skip saves the account).
     Keys.onEscapePressed: if (step !== "calendar") {
         keyArrival = true
         back()
@@ -1722,13 +1042,14 @@ Rectangle {
     Keys.onReturnPressed: enter()
     Keys.onEnterPressed: enter()
     function enter() {
-        if (step === "welcome") return
+        const focus = Window.activeFocusItem
+        const ownEnter = !!(focus && focus.ownEnter)
+        const action = core.enter(step, ownEnter)
+        if (action === "ignore") return
         keyArrival = true
-        // The step toggle and the quiet links run their own action.
-        if (Window.activeFocusItem && Window.activeFocusItem.ownEnter) return Window.activeFocusItem.clicked()
+        if (action === "ownEnter") { focus.clicked(); return }
         primary()
     }
-
     // T4: the checks show only after delay-spinner (a known domain answers before it), then for
     // at least min-spinner.
     property bool lookingShown: false
@@ -1754,13 +1075,9 @@ Rectangle {
         repeat: true
         onTriggered: root.findBridge()
     }
-
-    onStepChanged: {
-        if (step === "welcome") Migrate.scan()
-    }
+    onStepChanged: if (step === "welcome") Migrate.scan()
 
     // ---- Parts ----
-
     // The status line of a passed test with a limit (ImapLimits; .hb-sync as a row).
     component StatusCard: T.Control {
         id: status
@@ -1805,92 +1122,6 @@ Rectangle {
         }
     }
 
-    // ---- The page (artboard MailOnboard) ----
-
-    // What the page shows under the scene: welcome | waiting (the browser is open) | browserError |
-    // address | looking (the lookup's checks) | found | password | checking (the mail check, the
-    // calendar check and the save) | manual | proton | trust | limits | confirm | calendar |
-    // syncing | done | gmail | gmailPassword | gmailHelp | ownApp | gmailCalendar | ownAppTesting |
-    // importChoose | importSignIn | importSummary.
-    readonly property string view: {
-        if (hold !== "") return hold
-        if (step === "welcome") return "welcome"
-        if (step === "importChoose" || step === "importSummary") return step
-        if (inBrowser) return googleError ? "browserError" : "waiting"
-        if (step === "microsoftConfirm") return "confirm"
-        if (step === "calendar") return "calendar"
-        if (connecting || connected) return "checking"
-        if (["gmail", "gmailPassword", "gmailHelp", "ownApp", "gmailCalendar", "ownAppTesting"].includes(step)) return step
-        switch (step) {
-        case "address":
-            if (busy === "finding" && lookingShown) return "looking"
-            return result === "" ? "address" : wantsPassword ? "password" : "found"
-        case "proton": return bridge === "trust" ? "trust" : "proton"
-        default: return step // manual | limits | importSignIn
-        }
-    }
-    // A change of this key cross-fades the words and the slot. Everything else (a banner, a field
-    // error, a check that ends, Bridge found not running again) changes in place.
-    readonly property string viewKey: view + "/" + (view === "found" ? result
-        : view === "proton" ? (bridge === "password" ? "password" : "setup")
-        : view === "calendar" ? (calendarAddressCard ? "address" : calendarKind)
-        : view === "browserError" && googleRefusal ? googleState : "")
-        + (importing ? "/" + importIndex : "")
-
-    readonly property string chooserBody: qsTr("Read Gmail, Outlook, iCloud and all your other mail in one fast inbox.")
-    // The day Google ends the own app's sign-in, from Google's answer: "9 December".
-    readonly property string testingDate: testingEnds > 0
-        ? Qt.formatDate(new Date(testingEnds), "d MMMM").replace(" ", "\u00a0") : ""
-    readonly property string browserBody: browserIssuer === "microsoft"
-        ? qsTr("Sign in to Microsoft, then come back.") : qsTr("Sign in to Google, then come back.")
-    // The title and the line under the scene.
-    readonly property var words: {
-        switch (view) {
-        case "welcome": return [firstRun ? qsTr("Add your first account") : qsTr("Add another account"), chooserBody]
-        case "waiting": return [qsTr("Continue in your browser"), browserBody]
-        case "browserError":
-            switch (googleState) {
-            case "refused":
-            case "refusedAdmin": return [qsTr("Google did not let Mailbox sign in"), qsTr("Nothing was added to Mailbox.")]
-            case "denied": return [qsTr("Google did not give Mailbox access"), qsTr("Nothing was added to Mailbox.")]
-            case "partial": return [qsTr("Mailbox needs access to mail"), AccountSetup.isAddress(address) ? address.trim() : qsTr("Nothing was added to Mailbox.")]
-            default: return [qsTr("Continue in your browser"), browserBody]
-            }
-        case "gmail": return [qsTr("Sign in with Google"), gmailFrom !== "address" ? qsTr("One sign-in in your browser gives mail and calendar.")
-            : workspace ? qsTr("%1 uses Google Workspace.").arg(domain) : qsTr("Sign in as %1 in your browser.").arg(address.trim())]
-        case "gmailPassword": return [qsTr("Sign in with an app password"), qsTr("App passwords need 2\u2011Step Verification.")]
-        case "gmailHelp": return [qsTr("Google shows no App passwords page"), address.trim()]
-        case "ownApp": return [qsTr("Use your own Google app"), qsTr("Google’s limit for apps in review does not matter for an app with one user. Google still shows its warning once.")]
-        case "gmailCalendar": return refusedBy === "none" && calendarSignIn !== "connected"
-            ? [qsTr("Add your calendar?"), qsTr("%1 is connected.").arg(address.trim())]
-            : [qsTr("Gmail is connected"), address.trim()]
-        case "ownAppTesting": return [qsTr("Your Google app is in Testing"), qsTr("Google ends the sign-in of %1 on %2.").arg(addedName).arg(testingDate)]
-        case "address": return [qsTr("Your email address"), qsTr("Mailbox finds the settings of your provider.")]
-        case "looking": return [qsTr("Looking for your provider"), address.trim()]
-        case "found": return [foundInfo ? foundInfo.title : "", address.trim()]
-        case "password": return [qsTr("Sign in to %1").arg(providerName), address.trim()]
-        case "checking": return [qsTr("Connecting to %1").arg(providerName), address.trim()]
-        case "manual": return [qsTr("Server settings"), found && found.source !== "none"
-            ? qsTr("Check the settings for %1. Your provider’s help pages list them.").arg(domain)
-            : qsTr("Mailbox found no settings for %1. Your provider’s help pages list them.").arg(domain)]
-        case "proton": return [qsTr("Add Proton Mail"), qsTr("Proton encrypts your mail, so mail apps read it through Proton Mail Bridge, an app from Proton on this computer.")]
-        case "trust": return [qsTr("Trust the Bridge certificate"), qsTr("Bridge makes its own certificate, so no authority can vouch for it. Mailbox trusts it for Bridge on this computer only, and stops if it ever changes.")]
-        case "limits": return [qsTr("Almost ready"), qsTr("The connection works. One thing to know first.")]
-        case "confirm": return [qsTr("Add this account?"), qsTr("Microsoft signed you in as %1.").arg(microsoftSignedIn ? microsoftSignedIn.address : "")]
-        case "calendar": return [calendarTitle, calendarBody]
-        case "syncing": return [qsTr("Getting your mail"), qsTr("Your newest mail comes first.")]
-        case "done": return [qsTr("Your inbox is ready"), qsTr("%1 is on this computer.").arg(addedAddress)]
-        case "importChoose": return [qsTr("Add your accounts"), importAppNames.length === 1
-            ? qsTr("From %1 on this computer.").arg(importAppNames[0]) : qsTr("From the mail apps on this computer.")]
-        case "importSignIn": return [qsTr("Sign in to %1").arg(address.trim()),
-            qsTr("Account %1 of %2 from %3").arg(importIndex + 1).arg(importQueue.length).arg(importApp)]
-        case "importSummary": return [qsTr("Your accounts are here"), importDone === 1
-            ? qsTr("1 account came in. Its mail syncs from the server.")
-            : qsTr("%1 accounts came in. Their mail syncs from the server.").arg(importDone)]
-        default: return ["", ""]
-        }
-    }
-
     // What is on show: the last view until the fade-out ends, then the new one. The words keep
     // up with their view while no fade runs.
     property string shownView: ""
@@ -1916,20 +1147,7 @@ Rectangle {
         })
     }
 
-    // The scene follows the step: the stream on the chooser; cards at rest while the person types
-    // or reads; dashes march while Mailbox checks or the browser is open; the fast stream while
-    // the first mail comes in; then done.
-    readonly property string sceneMode: hold !== "" ? hold
-        : view === "welcome" ? "idle"
-        : view === "waiting" || view === "looking" || view === "checking" || working
-          || (step === "proton" && bridge === "looking") ? "waiting" : "rest"
     // A tall step (server settings, Proton Mail Bridge) makes the scene compact, so the column fits.
-    // It follows the step on show, not the live one: the scene resizes at the swap, with the new
-    // step and the column's move, as one motion. Keyed to the live step, Back from server settings
-    // grew the scene under the old form, the column slid up, then down again with the new step.
-    // The checks that start from such a step keep it compact: the form comes back if they fail.
-    readonly property bool compactScene: hold === "" && (["manual", "proton", "trust", "gmailPassword", "gmailHelp", "ownApp", "gmailCalendar", "ownAppTesting", "importChoose"].includes(shownView)
-        || shownView === "checking" && (step === "manual" || step === "proton" || step === "gmailPassword"))
     property real sceneSize: compactScene ? 120 : 200
     Behavior on sceneSize {
         NumberAnimation {
@@ -1939,24 +1157,20 @@ Rectangle {
     }
 
     // The chooser's column sits a little above the middle of the free space: 2 parts above, 3
-    // below, as CSS flex shares it (Qt's stretch factors would share only what is left after each
-    // gap's minimum). Every later step keeps that top, so the scene never moves; a step too tall
-    // to end 48 px above the window's bottom moves up only as far as necessary, eased over
-    // duration-slow. A window resize moves it at once.
+    // below, as CSS flex shares it. Every later step keeps that top, so the scene never moves.
     property real restHeight: 0
-    // The chooser's height, with the found card at its end size while it unfolds: the column
-    // moves once, with the card, not on each frame of it.
+    // The chooser's height, with the found card at its end size while it unfolds.
     function keepRest() {
         if (shownView !== "welcome" || scenePage.stepFading) return
         restHeight = scenePage.column.implicitHeight
             + ((importOffered ? 1 : 0) - importReveal) * (importCard.implicitHeight + 12)
     }
+    Timer { id: chooseImportsTimer; interval: 0; onTriggered: root.chooseImports() }
     onImportOfferedChanged: {
         keepRest()
-        if (fromApps && importOffered && step === "welcome") chooseImports()
+        if (fromApps && importOffered && step === "welcome") chooseImportsTimer.restart()
     }
-    // The column's height with the scene at its target size, so the column aims at its end place
-    // while the scene resizes, instead of chasing its height on every frame.
+    // The column's height with the scene at its target size.
     readonly property real settledHeight: scenePage.column.implicitHeight
         - Math.round(sceneSize * 182 / 160) + Math.round((compactScene ? 120 : 200) * 182 / 160)
     readonly property real columnTop: {
@@ -1977,35 +1191,6 @@ Rectangle {
 
     // A problem on the chooser (the keyring).
     readonly property var sceneBanner: shownView === "welcome" ? banner : null
-    // The quiet links under the primary, by page and by how Google refused (`refusedBy`): never
-    // a path that already failed.
-    readonly property var shownLinks: {
-        const password = { key: "password", label: qsTr("Use an app password") }
-        const own = { key: "ownapp", label: qsTr("Use your own Google app") }
-        const signIn = { key: "signin", label: qsTr("Use the Google sign-in") }
-        switch (shownView) {
-        case "gmail": return ownProject !== "" ? [password] : []
-        case "gmailPassword": return googleSignIn ? [] : [own]
-        case "browserError":
-            if (browserIssuer !== "google") return []
-            if (googleState === "refused") return [own]
-            return ["denied", "partial", "timedOut", "noClient", "badClient"].includes(googleState) ? [password] : []
-        case "gmailHelp":
-            if (workspace) return refusedBy === "admin" ? [] : [own]
-            return refusedBy === "none" ? [signIn] : refusedBy === "limit" ? [own] : []
-        // It adds only the calendar to this account; Google's limit is no wall for a gmail.com
-        // address with its own app, a Workspace admin's block is.
-        case "gmailCalendar": return refusedBy === "limit" && !workspace && calendarSignIn !== "connected" ? [own] : []
-        default: return []
-        }
-    }
-    // The steps that hold a form in the slot, and those that show a problem banner there.
-    readonly property bool formView: !["welcome", "waiting", "syncing", "done"].includes(shownView)
-    readonly property bool bannerView: ["address", "found", "password", "manual", "limits", "proton", "trust", "gmailPassword", "importSignIn"].includes(shownView)
-    // The provider's app-password page, as a link under the password field.
-    readonly property string settingsText: !["password", "importSignIn"].includes(shownView) || helpPage("app_password") === "" ? ""
-        : appPasswordHint !== "" ? qsTr("Open %1 settings").arg(providerName) : ""
-
     // A field that gets focus, or a banner that appears, scrolls into view in a short window.
     readonly property Item focusItem: Window.activeFocusItem
     onFocusItemChanged: Qt.callLater(ensureVisible, focusItem)
@@ -2020,8 +1205,7 @@ Rectangle {
             scenePage.contentY = Math.min(scenePage.contentHeight - scenePage.height, bottom + 24 - scenePage.height)
     }
 
-    // The client file Google Cloud gives. The portal has the focus while it is open: the page
-    // changes when the window is active again.
+    // The client file Google Cloud gives. The portal has the focus while it is open.
     FileDialog {
         id: clientDialog
         title: qsTr("Choose the JSON file of your Google app")
@@ -2798,7 +1982,7 @@ Rectangle {
                         id: primaryButton
                         // A browser sign-in shows it only after an error; a bad client
                         // file has no new try.
-                        visible: root.shownView !== "browserError" || root.googleError?.state !== "badClient"
+                        visible: root.primaryVisible
                         Layout.fillWidth: true
                         variant: "primary"
                         size: "lg"
@@ -2876,15 +2060,12 @@ Rectangle {
                     }
                     Button {
                         id: backButton
-                        visible: !root.connected && !["confirm", "gmailCalendar", "ownAppTesting", "importSignIn", "importSummary"].includes(root.shownView)
-                            && !(root.importing && (["proton", "trust"].includes(root.shownView) || (root.shownView === "manual" && root.importCheck !== "")
-                                || (root.shownView === "gmailPassword" && !root.googleSignIn)))
+                        visible: root.backVisible
                         Layout.fillWidth: true
                         variant: "ghost"
                         size: "lg"
-                        text: root.shownView === "calendar" ? qsTr("Skip the calendar")
-                            : (root.working && root.busy !== "keyring") || (root.inBrowser && !root.googleRefusal) ? qsTr("Cancel") : qsTr("Back")
-                        enabled: root.busy !== "cancelling" && root.busy !== "saving"
+                        text: root.backText
+                        enabled: root.backEnabled
                         onClicked: root.back()
                     }
                 }

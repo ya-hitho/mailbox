@@ -121,9 +121,58 @@ fn kernel() -> String {
     }
 }
 
-fn qt_version() -> String {
+pub fn qt_version() -> String {
     // SAFETY: Qt returns a static NUL-terminated string.
     unsafe { CStr::from_ptr(qVersion()) }
         .to_string_lossy()
         .into_owned()
+}
+
+/// Qt 6.8 to 6.12.1 can destroy the JavaScript wrapper of a live object during an incremental
+/// QML garbage collection (QTBUG-152364), which shows as "Cannot find member data" or a live
+/// function reading as undefined. Turn the incremental collector off for those Qt versions unless
+/// the user already set a numeric `QV4_GC_TIMELIMIT`.
+pub fn apply_qml_runtime_fixes() {
+    apply_qml_runtime_fixes_for(&qt_version());
+}
+
+fn apply_qml_runtime_fixes_for(version: &str) {
+    if !qml_gc_needs_full_collection(version) {
+        return;
+    }
+    let user_set = std::env::var("QV4_GC_TIMELIMIT")
+        .ok()
+        .is_some_and(|value| value.trim().parse::<f64>().is_ok());
+    if !user_set {
+        // SAFETY: called on the main thread before QGuiApplication or any QML engine starts.
+        unsafe { std::env::set_var("QV4_GC_TIMELIMIT", "0") };
+    }
+}
+
+fn qml_gc_needs_full_collection(version: &str) -> bool {
+    let mut parts = version.split(|c: char| !c.is_ascii_digit());
+    let major = parts.next().and_then(|p| p.parse::<u32>().ok());
+    let minor = parts.next().and_then(|p| p.parse::<u32>().ok());
+    let patch = parts.next().and_then(|p| p.parse::<u32>().ok());
+    match (major, minor, patch) {
+        (Some(major), Some(minor), Some(patch)) => {
+            (major, minor) >= (6, 8) && (major, minor, patch) < (6, 12, 2)
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::qml_gc_needs_full_collection;
+
+    #[test]
+    fn qml_gc_fix_covers_qt_6_8_to_6_12_1_only() {
+        for version in ["6.8.0", "6.11.3", "6.12.0", "6.12.1"] {
+            assert!(qml_gc_needs_full_collection(version), "{version}");
+        }
+        for version in ["6.7.9", "6.12.2", "6.13.0", "7.0.0", "unknown"] {
+            assert!(!qml_gc_needs_full_collection(version), "{version}");
+        }
+    }
 }

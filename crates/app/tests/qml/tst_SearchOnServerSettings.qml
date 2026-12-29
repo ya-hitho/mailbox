@@ -10,7 +10,7 @@ Item {
     Main { id: main; width: 1280; height: 900 }
     TestEvent { id: events }
     readonly property var shell: main.contentItem.children[0].children.find(c => c.item && c.item.compose)?.item ?? null
-    Settings { id: reader; location: AppInfo.settingsFile; category: "advanced" }
+    MailboxSettings { id: reader; location: AppInfo.settingsFile; category: "advanced" }
     function find(item) {
         if (!item.visible) return null
         if (item.objectName === "searchOnServerSwitch") return item

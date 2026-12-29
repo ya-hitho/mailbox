@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
+import Mailbox
 import Mailbox.Ui
 
 ColumnLayout {
     id: root
+    CalendarEditorsCore { id: core }
     required property date day
     property string preset: "none"
     property string frequency: "WEEKLY"
@@ -19,39 +21,29 @@ ColumnLayout {
     property alias intervalText: intervalInput.text
     property alias countText: countInput.text
     readonly property bool pickerVisible: endPicker.item?.visible ?? false
-    readonly property int startDay: day.getDay() || 7
-    readonly property int weekOfMonth: 1 + Math.floor((day.getDate()-1)/7)
-    readonly property bool isLastWeekday: new Date(day.getFullYear(),day.getMonth(),day.getDate()+7).getMonth() !== day.getMonth()
+    readonly property var ruleState: JSON.parse(core.recurrenceState(JSON.stringify({
+        year: day.getFullYear(), month: day.getMonth() + 1, day: day.getDate(),
+        preset, frequency, weekdays, ending, monthly,
+        until: Qt.formatDate(until, "yyyy-MM-dd"), untilPicked,
+        intervalText, countText,
+        intervalAcceptable: intervalInput.acceptableInput,
+        countAcceptable: countInput.acceptableInput,
+        eventDays
+    })))
+    readonly property int startDay: ruleState.startDay
+    readonly property int weekOfMonth: ruleState.weekOfMonth
+    readonly property bool isLastWeekday: ruleState.isLastWeekday
     // The fewest days from one start of the series to the next.
-    readonly property real gapDays: {
-        if (!rule) return Infinity
-        const every = rule.interval
-        if (rule.frequency === "MONTHLY") return 28 * every
-        if (rule.frequency === "YEARLY") return 365 * every
-        if (rule.frequency !== "WEEKLY") return every
-        const days = [...rule.weekdays].sort((a, b) => a - b)
-        return days.slice(1).reduce((gap, d, i) => Math.min(gap, d - days[i]),
-                                    7 * every - (days[days.length - 1] - days[0]))
-    }
-    readonly property bool overlaps: !error && eventDays > gapDays
-    readonly property var rule: {
-        if (preset === "none") return null
-        const custom = preset === "custom"
-        const f = custom ? frequency : (preset === "workdays" ? "WEEKLY" : preset)
-        const result = {frequency: f, interval: custom ? Number(intervalText) : 1}
-        if (f === "WEEKLY") result.weekdays = preset === "workdays" ? [1,2,3,4,5] : custom ? weekdays : [startDay]
-        if (custom && f === "MONTHLY" && monthly !== "date") result.ordinal = monthly === "last" ? -1 : weekOfMonth
-        if (custom && ending === "count") result.count = Number(countText)
-        if (custom && ending === "until") result.until = Qt.formatDate(until, "yyyy-MM-dd")
-        return result
-    }
+    readonly property real gapDays: ruleState.gapDays === null ? Infinity : ruleState.gapDays
+    readonly property bool overlaps: ruleState.overlaps
+    readonly property var rule: ruleState.rule
     readonly property string error: {
-        if (preset === "workdays" && startDay > 5) return qsTr("Start on a weekday, or choose another repeat.")
-        if (preset !== "custom") return ""
-        if (!intervalInput.acceptableInput) return qsTr("Enter a repeat interval from 1 to 999.")
-        if (ending === "count" && !countInput.acceptableInput) return qsTr("Choose 1 to 730 occurrences.")
-        if (ending === "until" && Qt.formatDate(until,"yyyy-MM-dd") < Qt.formatDate(day,"yyyy-MM-dd"))
-            return qsTr("End the series on or after its first date.")
+        switch (ruleState.errorKind) {
+        case "weekday": return qsTr("Start on a weekday, or choose another repeat.")
+        case "interval": return qsTr("Enter a repeat interval from 1 to 999.")
+        case "count": return qsTr("Choose 1 to 730 occurrences.")
+        case "until": return qsTr("End the series on or after its first date.")
+        }
         return ""
     }
     spacing: 0
@@ -60,19 +52,21 @@ ColumnLayout {
     property int autoDay: 0
     onStartDayChanged: {
         if (!weekdays.length) return
-        const kept = weekdays.filter(d => d !== autoDay)
-        autoDay = kept.includes(startDay) ? 0 : startDay
-        weekdays = autoDay ? [...kept, startDay] : kept
+        const next = JSON.parse(core.recurrenceFollowStart(JSON.stringify(weekdays), autoDay, startDay))
+        autoDay = next.autoDay
+        weekdays = next.weekdays
     }
     onIsLastWeekdayChanged: if (!isLastWeekday && monthly === "last") monthly = "date"
     onDayChanged: if (!untilPicked) until = defaultUntil()
     function defaultUntil() {
-        return new Date(day.getFullYear(),day.getMonth()+1,day.getDate(),12)
+        const iso = core.recurrenceDefaultUntil(day.getFullYear(), day.getMonth() + 1, day.getDate())
+        return new Date(iso + "T12:00:00")
     }
     function reset() {
-        preset = "none"; frequency = "WEEKLY"; weekdays = [startDay]; autoDay = startDay; monthly = "date"
-        ending = "never"; intervalText = "1"; countText = "10"
-        untilPicked = false; until = defaultUntil()
+        const plan = JSON.parse(core.recurrenceReset(day.getFullYear(), day.getMonth() + 1, day.getDate()))
+        preset = plan.preset; frequency = plan.frequency; weekdays = plan.weekdays; autoDay = plan.autoDay
+        monthly = plan.monthly; ending = plan.ending; intervalText = plan.intervalText; countText = plan.countText
+        untilPicked = false; until = new Date(plan.until + "T12:00:00")
     }
     component NumberField: T.TextField {
         id: control

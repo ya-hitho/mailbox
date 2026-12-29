@@ -23,7 +23,7 @@ Item {
     readonly property string state: parts[1]
     readonly property var main: mainLoader.item
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", parts[2])
         look.setValue("theme", "mailbox")

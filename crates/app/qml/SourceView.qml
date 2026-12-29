@@ -12,6 +12,9 @@ import Mailbox.Ui
 T.Control {
     id: root
 
+    // Selection ranges, word picks and row marks live in Mailbox's ReaderWindowsCore.
+    ReaderWindowsCore { id: sourceCore }
+
     required property SourceLines lines
     property bool wrap: true
     property bool narrow: false
@@ -25,19 +28,19 @@ T.Control {
     // place in the row), or null.
     property var from: null
     property var to: null
-    readonly property var range: {
-        if (!from || !to || (from.row === to.row && from.place === to.place)) return null
-        const ahead = from.row < to.row || (from.row === to.row && from.place < to.place)
-        return ahead ? { a: from, b: to } : { a: to, b: from }
-    }
+    readonly property var range: JSON.parse(sourceCore.selectionRange(JSON.stringify(from ?? null), JSON.stringify(to ?? null)))
     readonly property bool hasSelection: range !== null
 
     function clearSelection() { from = null; to = null }
     function selectAll() {
-        from = { row: 0, place: 0 }
-        to = { row: view.count - 1, place: 1000000 }
+        const plan = JSON.parse(sourceCore.selectAllRange(view.count))
+        from = plan.from
+        to = plan.to
     }
-    function copy() { if (range) lines.copy(range.a.row, range.a.place, range.b.row, range.b.place) }
+    function copy() {
+        const plan = JSON.parse(sourceCore.copyPlan(JSON.stringify(range ?? null)))
+        if (plan.kind === "copy") lines.copy(plan.row, plan.place, plan.toRow, plan.toPlace)
+    }
     function toTop() { view.positionViewAtBeginning() }
     // Puts a row under the view's top edge (Show in source).
     function showRow(row) {
@@ -77,12 +80,9 @@ T.Control {
         const line = view.itemAtIndex(at.row)?.line
         if (!line) return
         const text = line.getText(0, line.length)
-        const word = c => c !== undefined && /[^\s<>"'=;:,()[\]]/.test(c)
-        let a = at.place, b = at.place
-        while (a > 0 && word(text[a - 1])) --a
-        while (b < text.length && word(text[b])) ++b
-        from = { row: at.row, place: a }
-        to = { row: at.row, place: b }
+        const plan = JSON.parse(sourceCore.wordRange(text, at.place))
+        from = { row: at.row, place: plan.from }
+        to = { row: at.row, place: plan.to }
     }
 
     onWrapChanged: view.contentX = 0
@@ -127,13 +127,17 @@ T.Control {
             if (Date.now() - doubled < Application.styleHints.mouseDoubleClickInterval) {
                 // The third press takes the line.
                 doubled = 0
-                root.from = { row: at.row, place: 0 }
-                root.to = { row: at.row, place: 1000000 }
-            } else if (mouse.modifiers & Qt.ShiftModifier && root.from) {
-                root.to = at
+                const plan = JSON.parse(sourceCore.wholeRowRange(JSON.stringify(at)))
+                root.from = plan.from
+                root.to = plan.to
             } else {
-                root.from = at
-                root.to = at
+                const plan = JSON.parse(sourceCore.pressSelection(JSON.stringify(at),
+                    (mouse.modifiers & Qt.ShiftModifier) !== 0, !!root.from))
+                if (plan.kind === "extend") root.to = plan.to
+                else if (plan.kind === "set") {
+                    root.from = plan.from
+                    root.to = plan.to
+                }
             }
         }
         onDoubleClicked: mouse => {
@@ -195,10 +199,10 @@ T.Control {
 
             // The part of the selection in this row; the rows that a drag crosses follow it.
             function mark() {
-                const r = root.range
-                if (!r || index < r.a.row || index > r.b.row || foldLines > 0) return line.deselect()
-                line.select(index === r.a.row ? Math.min(r.a.place, line.length) : 0,
-                            index === r.b.row ? Math.min(r.b.place, line.length) : line.length)
+                const plan = JSON.parse(sourceCore.markPlan(JSON.stringify(root.range ?? null), index,
+                    foldLines, line.length))
+                if (!plan.selected) return line.deselect()
+                line.select(plan.from, plan.to)
             }
             Connections {
                 target: root

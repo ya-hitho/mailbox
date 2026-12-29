@@ -13,13 +13,18 @@ import Mailbox
 Item {
     id: root
 
+    // The draft and theme-file rules live in Mailbox's ThemeEditorCore
+    // (`crates/app-core/src/theme_editor.rs`). This item keeps the visual tree, the theme engine
+    // calls, the preview bindings and the localized wording.
+    ThemeEditorCore { id: core }
+
     required property ThemeState themes
     // The theme to edit: an entry of ThemeState, with `theme` (its file text) when it has one.
     property var entry: null
     // True for a new theme made from `entry` (New theme, Duplicate).
     property bool copy: true
     // The id of the saved theme, once saved (an own theme being edited keeps its id).
-    readonly property string savedId: !copy && entry?.kind === "custom" ? entry.id : ""
+    readonly property string savedId: core.savedId(copy, JSON.stringify(entry ?? null))
 
     // The draft: { name, dark: seed, light: seed }, each seed { accent: {l,c,h}, tint, hue, sameHue,
     // ground, tokens }.
@@ -36,7 +41,7 @@ Item {
 
     readonly property var seed: draft ? draft[version] : null
     readonly property var madeVersion: made ? made[version] : null
-    readonly property var failVersions: !made ? [] : ["dark", "light"].filter(v => (made[v].fails?.length ?? 0) > 0)
+    readonly property var failVersions: JSON.parse(core.failVersions(JSON.stringify(made ?? null)))
 
     // Quick hues: indigo (Mailbox), blue, teal, green, yellow, orange, red, pink; lightness steps
     // apart so they stay apart in color-blind vision.
@@ -64,53 +69,28 @@ Item {
 
     // ---- The draft and the theme file.
 
-    function seedFrom(file) {
-        const accent = Oklch.parse(file?.accent ?? "") ?? { l: 0.6653, c: 0.1809, h: 280 }
-        const neutral = Oklch.parse(file?.neutral ?? "")
-        return {
-            accent,
-            tint: neutral ? neutral.c : 0,
-            hue: neutral && neutral.c > 0.003 ? neutral.h : accent.h,
-            sameHue: !neutral || neutral.c <= 0.003 || Math.abs(((neutral.h - accent.h + 540) % 360) - 180) < 1,
-            ground: neutral ? neutral.l : NaN,
-            tokens: Object.assign({}, file?.tokens ?? {})
-        }
-    }
-
     function start(entry, copy) {
         root.entry = entry
         root.copy = copy
-        const text = entry?.theme ?? (entry?.kind === "desktop" ? DesktopTheme.themeText : "")
-        const file = text ? JSON.parse(text) : {}
-        const base = entry ? entry.name : "Mailbox"
-        draft = {
-            name: copy ? (entry && entry.kind === "custom" ? qsTr("%1 copy").arg(base) : qsTr("Untitled theme")) : (file.name ?? base),
-            dark: seedFrom(file.dark ?? file.light),
-            light: seedFrom(file.light ?? file.dark)
-        }
-        version = themes.scheme
-        dirty = false
-        singleColors = false
-        openToken = ""
+        const state = JSON.parse(core.startState(
+            JSON.stringify(entry ?? null), copy, themes.scheme,
+            entry?.kind === "desktop" ? DesktopTheme.themeText : "",
+            qsTr("%1 copy").arg(entry ? entry.name : "Mailbox"),
+            qsTr("Untitled theme")))
+        draft = state.draft
+        version = state.version
+        dirty = state.dirty
+        singleColors = state.singleColors
+        openToken = state.openToken
         rebuild()
     }
 
     function themeText() {
-        const seedOut = s => {
-            const o = { accent: Oklch.format(s.accent.l, s.accent.c, s.accent.h) }
-            if (s.tint > 0 || !isNaN(s.ground))
-                o.neutral = Oklch.format(isNaN(s.ground) ? 0.5 : s.ground, s.tint, s.sameHue ? s.accent.h : s.hue)
-            if (Object.keys(s.tokens).length) o.tokens = s.tokens
-            return o
-        }
-        return JSON.stringify({ format: "mailbox-theme", version: 1, name: draft.name, dark: seedOut(draft.dark), light: seedOut(draft.light) })
+        return core.themeText(JSON.stringify(draft ?? null))
     }
 
     function edit(change) {
-        const d = JSON.parse(JSON.stringify(draft, (k, v) => typeof v === "number" && isNaN(v) ? "NaN" : v),
-                             (k, v) => v === "NaN" ? NaN : v)
-        change(d[version], d)
-        draft = d
+        draft = JSON.parse(core.edit(JSON.stringify(draft), version, JSON.stringify(change)))
         dirty = true
         rebuild()
     }
@@ -118,27 +98,25 @@ Item {
     function rebuild() {
         const id = ++_request
         themes.call("draft", { theme: themeText() }, answer => {
-            if (id !== root._request || answer.error) return
+            const plan = JSON.parse(core.draftPlan(id, root._request, JSON.stringify(answer), root.version))
+            if (!plan.ok) return
             root.made = answer
-            themes.draft = { dark: answer.dark, light: answer.light, version: root.version }
+            themes.draft = plan.preview
             themes.applyNow()
         })
     }
     onVersionChanged: if (made) {
-        themes.draft = { dark: made.dark, light: made.light, version }
+        themes.draft = JSON.parse(core.draftPreview(JSON.stringify(made), version))
         themes.applyNow()
     }
 
     function fix() {
         themes.call("fix", { theme: themeText() }, answer => {
-            if (answer.error) return
-            const file = JSON.parse(answer.theme)
-            const d = JSON.parse(JSON.stringify(draft))
-            d.dark.tokens = file.dark?.tokens ?? {}
-            d.light.tokens = file.light?.tokens ?? {}
-            draft = d
-            dirty = true
-            fixedNote = true
+            const plan = JSON.parse(core.fixPlan(JSON.stringify(draft), JSON.stringify(answer)))
+            if (!plan.ok) return
+            draft = plan.draft
+            dirty = plan.dirty
+            fixedNote = plan.fixedNote
             rebuild()
         })
     }
@@ -146,8 +124,9 @@ Item {
 
     function save(use) {
         themes.call("save", { id: savedId, theme: themeText() }, answer => {
-            if (answer.error) return
-            root.finish(answer.id, use)
+            const plan = JSON.parse(core.editorSavePlan(JSON.stringify(answer), use))
+            if (!plan.ok) return
+            root.finish(plan.id, plan.use)
         })
     }
 
@@ -157,11 +136,11 @@ Item {
     }
 
     function cancel() {
-        if (dirty) discardDialog.open()
+        if (core.cancelAction(dirty) === "discard") discardDialog.open()
         else finish("", false)
     }
 
-    function ratioText(r) { return r === null || r === undefined ? "" : r.toFixed(1) + ":1" }
+    function ratioText(r) { return core.ratioText(JSON.stringify(r ?? null)) }
 
     implicitWidth: 360
 
@@ -234,8 +213,7 @@ Item {
                     Connections {
                         target: nameField.input
                         function onTextEdited() {
-                            const t = nameField.text
-                            root.edit((s, d) => d.name = t.length ? t.slice(0, 60) : qsTr("Untitled theme"))
+                            root.edit({ op: "name", text: nameField.text, fallback: qsTr("Untitled theme") })
                         }
                     }
                 }
@@ -269,7 +247,7 @@ Item {
                                 hue: root.quickHues[index]
                                 fill: Oklch.color(root.quickLight[index], root.version === "light" ? 0.13 : 0.12, hue)
                                 checked: !!root.seed && Math.abs(root.seed.accent.h - hue) < 0.5
-                                onClicked: root.edit(s => { s.accent.h = hue; s.accent.c = Math.max(s.accent.c, 0.08) })
+                                onClicked: root.edit({ op: "quickHue", hue: hue })
                             }
                         }
                     }
@@ -281,7 +259,7 @@ Item {
                         valueText: Math.round(value) + "°"
                         stops: Oklch.stops(t => Oklch.color(root.version === "light" ? 0.5 : 0.8, 0.12, t * 360))
                         thumbColor: Oklch.color(root.version === "light" ? 0.5 : 0.8, 0.12, value)
-                        onMoved: root.edit(s => s.accent.h = value)
+                        onMoved: root.edit({ op: "accentHue", value: value })
                     }
                     ColorTrack {
                         Layout.fillWidth: true
@@ -291,7 +269,7 @@ Item {
                         valueText: Math.round(value / 0.2 * 100) + "%"
                         stops: Oklch.stops(t => Oklch.color(root.version === "light" ? 0.5 : 0.8, t * 0.2, root.seed?.accent.h ?? 280))
                         thumbColor: Oklch.color(root.version === "light" ? 0.5 : 0.8, value, root.seed?.accent.h ?? 280)
-                        onMoved: root.edit(s => s.accent.c = value)
+                        onMoved: root.edit({ op: "accentChroma", value: value })
                     }
                     TextField {
                         id: exact
@@ -302,14 +280,10 @@ Item {
                         Connections {
                             target: exact.input
                             function onEditingFinished() {
-                                const v = exact.text.trim()
-                                let c = Oklch.parse(v)
-                                if (!c && /^#?[0-9a-fA-F]{6}$/.test(v)) {
-                                    const col = Qt.color(v.startsWith("#") ? v : "#" + v)
-                                    c = root.fromRgb(col.r, col.g, col.b)
-                                }
-                                exact.error = c || v === "" ? "" : qsTr("Enter a hex or oklch() color.")
-                                if (c) root.edit(s => s.accent = { l: c.l, c: c.c, h: c.h })
+                                const parsed = JSON.parse(core.parseAccentInput(exact.text))
+                                exact.error = parsed.status === "invalid" ? qsTr("Enter a hex or oklch() color.") : ""
+                                if (parsed.status === "ok")
+                                    root.edit({ op: "accentColor", color: parsed.color })
                             }
                         }
                     }
@@ -357,7 +331,7 @@ Item {
                             text: qsTr("Same hue as the accent")
                             hideLabel: true
                             checked: root.seed?.sameHue ?? true
-                            onToggled: root.edit(s => { s.sameHue = checked; if (!checked) s.hue = s.accent.h })
+                            onToggled: root.edit({ op: "sameHue", value: checked })
                         }
                     }
                     ColorTrack {
@@ -370,7 +344,7 @@ Item {
                         valueText: Math.round(value / 0.04 * 100) + "%"
                         stops: Oklch.stops(t => Oklch.color(ground, t * 0.04, hue))
                         thumbColor: Oklch.color(ground, value, hue)
-                        onMoved: root.edit(s => s.tint = value)
+                        onMoved: root.edit({ op: "tint", value: value })
                     }
                     ColorTrack {
                         visible: !(root.seed?.sameHue ?? true)
@@ -381,7 +355,7 @@ Item {
                         valueText: Math.round(value) + "°"
                         stops: Oklch.stops(t => Oklch.color(root.version === "light" ? 0.9 : 0.35, 0.04, t * 360))
                         thumbColor: Oklch.color(root.version === "light" ? 0.9 : 0.35, 0.04, value)
-                        onMoved: root.edit(s => s.hue = value)
+                        onMoved: root.edit({ op: "hue", value: value })
                     }
                 }
             }
@@ -440,7 +414,7 @@ Item {
                 Label {
                     style: Theme.text.caption
                     color: Theme.fgMuted
-                    readonly property int n: Object.keys(root.draft?.dark.tokens ?? {}).length + Object.keys(root.draft?.light.tokens ?? {}).length
+                    readonly property int n: core.tokenCount(JSON.stringify(root.draft ?? null))
                     text: n === 0 ? qsTr("None changed") : qsTr("%n changed", "", n)
                 }
                 Icon { name: "chevron-right"; size: 14; color: Theme.fgMuted }
@@ -487,29 +461,15 @@ Item {
         }
     }
 
-    function fromRgb(r, g, b) {
-        const lin = x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
-        const [R, G, B] = [lin(r), lin(g), lin(b)]
-        const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B)
-        const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B)
-        const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B)
-        const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
-        const a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
-        const bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
-        return { l: L, c: Math.hypot(a, bb), h: (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360 }
-    }
-
     // The Single colors groups: tokens below AAA first, then Text, Accent and Surfaces.
     function groupsShown() {
-        const r = madeVersion?.ratios ?? {}
-        const rows = listed.map(l => Object.assign({}, l, r[l.token] ?? {}))
-        const below = rows.filter(x => x.below)
-        const out = []
-        if (below.length)
-            out.push({ title: qsTr("Below AAA (%1) · %2").arg(below.length).arg(version === "light" ? qsTr("Light") : qsTr("Dark")), rows: below })
-        for (const g of [qsTr("Text"), qsTr("Accent"), qsTr("Surfaces")])
-            out.push({ title: g, rows: rows.filter(x => !x.below && x.group === g) })
-        return out
+        return JSON.parse(core.groupsShown(JSON.stringify(listed), JSON.stringify(madeVersion ?? null)))
+            .map(g => ({
+                title: g.key === "below"
+                    ? qsTr("Below AAA (%1) · %2").arg(g.count).arg(root.version === "light" ? qsTr("Light") : qsTr("Dark"))
+                    : g.key === "text" ? qsTr("Text") : g.key === "accent" ? qsTr("Accent") : qsTr("Surfaces"),
+                rows: g.rows
+            }))
     }
 
     component QuickHue: AbstractButton {
@@ -568,7 +528,7 @@ Item {
                             spacing: 10
                             Rectangle {
                                 width: 16; height: 16; radius: 4
-                                color: root.madeVersion?.palette?.[row.item.token.replace(/-(\w)/g, (m, c) => c.toUpperCase())] ?? "transparent"
+                                color: root.madeVersion?.palette?.[row.item.paletteKey] ?? "transparent"
                                 border.width: 1
                                 border.color: Theme.line
                             }
@@ -586,7 +546,7 @@ Item {
                         size: "sm"
                         icon.name: "undo"
                         text: qsTr("Reset %1").arg(row.item.name)
-                        onClicked: root.edit(s => delete s.tokens[row.item.token])
+                        onClicked: root.edit({ op: "resetToken", token: row.item.token })
                     }
                     ColumnLayout {
                         Layout.preferredWidth: 76
@@ -623,10 +583,12 @@ Item {
                     valueText: value.toFixed(2)
                     stops: Oklch.stops(t => Oklch.color(t, current.c, current.h))
                     thumbColor: Oklch.color(value, current.c, current.h)
-                    onMoved: {
-                        const c = current
-                        root.edit(s => s.tokens[row.item.token] = Oklch.format(value, c.c, c.h) .replace(")", c.alpha < 1 ? " / " + c.alpha.toFixed(2) + ")" : ")"))
-                    }
+                    onMoved: root.edit({
+                        op: "tokenLightness",
+                        token: row.item.token,
+                        value: value,
+                        current: root.madeVersion?.colors?.[row.item.token] ?? ""
+                    })
                 }
                 Label {
                     visible: row.open && row.item.ground !== ""

@@ -14,26 +14,24 @@ ColumnLayout {
     signal edited(var choices)
     spacing: 0
 
-    readonly property var accounts: BookingKit.accounts.filter(a => root.choices.some(c => c.connectionId === String(a.id)))
-    readonly property var target: choices.find(c => c.target) ?? null
+    readonly property var accounts: BookingKit.core("calendars.accounts", { accounts: BookingKit.accounts, choices: root.choices })
+    readonly property var target: BookingKit.core("calendars.target", { choices: choices })
 
     function setChecked(choice, on) {
-        root.edited(root.choices.map(c => c.connectionId === choice.connectionId && c.remoteId === choice.remoteId
-            ? Object.assign({}, c, { checkBusy: on || c.target }) : c))
-    }
-    function setTarget(key) {
-        root.edited(root.choices.map(c => {
-            const target = c.connectionId + "/" + c.remoteId === key
-            return Object.assign({}, c, { target: target, checkBusy: c.checkBusy || target })
+        root.edited(BookingKit.core("calendars.setChecked", {
+            choices: root.choices, connectionId: choice.connectionId, remoteId: choice.remoteId, on: on
         }))
     }
+    function setTarget(key) {
+        root.edited(BookingKit.core("calendars.setTarget", { choices: root.choices, key: key }))
+    }
     function listed(choice) {
-        return BookingKit.account(choice.connectionId)?.calendars.find(c => c.remoteId === choice.remoteId) ?? null
+        return BookingKit.core("calendars.listed", { choice: choice, accounts: BookingKit.accounts })
     }
     // "Main calendar", "Read-only".
     function meta(choice) {
-        const c = listed(choice)
-        return !c ? "" : !c.writable ? qsTr("Read-only") : c.primary ? qsTr("Main calendar") : ""
+        const kind = BookingKit.core("calendars.meta", { choice: choice, accounts: BookingKit.accounts })
+        return kind === "readOnly" ? qsTr("Read-only") : kind === "primary" ? qsTr("Main calendar") : ""
     }
 
     Label {
@@ -158,12 +156,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 20
         label: qsTr("Add bookings to")
-        options: root.choices.filter(c => root.listed(c)?.writable).map(c => ({
-            value: c.connectionId + "/" + c.remoteId,
-            label: c.name,
-            hint: BookingKit.account(c.connectionId)?.name ?? "",
-            account: BookingKit.account(c.connectionId)?.tone ?? 0
-        }))
+        options: BookingKit.core("calendars.targetOptions", { choices: root.choices, accounts: BookingKit.accounts })
         value: root.target ? root.target.connectionId + "/" + root.target.remoteId : undefined
         placeholder: qsTr("Choose a calendar")
         hint: root.targetHint()
@@ -171,9 +164,9 @@ ColumnLayout {
     }
     // "Gmail adds a Meet link and sends the invitation."
     function targetHint() {
-        const a = BookingKit.account(target?.connectionId)
-        if (!a) return qsTr("New bookings wait until you choose a calendar for them.")
-        return a.kind === "google" ? qsTr("%1 adds a Meet link and sends the invitation.").arg(a.name)
-            : qsTr("%1 sends the invitation.").arg(a.name)
+        const hint = BookingKit.core("calendars.targetHint", { choices: root.choices, accounts: BookingKit.accounts })
+        if (hint.kind === "none") return qsTr("New bookings wait until you choose a calendar for them.")
+        return hint.kind === "google" ? qsTr("%1 adds a Meet link and sends the invitation.").arg(hint.name)
+            : qsTr("%1 sends the invitation.").arg(hint.name)
     }
 }

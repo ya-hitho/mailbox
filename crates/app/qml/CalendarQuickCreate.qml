@@ -9,6 +9,7 @@ import Mailbox.Ui
 CalendarQuickCard {
     id: card
     objectName: "calendarQuickCreate"
+    CalendarEditorsCore { id: editorCore }
     bodyHeight: column.implicitHeight
     blockDismissal: saving || repeatForm.pickerVisible || startButton.open || endButton.open
         || (picker.item?.visible ?? false)
@@ -45,26 +46,40 @@ CalendarQuickCard {
     property int endMinute: lastMinute
     readonly property date start: atMinute(startMinute)
     readonly property date end: atMinute(endMinute)
-    readonly property bool validRange: allDay ? extraDays >= 0 : startMinute >= 0 && endMinute > startMinute && start < end
-        && start.getHours() * 60 + start.getMinutes() === startMinute
-        && (endMinute === 1440 || end.getHours() * 60 + end.getMinutes() === endMinute)
+    readonly property var derived: {
+        const startDate = atMinute(startMinute)
+        const endDate = atMinute(endMinute)
+        const startMs = startDate.getTime(), endMs = endDate.getTime()
+        return JSON.parse(editorCore.quickCreateDerived(JSON.stringify({
+            allDay, extraDays, startMinute, endMinute, saving, title,
+            calendarKnown: choices.some(c => c.value === calendarKey),
+            repeatError: repeatForm.error !== "",
+            clockStartOk: startDate.getHours() * 60 + startDate.getMinutes() === startMinute,
+            clockEndOk: endMinute === 1440 || endDate.getHours() * 60 + endDate.getMinutes() === endMinute,
+            startBeforeEnd: startDate < endDate,
+            startMs: isNaN(startMs) ? null : startMs,
+            endMs: isNaN(endMs) ? null : endMs
+        })))
+    }
+    readonly property bool validRange: derived.validRange
     readonly property string validationText: errorText || repeatForm.error || guestField.error
-        || (validRange ? "" : allDay ? qsTr("Choose an end date on or after the start date.")
-                                     : qsTr("Choose an end time after the start."))
-    readonly property bool canSave: !saving && title.trim().length > 0 && validRange
-        && !repeatForm.error && choices.some(c => c.value === calendarKey)
-    readonly property int durationMinutes: validRange ? Math.round((end - start) / 60000) : 0
+        || (validRange ? "" : derived.rangeErrorKind === "endDate"
+            ? qsTr("Choose an end date on or after the start date.")
+            : qsTr("Choose an end time after the start."))
+    readonly property bool canSave: derived.canSave
+    readonly property int durationMinutes: derived.durationMinutes
 
     function atMinute(value) {
         return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, value)
     }
     // Noon, so a clock change never moves the day.
     function dayAfter(count) {
-        return new Date(day.getFullYear(), day.getMonth(), day.getDate() + count, 12)
+        const p = JSON.parse(editorCore.quickCreateDayAfter(day.getFullYear(), day.getMonth() + 1, day.getDate(), count))
+        return new Date(p.year, p.month - 1, p.day, 12)
     }
     function daysTo(value) {
-        return Math.round((Date.UTC(value.getFullYear(), value.getMonth(), value.getDate())
-            - Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())) / 86400000)
+        return editorCore.quickCreateDaysTo(day.getFullYear(), day.getMonth() + 1, day.getDate(),
+            value.getFullYear(), value.getMonth() + 1, value.getDate())
     }
     function chooseDay(button, pickingStart) {
         picker.active = true
@@ -73,77 +88,89 @@ CalendarQuickCard {
         picker.item.openAt(pickingStart ? dayAfter(0) : lastDay)
     }
     function draftFields() {
-        return { title, calendarKey, requestId,
-            guestText: guestField.text, guestList: guestField.guests, addMeet, allDay, extraDays, uncertain: uncertain || saving, errorText,
-            repeat: { preset: repeatForm.preset, frequency: repeatForm.frequency, weekdays: repeatForm.weekdays, autoDay: repeatForm.autoDay,
-                ending: repeatForm.ending, monthly: repeatForm.monthly, until: Qt.formatDate(repeatForm.until,"yyyy-MM-dd"),
-                untilPicked: repeatForm.untilPicked,
-                interval: repeatForm.intervalText, count: repeatForm.countText } }
+        return JSON.parse(editorCore.quickCreateDraftFields(JSON.stringify({
+            title, calendarKey, requestId, guestText: guestField.text, guestList: guestField.guests,
+            addMeet, allDay, extraDays, uncertain: uncertain || saving, errorText,
+            repeat: { preset: repeatForm.preset, frequency: repeatForm.frequency, weekdays: repeatForm.weekdays,
+                autoDay: repeatForm.autoDay, ending: repeatForm.ending, monthly: repeatForm.monthly,
+                until: Qt.formatDate(repeatForm.until,"yyyy-MM-dd"), untilPicked: repeatForm.untilPicked,
+                interval: repeatForm.intervalText, count: repeatForm.countText }
+        })))
     }
     function restoreFields(fields) {
-        title = fields.title; calendarKey = fields.calendarKey; requestId = fields.requestId
+        const p = JSON.parse(editorCore.quickCreateRestoreFields(JSON.stringify(fields ?? {}), firstMinute, lastMinute))
+        title = p.title; calendarKey = p.calendarKey; requestId = p.requestId
         // The draft's own `first` and `last` came back as firstMinute and lastMinute.
-        startMinute = firstMinute; endMinute = lastMinute
-        guestField.reset(fields.guestList ?? []); guestField.text = fields.guestText; guestField.adding = !!fields.guestText
-        addMeet = fields.addMeet; allDay = fields.allDay ?? false; extraDays = fields.extraDays ?? 0; uncertain = fields.uncertain; errorText = fields.errorText
-        const repeat = fields.repeat
+        startMinute = p.startMinute; endMinute = p.endMinute
+        guestField.reset(p.guestList); guestField.text = p.guestText; guestField.adding = p.adding
+        addMeet = p.addMeet; allDay = p.allDay; extraDays = p.extraDays; uncertain = p.uncertain; errorText = p.errorText
+        const repeat = p.repeat
         repeatForm.preset = repeat.preset; repeatForm.frequency = repeat.frequency; repeatForm.weekdays = repeat.weekdays
-        repeatForm.autoDay = repeat.autoDay ?? 0
+        repeatForm.autoDay = repeat.autoDay
         repeatForm.ending = repeat.ending; repeatForm.monthly = repeat.monthly
-        repeatForm.intervalText = repeat.interval; repeatForm.countText = repeat.count
+        repeatForm.intervalText = repeat.intervalText; repeatForm.countText = repeat.countText
         repeatForm.until = new Date(repeat.until+"T12:00:00")
-        repeatForm.untilPicked = repeat.untilPicked ?? false
+        repeatForm.untilPicked = repeat.untilPicked
         place(); open()
     }
     function begin(key, id) {
-        calendarKey = key
-        requestId = id
-        title = ""
-        guestField.reset([])
-        addMeet = false
-        allDay = false
-        extraDays = 0
+        const p = JSON.parse(editorCore.quickCreateBegin(key ?? "", id ?? "", firstMinute, lastMinute))
+        calendarKey = p.calendarKey
+        requestId = p.requestId
+        title = p.title
+        guestField.reset(p.guests)
+        addMeet = p.addMeet
+        allDay = p.allDay
+        extraDays = p.extraDays
         repeatForm.reset()
-        uncertain = false
-        waitingForGoogle = false
-        startMinute = firstMinute
-        endMinute = lastMinute
-        errorText = ""
-        saving = false
+        uncertain = p.uncertain
+        waitingForGoogle = p.waitingForGoogle
+        startMinute = p.startMinute
+        endMinute = p.endMinute
+        errorText = p.errorText
+        saving = p.saving
         place()
         open()
     }
     function submit() {
         if (!canSave) return
         if (!guestField.commit()) { guestField.open(); return }
-        saving = true
-        errorText = ""
-        const guestsJson = JSON.stringify(guestField.emails)
-        const rule = repeatForm.rule ? JSON.stringify(repeatForm.rule) : ""
-        if (allDay) {
-            saveAllDayRequested(calendarKey, title.trim(), Qt.formatDate(day, "yyyy-MM-dd"),
-                Qt.formatDate(dayAfter(extraDays + 1), "yyyy-MM-dd"), requestId, guestsJson, addMeet, rule)
-        } else {
-            saveRequested(calendarKey, title.trim(), start.getTime(), end.getTime(), requestId,
-                guestsJson, addMeet, rule)
+        const plan = JSON.parse(editorCore.quickCreateSubmitPlan(JSON.stringify({
+            canSave, title, calendarKey, requestId, guests: guestField.emails, addMeet, allDay, extraDays,
+            day: { year: day.getFullYear(), month: day.getMonth() + 1, day: day.getDate() },
+            startMs: start.getTime(), endMs: end.getTime(),
+            rule: repeatForm.rule ? JSON.stringify(repeatForm.rule) : ""
+        })))
+        if (plan.action === "none") return
+        saving = plan.saving
+        errorText = plan.errorText
+        if (plan.action === "allDay") {
+            saveAllDayRequested(plan.calendar, plan.title, plan.startDate, plan.endDate,
+                plan.requestId, plan.guestsJson, plan.addMeet, plan.recurrenceJson)
+        } else if (plan.action === "timed") {
+            saveRequested(plan.calendar, plan.title, plan.startMs, plan.endMs,
+                plan.requestId, plan.guestsJson, plan.addMeet, plan.recurrenceJson)
         }
     }
     function finish(id, error, uncertainOutcome) {
-        if (id !== requestId) return
-        saving = false
-        waitingForGoogle = false
-        uncertain = !!uncertainOutcome
-        errorText = error
-        if (!error) close()
+        const plan = JSON.parse(editorCore.quickCreateFinishPlan(requestId, id ?? "", error ?? "", !!uncertainOutcome))
+        if (!plan.matches) return
+        saving = plan.saving
+        waitingForGoogle = plan.waitingForGoogle
+        uncertain = plan.uncertain
+        errorText = plan.errorText
+        if (plan.close) close()
     }
     // A new start keeps the draft's length, up to midnight; the week's draft block follows.
     function turnStart(minute) {
-        endMinute = Math.min(1440, minute + endMinute - startMinute)
-        startMinute = minute
+        const plan = JSON.parse(editorCore.quickCreateTurnStart(startMinute, endMinute, minute))
+        startMinute = plan.startMinute
+        endMinute = plan.endMinute
         timeEdited(startMinute, endMinute)
     }
     function turnEnd(minute) {
-        endMinute = minute
+        const plan = JSON.parse(editorCore.quickCreateTurnEnd(startMinute, minute))
+        endMinute = plan.endMinute
         timeEdited(startMinute, endMinute)
     }
 

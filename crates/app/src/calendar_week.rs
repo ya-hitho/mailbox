@@ -2,15 +2,11 @@
 // QML passes the event fields as separate arguments to the bridge.
 #![allow(clippy::too_many_arguments)]
 mod ahead;
-pub(crate) mod colors;
-mod conflict;
-pub(crate) mod demo;
-pub(crate) mod invitation;
+pub(crate) use mailbox_app_core::calendar_week::{
+    colors, invitation, range, user_text,
+};
 pub(crate) mod mutations;
-mod range;
 mod workspace_draft;
-#[cfg(test)]
-pub(crate) use range::read as read_week;
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -306,24 +302,6 @@ const WRITE_PERMISSION: &str = "Google Calendar needs permission to save your ch
 
 fn account_id(key: &str) -> Option<AccountId> {
     key.strip_prefix("a:")?.parse().ok().map(AccountId)
-}
-
-/// Text for people: the message alone, never the contract's prefix ("refused by the server:")
-/// and never SQLite's own words.
-pub(crate) fn user_text(error: &Error) -> String {
-    match error {
-        Error::Auth(m)
-        | Error::Offline(m)
-        | Error::Rejected(m)
-        | Error::NotFound(m)
-        | Error::Invalid(m)
-        | Error::Server { message: m, .. } => m.clone(),
-        Error::Storage(_) | Error::Parse(_) => {
-            "Mailbox could not read or save its calendar data. Try again.".into()
-        }
-        Error::CursorExpired(_) => "Google Calendar must refresh this week again.".into(),
-        Error::SendUnconfirmed | Error::Blocked { .. } => error.to_string(),
-    }
 }
 
 /// The refresh result for QML: `(state, message, retry after seconds)`. "superseded": a newer

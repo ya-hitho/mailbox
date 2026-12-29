@@ -28,8 +28,8 @@ Item {
     readonly property int windowHeight: Number(parts[4])
     readonly property string fakes: String(Qt.resolvedUrl("../qml/fake-ai/")).replace(/^file:\/\//, "")
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: ai; location: AppInfo.settingsFile; category: "ai" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: ai; location: AppInfo.settingsFile; category: "ai" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
         look.setValue("theme", "mailbox")

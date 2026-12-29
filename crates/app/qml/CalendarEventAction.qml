@@ -6,6 +6,7 @@ import Mailbox.Ui
 CalendarQuickCard {
     id: panel
     objectName: "calendarEventAction"
+    CalendarEditorsCore { id: core }
     required property var model
     property var occurrence
     property var openCalendar: url => Qt.openUrlExternally(url)
@@ -26,12 +27,13 @@ CalendarQuickCard {
     blockDismissal: saving
 
     function begin(anchor, point, event, verb) {
+        const plan = JSON.parse(core.eventActionBegin(JSON.stringify(event ?? {}), verb ?? "", model.newEventId()))
         anchorItem = anchor
         anchorPoint = point
         occurrence = event
-        action = verb
-        scope = "this"
-        requestId = model.newEventId()
+        action = plan.action
+        scope = plan.scope
+        requestId = plan.requestId
         saving = false
         waiting = false
         uncertain = false
@@ -39,29 +41,38 @@ CalendarQuickCard {
         handoffFailed = false
         place()
         open()
-        if (!deleting && !removing && occurrence.recurringInstance === false) submit()
+        if (plan.autoSubmit) submit()
     }
     function submit() {
-        if (saving) return
-        saving = true
-        failure = ""
-        model.actOnEvent(occurrence.key, occurrence.etag ?? "", action, scope, requestId)
+        const plan = JSON.parse(core.eventActionSubmit(JSON.stringify({
+            saving, occurrence, action, scope, requestId
+        })))
+        if (!plan.proceed) return
+        saving = plan.saving
+        failure = plan.failure
+        model.actOnEvent(plan.key, plan.etag, plan.action, plan.scope, plan.requestId)
     }
     Connections {
         target: panel.model
         ignoreUnknownSignals: true
         function onWriteConsentChanged(id, value) {
-            if (panel.visible && id === panel.requestId) panel.waiting = value
+            const plan = JSON.parse(core.eventActionConsent(panel.visible, panel.requestId, id ?? "", value === true))
+            if (plan.matches) panel.waiting = plan.waiting
         }
         function onEventCreated(id, error, ambiguous) {
-            if (!panel.visible || id !== panel.requestId) return
-            panel.saving = false
-            panel.waiting = false
-            panel.failure = error
-            panel.uncertain = ambiguous === true
-            if (!error) {
+            const plan = JSON.parse(core.eventActionCreated(JSON.stringify({
+                visible: panel.visible, requestId: panel.requestId,
+                removing: panel.removing, deleting: panel.deleting
+            }), id ?? "", error ?? "", ambiguous === true))
+            if (!plan.matches) return
+            panel.saving = plan.saving
+            panel.waiting = plan.waiting
+            panel.failure = plan.failure
+            panel.uncertain = plan.uncertain
+            if (plan.close) {
                 panel.close()
-                panel.completed(panel.removing ? qsTr("Removed from your calendar.") : panel.deleting ? qsTr("Event deleted.") : qsTr("Response sent."))
+                panel.completed(plan.completedKind === "removed" ? qsTr("Removed from your calendar.")
+                    : plan.completedKind === "deleted" ? qsTr("Event deleted.") : qsTr("Response sent."))
             }
         }
     }

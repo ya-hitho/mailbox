@@ -40,7 +40,7 @@ Item {
         function onAboutToShow() { if (test.toast.error) test.shown = test.shown.concat([test.toast.message]) }
         function onMessageChanged() { if (test.toast.visible && test.toast.error) test.shown = test.shown.concat([test.toast.message]) }
     }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

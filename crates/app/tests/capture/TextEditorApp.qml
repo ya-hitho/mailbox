@@ -36,9 +36,9 @@ Item {
         menu: "nvim", rich: "nvim", writing: "nvim wait", saved: "nvim save", done: "nvim done", cancelled: "nvim fail", notfound: "nvm"
     })
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: advanced; location: AppInfo.settingsFile; category: "advanced" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: advanced; location: AppInfo.settingsFile; category: "advanced" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

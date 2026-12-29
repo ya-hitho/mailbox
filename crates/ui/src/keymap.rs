@@ -107,197 +107,169 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
-use mailbox_keymap::{
-    Keymap, Sequence, add_json, check_json, press_json, press_text, problems_json, refusal_json,
-    table_json,
-};
+use mailbox_app_core::keymap::{KeymapSession, KeymapState};
 
 pub struct KeymapEngineRust {
-    map: Keymap,
+    session: KeymapSession,
     table: QString,
     saved: QString,
     saved_preset: QString,
     can_undo: bool,
-    /// The keymap before the last act that can be undone.
-    before: Option<Keymap>,
 }
 
 impl Default for KeymapEngineRust {
     fn default() -> Self {
-        let map = Keymap::new();
+        let session = KeymapSession::new();
+        let state = session.state();
         Self {
-            table: QString::from(&table_json(&map)),
-            saved: QString::default(),
-            saved_preset: QString::default(),
-            can_undo: false,
-            before: None,
-            map,
+            session,
+            table: QString::from(&state.table),
+            saved: QString::from(&state.saved),
+            saved_preset: QString::from(&state.saved_preset),
+            can_undo: state.can_undo,
         }
     }
 }
 
 impl qobject::KeymapEngine {
     fn load(mut self: Pin<&mut Self>, preset: &QString, saved: &QString) {
-        let map = Keymap::load(&preset.to_string(), &saved.to_string());
-        // What was just read is what the app has saved: no `savedChanged` or
-        // `savedPresetChanged`, so a load never writes the settings (a text that did not read
-        // stays until the person changes a key, a newer version's preset until they switch).
-        let normal = QString::from(&map.saved());
-        let mut rust = self.as_mut().rust_mut();
-        rust.map = map;
-        rust.saved = normal;
-        rust.saved_preset = preset.clone();
-        rust.before = None;
+        let preset = preset.to_string();
+        let saved = saved.to_string();
+        self.as_mut().rust_mut().session.load(&preset, &saved);
+        let state = self.rust().session.state();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.saved = QString::from(&state.saved);
+            rust.saved_preset = QString::from(&preset);
+        }
         self.publish();
     }
 
     fn preset_clashes(&self, id: &QString) -> QString {
-        QString::from(&problems_json(
-            &self.rust().map.preset_clashes(&id.to_string()),
-        ))
+        let session = &self.rust().session;
+        QString::from(&session.preset_clashes(&id.to_string()))
     }
 
     fn set_preset(mut self: Pin<&mut Self>, id: &QString) -> bool {
-        let before = self.rust().map.clone();
-        if !self.as_mut().rust_mut().map.set_preset(&id.to_string()) {
-            return false;
+        let changed = self.as_mut().rust_mut().session.set_preset(&id.to_string());
+        if changed {
+            self.publish();
         }
-        self.as_mut().rust_mut().before = Some(before);
-        self.publish();
-        true
+        changed
     }
 
     fn add(mut self: Pin<&mut Self>, action: &QString, keys: &QString, replace: bool) -> QString {
-        let before = self.rust().map.clone();
         let result =
             self.as_mut()
                 .rust_mut()
-                .map
+                .session
                 .add(&action.to_string(), &keys.to_string(), replace);
-        if result.is_ok() {
-            self.as_mut().rust_mut().before = replace.then_some(before);
-            self.publish();
-        }
-        QString::from(&add_json(&result))
+        self.publish();
+        QString::from(&result)
     }
 
     fn remove(mut self: Pin<&mut Self>, action: &QString, keys: &QString) -> QString {
-        let before = self.rust().map.clone();
         let result = self
             .as_mut()
             .rust_mut()
-            .map
+            .session
             .remove(&action.to_string(), &keys.to_string());
-        if result.is_ok() {
-            self.as_mut().rust_mut().before = Some(before);
-            self.publish();
-        }
-        QString::from(&refusal_json(&result))
+        self.publish();
+        QString::from(&result)
     }
 
     fn check(&self, action: &QString, keys: &QString) -> QString {
         let result = self
             .rust()
-            .map
+            .session
             .check(&action.to_string(), &keys.to_string());
-        QString::from(&check_json(&result))
+        QString::from(&result)
     }
 
     fn press_text(&self, key: i32, modifiers: i32) -> QString {
-        QString::from(&press_json(&press_text(key, modifiers)))
+        let result = self.rust().session.press_text(key, modifiers);
+        QString::from(&result)
     }
 
     fn presses(&self, keys: &QString) -> QString {
-        let presses = Sequence::parse(&keys.to_string())
-            .map(|keys| keys.presses())
-            .unwrap_or_default();
-        QString::from(&serde_json::to_string(&presses).expect("strings serialize"))
+        let result = self.rust().session.presses(&keys.to_string());
+        QString::from(&result)
     }
 
     fn remove_problem(mut self: Pin<&mut Self>, position: i32) -> bool {
-        let before = self.rust().map.clone();
-        let Ok(position) = usize::try_from(position) else {
-            return false;
-        };
-        if self
-            .as_mut()
-            .rust_mut()
-            .map
-            .remove_problem(position)
-            .is_none()
-        {
-            return false;
+        let changed = self.as_mut().rust_mut().session.remove_problem(position);
+        if changed {
+            self.publish();
         }
-        self.as_mut().rust_mut().before = Some(before);
-        self.publish();
-        true
+        changed
     }
 
     fn clear_problems(mut self: Pin<&mut Self>) {
-        let before = self.rust().map.clone();
-        self.as_mut().rust_mut().map.clear_problems();
-        self.as_mut().rust_mut().before = Some(before);
+        self.as_mut().rust_mut().session.clear_problems();
         self.publish();
     }
 
     fn undo(mut self: Pin<&mut Self>) -> bool {
-        let Some(before) = self.as_mut().rust_mut().before.take() else {
-            return false;
-        };
-        self.as_mut().rust_mut().map = before;
-        self.publish();
-        true
+        let changed = self.as_mut().rust_mut().session.undo();
+        if changed {
+            self.publish();
+        }
+        changed
     }
 
     fn drop_undo(mut self: Pin<&mut Self>) {
-        self.as_mut().rust_mut().before = None;
+        self.as_mut().rust_mut().session.drop_undo();
         self.publish();
     }
 
     fn clashes(&self, action: &QString, keys: &QString) -> QString {
-        let found = match Sequence::parse(&keys.to_string()) {
-            Ok(keys) => self.rust().map.clashes(&action.to_string(), &keys),
-            Err(_) => Vec::new(),
-        };
-        QString::from(&serde_json::to_string(&found).expect("clashes serialize"))
+        let result = self
+            .rust()
+            .session
+            .clashes(&action.to_string(), &keys.to_string());
+        QString::from(&result)
     }
 
     fn reset(mut self: Pin<&mut Self>, action: &QString) {
-        let before = self.rust().map.clone();
-        self.as_mut().rust_mut().map.reset(&action.to_string());
-        self.as_mut().rust_mut().before = Some(before);
+        self.as_mut().rust_mut().session.reset(&action.to_string());
         self.publish();
     }
 
     fn reset_all(mut self: Pin<&mut Self>) {
-        let before = self.rust().map.clone();
-        self.as_mut().rust_mut().map.reset_all();
-        self.as_mut().rust_mut().before = Some(before);
+        self.as_mut().rust_mut().session.reset_all();
         self.publish();
     }
 
     fn matches(&self, action: &QString, key: i32, modifiers: i32) -> bool {
-        self.rust().map.matches(&action.to_string(), key, modifiers)
+        self.rust()
+            .session
+            .matches(&action.to_string(), key, modifiers)
     }
 
     /// Sends the new table, saved form and undo state to QML, each only when it changed.
-    fn publish(mut self: Pin<&mut Self>) {
-        let can_undo = self.rust().before.is_some();
-        if can_undo != self.rust().can_undo {
-            self.as_mut().rust_mut().can_undo = can_undo;
+    fn publish(self: Pin<&mut Self>) {
+        let state = self.rust().session.state();
+        self.apply_state(state);
+    }
+}
+
+impl qobject::KeymapEngine {
+    fn apply_state(mut self: Pin<&mut Self>, state: KeymapState) {
+        if state.can_undo != self.rust().can_undo {
+            self.as_mut().rust_mut().can_undo = state.can_undo;
             self.as_mut().can_undo_changed();
         }
-        let table = QString::from(&table_json(&self.rust().map));
+        let table = QString::from(&state.table);
         if table != self.rust().table {
             self.as_mut().rust_mut().table = table;
             self.as_mut().table_changed();
         }
-        let saved = QString::from(&self.rust().map.saved());
+        let saved = QString::from(&state.saved);
         if saved != self.rust().saved {
             self.as_mut().rust_mut().saved = saved;
             self.as_mut().saved_changed();
         }
-        let saved_preset = QString::from(self.rust().map.saved_preset());
+        let saved_preset = QString::from(&state.saved_preset);
         if saved_preset != self.rust().saved_preset {
             self.as_mut().rust_mut().saved_preset = saved_preset;
             self.as_mut().saved_preset_changed();

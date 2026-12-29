@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Mailbox
 import Mailbox.Ui
 
 // Settings › Accounts › one account (Mailbox Screens, page Settings; the fix cards from artboards
@@ -12,6 +13,12 @@ import Mailbox.Ui
 // the focus; leaving it empty, or Esc, puts the saved name back with no error.
 SettingsPage {
     id: root
+
+    // The account page's derived state, fix and bridge transitions, action rules, service kinds,
+    // archive choices and name-edit validation live in Mailbox's AccountPageCore
+    // (`crates/app-core/src/account_page.rs`). QML keeps the item tree, layouts, animations,
+    // loaders, dialogs, timers, focus calls, localized text and imperative UI actions.
+    AccountPageCore { id: core }
 
     // { id, tone, name, address, provider: google | microsoft | fastmail | icloud | yahoo |
     // proton | generic, providerName, signIn: google | microsoft | password, server, mailHost,
@@ -34,60 +41,70 @@ SettingsPage {
     // The account's calendars, for the Services row.
     property int calendars: 0
 
+    readonly property string accountJson: JSON.stringify(root.account ?? null)
+    readonly property string accountsJson: JSON.stringify(root.accounts ?? [])
+    readonly property string syncJson: JSON.stringify(root.syncState ?? null)
+    readonly property var accountKind: JSON.parse(core.accountKind(root.accountJson))
+    readonly property var accountMark: JSON.parse(core.accountMark(root.accountJson))
+    readonly property var usedMarksData: JSON.parse(core.usedMarks(root.accountsJson, root.account?.id ?? -1))
+    readonly property var syncFacts: JSON.parse(core.syncFacts(root.syncJson))
+
     // The card for what the account needs: outlookImap | fastmailPlan |
     // adminConsent | bridgeCert, else "". A fix that runs keeps its card: the account syncs (no card)
     // before it answers.
     property string fix: ""
-    readonly property string liveFix: syncState?.fix ?? ""
-    onLiveFixChanged: if (liveFix !== "" || !(checking || signingIn)) fix = liveFix
-    onSigningInChanged: if (!signingIn && !checking) fix = liveFix
-    readonly property var blocked: syncState?.blocked ?? ({})
+    readonly property string liveFix: syncFacts.liveFix
+    onLiveFixChanged: {
+        const plan = JSON.parse(core.fixAfterLive(liveFix, checking, signingIn))
+        if (plan.apply) fix = plan.value
+    }
+    onSigningInChanged: {
+        const plan = JSON.parse(core.fixAfterSigning(signingIn, checking, liveFix))
+        if (plan.apply) fix = plan.value
+    }
+    readonly property var blocked: syncFacts.blocked
     // A Microsoft account sends through Microsoft: its organization turned off SMTP
     // (FixSmtpOff). Information only: the Sending row says it.
-    readonly property bool graphSend: syncState?.graphSend ?? false
+    readonly property bool graphSend: syncFacts.graphSend
     // The card's step: "" | password (Fastmail's field is open) | checking | refused |
     // offline | failed (the answers of fixFinished).
     property string fixStep: ""
     // When "Try again" was last answered, for "Checked at …".
     property string checkedAt: ""
     readonly property bool checking: fixStep === "checking"
-    onFixChanged: if (fix === "") fixStep = ""
+    onFixChanged: if (core.fixClearsStep(fix)) fixStep = ""
     // FixBridgeCert: the certificates (MailService.bridgeCertificates: { was, now, launcher }),
     // and "Do not trust" (the block stays; the mail view's banner goes).
     property var bridgeFacts: null
-    readonly property bool declined: syncState?.declined ?? false
-    readonly property bool bridgeFailed: fix === "bridgeCert" && ["offline", "failed"].includes(fixStep)
+    readonly property bool declined: syncFacts.declined
+    readonly property bool bridgeFailed: core.bridgeFailed(fix, fixStep)
+    readonly property var bridgeCardData: JSON.parse(core.bridgeCardInfo(bridgeFailed, declined))
+    readonly property var fixCardData: JSON.parse(core.fixCardInfo(accountJson, fix, fixStep, signInWaiting))
+    readonly property var signInData: JSON.parse(core.signInView(accountJson, syncJson, fix, signInExpired, signInWaiting, bridgeFailed))
+    readonly property var servicesData: JSON.parse(core.servicesView(accountJson, syncJson, fix, bridgeFailed, calendars))
     // The card that shows: the Bridge card or the others.
-    readonly property Item card: fix === "bridgeCert" ? bridgeCard : fixCard
+    readonly property Item card: core.cardKind(fix) === "bridge" ? bridgeCard : fixCard
 
-    readonly property bool google: account.signIn === "google"
-    readonly property bool microsoft: account.signIn === "microsoft"
-    readonly property bool proton: account.provider === "proton"
-    readonly property bool imap: !google && !microsoft && !proton
-    readonly property string providerName: account.providerName || (({
-        google: qsTr("Google"), microsoft: qsTr("Microsoft"), fastmail: qsTr("Fastmail"),
-        icloud: qsTr("iCloud"), yahoo: qsTr("Yahoo"), proton: qsTr("Proton Mail Bridge")
-    })[account.provider] ?? qsTr("IMAP"))
+    readonly property bool google: accountKind.google
+    readonly property bool microsoft: accountKind.microsoft
+    readonly property bool proton: accountKind.proton
+    readonly property bool imap: accountKind.imap
+    readonly property string providerName: account.providerName || root.providerLabel(accountKind.providerKind)
     // The other accounts' names by color, for the swatches' tooltips, and their marks.
-    readonly property var usedBy: {
-        const used = {}
-        for (const a of accounts)
-            if (a.id !== account.id) used[a.tone] = a.name
-        return used
-    }
-    readonly property var usedMarks: {
-        const used = {}
-        for (const a of accounts)
-            if (a.id !== account.id) used[a.tone] = { iconPath: a.iconPath ?? "", letter: a.letter ?? "" }
-        return used
-    }
+    readonly property var usedBy: usedMarksData.usedBy
+    readonly property var usedMarks: usedMarksData.usedMarks
 
     // For tst_Settings.qml.
     readonly property alias nameField: nameField
     readonly property alias swatches: swatches
     readonly property alias iconPicker: iconPicker
-    readonly property Item signInButton: root.fix !== "" ? root.card.actionButton(root.fix === "adminConsent" ? 1 : 0)
-        : root.microsoft ? microsoftSignIn : signIn
+    readonly property Item signInButton: {
+        const target = core.signInButtonTarget(root.fix, root.microsoft)
+        if (target === "fixAction1") return root.card.actionButton(1)
+        if (target === "fixAction0") return root.card.actionButton(0)
+        if (target === "microsoft") return microsoftSignIn
+        return signIn
+    }
     readonly property alias microsoftSignInRow: microsoftSignInRow
     readonly property alias removeButton: remove
     readonly property alias fixCard: fixCard
@@ -109,8 +126,9 @@ SettingsPage {
     property string avatarNote: ""
     readonly property real avatarAccountId: account?.id ?? -1
     onAvatarAccountIdChanged: {
-        avatarFetching = false
-        avatarNote = ""
+        const plan = JSON.parse(core.avatarReset())
+        avatarFetching = plan.avatarFetching
+        avatarNote = plan.avatarNote
     }
     signal avatarUsed()
     signal avatarFileChosen(string file)
@@ -127,17 +145,19 @@ SettingsPage {
     // The choices: Automatic with the folder Mailbox found, the chosen folder when it left the
     // server, then the account's folders. A name that two folders share shows the folder's path.
     readonly property var archiveOptions: {
-        const facts = archiveFacts
-        if (!facts) return []
-        const options = [{ value: "", label: facts.automatic !== ""
-            ? qsTr("Automatic · %1").arg(facts.automatic) : qsTr("Automatic · None") }]
-        if (facts.gone) options.push({ value: facts.chosen.id, label: qsTr("%1 · Not on the server").arg(facts.chosen.name), disabled: true })
-        const names = {}
-        for (const f of facts.folders) names[f.name] = (names[f.name] ?? 0) + 1
-        for (const f of facts.folders)
-            options.push({ value: f.id, label: f.name, detail: names[f.name] > 1 ? f.id : "" })
-        return options
+        const items = JSON.parse(core.archiveOptions(JSON.stringify(root.archiveFacts ?? null)))
+        return items.map(o => {
+            const label = o.kind === "automaticFound" ? qsTr("Automatic · %1").arg(o.name)
+                : o.kind === "automaticNone" ? qsTr("Automatic · None")
+                : o.kind === "gone" ? qsTr("%1 · Not on the server").arg(o.name)
+                : o.name
+            const option = { value: o.value, label: label }
+            if (o.kind === "folder") option.detail = o.detail
+            if (o.disabled) option.disabled = true
+            return option
+        })
     }
+    readonly property var archiveRowData: JSON.parse(core.archiveRow(JSON.stringify(root.archiveFacts ?? null)))
     readonly property alias archiveSelect: archiveSelect
     // Sending (AccountSending): the name people see, an alias added, renamed or removed, a
     // signature, Gmail's list.
@@ -170,71 +190,184 @@ SettingsPage {
     // makes its buttons again when its facts come (Open Bridge or not): the focus waits for them.
     property bool focusWaits: false
     function focusFix() {
-        focusWaits = fix === "bridgeCert" && bridgeFacts === null
-        if (fix !== "" && card.actionButton(0)) card.actionButton(0).forceActiveFocus(Qt.TabFocusReason)
+        const plan = JSON.parse(core.focusFix(root.fix, root.bridgeFacts === null))
+        focusWaits = plan.wait
+        if (plan.focusFirst) {
+            const button = card.actionButton(0)
+            if (button) button.forceActiveFocus(Qt.TabFocusReason)
+        }
     }
-    onBridgeFactsChanged: if (focusWaits && bridgeFacts !== null) Qt.callLater(focusFix)
+    onBridgeFactsChanged: if (core.focusFixResume(focusWaits, bridgeFacts === null)) Qt.callLater(focusFix)
     // The answer to changePassword, retryBlocked or the sign-in again of a card.
     function fixAnswered(state) {
         checkedAt = new Date().toLocaleTimeString(Format.locale, Locale.ShortFormat)
-        if (state === "done") {
-            fixStep = ""
-            fix = liveFix
-            return
-        }
-        // Bridge refused another certificate since the card read it: nothing is trusted, and
-        // the card shows the new one (the page reads it again).
-        if (state === "changed") {
-            fixStep = ""
-            focusFix()
-            return
-        }
-        fixStep = state
-        // The focus stays on the action that failed (HelpCard README).
-        Qt.callLater(() => {
-            if (fix === "fastmailPlan") passwordField.input.forceActiveFocus(Qt.OtherFocusReason)
-            // The ring shows (artboards: failed).
-            else if (card.actionButton(0)) card.actionButton(0).forceActiveFocus(Qt.TabFocusReason)
+        const plan = JSON.parse(core.fixAnswered(state, liveFix, fix))
+        fixStep = plan.fixStep
+        if (plan.setFix) fix = plan.fix
+        if (plan.focus === "fix") focusFix()
+        else if (plan.focus === "password") Qt.callLater(() => passwordField.input.forceActiveFocus(Qt.OtherFocusReason))
+        else if (plan.focus === "firstAction") Qt.callLater(() => {
+            if (card.actionButton(0)) card.actionButton(0).forceActiveFocus(Qt.TabFocusReason)
         })
     }
     function openPassword() {
-        fixStep = "password"
-        passwordField.text = ""
-        Qt.callLater(() => passwordField.input.forceActiveFocus(Qt.OtherFocusReason))
+        const plan = JSON.parse(core.openPassword())
+        fixStep = plan.fixStep
+        if (plan.clearPassword) passwordField.text = ""
+        if (plan.focus === "password") Qt.callLater(() => passwordField.input.forceActiveFocus(Qt.OtherFocusReason))
     }
     function submitPassword() {
-        if (passwordField.text === "" || checking) return
+        if (!core.canSubmitPassword(passwordField.text, root.checking)) return
         fixStep = "checking"
         changePassword(passwordField.text)
     }
     function closePassword() {
-        fixStep = ""
-        passwordField.text = ""
-        Qt.callLater(() => fixCard.actionButton(0)?.forceActiveFocus(Qt.OtherFocusReason))
+        const plan = JSON.parse(core.closePassword())
+        fixStep = plan.fixStep
+        if (plan.clearPassword) passwordField.text = ""
+        if (plan.focus === "firstAction") Qt.callLater(() => fixCard.actionButton(0)?.forceActiveFocus(Qt.OtherFocusReason))
     }
 
     // Saves a changed name; an empty one is refused (`enter`) or put back (leaving the field).
     function commitName(enter) {
-        const name = nameField.text.trim()
-        if (name === "") {
-            if (enter) {
-                nameField.error = qsTr("Enter a name.")
-                return
-            }
-            restoreName()
+        const plan = JSON.parse(core.commitName(nameField.text, root.account.name ?? "", !!enter))
+        if (plan.action === "error") {
+            nameField.error = qsTr("Enter a name.")
             return
         }
         nameField.error = ""
-        if (name !== account.name) renamed(name)
+        if (plan.action === "restore") restoreName()
+        else if (plan.action === "save") root.renamed(plan.name)
     }
     // "graduation-cap" reads "Graduation cap"; a version suffix goes ("gamepad-2": "Gamepad").
-    function iconLabel(name) {
-        const words = name.split("-").filter(w => !/^[0-9]+$/.test(w)).join(" ")
-        return words.charAt(0).toUpperCase() + words.slice(1)
-    }
+    function iconLabel(name) { return core.iconLabel(name ?? "") }
     function restoreName() {
-        nameField.error = ""
-        nameField.text = account.name
+        const plan = JSON.parse(core.restoreName(root.account.name ?? ""))
+        nameField.error = plan.error
+        nameField.text = plan.text
+    }
+
+    // Localized mapping of the kinds and labels AccountPageCore returns.
+    function providerLabel(kind) {
+        if (kind === "google") return qsTr("Google")
+        if (kind === "microsoft") return qsTr("Microsoft")
+        if (kind === "fastmail") return qsTr("Fastmail")
+        if (kind === "icloud") return qsTr("iCloud")
+        if (kind === "yahoo") return qsTr("Yahoo")
+        if (kind === "proton") return qsTr("Proton Mail Bridge")
+        return qsTr("IMAP")
+    }
+    function fixTitle(kind) {
+        if (kind === "imapStillOff") return qsTr("IMAP is still off")
+        if (kind === "turnOnImap") return qsTr("Turn on IMAP in Outlook settings")
+        if (kind === "fastmailPlan") return qsTr("Your plan may not allow mail apps")
+        if (kind === "notApproved") return qsTr("Not approved yet")
+        return qsTr("Approve Mailbox again")
+    }
+    function fixSubtitle(kind, time) {
+        if (kind === "outlookWait") return qsTr("Outlook can take a few minutes to turn it on. Wait, then sign in again.")
+        if (kind === "checkedAt") return qsTr("Checked at %1.").arg(time)
+        return ""
+    }
+    function fixHeadAction(kind) {
+        if (kind === "outlookSettings") return qsTr("Open Outlook settings")
+        if (kind === "fastmailPlans") return qsTr("Open Fastmail plans")
+        return ""
+    }
+    function fixText(kind) {
+        if (kind === "fastmail") return qsTr("Fastmail Basic does not allow mail apps. If your plan is Basic, change to Standard or Professional. If not, make a new app password.")
+        if (kind === "adminRefused") return qsTr("Sign in again and approve Mailbox, or ask your admin to open the link. Then click Try again.")
+        if (kind === "admin") return qsTr("Sign in again and approve Mailbox. If your organization lets only an admin approve apps, send this link to your IT admin, then click Try again.")
+        return ""
+    }
+    function fixSteps(kind) {
+        if (kind !== "outlookImap") return []
+        return [
+            [qsTr("In Outlook on the web, open "), { path: qsTr("Settings › Mail › Forwarding and IMAP") }, "."],
+            [qsTr("Turn on "), { strong: qsTr("Let devices and apps use IMAP") }, qsTr(", then click Save.")],
+            qsTr("Come back here and click Sign in again.")
+        ]
+    }
+    function fixActionLabel(kind) {
+        if (kind === "openBrowserAgain") return qsTr("Open the browser again")
+        if (kind === "cancel") return qsTr("Cancel")
+        if (kind === "signInAgain") return qsTr("Sign in again")
+        if (kind === "signIn") return qsTr("Sign in")
+        return qsTr("Try again")
+    }
+    function fixActionLoading(kind) {
+        if (kind === "signingIn") return qsTr("Signing in…")
+        if (kind === "checking") return qsTr("Checking…")
+        return ""
+    }
+    function fixActionObjects(actions) {
+        return actions.map(a => {
+            const button = {
+                label: root.fixActionLabel(a.kind),
+                icon: a.icon,
+                primary: a.primary,
+                ghost: a.ghost
+            }
+            const loading = root.fixActionLoading(a.loadingKind)
+            if (loading !== "") button.loadingLabel = loading
+            return button
+        })
+    }
+    function passwordError(kind) {
+        if (kind === "refused") return qsTr("Fastmail did not accept it. Check your plan, or make a new app password.")
+        if (kind === "offline") return qsTr("Mailbox could not reach Fastmail. Check your connection, then try again.")
+        if (kind === "failed") return qsTr("Fastmail could not sync. Try again later.")
+        return ""
+    }
+    function bridgeTitle(kind) { return kind === "failed" ? qsTr("Bridge did not answer") : "" }
+    function bridgeSubtitle(kind) { return kind === "failed" ? qsTr("Mailbox saved the new certificate.") : "" }
+    function bridgeText(kind) {
+        if (kind === "failed") return qsTr("Start Bridge on this computer, then click Try again.")
+        if (kind === "declined") return qsTr("You did not trust the new certificate, so %1 stays paused. Trust it here when you know that Bridge made it.").arg(root.account.name)
+        return qsTr("Bridge has a new certificate, so Mailbox stopped. This is normal after you reinstall or reset Bridge. If you did neither, do not trust it.")
+    }
+    function bridgeActionObject(action) {
+        const label = action.kind === "retry" ? qsTr("Try again")
+            : action.kind === "trust" ? qsTr("Trust the new certificate")
+            : action.kind === "openBridge" ? qsTr("Open Bridge")
+            : qsTr("Do not trust")
+        const out = {
+            label: label,
+            icon: action.icon,
+            primary: action.primary,
+            ghost: action.ghost,
+            disabled: action.disabled,
+            tooltip: action.tooltipKind === "notReadYet" ? qsTr("Mailbox has not read the new certificate yet.") : ""
+        }
+        if (action.loadingKind === "checking") out.loadingLabel = qsTr("Checking…")
+        else if (action.loadingKind === "connecting") out.loadingLabel = qsTr("Connecting to Bridge…")
+        return out
+    }
+    function serviceName(kind) {
+        if (kind === "sending") return qsTr("Sending")
+        if (kind === "calendar") return qsTr("Calendar")
+        return qsTr("Mail")
+    }
+    function pausedText(reason) {
+        if (reason === "fastmail") return qsTr("paused until you sign in")
+        if (reason === "outlook") return qsTr("paused: IMAP is off in Outlook")
+        if (reason === "bridgeNotRunning") return qsTr("paused: Bridge is not running")
+        if (reason === "bridgeDeclined") return qsTr("paused: certificate not trusted")
+        if (reason === "bridgeChanged") return qsTr("paused: Bridge certificate changed")
+        return qsTr("paused until Mailbox is approved")
+    }
+    function serviceDetail(s) {
+        if (s.detailKind === "paused") return root.pausedText(s.reason)
+        if (s.detailKind === "bridge") return qsTr("Bridge · %1:%2").arg(s.host).arg(s.port)
+        if (s.detailKind === "protonCalendar") return qsTr("Proton does not share its calendar with mail apps")
+        if (s.detailKind === "graphSend") return qsTr("through Microsoft: your organization turned off SMTP")
+        if (s.detailKind === "calendars") return s.count === 1 ? qsTr("1 calendar") : qsTr("%1 calendars").arg(s.count)
+        return s.text
+    }
+    function serviceRow(s) {
+        const row = { name: root.serviceName(s.nameKind), detail: root.serviceDetail(s) }
+        if (s.state !== "") row.state = s.state
+        return row
     }
 
     title: account.name
@@ -246,16 +379,16 @@ SettingsPage {
         implicitWidth: 40
         implicitHeight: 40
         radius: 20
-        color: (root.account.avatar ?? "") !== "" ? "transparent" : Theme.accountColor(root.account.tone)
+        color: root.accountMark.hasAvatar ? "transparent" : Theme.accountColor(root.account.tone)
         Avatar {
-            visible: (root.account.avatar ?? "") !== ""
+            visible: root.accountMark.hasAvatar
             anchors.fill: parent
             size: 40
             name: root.account.name
             photoSource: root.account.avatar ?? ""
         }
         Icon {
-            visible: (root.account.avatar ?? "") === "" && (root.account.iconPath ?? "") !== ""
+            visible: root.accountMark.showIcon
             anchors.centerIn: parent
             path: root.account.iconPath ?? ""
             size: 20
@@ -263,11 +396,11 @@ SettingsPage {
             color: Theme.pageGround
         }
         Label {
-            visible: (root.account.avatar ?? "") === "" && (root.account.iconPath ?? "") === ""
+            visible: root.accountMark.showLetter
             anchors.centerIn: parent
             style: Theme.text.subtitle
             color: Theme.pageGround
-            text: root.account.letter ?? root.account.name.charAt(0).toUpperCase()
+            text: root.accountMark.letter
         }
     }
 
@@ -283,10 +416,10 @@ SettingsPage {
                     label: qsTr("Account name")
                     hideLabel: true
                     text: root.account.name
-                    onTextChanged: if (text.trim() !== "") error = ""
+                    onTextChanged: if (core.nameErrorClears(text)) error = ""
                     // Esc puts the saved name back here, and does not close Settings.
                     Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
-                        && (nameField.text !== root.account.name || nameField.error !== "")
+                        && core.nameEscapeAccepts(nameField.text, root.account.name ?? "", nameField.error)
                     Keys.onEscapePressed: root.restoreName()
                     Connections {
                         target: nameField.input
@@ -354,7 +487,7 @@ SettingsPage {
                     objectName: "accountUnifiedSwitch"
                     text: qsTr("Show %1 in Unified Inbox").arg(root.account.name)
                     hideLabel: true
-                    checked: root.account.unified ?? true
+                    checked: root.accountKind.unified
                     onToggled: root.unifiedToggled(checked)
                 }
             }
@@ -363,12 +496,13 @@ SettingsPage {
             SettingRow {
                 id: archiveRow
                 readonly property var facts: root.archiveFacts
-                readonly property bool off: !!facts && (facts.gone || (facts.chosen === null && facts.automatic === ""))
-                visible: root.account.archivePicker === true
+                visible: root.accountKind.archivePicker
                 title: qsTr("Archive folder")
-                status: off ? "warning" : ""
-                description: facts?.gone ? qsTr("%1 is not on the server, so Archive is off. Choose another folder.").arg(facts.chosen.name)
-                    : off ? qsTr("Mailbox found no Archive folder, so Archive is off. Choose the folder Archive moves mail to.")
+                status: root.archiveRowData.status
+                description: root.archiveRowData.descriptionKind === "gone"
+                    ? qsTr("%1 is not on the server, so Archive is off. Choose another folder.").arg(root.archiveRowData.goneName)
+                    : root.archiveRowData.descriptionKind === "none"
+                    ? qsTr("Mailbox found no Archive folder, so Archive is off. Choose the folder Archive moves mail to.")
                     : qsTr("Archive moves mail to this folder. Automatic uses the archive folder that Mailbox finds on the server.")
                 Select {
                     id: archiveSelect
@@ -376,11 +510,14 @@ SettingsPage {
                     Layout.preferredWidth: Theme.px(240)
                     label: qsTr("Archive folder")
                     hideLabel: true
-                    enabled: archiveRow.facts !== null
+                    enabled: root.archiveRowData.hasFacts
                     placeholder: qsTr("Loading…")
                     options: root.archiveOptions
-                    value: archiveRow.facts ? (archiveRow.facts.chosen?.id ?? "") : undefined
-                    onActivated: v => { if (v !== value) root.archiveFolderChosen(v) }
+                    value: root.archiveRowData.hasFacts ? root.archiveRowData.selectedId : undefined
+                    onActivated: v => {
+                        if (core.archiveChoiceChanged(JSON.stringify(root.archiveFacts ?? null), String(v)))
+                            root.archiveFolderChosen(v)
+                    }
                 }
             }
         }
@@ -392,32 +529,32 @@ SettingsPage {
             // IMAP. "Edit" (a new connection test) and "Change password" come with their flows;
             // until then the rows say where the account connects and where its password is.
             SettingRow {
-                visible: root.imap && root.fix === ""
+                visible: root.signInData.imapServerVisible
                 title: qsTr("Server")
-                description: root.account.mailHost && root.account.sendHost
-                    ? qsTr("Incoming %1 · Outgoing %2").arg(root.account.mailHost).arg(root.account.sendHost)
-                    : root.account.server ?? ""
+                description: root.signInData.imapServerKind === "hosts"
+                    ? qsTr("Incoming %1 · Outgoing %2").arg(root.signInData.mailHost).arg(root.signInData.sendHost)
+                    : root.signInData.server
             }
             SettingRow {
-                visible: root.imap && root.fix === ""
+                visible: root.signInData.imapPasswordVisible
                 title: qsTr("Password")
-                status: root.signInExpired ? "danger" : ""
-                description: root.signInExpired ? qsTr("The server did not accept the saved password.")
+                status: root.signInData.imapPasswordStatus
+                description: root.signInData.imapPasswordDescriptionKind === "expired" ? qsTr("The server did not accept the saved password.")
                     : qsTr("Mailbox keeps it in your system keyring.")
             }
             // Proton Mail Bridge. "Change Bridge password" comes with its flow.
             SettingRow {
-                visible: root.proton && root.fix === ""
+                visible: root.signInData.protonRowVisible
                 title: qsTr("Proton Mail Bridge")
                 description: qsTr("Mailbox keeps the Bridge password in your system keyring. Bridge must run on this computer.")
             }
 
             // Gmail.
             SettingRow {
-                visible: root.google
+                visible: root.signInData.googleRowVisible
                 title: qsTr("Google account")
-                status: root.signInExpired ? "danger" : ""
-                description: root.signInExpired ? qsTr("Google ended the sign-in. Mail is paused until you sign in again.")
+                status: root.signInData.googleStatus
+                description: root.signInData.googleDescriptionKind === "expired" ? qsTr("Google ended the sign-in. Mail is paused until you sign in again.")
                     : qsTr("Signed in with Google.")
                 Button {
                     id: signIn
@@ -436,11 +573,11 @@ SettingsPage {
             // an account added before the Graph calendar has none.
             SettingRow {
                 id: microsoftSignInRow
-                visible: root.microsoft && root.fix === ""
+                visible: root.signInData.microsoftRowVisible
                 title: qsTr("Microsoft account")
-                status: root.signInExpired ? "danger" : ""
-                description: !root.signInExpired ? qsTr("Signed in with Microsoft.")
-                    : root.account.calendar ? qsTr("Microsoft ended the sign-in. Mail, sending and calendar are paused until you sign in again.")
+                status: root.signInData.microsoftStatus
+                description: root.signInData.microsoftDescriptionKind === "signedIn" ? qsTr("Signed in with Microsoft.")
+                    : root.signInData.microsoftDescriptionKind === "expiredCalendar" ? qsTr("Microsoft ended the sign-in. Mail, sending and calendar are paused until you sign in again.")
                     : qsTr("Microsoft ended the sign-in. Mail and sending are paused until you sign in again.")
                 Button {
                     id: microsoftSignIn
@@ -458,11 +595,11 @@ SettingsPage {
             // Bridge has a new certificate (FixBridgeCert). The new certificate is trusted only
             // by a click; "Do not trust" keeps the block.
             SettingRow {
-                visible: root.fix === "bridgeCert"
+                visible: root.signInData.bridgeRowVisible
                 title: qsTr("Bridge certificate")
-                status: "warning"
-                description: root.bridgeFailed ? qsTr("Mailbox now trusts the new certificate, but Bridge is not running.")
-                    : root.declined ? qsTr("You did not trust the new certificate, so %1 stays paused. Trust it here when you know that Bridge made it.").arg(root.account.name)
+                status: root.signInData.bridgeRowStatus
+                description: root.signInData.bridgeDescriptionKind === "failed" ? qsTr("Mailbox now trusts the new certificate, but Bridge is not running.")
+                    : root.signInData.bridgeDescriptionKind === "declined" ? qsTr("You did not trust the new certificate, so %1 stays paused. Trust it here when you know that Bridge made it.").arg(root.account.name)
                     : qsTr("Bridge has a new certificate, so Mailbox stopped. This is normal after you reinstall or reset Bridge. If you did neither, do not trust it.")
 
                 HelpCard {
@@ -471,16 +608,17 @@ SettingsPage {
                     readonly property var now: root.bridgeFacts?.now ?? null
                     readonly property bool launcher: root.bridgeFacts?.launcher ?? false
                     function when(c) {
-                        return c.validFrom ? qsTr("valid from %1").arg(Format.certificateDate(c.validFrom))
+                        return core.certificateWhenKind(c.validFrom ?? "") === "validFrom"
+                            ? qsTr("valid from %1").arg(Format.certificateDate(c.validFrom))
                             : Format.fingerprint(c.fingerprint).split("\n")[0] + "…"
                     }
                     Layout.fillWidth: true
                     Layout.maximumWidth: 440
-                    icon: root.bridgeFailed ? "alert" : ""
-                    tone: root.bridgeFailed ? "danger" : ""
-                    title: root.bridgeFailed ? qsTr("Bridge did not answer") : ""
-                    subtitle: root.bridgeFailed ? qsTr("Mailbox saved the new certificate.") : ""
-                    text: root.bridgeFailed ? qsTr("Start Bridge on this computer, then click Try again.") : ""
+                    icon: root.bridgeCardData.icon
+                    tone: root.bridgeCardData.tone
+                    title: root.bridgeTitle(root.bridgeCardData.titleKind)
+                    subtitle: root.bridgeSubtitle(root.bridgeCardData.subtitleKind)
+                    text: root.bridgeText(root.bridgeCardData.textKind)
                     facts: root.bridgeFailed ? [] : [
                         was ? { label: qsTr("Was"), value: when(was), old: true } : null,
                         now ? { label: qsTr("Now"), value: when(now) + " · " + root.account.mailHost } : null
@@ -491,103 +629,72 @@ SettingsPage {
                     ].filter(f => f !== null)
                     // "Open Bridge" only when Bridge has a desktop entry here.
                     actions: {
-                        const open = launcher ? [{ label: qsTr("Open Bridge"), icon: "external" }] : []
-                        if (root.bridgeFailed) return [{ label: qsTr("Try again"), icon: "", primary: true, loadingLabel: qsTr("Checking…") }].concat(open)
-                        // Trust waits until the card shows the certificate it trusts.
-                        const trust = { label: qsTr("Trust the new certificate"), icon: "", primary: !root.declined, loadingLabel: qsTr("Connecting to Bridge…"),
-                                        disabled: now === null, tooltip: now === null ? qsTr("Mailbox has not read the new certificate yet.") : "" }
-                        return [trust].concat(open, root.declined ? [] : [{ label: qsTr("Do not trust"), icon: "", ghost: true }])
+                        const list = JSON.parse(core.bridgeActions(root.bridgeFailed, root.declined, launcher, now === null))
+                        return list.map(action => root.bridgeActionObject(action))
                     }
                     busyAction: root.checking ? 0 : -1
                     onActionClicked: index => {
-                        const label = actions[index].label
-                        if (label === qsTr("Open Bridge")) return root.openBridge()
-                        if (root.checking) return
-                        if (label === qsTr("Do not trust")) {
+                        const plan = JSON.parse(core.bridgeAction(index, root.bridgeFailed, root.declined,
+                            root.checking, launcher, now === null))
+                        if (plan.kind === "openBridge") root.openBridge()
+                        else if (plan.kind === "decline") {
                             root.declineCertificate()
                             // The focus stays in the card: on the trust that is still offered.
-                            Qt.callLater(() => bridgeCard.actionButton(0)?.forceActiveFocus(Qt.TabFocusReason))
-                            return
+                            if (plan.focusFirst) Qt.callLater(() => bridgeCard.actionButton(0)?.forceActiveFocus(Qt.TabFocusReason))
+                        } else if (plan.kind === "retry") {
+                            root.fixStep = plan.setFixStep
+                            root.retryBlocked()
+                        } else if (plan.kind === "trust") {
+                            root.fixStep = plan.setFixStep
+                            root.trustCertificate(bridgeCard.now.fingerprint)
                         }
-                        root.fixStep = "checking"
-                        if (root.bridgeFailed) root.retryBlocked()
-                        else root.trustCertificate(bridgeCard.now.fingerprint)
                     }
                 }
             }
 
             // The fix, in a Sign-in row.
             SettingRow {
-                visible: root.fix !== "" && root.fix !== "bridgeCert"
+                visible: root.signInData.fixRowVisible
                 title: qsTr("Sign-in")
-                status: "danger"
-                description: root.fix === "outlookImap"
-                    ? (root.signInWaiting ? qsTr("Microsoft’s sign-in page is open in your browser. Sign in there, then come back here.")
-                        : qsTr("%1 signed you in but did not let Mailbox read mail. The usual cause: IMAP is off in Outlook settings.").arg(root.providerName))
-                    : root.fix === "fastmailPlan"
-                    ? (root.account.calendar ? qsTr("Fastmail did not accept the app password. Mail, sending and calendar are paused.")
-                        : qsTr("Fastmail did not accept the app password. Mail and sending are paused."))
-                    : root.account.calendar && !root.blocked.calendar
-                    ? qsTr("Mailbox needs a new approval to read mail. The calendar still syncs.")
+                status: root.signInData.fixRowStatus
+                description: root.signInData.fixRowDescriptionKind === "outlookWaiting" ? qsTr("Microsoft’s sign-in page is open in your browser. Sign in there, then come back here.")
+                    : root.signInData.fixRowDescriptionKind === "outlook" ? qsTr("%1 signed you in but did not let Mailbox read mail. The usual cause: IMAP is off in Outlook settings.").arg(root.providerName)
+                    : root.signInData.fixRowDescriptionKind === "fastmailCalendar" ? qsTr("Fastmail did not accept the app password. Mail, sending and calendar are paused.")
+                    : root.signInData.fixRowDescriptionKind === "fastmail" ? qsTr("Fastmail did not accept the app password. Mail and sending are paused.")
+                    : root.signInData.fixRowDescriptionKind === "adminCalendar" ? qsTr("Mailbox needs a new approval to read mail. The calendar still syncs.")
                     : qsTr("Mailbox needs a new approval to read mail.")
 
                 HelpCard {
                     id: fixCard
-                    readonly property bool refused: root.fixStep === "refused"
-                    readonly property bool waiting: root.fix === "outlookImap" && root.signInWaiting
-                    readonly property bool passwordOpen: root.fix === "fastmailPlan" && root.fixStep !== ""
+                    readonly property bool refused: root.fixCardData.refused
+                    readonly property bool waiting: root.fixCardData.waiting
+                    readonly property bool passwordOpen: root.fixCardData.passwordOpen
                     Layout.fillWidth: true
                     Layout.maximumWidth: 440
-                    icon: refused && root.fix !== "fastmailPlan" ? "alert" : ""
-                    tone: refused && root.fix !== "fastmailPlan" ? "danger" : ""
-                    title: root.fix === "outlookImap" ? (refused ? qsTr("IMAP is still off") : qsTr("Turn on IMAP in Outlook settings"))
-                        : root.fix === "fastmailPlan" ? qsTr("Your plan may not allow mail apps")
-                        : refused ? qsTr("Not approved yet") : qsTr("Approve Mailbox again")
-                    subtitle: !refused ? ""
-                        : root.fix === "outlookImap" ? qsTr("Outlook can take a few minutes to turn it on. Wait, then sign in again.")
-                        : root.fix === "adminConsent" ? qsTr("Checked at %1.").arg(root.checkedAt) : ""
-                    headAction: root.fix === "outlookImap" && root.account.help?.settings ? qsTr("Open Outlook settings")
-                        : root.fix === "fastmailPlan" && root.account.help?.plans ? qsTr("Open Fastmail plans") : ""
-                    text: root.fix === "fastmailPlan"
-                        ? qsTr("Fastmail Basic does not allow mail apps. If your plan is Basic, change to Standard or Professional. If not, make a new app password.")
-                        : root.fix === "adminConsent"
-                        ? (refused ? qsTr("Sign in again and approve Mailbox, or ask your admin to open the link. Then click Try again.")
-                            : qsTr("Sign in again and approve Mailbox. If your organization lets only an admin approve apps, send this link to your IT admin, then click Try again."))
-                        : ""
-                    steps: root.fix !== "outlookImap" ? [] : [
-                        [qsTr("In Outlook on the web, open "), { path: qsTr("Settings › Mail › Forwarding and IMAP") }, "."],
-                        [qsTr("Turn on "), { strong: qsTr("Let devices and apps use IMAP") }, qsTr(", then click Save.")],
-                        qsTr("Come back here and click Sign in again.")
-                    ]
+                    icon: root.fixCardData.icon
+                    tone: root.fixCardData.tone
+                    title: root.fixTitle(root.fixCardData.titleKind)
+                    subtitle: root.fixSubtitle(root.fixCardData.subtitleKind, root.checkedAt)
+                    headAction: root.fixHeadAction(root.fixCardData.headActionKind)
+                    text: root.fixText(root.fixCardData.textKind)
+                    steps: root.fixSteps(core.fixStepsKind(root.fix))
                     // Depends only on the card's shape: a new list makes new buttons.
-                    actions: root.fix === "outlookImap"
-                        ? (waiting ? [{ label: qsTr("Open the browser again"), icon: "external" }, { label: qsTr("Cancel"), icon: "", ghost: true }]
-                            : [{ label: qsTr("Sign in again"), icon: "microsoft", primary: true, loadingLabel: qsTr("Signing in…") }])
-                        : root.fix === "fastmailPlan"
-                        ? (passwordOpen ? [{ label: qsTr("Sign in"), icon: "", primary: true, loadingLabel: qsTr("Signing in…") },
-                                           { label: qsTr("Cancel"), icon: "", ghost: true }]
-                            : [{ label: qsTr("Sign in again"), icon: "", primary: true }])
-                        : [{ label: qsTr("Try again"), icon: "", primary: true, loadingLabel: qsTr("Checking…") },
-                           { label: qsTr("Sign in again"), icon: "microsoft", loadingLabel: qsTr("Signing in…") }]
-                    busyAction: root.fix === "adminConsent" ? (root.checking ? 0 : root.signingIn ? 1 : -1)
-                        : root.checking || (root.signingIn && !waiting) ? 0 : -1
-                    onHeadActionClicked: root.openUrl(root.fix === "outlookImap" ? root.account.help.settings : root.account.help.plans)
+                    actions: root.fixActionObjects(JSON.parse(core.fixActions(root.fix, waiting, passwordOpen)))
+                    busyAction: core.fixBusyAction(root.fix, root.checking, root.signingIn, waiting)
+                    onHeadActionClicked: root.openUrl(root.fixCardData.headActionUrl)
                     onActionClicked: index => {
-                        if (root.fix === "outlookImap") {
-                            if (!waiting) root.signInAgain()
-                            else if (index === 0) root.openUrl(root.signInUrl)
-                            else root.cancelSignIn()
-                        } else if (root.fix === "fastmailPlan") {
+                        const plan = JSON.parse(core.fixAction(index, root.fix, root.fixStep, root.signInWaiting, root.checking))
+                        if (plan.kind === "signInAgain") root.signInAgain()
+                        else if (plan.kind === "openUrl") root.openUrl(root.signInUrl)
+                        else if (plan.kind === "cancelSignIn") root.cancelSignIn()
+                        else if (plan.kind === "defer") {
                             // Later: the new shape replaces the button that sends this signal.
-                            if (!passwordOpen) Qt.callLater(root.openPassword)
-                            else if (index === 0) root.submitPassword()
+                            if (plan.call === "openPassword") Qt.callLater(root.openPassword)
                             else Qt.callLater(root.closePassword)
-                        } else if (index === 0) {
-                            if (root.checking) return
-                            root.fixStep = "checking"
+                        } else if (plan.kind === "submitPassword") root.submitPassword()
+                        else if (plan.kind === "retry") {
+                            root.fixStep = plan.setFixStep
                             root.retryBlocked()
-                        } else {
-                            root.signInAgain()
                         }
                     }
 
@@ -597,7 +704,7 @@ SettingsPage {
                         visible: root.fix === "adminConsent" && value !== ""
                         Layout.fillWidth: true
                         label: qsTr("Approval link for your admin")
-                        value: Object.values(root.blocked).map(b => b.help).find(h => h) ?? ""
+                        value: core.approvalLink(JSON.stringify(root.blocked))
                         hint: qsTr("Mailbox asks to read and send your mail and to read and change your calendars. Nothing else.")
                     }
                     // FixFastmailPlan: a new app password, in the card (owner, 2026-11-19: no dialog).
@@ -609,10 +716,8 @@ SettingsPage {
                         echoMode: TextInput.Password
                         readOnly: root.checking
                         hint: qsTr("Paste a new app password from Fastmail, with access to Mail, Contacts & Calendars.")
-                        error: root.fixStep === "refused" ? qsTr("Fastmail did not accept it. Check your plan, or make a new app password.")
-                            : root.fixStep === "offline" ? qsTr("Mailbox could not reach Fastmail. Check your connection, then try again.")
-                            : root.fixStep === "failed" ? qsTr("Fastmail could not sync. Try again later.") : ""
-                        onTextChanged: if (root.fixStep !== "checking" && root.fixStep !== "password" && fixCard.passwordOpen) root.fixStep = "password"
+                        error: root.passwordError(core.passwordErrorKind(root.fixStep))
+                        onTextChanged: if (core.passwordEditResetsStep(root.fix, root.fixStep)) root.fixStep = "password"
                         Connections {
                             target: passwordField.input
                             function onAccepted() { root.submitPassword() }
@@ -640,39 +745,12 @@ SettingsPage {
             // ADR 0016 D4: only the paused services say so. Proton shows the row always: its calendar is
             // not shared with mail apps (AccountProvider proton).
             SettingRow {
-                visible: root.fix !== "" || root.proton || root.graphSend
+                visible: root.servicesData.visible
                 title: qsTr("Services")
                 description: qsTr("What this account syncs.")
                 ServiceList {
                     id: services
-                    services: {
-                        const paused = root.fix === "fastmailPlan" ? qsTr("paused until you sign in")
-                            : root.fix === "outlookImap" ? qsTr("paused: IMAP is off in Outlook")
-                            : root.bridgeFailed ? qsTr("paused: Bridge is not running")
-                            : root.fix === "bridgeCert" && root.declined ? qsTr("paused: certificate not trusted")
-                            : root.fix === "bridgeCert" ? qsTr("paused: Bridge certificate changed")
-                            : qsTr("paused until Mailbox is approved")
-                        if (root.proton) {
-                            const bridge = (host, port) => qsTr("Bridge · %1:%2").arg(host).arg(port)
-                            const off = root.fix === "bridgeCert"
-                            return [
-                                off ? { name: qsTr("Mail"), state: "paused", detail: paused } : { name: qsTr("Mail"), detail: bridge(root.account.mailHost, root.account.mailPort) },
-                                off ? { name: qsTr("Sending"), state: "paused", detail: paused } : { name: qsTr("Sending"), detail: bridge(root.account.sendHost, root.account.sendPort) },
-                                { name: qsTr("Calendar"), state: "info", detail: qsTr("Proton does not share its calendar with mail apps") }
-                            ]
-                        }
-                        const off = { mail: root.fix !== "adminConsent" ? root.fix !== "" : root.blocked.mail !== undefined,
-                                      submit: root.fix === "fastmailPlan" || root.blocked.submit !== undefined,
-                                      calendar: root.fix === "fastmailPlan" || root.blocked.calendar !== undefined }
-                        const row = (name, key, detail) => off[key] ? { name: name, state: "paused", detail: paused } : { name: name, detail: detail }
-                        const sending = root.graphSend && !off.submit
-                            ? { name: qsTr("Sending"), state: "info", detail: qsTr("through Microsoft: your organization turned off SMTP") }
-                            : row(qsTr("Sending"), "submit", root.account.sendHost ?? "")
-                        const list = [row(qsTr("Mail"), "mail", root.account.mailHost ?? ""), sending]
-                        if (root.account.calendar)
-                            list.push(row(qsTr("Calendar"), "calendar", root.calendars === 1 ? qsTr("1 calendar") : qsTr("%1 calendars").arg(root.calendars)))
-                        return list
-                    }
+                    services: root.servicesData.items.map(s => root.serviceRow(s))
                 }
             }
         }

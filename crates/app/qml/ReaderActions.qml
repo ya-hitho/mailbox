@@ -40,106 +40,126 @@ Item {
 
     // A command that runs whichever of its two actions the threads offer (the keys and the swipes).
     readonly property var eitherOf: ({ archiveKey: ["archive", "inbox"], starKey: ["star", "unstar"], readKey: ["read", "unread"] })
+
+    // The action matrix, target resolution, pending thread-menu state and run plans live in
+    // Mailbox's ReaderActionsCore (`crates/app-core/src/reader_actions.rs`). QML keeps the
+    // localized words, key hints, menu/popup objects, geometry, focus and imperative calls.
+    ReaderActionsCore { id: coreObject }
+
     function action(id, label, icon, kbd = "", reason = "", danger = false) {
         return {id, label, icon, kbd, reason, danger}
+    }
+    function labelOf(entry) {
+        switch (entry.labelKey) {
+        case "reply": return qsTr("Reply")
+        case "replyAll": return qsTr("Reply all")
+        case "replyList": return qsTr("Reply to list")
+        case "forward": return qsTr("Forward")
+        case "forwardAttached": return qsTr("Forward as attachment")
+        case "fromSender": return qsTr("All mail from %1").arg(entry.labelArg)
+        case "openWindow": return qsTr("Open in new window")
+        case "archive": return qsTr("Archive")
+        case "inbox": return qsTr("Move to Inbox")
+        case "move": return qsTr("Move to folder")
+        case "unstar": return qsTr("Unstar")
+        case "star": return qsTr("Star")
+        case "read": return qsTr("Mark as read")
+        case "unread": return qsTr("Mark as unread")
+        case "selectUnread": return qsTr("Select unread")
+        case "clear": return qsTr("Clear selection")
+        case "delete": return qsTr("Delete")
+        case "select": return qsTr("Select")
+        case "savePdf": return qsTr("Save as PDF")
+        case "notSpam": return qsTr("Not spam")
+        case "spam": return qsTr("Mark as spam")
+        case "discardDraft": return qsTr("Discard draft")
+        case "copy": return qsTr("Copy")
+        case "copyLink": return qsTr("Copy link address")
+        case "selectAll": return qsTr("Select all")
+        case "unreadFrom": return qsTr("Mark as unread from here")
+        case "detailsHide": return qsTr("Hide details")
+        case "detailsShow": return qsTr("Show details")
+        case "mailColorsShowAsSent": return qsTr("Show as sent")
+        case "mailColorsMatchTheme": return qsTr("Match theme")
+        case "viewOriginal": return qsTr("View original")
+        case "copyId": return qsTr("Copy message ID")
+        }
+        return ""
+    }
+    function reasonText(key) {
+        switch (key) {
+        case "archiveGone": return qsTr("The archive folder you chose is not on the server. Choose another in Settings › Accounts.")
+        case "noArchive": return qsTr("This account has no Archive folder. Choose one in Settings › Accounts.")
+        case "noInbox": return qsTr("This account has no Inbox folder.")
+        case "moveCrossAccount": return qsTr("Pick threads from one account to move them.")
+        case "noSpam": return qsTr("This account has no Spam folder.")
+        case "forwardAttachedOffline": return qsTr("Connect to the internet to forward this message as an attachment.")
+        case "forwardBlocked": return qsTr("Connect to the internet to forward this message.")
+        }
+        return ""
+    }
+    function localizeEntry(entry) {
+        if (entry.kind === "separator") return { separator: true }
+        if (entry.kind === "heading")
+            return { title: entry.titleKey === "selectedCount" ? qsTr("%n selected", "", entry.count) : "" }
+        return { id: entry.id, label: labelOf(entry), icon: entry.icon,
+                 kbd: entry.kbdKey ? Keymap.hint(entry.kbdKey) : (entry.kbd ?? ""),
+                 reason: entry.reasonKey ? reasonText(entry.reasonKey) : (entry.reason ?? ""),
+                 danger: !!entry.danger }
+    }
+    function localizeItems(items) {
+        return items.map(localizeEntry)
     }
     // `forwardReason`: why Forward is disabled ("" when it works). R is the default reply
     // (Settings › Compose), Shift R the other one; `list`: the message came through a mailing
     // list. Forward as attachment sends the message as the server has it, so it needs the network.
     function replies(all, forwardReason = "", list = false) {
-        const allFirst = all && shell.compose.defaultReplyAll
-        const entries = [action("reply", qsTr("Reply"), "reply", Keymap.hint(allFirst ? "mail.replyAll" : "mail.reply"))]
-        if (all) entries.push(action("replyAll", qsTr("Reply all"), "reply-all", Keymap.hint(allFirst ? "mail.reply" : "mail.replyAll")))
-        if (list) entries.push(action("replyList", qsTr("Reply to list"), "people", Keymap.hint("mail.replyList")))
-        entries.push(action("forward", qsTr("Forward"), "forward", Keymap.hint("mail.forward"), forwardReason))
-        entries.push(action("forwardAttached", qsTr("Forward as attachment"), "paperclip", "",
-                            shell.compose.offline ? qsTr("Connect to the internet to forward this message as an attachment.") : ""))
-        return entries
+        return localizeItems(JSON.parse(coreObject.replies(all, forwardReason ?? "", list,
+            !!shell.compose?.defaultReplyAll, !!shell.compose?.offline)))
     }
     function fromSender(name, address) {
-        return action("fromSender", qsTr("All mail from %1").arg(name?.split(" ")[0] || address), "search")
+        return localizeEntry(JSON.parse(coreObject.fromSender(String(name ?? ""), String(address ?? ""))))
     }
-    function openWindow() { return action("openWindow", qsTr("Open in new window"), "external") }
+    function openWindow() { return localizeEntry(JSON.parse(coreObject.openWindow())) }
     // Why Archive is off: the folder the person chose left the server, or the account has none.
     // Both point to the choice in Settings › Accounts.
     function archiveReason(rows) {
-        if (rows.some(c => !c.canArchive && c.archiveGone)) return qsTr("The archive folder you chose is not on the server. Choose another in Settings › Accounts.")
-        if (rows.some(c => !c.canArchive)) return qsTr("This account has no Archive folder. Choose one in Settings › Accounts.")
-        return ""
+        return reasonText(coreObject.archiveReason(JSON.stringify(rows)))
     }
     function threadItems(rows, alone = false) {
-        const first = rows[0], bulk = !alone && (rows.length > 1 || selected.includes(first.id))
-        const entries = bulk ? [{title: qsTr("%n selected", "", rows.length)}] : replies(first.canReplyAll, "", first.canReplyList).concat([{separator:true}])
-        const archive = rows.every(c => c.inInbox)
-        const moveReason = rows.some(c => c.accountId !== first.accountId) ? qsTr("Pick threads from one account to move them.") : ""
-        entries.push(archive
-            ? action("archive", qsTr("Archive"), "archive", Keymap.hint("mail.archive"), archiveReason(rows))
-            : action("inbox", qsTr("Move to Inbox"), "inbox", Keymap.hint("mail.archive"), rows.some(c => c.inboxId < 0) ? qsTr("This account has no Inbox folder.") : ""))
-        entries.push(action("move", qsTr("Move to folder"), "move", Keymap.hint("mail.move"), moveReason))
-        entries.push(rows.every(c => c.starred) ? action("unstar", qsTr("Unstar"), "star-fill", Keymap.hint("mail.star")) : action("star", qsTr("Star"), "star", Keymap.hint("mail.star")))
-        entries.push(rows.some(c => c.unread) ? action("read", qsTr("Mark as read"), "mark-read", Keymap.hint("mail.toggleRead")) : action("unread", qsTr("Mark as unread"), "mark-unread", Keymap.hint("mail.toggleRead")))
-        if (bulk) {
-            if (rows.length === 1) entries.push(openWindow())
-            // The selection menu (artboard MenuSelection): Clear selection, then Delete. Select
-            // unread replaces the selection.
-            if (shell.canSelectUnread) entries.push(action("selectUnread", qsTr("Select unread"), "check-square"))
-            entries.push(action("clear", qsTr("Clear selection"), "x", "Esc"))
-            if (rows.every(c => c.canDelete))
-                entries.push({separator:true}, action("delete", qsTr("Delete"), "trash", Keymap.hint("mail.delete"), "", true))
-            return entries
-        } else {
-            entries.push({separator:true})
-            if (!windowed) entries.push(openWindow())
-            if (first.fromAddress) entries.push(fromSender(first.fromName, first.fromAddress))
-            entries.push(action("savePdf", qsTr("Save as PDF"), "download"))
-            if (!windowed) entries.push(action("select", qsTr("Select"), "check-square", Keymap.hint("mail.select")))
-        }
-        entries.push({separator:true})
-        entries.push(rows.every(c => c.inSpam)
-            ? action("notSpam", qsTr("Not spam"), "inbox", "", rows.some(c => c.inboxId < 0) ? qsTr("This account has no Inbox folder.") : "")
-            // Plain text: spam can be undone ("Not spam"), so only Delete is red (artboard MenuThread).
-            : action("spam", qsTr("Mark as spam"), "spam", "", rows.some(c => c.spamId < 0) ? qsTr("This account has no Spam folder.") : ""))
-        // In Drafts the row is the draft: nothing here deletes the thread it answers.
-        if (inDrafts) {
-            if (shell.threadHasDraft) entries.push(action("discardDraft", qsTr("Discard draft"), "trash", Keymap.hint("mail.delete"), "", true))
-            return entries
-        }
-        // Permanent deletion needs the provider operation and a confirmation first.
-        if (rows.every(c => c.canDelete)) entries.push(action("delete", qsTr("Delete"), "trash", Keymap.hint("mail.delete"), "", true))
-        return entries
+        return localizeItems(JSON.parse(coreObject.threadItems(JSON.stringify(rows), alone,
+            JSON.stringify(selected), windowed, inDrafts, !!shell.canSelectUnread,
+            inDrafts ? !!shell.threadHasDraft : false,
+            !!shell.compose?.defaultReplyAll, !!shell.compose?.offline)))
     }
     // The page's part of a right-click in a mail: Copy for a selection, Copy link address on a
     // link, Select all; then the message's actions.
     function pageItems(page) {
         if (!page) return []
-        const entries = []
-        if (page.text) entries.push(action("copy", qsTr("Copy"), "copy", "Ctrl C"))
-        if (page.link) entries.push(action("copyLink", qsTr("Copy link address"), "link"))
-        entries.push(action("selectAll", qsTr("Select all"), "", "Ctrl A"))
-        return entries.concat([{separator:true}])
+        return localizeItems(JSON.parse(coreObject.pageItems(true, !!page.text, !!page.link)))
     }
     function messageItems(m) {
-        const entries = replies(m.can_reply_all, stack.forwardBlocked(m.id), m.can_reply_list)
-        entries.push({separator:true}, action("unreadFrom", qsTr("Mark as unread from here"), "mark-unread"))
-        if (m.sender.email) entries.push(fromSender(m.sender.name, m.sender.email))
-        entries.push({separator:true},
-                     action("details", stack.detailsVisible(m.id) ? qsTr("Hide details") : qsTr("Show details"), "info", Keymap.hint("mail.details")))
-        // Only a mail with a design of its own: a plain-text page always has the card's colors
-        // (docs/adr/0015), and a formatted mail that paints no ground reads in the theme too.
-        if (m.html && !m.plain && stack.reader?.hasDesign(m.id))
-            entries.push(action("mailColors", stack.themedFor(m.id) ? qsTr("Show as sent") : qsTr("Match theme"), "image"))
-        entries.push(action("savePdf", qsTr("Save as PDF"), "download"))
-        if (m.id > 0) entries.push(action("viewOriginal", qsTr("View original"), "code", Keymap.hint("mail.viewOriginal")))
-        if (m.message_id) entries.push(action("copyId", qsTr("Copy message ID"), "copy"))
-        return entries
+        const hasColors = !!(m.html && !m.plain && stack.reader?.hasDesign(m.id))
+        const summary = {
+            id: m.id, can_reply_all: !!m.can_reply_all, can_reply_list: !!m.can_reply_list,
+            sender: { name: m.sender?.name ?? "", email: m.sender?.email ?? "" },
+            html: !!m.html, plain: !!m.plain, message_id: m.message_id ?? ""
+        }
+        return localizeItems(JSON.parse(coreObject.messageItems(JSON.stringify(summary),
+            stack.forwardBlocked ? stack.forwardBlocked(m.id) !== "" : false,
+            !!shell.compose?.defaultReplyAll, !!shell.compose?.offline,
+            stack.detailsVisible ? !!stack.detailsVisible(m.id) : false, hasColors,
+            hasColors ? !!stack.themedFor(m.id) : false)))
     }
     // Save as PDF: the thread, or one of its messages, with the reader's look and image rule.
     function savePdf(thread, message, subject) {
-        if (thread < 0 || !stack.reader) return
+        const requestJson = coreObject.pdfRequest(thread, message, !!stack.reader,
+            stack.look ?? "", Theme.text.body.font.family, Theme.text.body.font.pixelSize,
+            !!stack.blockRemoteImages, JSON.stringify(stack.imagesFrom ?? []),
+            JSON.stringify(stack.loadOnce ?? {}))
+        if (requestJson === "") return
         const folder = StandardPaths.writableLocation(StandardPaths.DownloadLocation)
-        pdfDialog.request = { thread, message, look: stack.look, font: Theme.text.body.font.family,
-                              size: Theme.text.body.font.pixelSize, blockRemote: stack.blockRemoteImages,
-                              allowed: stack.imagesFrom, once: Object.keys(stack.loadOnce).filter(id => stack.loadOnce[id]).map(Number) }
+        pdfDialog.request = JSON.parse(requestJson)
         pdfDialog.currentFolder = folder
         pdfDialog.selectedFile = stack.reader.pdfSuggestedFileUrl(folder, subject)
         pdfDialog.open()
@@ -148,8 +168,9 @@ Item {
         if (id >= 0) shell.threads.toggleChecked(shell.threads.rowOf(id))
     }
     function refreshCurrent() {
-        if (current?.id !== shell.currentThread) current = null
-        if (shell.currentThread >= 0) MailService.requestThreadMenu(shell.currentThread)
+        const plan = JSON.parse(coreObject.refreshCurrentPlan(JSON.stringify(current), shell.currentThread ?? -1))
+        if (!plan.keep) current = null
+        if (plan.request) MailService.requestThreadMenu(plan.thread)
     }
     function dismiss() {
         pending = null
@@ -161,23 +182,23 @@ Item {
     // `via`: the path the person took, for the usage count ("shortcut", "toolbar", "palette", "row_swipe"…).
     function request(id, kind, anchor, x, y, keyboard, command, bulk = false, above = false, via = "shortcut", alone = false) {
         // At once: the answer about the thread could come after another mailbox opened.
-        if (command === "delete" && inDrafts) {
+        const plan = JSON.parse(coreObject.requestPlan(id, bulk, alone, inDrafts, command ?? "", JSON.stringify(selected)))
+        if (plan.kind === "discardDraft") {
             shell.discardDraft(via)
             return
         }
-        if (id < 0) return
-        const ids = !alone && (bulk || selected.includes(id)) ? selected.slice() : [id]
-        pending = { id, ids, kind, point: anchor ? anchor.mapToItem(actions, x, y) : Qt.point(0, 0),
+        if (plan.kind !== "request") return
+        pending = { id, ids: plan.ids, kind, point: anchor ? anchor.mapToItem(actions, x, y) : Qt.point(0, 0),
                     keyboard, command, above, via, alone, data: {} }
-        for (const item of ids) MailService.requestThreadMenu(item)
+        for (const item of plan.ids) MailService.requestThreadMenu(item)
     }
     function showThread(id, anchor, x, y, keyboard, via = "context_menu") {
         request(id, "menu", anchor, x, y, keyboard, "", false, false, via)
     }
     // The keys and the palette act on the selection, but on the thread itself where it is the page.
-    readonly property bool onSelection: selected.length > 0 && !shell.readerPaged
+    readonly property bool onSelection: coreObject.onSelection(JSON.stringify(selected), !!shell.readerPaged)
     // The thread an action without a target acts on: the last checked one stands for the selection.
-    readonly property real target: onSelection ? selected[selected.length - 1] : shell.currentThread
+    readonly property real target: coreObject.target(JSON.stringify(selected), !!shell.readerPaged, shell.currentThread ?? -1)
     function preparePalette() {
         dismiss()
         paletteItems = []
@@ -194,33 +215,37 @@ Item {
     Connections {
         target: MailService
         function onThreadMenuReady(id, json) {
-            const value = JSON.parse(json)
-            const row = value ? Object.assign({}, value, {id}) : null
-            if (id === actions.shell.currentThread) actions.current = row
             const req = actions.pending
-            if (!req || !req.ids.includes(id)) return
-            if (!row) { actions.pending = null; return }
-            req.data[id] = row
-            if (!req.ids.every(key => req.data[key])) return
-            actions.pending = null
-            const rows = req.ids.map(key => req.data[key])
-            const items = actions.threadItems(rows, req.alone)
-            if (req.kind === "palette") {
-                actions.paletteItems = items.filter(item => item.id && !item.reason && item.id !== "openWindow")
+            const pendingJson = req ? JSON.stringify({ id: req.id, ids: req.ids, kind: req.kind,
+                keyboard: req.keyboard, command: req.command, above: req.above, via: req.via,
+                alone: req.alone, data: req.data ?? {} }) : "null"
+            const plan = JSON.parse(coreObject.threadMenuReady(pendingJson, id, json,
+                actions.shell.currentThread ?? -1, JSON.stringify(actions.selected),
+                actions.windowed, actions.inDrafts, !!actions.shell.canSelectUnread,
+                actions.inDrafts ? !!actions.shell.threadHasDraft : false,
+                !!actions.shell.compose?.defaultReplyAll, !!actions.shell.compose?.offline))
+            if (plan.currentUpdate) actions.current = plan.current
+            if (plan.pendingAction === "clear") actions.pending = null
+            else if (plan.pendingAction === "update" && req)
+                actions.pending = Object.assign({}, req, { data: plan.pendingData })
+            if (plan.requestKind === "palette") {
+                actions.paletteItems = actions.localizeItems(plan.paletteItems)
                 return
             }
-            actions.messageTarget = null
-            actions.targets = rows
-            actions.alone = req.alone
-            if (req.kind === "menu") {
-                actions.menuThread = req.id
-                actions.fromBar = req.above
-                actions.menuVia = req.via
-                actions.show(items, req.point, req.keyboard, req.above)
-            } else {
-                const match = items.find(a => a.id === req.command || (actions.eitherOf[req.command] ?? []).includes(a.id))
-                if (match?.reason) actions.shell.refuse(match)
-                else if (match) actions.run(match.id, req.via)
+            if (plan.requestKind === "menu" || plan.requestKind === "command") {
+                actions.messageTarget = null
+                actions.targets = plan.rows
+                actions.alone = plan.alone
+                if (plan.requestKind === "menu") {
+                    actions.menuThread = req.id
+                    actions.fromBar = req.above
+                    actions.menuVia = req.via
+                    actions.show(actions.localizeItems(plan.items), req.point, req.keyboard, req.above)
+                } else {
+                    const match = plan.match ? actions.localizeEntry(plan.match) : null
+                    if (plan.refuse && match) actions.shell.refuse(match)
+                    else if (match) actions.run(match.id, req.via)
+                }
             }
         }
     }
@@ -250,64 +275,72 @@ Item {
         if (keyboard && menu.navigable().length) menu.makeCurrent(menu.navigable()[0])
     }
     function sourceFolder(c) {
-        if (!shell.threads.searching) {
-            if (shell.folder) return c.folders.find(f => f.name === shell.folder)?.id ?? -1
-            const active = c.folders.find(f => f.role === shell.mailbox && f.current)
-            if (active) return active.id
-        }
-        return c.inInbox ? c.inboxId : -1
+        return coreObject.sourceFolder(JSON.stringify(c), !!shell.threads?.searching,
+            shell.folder ?? "", shell.mailbox ?? "")
     }
     function move(rows, destination) {
-        for (const c of rows) MailService.moveThread(c.id, destination, sourceFolder(c))
+        const moves = JSON.parse(coreObject.movePlan(JSON.stringify(rows), destination,
+            !!shell.threads?.searching, shell.folder ?? "", shell.mailbox ?? ""))
+        for (const step of moves) MailService.moveThread(step.thread, step.destination, step.source)
     }
     // The action is the selection's: its rows leave together.
-    function onChecked(rows) { return !alone && selected.length > 0 && rows.every(row => selected.includes(row.id)) }
+    function onChecked(rows) { return coreObject.onChecked(JSON.stringify(rows), JSON.stringify(selected), alone) }
     function run(id, via = "context_menu") {
-        const m = messageTarget, rows = targets, c = rows[0]
-        if (m && messageThread !== shell.currentThread) return
+        const m = messageTarget
+        const plan = JSON.parse(coreObject.runPlan(JSON.stringify({
+            action: id, via: via, currentThread: shell.currentThread ?? -1,
+            messageThread: messageThread,
+            messageTarget: m ? { id: m.id, senderEmail: m.sender?.email ?? "" } : null,
+            targets: targets, selected: selected, alone: alone, inDrafts: inDrafts,
+            threadSubject: shell.thread?.subject ?? "",
+            searching: !!shell.threads?.searching, folder: shell.folder ?? "", mailbox: shell.mailbox ?? ""
+        })))
+        if (plan.ignore) return
         // An action uses the thread; a menu that closes with no choice does not.
-        if (m || rows.some(row => row.id === shell.currentThread)) shell.readerUsed()
-        switch (id) {
-        case "reply": case "replyAll": case "replyList": case "forward": shell.compose.open(id, m ? m.id : c.newest); return
-        case "forwardAttached": shell.compose.forwardAsAttachment(m ? m.id : c.newest); return
-        case "mailColors": stack.toggleMailColors(m.id); return
-        case "details": stack.toggleDetails(m.id); return
-        case "savePdf": savePdf(m ? messageThread : c.id, m ? m.id : -1, m ? shell.thread?.subject ?? "" : c.subject); return
-        case "viewOriginal": stack.originalRequested(m.id); return
-        case "copyId": stack.copyMessageId(m.id); return
-        case "copy": stack.copyText(pageTarget.text); return
-        case "copyLink": stack.copyText(pageTarget.link); return
+        if (plan.readerUsed) shell.readerUsed()
+        const effect = plan.effect
+        switch (effect.kind) {
+        case "compose": shell.compose.open(effect.action, effect.message); return
+        case "forwardAttached": shell.compose.forwardAsAttachment(effect.message); return
+        case "mailColors": stack.toggleMailColors(effect.message); return
+        case "details": stack.toggleDetails(effect.message); return
+        case "savePdf": savePdf(effect.thread, effect.message, effect.subject); return
+        case "viewOriginal": stack.originalRequested(effect.message); return
+        case "copyId": stack.copyMessageId(effect.message); return
+        case "copyText": stack.copyText(effect.source === "link" ? pageTarget.link : pageTarget.text); return
         case "selectAll": pageTarget.selectAll(); return
-        case "unreadFrom": shell.stopAutoRead(messageThread); MailService.markUnreadFrom(messageThread, m.id); return
-        case "fromSender": shell.searchSender(m ? m.sender.email : c.fromAddress); return
-        case "move": picker.rows = rows.slice(); picker.bulk = onChecked(rows); picker.query = ""; picker.open(); picker.input.forceActiveFocus(); return
-        case "openWindow": shell.openThreadWindow(c.id); return
-        case "select": toggleSelection(c.id); return
+        case "unreadFrom": shell.stopAutoRead(effect.thread); MailService.markUnreadFrom(effect.thread, effect.message); return
+        case "searchSender": shell.searchSender(effect.address); return
+        case "movePicker":
+            picker.rows = targets.slice()
+            picker.bulk = effect.bulk
+            picker.query = ""
+            picker.open()
+            picker.input.forceActiveFocus()
+            return
+        case "openWindow": shell.openThreadWindow(effect.thread); return
+        case "select": toggleSelection(effect.thread); return
         case "selectUnread": shell.selectUnread(); return
-        case "clear": shell.threads.clearChecked(); return
+        case "clearSelection": shell.threads.clearChecked(); return
         case "discardDraft": shell.discardDraft(via); return
-        }
-        // On the selection, the rows that leave go together (ActionBar README "Motion").
-        if (onChecked(rows) && ["archive", "delete", "inbox"].includes(id)) {
-            shell.removeTogether(rows, id)
+        case "removeTogether": shell.removeTogether(targets, effect.action); return
+        case "batch":
+            // On the selection, the rows that leave go together (ActionBar README "Motion").
+            for (const step of effect.steps) {
+                if (step.kind === "archive") shell.threads.archive(step.thread)
+                else if (step.kind === "trash") shell.threads.trash(step.thread)
+                else if (step.kind === "move") MailService.moveThread(step.thread, step.destination, step.source)
+                else if (step.kind === "star") MailService.setStarred(step.thread, step.starred)
+                else if (step.kind === "read") {
+                    shell.stopAutoRead(step.thread)
+                    MailService.setUnread(step.thread, step.unread)
+                }
+            }
+            if (effect.undo === "unarchive") shell.offerUnarchive(effect.ids)
+            else if (effect.undo === "undoTrash") shell.offerUndoTrash(effect.ids)
+            if (effect.moved) moved(effect.ids)
             return
         }
-        for (const row of rows) {
-            switch (id) {
-            case "archive": shell.threads.archive(row.id); break
-            case "delete": shell.threads.trash(row.id); break
-            case "spam": case "notSpam": case "inbox":
-                if (id === "spam") move([row], row.spamId)
-                else MailService.moveThread(row.id, row.inboxId, row.inSpam ? row.spamId : row.inTrash ? row.trashId : sourceFolder(row))
-                break
-            case "star": case "unstar": MailService.setStarred(row.id, id === "star"); break
-            case "read": case "unread": shell.stopAutoRead(row.id); MailService.setUnread(row.id, id === "unread"); break
-            }
-        }
-        const ids = rows.map(row => row.id)
-        if (id === "archive") shell.offerUnarchive(ids)
-        else if (id === "delete") shell.offerUndoTrash(ids)
-        if (["archive", "delete", "spam", "notSpam", "inbox"].includes(id)) moved(ids)
     }
     Menu {
         id: menu
@@ -328,10 +361,11 @@ Item {
     Connections {
         target: actions.stack?.reader ?? null
         function onPdfSaved(ok, detail) {
-            if (ok) {
+            const kind = coreObject.pdfSavedKind(ok, detail ?? "")
+            if (kind === "saved") {
                 actions.stack.toast({ message: qsTr("Saved as PDF"), action: qsTr("Show in folder") },
                                     () => actions.stack.folderRequested(detail))
-            } else if (detail === "notDownloaded") {
+            } else if (kind === "notDownloaded") {
                 actions.stack.toast({ message: qsTr("Mailbox has not downloaded every message yet, try again in a moment"), tone: "error" }, null)
             } else {
                 actions.stack.toast({ message: qsTr("Mailbox could not save the PDF"), tone: "error" }, null)
@@ -362,18 +396,10 @@ Item {
         prefix: qsTr("Move to")
         placeholder: qsTr("Folder name")
         groups: {
-            if (!rows.length) return []
-            const c = rows[0]
-            const matching = c.folders.filter(f => f.name.toLowerCase().includes(query.trim().toLowerCase()))
-            const ordinary = matching.filter(f => f.role !== "trash" && f.role !== "spam")
-                .sort((a, b) => a.name.localeCompare(b.name))
-            const special = matching.filter(f => f.role === "spam" || f.role === "trash")
-            function entry(f) {
-                return {label: f.name, icon: f.role === "trash" || f.role === "spam" ? f.role : "folder",
-                        folderId: f.id, current: rows.every(r => r.folders.some(d => d.id === f.id && d.current))}
-            }
-            return [{title:c.accountName, items:ordinary.map(entry)}, {title:qsTr("Spam and Trash"), items:special.map(entry)}]
-                .filter(g => g.items.length)
+            return JSON.parse(coreObject.pickerGroups(JSON.stringify(rows), query)).map(group => ({
+                title: group.titleKind === "spamTrash" ? qsTr("Spam and Trash") : group.title,
+                items: group.items
+            }))
         }
         shortcutLink: true
         onShortcutsRequested: { close(); shell.openShortcutSheet("palette") }

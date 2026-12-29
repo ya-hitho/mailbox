@@ -56,7 +56,7 @@ Item {
 
     QtObject { id: fakeWindow; signal closing(var close); function close() {} }
     // The file the composer reads Undo send from at each send.
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

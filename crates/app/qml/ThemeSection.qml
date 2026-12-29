@@ -15,6 +15,11 @@ import Mailbox
 ColumnLayout {
     id: root
 
+    // The card order, selection and delete/undo rules live in Mailbox's ThemeEditorCore
+    // (`crates/app-core/src/theme_editor.rs`). This item keeps the grid, menus, dialogs, clipboard,
+    // timers, signals and localized wording.
+    ThemeEditorCore { id: core }
+
     required property ThemeState themes
     required property QtObject appearance
 
@@ -37,19 +42,17 @@ ColumnLayout {
         resultTimer.restart()
     }
 
-    readonly property var cards: {
-        const out = [themes.entry("mailbox"), themes.entry("desktop")]
-        const custom = themes.list.filter(e => e.kind === "custom")
-        const stock = themes.list.filter(e => e.kind === "stock")
-        if (deleted && !custom.some(e => e.id === deleted.id))
-            custom.push(deleted.entry)
-        return out.concat(custom, stock)
-    }
+    readonly property var cards: JSON.parse(core.cards(
+        JSON.stringify(themes.entry("mailbox") ?? null),
+        JSON.stringify(themes.entry("desktop") ?? null),
+        JSON.stringify(themes.list ?? []),
+        JSON.stringify(deleted ?? null)))
     // As many rows side by side as fit at 168 px or more, 2 to 4, inside the card's 16 px padding.
     readonly property int columns: Math.max(2, Math.min(4, Math.floor((width - 32 + 8) / (168 + 8))))
 
     function use(id) {
-        if (themes.scheme === "light" && appearance.themeLight !== "")
+        const target = core.useTarget(themes.scheme, appearance.themeLight)
+        if (target === "themeLight")
             appearance.themeLight = id
         else
             appearance.theme = id
@@ -63,23 +66,27 @@ ColumnLayout {
     }
 
     function remove(entry) {
-        const wasActive = themes.activeId === entry.id
-        themes.call("remove", { id: entry.id }, answer => {
-            if (answer.error) return
-            root.deleted = { id: entry.id, entry, theme: entry.theme, wasActive }
-            if (wasActive) root.use("mailbox")
-            if (appearance.themeLight === entry.id) appearance.themeLight = ""
+        const request = JSON.parse(core.removeRequest(JSON.stringify(entry ?? null),
+            themes.activeId, appearance.themeLight, themes.scheme))
+        themes.call("remove", { id: request.id }, answer => {
+            const plan = JSON.parse(core.removePlan(JSON.stringify(entry ?? null), JSON.stringify(answer),
+                request.wasActive, request.clearThemeLight))
+            if (!plan.ok) return
+            root.deleted = plan.deleted
+            if (plan.useMailbox) root.use("mailbox")
+            if (plan.clearThemeLight) appearance.themeLight = ""
             undoTimer.restart()
         })
     }
 
     function undoDelete() {
-        const d = deleted
-        if (!d) return
-        themes.call("save", { id: d.id, theme: d.theme }, answer => {
-            if (answer.error) return
+        const request = JSON.parse(core.undoRequest(JSON.stringify(deleted ?? null)))
+        if (request === null) return
+        themes.call("save", { id: request.id, theme: request.theme }, answer => {
+            const plan = JSON.parse(core.undoPlan(JSON.stringify(answer), request.wasActive, request.id))
+            if (!plan.ok) return
             root.deleted = null
-            if (d.wasActive) root.use(d.id)
+            if (plan.use) root.use(plan.id)
         })
     }
 
@@ -107,10 +114,9 @@ ColumnLayout {
                     name: entry.name
                     origin: entry.origin ?? ""
                     colors: entry[root.themes.scheme].palette
-                    unavailable: entry.kind === "desktop" && !root.themes.desktopFound
+                    unavailable: core.cardUnavailable(JSON.stringify(entry), root.themes.desktopFound)
                     deleted: isDeleted
-                    below: !isDeleted && entry.kind === "custom"
-                        && ((entry.dark.fails?.length ?? 0) > 0 || (entry.light.fails?.length ?? 0) > 0)
+                    below: core.cardBelow(JSON.stringify(entry), isDeleted)
                     selected: !isDeleted && root.themes.activeId === entry.id
                     result: root.result && root.result.id === entry.id ? root.result.text : ""
                     menuOpen: cardMenu.visible && cardMenu.entry === entry
@@ -142,8 +148,8 @@ ColumnLayout {
                 label: qsTr("Theme for light mode")
                 hideLabel: true
                 options: [{ value: "", label: qsTr("Same theme") }].concat(
-                    root.cards.filter(e => !(e.kind === "desktop" && !root.themes.desktopFound) && !(root.deleted && root.deleted.id === e.id))
-                        .map(e => ({ value: e.id, label: e.name })))
+                    JSON.parse(core.lightOptions(JSON.stringify(root.cards), root.themes.desktopFound,
+                        JSON.stringify(root.deleted ?? null))))
                 value: root.appearance.themeLight
                 onActivated: v => root.appearance.themeLight = v
             }
@@ -172,7 +178,7 @@ ColumnLayout {
         id: cardMenu
         property var entry: null
         property bool below: false
-        readonly property bool own: entry?.kind === "custom"
+        readonly property bool own: core.ownTheme(JSON.stringify(entry ?? null))
         cardWidth: 232
         MenuItem { visible: cardMenu.below; height: visible ? implicitHeight : 0; icon.name: "alert"; text: qsTr("Fix colors"); onTriggered: root.editRequested(cardMenu.entry, false) }
         MenuSeparator { visible: cardMenu.below; height: visible ? implicitHeight : 0 }
@@ -180,18 +186,18 @@ ColumnLayout {
         MenuItem { icon.name: "copy"; text: cardMenu.own ? qsTr("Duplicate") : qsTr("Duplicate and edit"); onTriggered: root.editRequested(cardMenu.entry, true) }
         MenuSeparator {}
         MenuItem {
-            visible: cardMenu.entry?.kind !== "builtin" && cardMenu.entry?.kind !== "desktop"
+            visible: core.canExport(JSON.stringify(cardMenu.entry ?? null))
             height: visible ? implicitHeight : 0
             icon.name: "file"
             text: qsTr("Export to file…")
             onTriggered: {
                 exportDialog.entry = cardMenu.entry
-                exportDialog.selectedFile = exportDialog.currentFolder + "/" + cardMenu.entry.name.replace(/[^\w.-]+/g, "-") + ".mailbox-theme"
+                exportDialog.selectedFile = exportDialog.currentFolder + "/" + core.exportFileName(cardMenu.entry.name)
                 exportDialog.open()
             }
         }
         MenuItem {
-            visible: cardMenu.entry?.kind !== "builtin" && cardMenu.entry?.kind !== "desktop"
+            visible: core.canExport(JSON.stringify(cardMenu.entry ?? null))
             height: visible ? implicitHeight : 0
             icon.name: "code"
             text: qsTr("Copy as text")

@@ -1,9 +1,9 @@
 //! Desktop notifications use the real profile's sync events. Capture, demo and offline
 //! profiles never contact a notification daemon or change desktop background permissions.
-pub(crate) mod booking_notice;
-mod calendar_watch;
+pub use mailbox_app_core::notifications::booking_notice;
+pub use mailbox_app_core::notifications::calendar_watch;
 mod delivery;
-mod reminders;
+pub use mailbox_app_core::notifications::reminders;
 
 #[cxx_qt::bridge]
 pub mod qobject {

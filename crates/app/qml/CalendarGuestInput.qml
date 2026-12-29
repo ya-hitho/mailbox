@@ -11,6 +11,7 @@ import Mailbox.Ui
 // on blur and by commit() (Save); an invalid address stays in the input with `error`.
 ColumnLayout {
     id: field
+    CalendarEditorsCore { id: core }
     Layout.fillWidth: true
     Layout.minimumWidth: 0
     spacing: 0
@@ -29,7 +30,7 @@ ColumnLayout {
     readonly property bool pending: input.text.trim().length > 0 || input.preeditText.length > 0
     readonly property var emails: guests.map(g => g.email).filter(Boolean)
 
-    function removable(guest) { return !!guest.email && !guest.organizer }
+    function removable(guest) { return core.guestRemovable(JSON.stringify(guest ?? {})) }
     function reset(list) {
         guests = list
         input.clear()
@@ -50,37 +51,28 @@ ColumnLayout {
     function commit() {
         const typed = input.text.trim()
         if (!typed) { error = ""; return true }
-        const next = guests.slice()
-        const invalid = [], notes = new Map()
-        for (const person of JSON.parse(Composer.recipients(typed))) {
-            const key = person.email.toLowerCase()
-            const same = next.find(g => g.email.toLowerCase() === key)
-            if (person.invalid)
-                invalid.push(person.name !== person.email ? quoted(person.name) + " <" + person.email + ">" : person.email)
-            else if (notes.has(key))
-                continue
-            else if (same?.organizer || organizerEmails.some(e => e.toLowerCase() === key))
-                notes.set(key, qsTr("%1 is the organizer of this event.").arg(person.email))
-            else if (same)
-                notes.set(key, qsTr("%1 is already a guest.").arg(same.email))
-            else
-                next.push({email: person.email, name: person.name, organizer: false})
-        }
-        if (next.length !== guests.length) guests = next
-        input.text = invalid.join(", ")
+        const plan = JSON.parse(core.guestCommitPlan(JSON.stringify({
+            text: input.text, guests, organizers: organizerEmails ?? [],
+            recipients: Composer.recipients(typed)
+        })))
+        if (plan.action === "empty") { error = ""; return true }
+        if (plan.guestsChanged) guests = plan.guests
+        input.text = plan.text
         selected = -1
-        note = [...notes.values()].join(" ")
-        error = invalid.length === 1 ? qsTr("“%1” is not a valid email address.").arg(invalid[0])
-              : invalid.length ? qsTr("Some addresses are not valid. Correct them or remove them.") : ""
-        return invalid.length === 0
+        note = plan.notes.map(n => n.kind === "organizer"
+            ? qsTr("%1 is the organizer of this event.").arg(n.email)
+            : qsTr("%1 is already a guest.").arg(n.email)).join(" ")
+        error = plan.errorKind === "single" ? qsTr("“%1” is not a valid email address.").arg(plan.text)
+              : plan.errorKind === "multiple" ? qsTr("Some addresses are not valid. Correct them or remove them.") : ""
+        return plan.accept
     }
     // A name kept in the input is quoted again, or its comma would split it on the next commit.
     function quoted(name) {
-        return /[,;<>"]/.test(name) ? "\"" + name.replace(/"/g, "") + "\"" : name
+        return core.guestQuoted(name ?? "")
     }
     // Only an address separator outside quotes and angle brackets ends an address.
     function insideAddress(text) {
-        return (text.split("\"").length - 1) % 2 === 1 || text.lastIndexOf("<") > text.lastIndexOf(">")
+        return core.guestInsideAddress(text ?? "")
     }
 
     Flow {

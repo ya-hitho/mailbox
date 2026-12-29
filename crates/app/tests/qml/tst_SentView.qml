@@ -62,7 +62,7 @@ Item {
     }
 
     TestEvent { id: events }
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
 
     Item {
         id: frame

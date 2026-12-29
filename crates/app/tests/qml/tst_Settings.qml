@@ -50,8 +50,8 @@ Item {
 
     Main { id: main }
     // The file the composer reads Undo send from at each send.
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
-    Settings { id: lookFile; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: lookFile; location: AppInfo.settingsFile; category: "appearance" }
     // Found once when its page shows, never a binding: a binding that walks the item tree runs the
     // walk again on every change of any `visible` or `children` it read, so each page change took
     // seconds (the test took 151 s and the runner killed it at 90 s).

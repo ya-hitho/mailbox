@@ -3,8 +3,7 @@
 //! still sends the message from the composer. Every check and every editor runs off the GUI
 //! thread: a check searches `PATH`, and a session waits for the editor to close.
 
-mod command;
-mod session;
+use mailbox_app_core::text_editor::{command, session};
 
 
 #[cxx_qt::bridge]

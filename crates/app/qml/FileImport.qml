@@ -14,6 +14,8 @@ import Mailbox.Ui
 Rectangle {
     id: root
 
+    SettingsMiscCore { id: core }
+
     // No account is here yet: the settings of the file come in too, unless the person says no.
     property bool firstRun: false
     // Every setting now, as JSON (MovedSettings.all).
@@ -46,19 +48,7 @@ Rectangle {
     property bool unlocking: false
     // "" | opening | locked | newer | damaged | unreadable | room (no space to open it) | choose |
     // running | summary | ended
-    readonly property string view: {
-        switch (answered) {
-        case "": return ""
-        case "open": return "choose"
-        case "full": return plan === null ? "room" : "ended"
-        case "running": return "running"
-        case "done": return "summary"
-        case "stopped":
-        case "failed": return "ended"
-        case "opening": return unlocking ? "locked" : "opening"
-        }
-        return answered
-    }
+    readonly property string view: core.fileImportView(answered, plan !== null, unlocking)
     onAnsweredChanged: settle()
     Component.onCompleted: {
         if (["done", "stopped", "failed"].includes(answered)) file.closeFile()
@@ -67,69 +57,72 @@ Rectangle {
         if (view === "") openDialog(dialog)
     }
     function settle() {
-        if (answered !== "open") return
-        const p = answer.parts
+        const step = JSON.parse(core.fileImportSettle(JSON.stringify(answer), firstRun))
+        if (!step.apply) return
         plan = answer
-        take = { accounts: p.accounts, signIns: p.accounts && p.signIns, settings: p.settings && firstRun }
+        take = step.take
     }
 
     function open(url) {
-        path = url
-        password = ""
-        unlocking = false
+        const step = JSON.parse(core.fileImportOpen(String(url)))
+        path = step.path
+        password = step.password
+        unlocking = step.unlocking
         plan = null
         passwordField.text = ""
-        file.openFile(path, "")
+        file.openFile(step.path, step.password)
     }
     function unlock() {
-        if (passwordField.text === "" || answered === "opening") return
-        password = passwordField.text
-        unlocking = true
+        const step = JSON.parse(core.fileImportUnlock(passwordField.text, answered))
+        if (!step.apply) return
+        password = step.password
+        unlocking = step.unlocking
         file.openFile(path, password)
     }
     function again() {
-        if (path === "") return openDialog(dialog)
+        const step = JSON.parse(core.fileImportAgain(path, password))
+        if (step.action === "openDialog") return openDialog(dialog)
         plan = null
         unlocking = false
-        file.openFile(path, password)
+        file.openFile(step.path, step.password)
     }
     function close() {
-        file.closeFile()
-        closed()
+        const step = JSON.parse(core.fileImportClose())
+        if (step.closeFile) file.closeFile()
+        if (step.signal === "closed") closed()
     }
     function back() {
-        if (view === "running") return
-        if (view === "summary") return done()
-        close()
+        const step = JSON.parse(core.fileImportBack(view))
+        if (step.action === "done") return done()
+        if (step.action === "close") close()
     }
     function done() {
-        const name = answer.name ?? ""
+        const step = JSON.parse(core.fileImportDone(JSON.stringify(answer)))
         file.closeFile()
-        finished(name)
+        finished(step.name)
     }
     function start() {
-        if (primaryButton.enabled) file.importFile(JSON.stringify(take), settings())
+        if (!primaryButton.enabled) return
+        const step = JSON.parse(core.fileImportStart(JSON.stringify(take)))
+        if (step.start) file.importFile(step.take, settings())
     }
     // Sign-ins come with their accounts.
     function toggle(part) {
-        const next = Object.assign({}, take, { [part]: !take[part] })
-        if (part === "accounts") next.signIns = next.accounts && plan.parts.signIns
-        take = next
+        const step = JSON.parse(core.fileImportToggle(JSON.stringify(take), JSON.stringify(plan ?? null), part))
+        take = step.take
     }
     function primary() {
-        switch (shownView) {
-        case "locked": return unlock()
-        case "newer":
+        switch (JSON.parse(core.fileImportPrimary(shownView)).action) {
+        case "unlock": return unlock()
+        case "openReleases":
             root.openUrl("https://github.com/ya-hitho/mailbox/releases")
             close()
             return
-        case "damaged":
-        case "unreadable": return openDialog(dialog)
-        case "room":
-        case "ended": return again()
-        case "choose": return start()
-        case "running": return file.stopImport()
-        case "summary": return done()
+        case "chooseFile": return openDialog(dialog)
+        case "again": return again()
+        case "start": return start()
+        case "stop": return file.stopImport()
+        case "done": return done()
         }
     }
 
@@ -166,56 +159,78 @@ Rectangle {
         }
         return ["", ""]
     }
-    readonly property int newAccounts: plan ? plan.accounts - plan.known : 0
-    // The parts in the file: [{ part, name, detail, off }].
-    readonly property var parts: {
-        if (!plan) return []
-        const has = plan.parts
-        return [
-            { part: "accounts", name: qsTr("Accounts"), off: false,
-              detail: plan.known === 0 ? (plan.accounts === 1 ? qsTr("1 account") : qsTr("%1 accounts").arg(plan.accounts))
-                  : newAccounts === 0 ? qsTr("All are here already")
-                  : qsTr("%1 new, %2 already here").arg(newAccounts).arg(plan.known) },
-            { part: "signIns", name: qsTr("Passwords and sign-ins"), off: !take.accounts, detail: qsTr("No new sign-in") },
-            { part: "settings", name: qsTr("Settings"), off: false,
-              detail: firstRun ? qsTr("Appearance, keyboard and more") : qsTr("Replaces the settings here") }
-        ].filter(p => has[p.part])
-    }
-    // Their names alone, for the rows: a new choice keeps each row and its focus.
-    readonly property string partNames: plan ? ["accounts", "signIns", "settings"].filter(p => plan.parts[p]).join(" ") : ""
-    readonly property string note: {
-        if (!plan || firstRun) return ""
-        const safe = qsTr("Mailbox never deletes or replaces your accounts when it imports.")
-        return plan.parts.signIns || newAccounts === 0 ? safe
-            : safe + " " + (newAccounts === 1 ? qsTr("This file has no passwords, so you sign in to the new account.")
-                                              : qsTr("This file has no passwords, so you sign in to the new accounts."))
-    }
-    readonly property var steps: {
-        const list = []
-        const ended = shownView === "summary"
-        if (take.accounts) {
-            const failed = answer.failed ?? []
-            list.push({ state: ended ? "done" : "run", label: qsTr("Accounts"),
-                meta: !ended ? "" : answer.added > 0 ? qsTr("%1 added").arg(answer.added) : qsTr("nothing new") })
-            if (ended && failed.length > 0)
-                list.push({ state: "warn", label: failed.length === 1 ? qsTr("1 account did not come in") : qsTr("%1 accounts did not come in").arg(failed.length),
-                            detail: failed.join(", ") + (answer.why ? "\n" + answer.why : "") })
-            if (ended && answer.askSignIn > 0)
-                list.push({ state: "info", label: answer.askSignIn === 1 ? qsTr("Sign in to 1 account") : qsTr("Sign in to %1 accounts").arg(answer.askSignIn),
-                            detail: qsTr("The file has no sign-in for it. Open Settings › Accounts.") })
+    readonly property var rowState: JSON.parse(core.fileImportRows(JSON.stringify(plan ?? null), JSON.stringify(take), firstRun))
+    readonly property int newAccounts: rowState.newAccounts
+    function partName(part) {
+        switch (part) {
+        case "accounts": return qsTr("Accounts")
+        case "signIns": return qsTr("Passwords and sign-ins")
+        case "settings": return qsTr("Settings")
         }
-        if (take.settings) list.push({ state: ended ? "done" : take.accounts ? "wait" : "run", label: qsTr("Settings") })
-        return list
+        return ""
     }
+    function partDetail(item) {
+        const detail = item.detail
+        switch (detail.kind) {
+        case "oneAccount": return qsTr("1 account")
+        case "accountsCount": return qsTr("%1 accounts").arg(detail.count)
+        case "allHere": return qsTr("All are here already")
+        case "newAndKnown": return qsTr("%1 new, %2 already here").arg(detail.new).arg(detail.known)
+        case "noNewSignIn": return qsTr("No new sign-in")
+        case "appearanceKeyboardMore": return qsTr("Appearance, keyboard and more")
+        case "replacesSettings": return qsTr("Replaces the settings here")
+        }
+        return ""
+    }
+    // The parts in the file: [{ part, name, detail, off }].
+    readonly property var parts: rowState.parts.map(item => ({
+        part: item.part,
+        name: partName(item.part),
+        detail: partDetail(item),
+        off: item.off
+    }))
+    // Their names alone, for the rows: a new choice keeps each row and its focus.
+    readonly property string partNames: rowState.partNames
+    readonly property string note: {
+        switch (rowState.note) {
+        case "safe": return qsTr("Mailbox never deletes or replaces your accounts when it imports.")
+        case "noPasswordsOne":
+            return qsTr("Mailbox never deletes or replaces your accounts when it imports.") + " "
+                + qsTr("This file has no passwords, so you sign in to the new account.")
+        case "noPasswordsMany":
+            return qsTr("Mailbox never deletes or replaces your accounts when it imports.") + " "
+                + qsTr("This file has no passwords, so you sign in to the new accounts.")
+        }
+        return ""
+    }
+    function stepObject(step) {
+        if (step.kind === "accounts") {
+            return { state: step.state, label: qsTr("Accounts"),
+                meta: step.metaKind === "added" ? qsTr("%1 added").arg(step.added)
+                    : step.metaKind === "nothingNew" ? qsTr("nothing new") : "" }
+        }
+        if (step.kind === "failed") {
+            return { state: step.state,
+                label: step.failed.length === 1 ? qsTr("1 account did not come in") : qsTr("%1 accounts did not come in").arg(step.failed.length),
+                detail: step.failed.join(", ") + (step.why ? "\n" + step.why : "") }
+        }
+        if (step.kind === "askSignIn") {
+            return { state: step.state,
+                label: step.askSignIn === 1 ? qsTr("Sign in to 1 account") : qsTr("Sign in to %1 accounts").arg(step.askSignIn),
+                detail: qsTr("The file has no sign-in for it. Open Settings › Accounts.") }
+        }
+        return { state: step.state, label: qsTr("Settings") }
+    }
+    readonly property var steps: JSON.parse(core.fileImportSteps(JSON.stringify(answer), JSON.stringify(take), shownView)).map(stepObject)
 
     // ---- The page ----
 
     // The view on show: it follows `view` in the middle of the page's fade.
     property string shownView: ""
     onViewChanged: {
-        if (view === shownView) return
-        if (view === "" || shownView === "") swap()
-        else page.changeStep()
+        const step = JSON.parse(core.fileImportTransition(view, shownView))
+        if (step.action === "swap") swap()
+        else if (step.action === "change") page.changeStep()
     }
     function swap() {
         shownView = view

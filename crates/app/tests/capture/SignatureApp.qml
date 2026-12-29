@@ -39,9 +39,9 @@ Item {
     readonly property string sentBlock: "-- \nLina Haddad\nHead of Design, Acme\n+1 555 0142\nacme.example.com\nlinkedin.com/in/linahaddad"
     readonly property var sentMail: [0, 1, 2, 3].map(i => "Hi Sam,\n\nNote " + i + " about the draft.\n\nBest,\nLina\n\n" + sentBlock)
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: ai; location: AppInfo.settingsFile; category: "ai" }
-    Settings { id: sig; location: AppInfo.settingsFile; category: "signature" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: ai; location: AppInfo.settingsFile; category: "ai" }
+    MailboxSettings { id: sig; location: AppInfo.settingsFile; category: "signature" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
         look.setValue("theme", "mailbox")

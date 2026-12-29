@@ -29,7 +29,7 @@ Item {
     property int pending: 0
     property int problems: 0
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[1])
         look.setValue("theme", "mailbox")

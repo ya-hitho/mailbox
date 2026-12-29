@@ -31,7 +31,7 @@ Item {
     readonly property int windowWidth: Number(parts[4])
     readonly property int windowHeight: Number(parts[5])
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
         look.setValue("theme", "mailbox")

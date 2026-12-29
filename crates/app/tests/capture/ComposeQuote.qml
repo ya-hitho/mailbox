@@ -17,8 +17,8 @@ Item {
         .match(/^(fold|quote|forward|image|sent)-(dark|light)-(\d+)x(\d+)$/)
     readonly property string state: parts[1]
     readonly property url wide: Qt.resolvedUrl("../../../ui/tests/fixtures/wide-image.png")
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

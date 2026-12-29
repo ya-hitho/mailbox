@@ -44,7 +44,7 @@ Item {
     }
     function save() { return find(editor.contentItem ?? editor, c => c.visible && c.text === "Save" && c.clicked !== undefined) }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Rectangle { anchors.fill: parent; color: Theme.surface }
     Loader {
         id: loader

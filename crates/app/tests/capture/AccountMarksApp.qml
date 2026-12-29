@@ -27,7 +27,7 @@ Item {
     readonly property int windowHeight: Number(parts[5])
     readonly property bool icons: view[1] !== "letters"
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.theme)
         look.setValue("theme", "mailbox")

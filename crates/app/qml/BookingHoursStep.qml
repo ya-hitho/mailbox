@@ -23,27 +23,20 @@ ColumnLayout {
     FontMetrics { id: timeFont; font.family: Theme.text.labelSm.font.family; font.pixelSize: Theme.text.labelSm.font.pixelSize; font.weight: Theme.text.labelSm.font.weight }
     FontMetrics { id: dateFont; font.family: Theme.text.label.font.family; font.pixelSize: Theme.text.label.font.pixelSize; font.weight: Theme.text.label.font.weight }
     function widest(texts, metrics) { return texts.reduce((w, t) => metrics.advanceWidth(t) > metrics.advanceWidth(w) ? t : w, "") }
-    readonly property var times: {
-        const out = []
-        for (const ranges of weekly) for (const r of ranges) out.push(BookingKit.clock(r[0]), BookingKit.clock(r[1]))
-        return out
-    }
+    readonly property var times: BookingKit.core("hours.weekTimes", { weekly: weekly }).map(m => BookingKit.clock(m))
     function dateText(day) { return Format.locale.toString(new Date(day + "T12:00:00"), "ddd, MMM d") }
     Button { id: widestTime; visible: false; size: "sm"; variant: "tonal"; text: root.widest(root.times, timeFont) }
     readonly property real timeWidth: widestTime.implicitWidth
     readonly property real dateWidth: Math.ceil(dateFont.advanceWidth(widest(Object.keys(schedule.overrides ?? {}).map(dateText), dateFont)))
 
     function setWeekly(week) {
-        root.edited(Object.assign({}, schedule, { weekly: week }))
+        root.edited(BookingKit.core("hours.setWeekly", { schedule: schedule, weekly: week }))
     }
-    function copyWeek() { return weekly.map(rs => rs.map(r => r.slice())) }
+    function copyWeek() { return BookingKit.core("hours.copyWeek", { weekly: weekly }) }
     // The zone as the artboard names it: "Berlin" with "UTC+1".
-    function zoneName(zone) { return String(zone ?? "").split("/").pop().replace(/_/g, " ") }
+    function zoneName(zone) { return BookingKit.core("zone.name", { zone: zone ?? "" }) }
     function zoneOffset(zone) {
-        const minutes = -new Date().getTimezoneOffset()
-        if (zone !== Booking.zone) return ""
-        const h = Math.floor(Math.abs(minutes) / 60), m = Math.abs(minutes) % 60
-        return "UTC" + (minutes < 0 ? "−" : "+") + h + (m ? ":" + String(m).padStart(2, "0") : "")
+        return BookingKit.core("zone.offset", { zone: zone ?? "", computerZone: Booking.zone, minutes: -new Date().getTimezoneOffset() })
     }
 
     Label { style: Theme.text.subtitle; text: root.title; Accessible.role: Accessible.Heading }
@@ -68,7 +61,7 @@ ColumnLayout {
             options: [{ value: Booking.zone, label: root.zoneName(Booking.zone), hint: root.zoneOffset(Booking.zone) }]
                 .concat(root.schedule.timezone && root.schedule.timezone !== Booking.zone ? [{ value: root.schedule.timezone, label: root.zoneName(root.schedule.timezone) }] : [])
             value: root.schedule.timezone || Booking.zone
-            onActivated: v => root.edited(Object.assign({}, root.schedule, { timezone: v }))
+            onActivated: v => root.edited(BookingKit.core("hours.setTimezone", { schedule: root.schedule, timezone: v }))
         }
         Label { style: Theme.text.caption; color: Theme.fgSubtle; text: root.schedule.timezone === Booking.zone ? qsTr("From this computer") : "" }
     }
@@ -120,11 +113,7 @@ ColumnLayout {
                                 size: "sm"
                                 icon.name: "x"
                                 text: qsTr("Remove %1 on %2").arg(BookingKit.range(range.value[0], range.value[1])).arg(BookingKit.dayLongNames[day.modelData])
-                                onClicked: {
-                                    const week = root.copyWeek()
-                                    week[day.modelData].splice(range.index, 1)
-                                    root.setWeekly(week)
-                                }
+                                onClicked: root.setWeekly(BookingKit.core("hours.weekRemoveRange", { weekly: root.weekly, day: day.modelData, index: range.index }))
                             }
                         }
                     }
@@ -137,13 +126,7 @@ ColumnLayout {
                     size: "sm"
                     icon.name: "plus"
                     text: qsTr("Add hours on %1").arg(BookingKit.dayLongNames[day.modelData])
-                    onClicked: {
-                        const week = root.copyWeek()
-                        const rs = week[day.modelData]
-                        const lastRange = rs[rs.length - 1]
-                        rs.push(lastRange ? [Math.min(lastRange[1] + 60, 1230), Math.min(lastRange[1] + 180, 1320)] : [540, 1020])
-                        root.setWeekly(week)
-                    }
+                    onClicked: root.setWeekly(BookingKit.core("hours.weekAddRange", { weekly: root.weekly, day: day.modelData }))
                 }
             }
             Separator { Layout.fillWidth: true }
@@ -204,11 +187,7 @@ ColumnLayout {
                     size: "sm"
                     icon.name: "x"
                     text: qsTr("Remove %1").arg(root.dateText(ovr.modelData))
-                    onClicked: {
-                        const overrides = Object.assign({}, root.schedule.overrides)
-                        delete overrides[ovr.modelData]
-                        root.edited(Object.assign({}, root.schedule, { overrides: overrides }))
-                    }
+                    onClicked: root.edited(BookingKit.core("hours.overrideRemove", { schedule: root.schedule, date: ovr.modelData }))
                 }
             }
         }
@@ -226,11 +205,7 @@ ColumnLayout {
             now: BookingKit.today
             confirmText: qsTr("Add")
             showSendSummary: false
-            onAccepted: date => {
-                const overrides = Object.assign({}, root.schedule.overrides)
-                overrides[Qt.formatDate(date, "yyyy-MM-dd")] = []
-                root.edited(Object.assign({}, root.schedule, { overrides: overrides }))
-            }
+            onAccepted: date => root.edited(BookingKit.core("hours.overrideAdd", { schedule: root.schedule, date: Qt.formatDate(date, "yyyy-MM-dd") }))
             onClosed: Qt.callLater(() => datePicker.active = false)
         }
     }
@@ -246,6 +221,8 @@ ColumnLayout {
         required property string edge
         required property int minutes
         required property int other
+        readonly property var choices: BookingKit.core("hours.timeOptions", { edge: edge, other: other })
+        property int pendingMinutes: -1
         objectName: edge === "start" ? "bookingStartTime" : "bookingEndTime"
         Layout.preferredWidth: root.timeWidth
         size: "sm"
@@ -259,6 +236,7 @@ ColumnLayout {
             list.active = true
             list.item.open()
         }
+        Timer { id: closeList; interval: 0; onTriggered: list.active = false }
         Loader {
             id: list
             active: false
@@ -271,24 +249,21 @@ ColumnLayout {
                 label: time.Accessible.name
                 value: time.minutes
                 onAboutToShow: contentItem.positionViewAtIndex(Math.max(0, currentIndex - 3), ListView.Beginning)
-                onClosed: Qt.callLater(() => list.active = false)
-                options: {
-                    const out = []
-                    for (let m = 360; m <= 1320; m += 15) {
-                        const bad = time.edge === "start" ? m > time.other - 30 : m < time.other + 30
-                        out.push({ value: m, label: BookingKit.clock(m), disabled: bad,
-                                   reason: time.edge === "start" ? qsTr("Starts before the end") : qsTr("Ends after the start") })
-                    }
-                    return out
-                }
-                onChosen: v => {
+                onClosed: {
+                    closeList.restart()
+                    const chosenMinutes = time.pendingMinutes
+                    time.pendingMinutes = -1
+                    if (chosenMinutes < 0) return
                     time.forceActiveFocus(Qt.PopupFocusReason)
-                    const week = root.copyWeek()
-                    const r = week[time.dayIndex][time.rangeIndex]
-                    if (time.edge === "start") r[0] = v
-                    else r[1] = v
-                    root.setWeekly(week)
+                    root.setWeekly(BookingKit.core("hours.weekSetTime", { weekly: root.weekly, day: time.dayIndex, index: time.rangeIndex, edge: time.edge, minutes: chosenMinutes }))
                 }
+                options: time.choices.map(o => ({
+                    value: o.value,
+                    label: BookingKit.clock(o.value),
+                    disabled: o.disabled,
+                    reason: time.edge === "start" ? qsTr("Starts before the end") : qsTr("Ends after the start")
+                }))
+                onChosen: v => { time.pendingMinutes = v }
                 onDismissed: time.forceActiveFocus(Qt.PopupFocusReason)
             }
         }

@@ -39,7 +39,7 @@ Item {
         return !!r && r.key !== test.sent?.key && r.shown === "pending" && toast.opened && toast.counting && stage.idle
     }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

@@ -6,8 +6,13 @@ import Mailbox.Ui
 
 // The attachments of a MessageStack: the file state, fetch, open, save and copy, the previewer,
 // the file menu and the dialogs. MessageStack makes one and keeps its inputs.
+// The file state rules and decision plans live in Mailbox's MessageAttachmentsCore
+// (`crates/app-core/src/message_attachments.rs`). This item keeps the QML objects, timers,
+// focus calls, localized text, dialogs and AttachmentFiles invocations.
 QtObject {
     id: root
+
+    property MessageAttachmentsCore core: MessageAttachmentsCore { id: core }
 
     // The stack: the popups' parent, and its reader helpers and signals.
     required property Item stack
@@ -22,72 +27,74 @@ QtObject {
     // | downloading | saved | failed | rest, op: fetch | open | save, since, reason, retryAt,
     // savedFile, saving, received, total, byPreview }. A transfer is "waiting" for delay-spinner,
     // then "downloading", so a fast one never flickers.
-    function fileKey(message, part) { return message + "/" + part }
+    function fileKey(message, part) { return core.fileKey(message, String(part)) }
     // The files of message `id`: a message of the thread, or the copy of your own on its way.
     function filesOf(id) { return stack.messageOf(id)?.attachments ?? [] }
-    function fileState(message, part) { return files[fileKey(message, part)] ?? {} }
-    function patchFile(message, part, change) {
-        files = stack.copyWith(files, fileKey(message, part), Object.assign({}, fileState(message, part), change))
+    function fileState(message, part) {
+        return JSON.parse(core.fileState(JSON.stringify(files), message, String(part)))
     }
-    function inFlight(state) { return state.phase === "waiting" || state.phase === "downloading" }
+    function patchFile(message, part, change) {
+        files = JSON.parse(core.patchFile(JSON.stringify(files), message, String(part), JSON.stringify(change ?? {})))
+    }
+    function inFlight(state) { return core.inFlight(JSON.stringify(state ?? {})) }
     // Over 25 MB, a preview asks first (S7, C11).
-    readonly property real previewLimit: 25 * 1024 * 1024
-    function kindOf(file) { return attachmentFiles.kind(file.name, file.mime_type ?? "") }
+    readonly property real previewLimit: core.previewLimit()
+    function kindOf(file) { return core.kindOf(String(file?.name ?? ""), String(file?.mime_type ?? "")) }
     // The private copy, from the server when it is not here yet.
     function fetchFile(message, file, op) {
-        // Only a message of the store has files to fetch: never your own one on its way.
-        if (message < 0) return
-        const state = fileState(message, file.part)
-        if ((String(state.source ?? "") !== "" && state.info) || inFlight(state)) return
-        if (offline) return
-        patchFile(message, file.part, { phase: "waiting", op: op, since: Date.now(), reason: "", received: 0, total: 0 })
-        attachmentFiles.fetch(message, file.part, file.name, file.mime_type ?? "")
+        const plan = JSON.parse(core.fetchPlan(JSON.stringify(files), message, JSON.stringify(file),
+            String(op), offline, Date.now()))
+        if (plan.changed) files = plan.files
+        if (plan.call) attachmentFiles.fetch(message, String(file.part), String(file.name ?? ""), String(file.mime_type ?? ""))
     }
     // The files of each Message shown that are on this computer already, with their thumbnails
     // (after a restart, or downloaded in the background), once per Message.
     property var looked: ({})
     function lookupFiles() {
-        for (const m of messages) lookupMessage(m)
+        const plan = JSON.parse(core.lookupPlan(JSON.stringify(messages), JSON.stringify(looked)))
+        if (plan.calls.length > 0) looked = plan.looked
+        for (const call of plan.calls)
+            attachmentFiles.lookup(call.message, JSON.stringify(call.files))
     }
     function lookupMessage(m) {
-        if (m.id < 0 || !(m.attachments?.length > 0) || looked[m.id]) return
-        looked[m.id] = true
-        attachmentFiles.lookup(m.id, JSON.stringify(m.attachments.map(a => ({ part: a.part, name: a.name, mime_type: a.mime_type ?? "" }))))
+        const plan = JSON.parse(core.lookupPlan(JSON.stringify([m]), JSON.stringify(looked)))
+        if (plan.calls.length > 0) looked = plan.looked
+        for (const call of plan.calls)
+            attachmentFiles.lookup(call.message, JSON.stringify(call.files))
     }
     // "1.2 MB of 4.0 MB" and 0 … 1, while the size is known.
-    function progressOf(state) { return state.total > 0 ? Math.min(1, state.received / state.total) : -1 }
+    function progressOf(state) { return core.progressOf(JSON.stringify(state ?? {})) }
     function openFile(message, file, ask = false) {
-        // A file that can run a program is never handed to the desktop.
-        if (message < 0 || attachmentFiles.runsCode(file.name)) return
-        const state = fileState(message, file.part)
-        if (inFlight(state) && state.op !== "fetch") return
-        patchFile(message, file.part, { phase: "waiting", op: "open", ask: ask, since: Date.now(), reason: "" })
-        attachmentFiles.open(message, file.part, file.name)
+        const plan = JSON.parse(core.openPlan(JSON.stringify(files), message, JSON.stringify(file),
+            ask === true, Date.now()))
+        if (plan.changed) files = plan.files
+        if (plan.call) attachmentFiles.open(message, String(file.part), String(file.name ?? ""))
     }
     function saveFile(message, file) {
+        const plan = JSON.parse(core.saveDialogPlan(message, JSON.stringify(file), String(saveDialog.currentFolder ?? "")))
         saveDialog.localSource = ""
-        saveDialog.message = message
-        saveDialog.part = file.part
-        saveDialog.name = file.name
-        saveDialog.selectedFile = saveDialog.currentFolder + "/" + encodeURIComponent(attachmentFiles.safeName(file.name))
+        saveDialog.message = plan.message
+        saveDialog.part = plan.part
+        saveDialog.name = plan.name
+        saveDialog.selectedFile = plan.selectedFile
         saveDialog.open()
     }
     function save(message, part, name, target) {
-        if (message < 0) return
-        const here = String(fileState(message, part).source ?? "") !== ""
-        patchFile(message, part, here ? { saving: true, target: target }
-            : { phase: "waiting", op: "save", since: Date.now(), reason: "", saving: true, target: target })
-        attachmentFiles.save(message, part, name, target)
+        const plan = JSON.parse(core.savePlan(JSON.stringify(files), message, String(part),
+            String(target ?? ""), Date.now()))
+        if (plan.changed) files = plan.files
+        if (plan.call) attachmentFiles.save(message, String(part), String(name ?? ""), target)
     }
     // Copy: the file on the clipboard (a file that is not here downloads first).
     function copyFile(message, file) {
-        const state = fileState(message, file.part)
-        if (String(state.source ?? "") !== "") {
-            attachmentFiles.copyFile(state.source, (state.info?.kind ?? kindOf(file)) === "image")
+        const plan = JSON.parse(core.copyPlan(JSON.stringify(files), message, JSON.stringify(file),
+            offline, Date.now()))
+        if (plan.changed) files = plan.files
+        if (plan.action === "copy") {
+            attachmentFiles.copyFile(plan.source, plan.image)
             fileToast({ message: qsTr("Copied %1").arg(file.name) })
-        } else if (!offline) {
-            patchFile(message, file.part, { phase: "waiting", op: "copy", since: Date.now(), reason: "" })
-            attachmentFiles.fetch(message, file.part, file.name, file.mime_type ?? "")
+        } else if (plan.action === "fetch") {
+            attachmentFiles.fetch(message, String(file.part), String(file.name ?? ""), String(file.mime_type ?? ""))
         }
     }
     function saveAll(message) {
@@ -95,45 +102,32 @@ QtObject {
         folderDialog.open()
     }
     function saveAllTo(message, folder) {
-        const list = filesOf(message).map(f => ({ part: f.part, name: f.name }))
-        attachmentFiles.saveAll(message, JSON.stringify(list), folder)
+        attachmentFiles.saveAll(message, core.saveAllList(JSON.stringify(filesOf(message))), folder)
     }
     function retry(message, file) {
-        const state = fileState(message, file.part)
-        if (state.op === "save" && state.target) save(message, file.part, file.name, state.target)
-        else if (state.op === "open") openFile(message, file)
+        const plan = JSON.parse(core.retryPlan(JSON.stringify(files), message, JSON.stringify(file)))
+        if (plan.kind === "save") save(message, file.part, file.name, plan.target)
+        else if (plan.kind === "open") openFile(message, file)
         else fetchFile(message, file, "fetch")
     }
     // The folder of a file URL, for "Show in folder".
-    function folderOf(file) { return file.toString().replace(/\/[^/]*$/, "") }
+    function folderOf(file) { return core.folderOf(String(file)) }
     function showInFolder(message, part) {
-        const file = fileState(message, part).savedFile
+        const file = core.savedFile(JSON.stringify(files), message, String(part))
         if (file) root.stack.folderRequested(file)
     }
     // A toast in the previewer when it is open, else over the reader.
     function fileToast(options, action) {
-        if (previewer.visible) previewer.showToast(options.message, options.action, options.tone, action)
+        if (core.fileToastTarget(previewer.visible) === "previewer")
+            previewer.showToast(options.message, options.action, options.tone, action)
         else root.stack.toast(options, action)
     }
 
     // What a tile shows for one file.
     function tileOf(message, file) {
-        const state = fileState(message, file.part)
-        const here = String(state.source ?? "") !== ""
-        const kind = state.info?.kind ?? kindOf(file)
-        const failed = state.phase === "failed" && state.reason !== "offline"
-        const share = progressOf(state)
-        return {
-            name: file.name, size: Format.size(file.size), kind: kind,
-            source: here && !state.info?.damaged ? state.source : "",
-            thumbnail: !state.info?.damaged ? (state.thumbnail ?? "") : "",
-            progress: share >= 0 ? Math.round(share * 100) : -1,
-            phase: state.reason === "gone" ? "gone" : failed ? "failed"
-                : state.phase === "downloading" && !here ? "downloading"
-                : state.phase === "saved" ? "saved" : "rest",
-            offline: root.offline && !here, runsCode: attachmentFiles.runsCode(file.name),
-            menuOpen: fileMenu.visible && fileMenu.message === message && fileMenu.part === file.part
-        }
+        const plan = JSON.parse(core.tileOf(JSON.stringify(files), message, JSON.stringify(file),
+            offline, fileMenu.visible, fileMenu.message, fileMenu.part))
+        return Object.assign({ name: file.name, size: Format.size(file.size) }, plan)
     }
 
     // The previewer on file `index` of `message` (the eye, Space, or "Preview" in the menu).
@@ -154,33 +148,21 @@ QtObject {
         previewIndex = index
         const file = previewFile
         if (!file) return
-        if (file.size > previewLimit) return
-        const before = inFlight(fileState(previewMessage, file.part))
-        fetchFile(previewMessage, file, "fetch")
-        // Closing the previewer cancels the downloads it started (S2).
-        if (!before && inFlight(fileState(previewMessage, file.part))) patchFile(previewMessage, file.part, { byPreview: true })
+        const plan = JSON.parse(core.showPreviewPlan(JSON.stringify(files), previewMessage,
+            JSON.stringify(file), offline, Date.now()))
+        if (plan.changed) files = plan.files
+        if (plan.call) attachmentFiles.fetch(previewMessage, String(file.part), String(file.name ?? ""), String(file.mime_type ?? ""))
     }
     // The previewer closed: its downloads that nothing else asked for stop.
     function cancelPreviewDownloads(message) {
-        for (const f of filesOf(message)) {
-            const state = fileState(message, f.part)
-            if (state.byPreview && inFlight(state) && state.op === "fetch" && !state.saving) {
-                attachmentFiles.cancel(message, f.part)
-                patchFile(message, f.part, { phase: "rest", byPreview: false, received: 0, total: 0 })
-            }
-        }
+        const plan = JSON.parse(core.cancelPreviewPlan(JSON.stringify(files),
+            JSON.stringify(filesOf(message)), message))
+        for (const part of plan.calls) attachmentFiles.cancel(message, String(part))
+        if (plan.changed) files = plan.files
     }
     // The previewer's state for the file shown (attachments.md S1–S12).
     function previewPhase(file, state) {
-        const here = String(state.source ?? "") !== ""
-        const info = state.info
-        if (here && info) return previewer.localPhase(info)
-        if (state.reason === "gone") return "gone"
-        if (state.reason === "busy") return "busy"
-        if (state.phase === "failed" && state.reason !== "offline") return "failed"
-        if (root.offline || state.reason === "offline") return "offline"
-        if (file.size > previewLimit && !inFlight(state)) return "tooLarge"
-        return "loading"
+        return core.previewPhase(JSON.stringify(file), JSON.stringify(state), offline, previewLimit)
     }
     // For MessageStack.
     readonly property alias previewer: previewer
@@ -193,36 +175,30 @@ QtObject {
         Timer {
             interval: 50
             repeat: true
-            running: Object.values(root.files).some(f => f.phase === "waiting" || f.phase === "saved")
+            running: core.hasPending(JSON.stringify(root.files))
             onTriggered: {
-                const now = Date.now()
-                const next = Object.assign({}, root.files)
-                for (const key in next) {
-                    const f = next[key]
-                    if (f.phase === "waiting" && f.since <= now - Theme.timing.delaySpinner)
-                        next[key] = Object.assign({}, f, { phase: "downloading" })
-                    else if (f.phase === "saved" && f.since <= now - Theme.timing.durationToastLife)
-                        next[key] = Object.assign({}, f, { phase: "rest" })
-                }
-                root.files = next
+                root.files = JSON.parse(core.tickFiles(JSON.stringify(root.files), Date.now(),
+                    Theme.timing.delaySpinner, Theme.timing.durationToastLife))
             }
         },
         AttachmentPreview {
             id: previewer
             readonly property var state: root.previewFile ? root.fileState(root.previewMessage, root.previewFile.part) : ({})
+            readonly property var fields: JSON.parse(core.previewFields(JSON.stringify(root.files), root.previewMessage,
+                root.previewFile ? JSON.stringify(root.previewFile) : "null", root.offline, root.previewLimit))
             files: root.previewFiles.map(f => ({ name: f.name, size: Format.size(f.size) }))
             index: Math.max(0, root.previewIndex)
-            kind: state.info?.kind ?? (root.previewFile ? root.kindOf(root.previewFile) : "other")
-            phase: root.previewFile ? root.previewPhase(root.previewFile, state) : "loading"
-            source: String(state.source ?? "") !== "" && state.info ? state.source : ""
-            progress: Math.max(0, root.progressOf(state))
+            kind: fields.kind
+            phase: fields.phase
+            source: fields.source
+            progress: fields.progress
             progressText: state.total > 0 ? qsTr("%1 of %2").arg(Format.size(state.received)).arg(Format.size(state.total)) : ""
-            format: state.info?.format ?? (root.previewFile && root.previewFile.name.includes(".") ? root.previewFile.name.split(".").pop().toUpperCase() : "")
-            animated: format === "GIF" || format === "WebP"
-            runsCode: root.previewFile ? attachmentFiles.runsCode(root.previewFile.name) : false
-            savePending: state.saving === true && root.inFlight(state)
-            saved: !!state.savedFile
-            retryAt: state.retryAt ? new Date(state.retryAt * 1000).toLocaleTimeString(Format.locale, Locale.ShortFormat) : ""
+            format: fields.format
+            animated: fields.animated
+            runsCode: fields.runsCode
+            savePending: fields.savePending
+            saved: fields.saved
+            retryAt: fields.retryAt ? new Date(fields.retryAt * 1000).toLocaleTimeString(Format.locale, Locale.ShortFormat) : ""
             onNavigate: i => {
                 root.showPreviewFile(i)
                 origin = root.previewTile(root.previewMessage, i)
@@ -246,17 +222,20 @@ QtObject {
             onShowInFolderRequested: root.showInFolder(root.previewMessage, root.previewFile.part)
             onDownloadRequested: {
                 const file = root.previewFile
-                root.patchFile(root.previewMessage, file.part, { phase: "rest", reason: "" })
-                root.patchFile(root.previewMessage, file.part, { phase: "waiting", op: "fetch", since: Date.now() })
-                attachmentFiles.fetch(root.previewMessage, file.part, file.name, file.mime_type ?? "")
+                const plan = JSON.parse(core.downloadRequestPlan(JSON.stringify(root.files), root.previewMessage,
+                    JSON.stringify(file), Date.now()))
+                if (plan.changed) root.files = plan.files
+                attachmentFiles.fetch(root.previewMessage, String(file.part), String(file.name ?? ""), String(file.mime_type ?? ""))
             }
             onLinkActivated: link => root.stack.link(link)
             onTextNeeded: source => attachmentFiles.readText(source)
             onMailNeeded: source => attachmentFiles.readMail(source)
             onNestedSaveRequested: (source, name) => {
-                saveDialog.localSource = source
-                saveDialog.name = name
-                saveDialog.selectedFile = saveDialog.currentFolder + "/" + encodeURIComponent(attachmentFiles.safeName(name))
+                const plan = JSON.parse(core.nestedSaveDialogPlan(String(source), String(name),
+                    String(saveDialog.currentFolder ?? "")))
+                saveDialog.localSource = plan.localSource
+                saveDialog.name = plan.name
+                saveDialog.selectedFile = plan.selectedFile
                 saveDialog.open()
             }
         },
@@ -264,22 +243,27 @@ QtObject {
         Connections {
             target: root
             function onOfflineChanged() {
-                if (root.offline || !previewer.visible || !root.previewFile) return
                 const file = root.previewFile
-                if (root.fileState(root.previewMessage, file.part).reason === "offline")
-                    root.patchFile(root.previewMessage, file.part, { phase: "rest", reason: "" })
-                if (file.size <= root.previewLimit) root.fetchFile(root.previewMessage, file, "fetch")
+                const plan = JSON.parse(core.offlineResumePlan(JSON.stringify(root.files), root.previewMessage,
+                    file ? JSON.stringify(file) : "null", root.offline, previewer.visible, Date.now(), root.previewLimit))
+                if (plan.changed) root.files = plan.files
+                if (plan.call && file)
+                    attachmentFiles.fetch(root.previewMessage, String(file.part), String(file.name ?? ""), String(file.mime_type ?? ""))
             }
         },
         // S5: a busy server takes the file again at the time it gave.
         Timer {
-            readonly property var state: root.previewFile ? root.fileState(root.previewMessage, root.previewFile.part) : ({})
-            running: previewer.visible && state.reason === "busy" && state.retryAt > 0
-            interval: Math.max(1000, (state.retryAt ?? 0) * 1000 - Date.now())
+            readonly property var busy: JSON.parse(core.busyWaitPlan(JSON.stringify(root.files), root.previewMessage,
+                root.previewFile ? root.previewFile.part : "", previewer.visible, Date.now()))
+            running: busy.running
+            interval: busy.interval
             onTriggered: {
                 const file = root.previewFile
-                root.patchFile(root.previewMessage, file.part, { phase: "rest", reason: "" })
-                root.fetchFile(root.previewMessage, file, "fetch")
+                const plan = JSON.parse(core.busyRetryPlan(JSON.stringify(root.files), root.previewMessage,
+                    file ? JSON.stringify(file) : "null", root.offline, Date.now()))
+                if (plan.changed) root.files = plan.files
+                if (plan.call && file)
+                    attachmentFiles.fetch(root.previewMessage, String(file.part), String(file.name ?? ""), String(file.mime_type ?? ""))
             }
         },
         // The file menu: the tile's "…", a right click, the Menu key (attachments.md "Chips").
@@ -289,20 +273,22 @@ QtObject {
             objectName: "attachmentMenu"
             property real message: -1
             property string part
-            readonly property var file: root.filesOf(message).find(f => f.part === part) ?? null
-            readonly property int index: root.filesOf(message).findIndex(f => f.part === part)
-            readonly property var tile: file ? root.tileOf(message, file) : ({})
-            readonly property string unavailable: tile.offline ? qsTr("Connect to the internet to download this file.")
-                : tile.phase === "gone" ? qsTr("This file is no longer on the server.") : ""
-            readonly property bool textFile: tile.kind === "text" || tile.kind === "code"
+            readonly property var menuPlan: JSON.parse(core.fileMenuPlan(JSON.stringify(root.files), message, part,
+                JSON.stringify(root.filesOf(message)), root.offline, visible))
+            readonly property var file: menuPlan.file
+            readonly property int index: menuPlan.index
+            readonly property var tile: file ? Object.assign({ name: file.name, size: Format.size(file.size) }, menuPlan.tile) : ({})
+            readonly property string unavailable: menuPlan.unavailableKind === "offline" ? qsTr("Connect to the internet to download this file.")
+                : menuPlan.unavailableKind === "gone" ? qsTr("This file is no longer on the server.") : ""
+            readonly property bool textFile: menuPlan.textFile
             function show(message, index, anchor, x, y, keyboard) {
                 fileMenu.message = message
-                fileMenu.part = root.filesOf(message)[index].part
+                fileMenu.part = core.attachmentPartAt(JSON.stringify(root.filesOf(message)), index)
                 if (keyboard) popupFromKeyboard(anchor)
                 else popup(anchor, x, y)
             }
             MenuItem {
-                visible: !fileMenu.tile.runsCode || fileMenu.textFile
+                visible: fileMenu.menuPlan.previewVisible
                 height: visible ? implicitHeight : 0
                 text: qsTr("Preview")
                 icon.name: "eye"
@@ -312,7 +298,7 @@ QtObject {
                 onTriggered: root.preview(fileMenu.message, fileMenu.index)
             }
             MenuItem {
-                visible: !fileMenu.tile.runsCode
+                visible: fileMenu.menuPlan.openVisible
                 height: visible ? implicitHeight : 0
                 text: qsTr("Open in app")
                 icon.name: "external"
@@ -322,7 +308,7 @@ QtObject {
                 onTriggered: root.openFile(fileMenu.message, fileMenu.file)
             }
             MenuItem {
-                visible: !fileMenu.tile.runsCode
+                visible: fileMenu.menuPlan.openVisible
                 height: visible ? implicitHeight : 0
                 text: qsTr("Open with…")
                 icon.name: "external"
@@ -348,14 +334,14 @@ QtObject {
                 onTriggered: root.copyFile(fileMenu.message, fileMenu.file)
             }
             MenuItem {
-                visible: root.filesOf(fileMenu.message).length > 1
+                visible: fileMenu.menuPlan.saveAllVisible
                 height: visible ? implicitHeight : 0
                 text: qsTr("Save all")
                 icon.name: "download"
                 onTriggered: root.saveAll(fileMenu.message)
             }
             MenuItem {
-                visible: !!root.fileState(fileMenu.message, fileMenu.part).savedFile
+                visible: fileMenu.menuPlan.showInFolder
                 height: visible ? implicitHeight : 0
                 text: qsTr("Show in folder")
                 icon.name: "folder"
@@ -365,41 +351,42 @@ QtObject {
         AttachmentFiles {
             id: attachmentFiles
             onProgress: (message, part, received, total) => {
-                if (root.inFlight(root.fileState(message, part))) root.patchFile(message, part, { received: received, total: total })
+                const plan = JSON.parse(core.progressPlan(JSON.stringify(root.files), message, part, received, total))
+                if (plan.apply) root.files = plan.files
             }
-            onCached: (message, part, file, thumbnail) => root.patchFile(message, part, { source: file, thumbnail: thumbnail })
+            onCached: (message, part, file, thumbnail) =>
+                root.patchFile(message, part, { source: String(file), thumbnail: String(thumbnail) })
             onFetched: (message, part, file, info) => {
-                const state = root.fileState(message, part)
-                const copy = state.op === "copy" && root.inFlight(state)
-                root.patchFile(message, part, { source: file, info: JSON.parse(info),
-                    phase: (state.op === "fetch" || copy) && root.inFlight(state) ? "rest" : state.phase,
-                    op: copy ? "fetch" : state.op })
-                const f = root.filesOf(message).find(a => a.part === part)
-                if (copy && f) root.copyFile(message, f)
+                const plan = JSON.parse(core.fetchedPlan(JSON.stringify(root.files), message, part, String(file),
+                    info, JSON.stringify(root.filesOf(message))))
+                root.files = plan.files
+                if (plan.copyFile) root.copyFile(message, plan.copyFile)
             }
             onOpened: (message, part, file) => {
-                const ask = root.fileState(message, part).ask === true
-                // `file` is the copy on this computer: from now on the tile is not offline.
-                root.patchFile(message, part, { phase: "rest", source: file })
-                root.stack.launchRequested(file, ask)
-                // The copy is here now: its thumbnail and preview need no new download.
-                const f = root.filesOf(message).find(a => a.part === part)
-                if (f) attachmentFiles.fetch(message, part, f.name, f.mime_type ?? "")
+                const plan = JSON.parse(core.openedPlan(JSON.stringify(root.files), message, part, String(file),
+                    JSON.stringify(root.filesOf(message))))
+                root.files = plan.files
+                root.stack.launchRequested(file, plan.ask)
+                if (plan.fetch)
+                    attachmentFiles.fetch(message, String(part), String(plan.name), String(plan.mime))
             }
             onSaved: (message, part, file) => {
-                if (message < 0) {
-                    root.fileToast({ message: qsTr("Saved %1").arg(part), action: qsTr("Show in folder") }, () => root.stack.folderRequested(file))
+                const plan = JSON.parse(core.savedPlan(JSON.stringify(root.files), message, part, String(file),
+                    Date.now(), JSON.stringify(root.filesOf(message))))
+                if (plan.changed) root.files = plan.files
+                if (plan.kind === "local") {
+                    root.fileToast({ message: qsTr("Saved %1").arg(part), action: qsTr("Show in folder") },
+                        () => root.stack.folderRequested(file))
                     return
                 }
-                root.patchFile(message, part, { phase: "saved", since: Date.now(), savedFile: file, saving: false })
-                const f = root.filesOf(message).find(a => a.part === part)
-                if (!f) return
-                if (String(root.fileState(message, part).source ?? "") === "") attachmentFiles.fetch(message, part, f.name, f.mime_type ?? "")
-                root.fileToast({ message: qsTr("Saved %1").arg(f.name), action: qsTr("Show in folder") },
+                if (plan.kind !== "saved") return
+                if (plan.fetch)
+                    attachmentFiles.fetch(message, String(part), String(plan.name), String(plan.mime))
+                root.fileToast({ message: qsTr("Saved %1").arg(plan.name), action: qsTr("Show in folder") },
                     () => root.stack.folderRequested(file))
             }
             onSavedAll: (message, count, missing, folder) => {
-                const text = missing > 0
+                const text = core.savedAllKind(missing) === "partial"
                     ? qsTr("Saved %1 files. %2 files are not on this computer yet.").arg(count).arg(missing)
                     : qsTr("Saved %1 files").arg(count)
                 root.fileToast({ message: text, action: qsTr("Show in folder") }, () => root.stack.openUrl(folder))
@@ -407,18 +394,10 @@ QtObject {
             onTextRead: (file, text, cut) => previewer.texts = root.stack.copyWith(previewer.texts, previewer.urlKey(file), { text: text, cut: cut })
             onMailRead: (file, mail) => previewer.mails = root.stack.copyWith(previewer.mails, previewer.urlKey(file), mail !== "" ? JSON.parse(mail) : null)
             onFailed: (message, part, reason, error, retryAt) => {
-                if (message < 0) {
+                const plan = JSON.parse(core.failedPlan(JSON.stringify(root.files), message, part, reason, retryAt))
+                if (plan.changed) root.files = plan.files
+                if (plan.kind === "local" || plan.kind === "write")
                     root.fileToast({ message: error, tone: "error" })
-                    return
-                }
-                // A save that could not write says why in a toast; a download that failed shows on
-                // its tile and in the previewer.
-                if (reason === "write") {
-                    root.patchFile(message, part, { phase: "rest", saving: false })
-                    root.fileToast({ message: error, tone: "error" })
-                } else {
-                    root.patchFile(message, part, { phase: "failed", reason: reason, retryAt: retryAt, saving: false })
-                }
             }
         },
         FileDialog {
@@ -431,7 +410,8 @@ QtObject {
             fileMode: FileDialog.SaveFile
             currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
             onAccepted: {
-                if (String(localSource) !== "") attachmentFiles.saveLocal(localSource, name, selectedFile)
+                if (core.saveDialogAccept(String(localSource)) === "local")
+                    attachmentFiles.saveLocal(localSource, name, selectedFile)
                 else root.save(message, part, name, selectedFile)
             }
             onVisibleChanged: if (!visible) Qt.callLater(previewer.focusStage)

@@ -9,7 +9,7 @@ import "../../../ui/tests/support"
 Item {
     id: test
     readonly property bool busy: driver.busy
-    Settings { id: ai; location: AppInfo.settingsFile; category: "ai" }
+    MailboxSettings { id: ai; location: AppInfo.settingsFile; category: "ai" }
     Component.onCompleted: {
         ai.setValue("backend", "")
         ai.setValue("tool", "codex")

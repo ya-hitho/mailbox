@@ -13,6 +13,11 @@ import Mailbox
 Item {
     id: root
 
+    // The import naming and conflict rules live in Mailbox's ThemeEditorCore
+    // (`crates/app-core/src/theme_editor.rs`). This item keeps the dialogs, clipboard, file
+    // dialog, signals and localized wording.
+    ThemeEditorCore { id: core }
+
     required property ThemeState themes
     // Asks Settings to show a result in the new card ("Imported", "Replaced").
     signal imported(string id, string text)
@@ -23,14 +28,15 @@ Item {
     property var preview: null
     property string error: ""
     property string source: "file"
-    readonly property bool below: !!preview && ((preview.dark.fails?.length ?? 0) + (preview.light.fails?.length ?? 0) > 0)
-    readonly property var existing: preview ? themes.list.find(e => e.kind === "custom" && e.name === preview.name) ?? null : null
+    readonly property bool below: core.importBelow(JSON.stringify(preview ?? null))
+    readonly property var existing: JSON.parse(core.existingTheme(JSON.stringify(preview ?? null), JSON.stringify(themes.list ?? [])))
 
     function start(source) {
-        root.source = source
-        error = ""
-        preview = null
-        if (source === "file") {
+        const plan = JSON.parse(core.importStart(source))
+        root.source = plan.source
+        error = plan.error
+        preview = plan.preview
+        if (plan.action === "openFile") {
             fileDialog.open()
             return
         }
@@ -42,37 +48,36 @@ Item {
 
     function read(args) {
         themes.call("import", args, answer => {
-            if (answer.error) {
-                root.error = answer.error
+            const plan = JSON.parse(core.importResult(JSON.stringify(answer), JSON.stringify(themes.list ?? [])))
+            if (!plan.ok) {
+                root.error = plan.error
                 errorDialog.open()
                 return
             }
-            root.preview = answer
-            nameField.text = root.existing ? root.freeName(answer.name) : answer.name
+            root.preview = plan.preview
+            nameField.text = plan.name
             dialog.open()
         })
     }
 
     function freeName(name) {
-        for (let n = 2; ; n++)
-            if (!themes.list.some(e => e.kind === "custom" && e.name === name + " " + n))
-                return name + " " + n
+        return core.freeName(name, JSON.stringify(themes.list ?? []))
     }
 
     // The theme text with the name the person chose.
     function themeText() {
-        const file = JSON.parse(preview.theme)
-        file.name = nameField.text.trim().slice(0, 60) || preview.name
-        return JSON.stringify(file)
+        return core.importThemeText(preview?.theme ?? "", nameField.text, preview?.name ?? "")
     }
 
     function save(id, use, edit) {
         const text = themeText()
         themes.call("save", { id, theme: text }, answer => {
-            if (answer.error) return
-            if (use) themes.appearance.theme = answer.id
-            root.imported(answer.id, id ? qsTr("Replaced") : qsTr("Imported"))
-            if (edit) Qt.callLater(() => root.editRequested(themes.entry(answer.id)))
+            const plan = JSON.parse(core.importSavePlan(JSON.stringify(answer), !!id,
+                use, edit, qsTr("Replaced"), qsTr("Imported")))
+            if (!plan.ok) return
+            if (plan.setTheme) themes.appearance.theme = plan.id
+            root.imported(plan.id, plan.text)
+            if (plan.edit) Qt.callLater(() => root.editRequested(themes.entry(plan.id)))
         })
     }
 

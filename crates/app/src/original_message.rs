@@ -2,7 +2,7 @@
 //! come from the server when the window opens (the store keeps only the parsed parts); they are
 //! read on a worker thread. `SourceLines` shows the same message by its `key`.
 
-mod info;
+use mailbox_app_core::original_message::info;
 
 #[cxx_qt::bridge]
 pub mod qobject {

@@ -13,6 +13,9 @@ import Mailbox.Ui
 Item {
     id: root
 
+    // Details, file, banner, fix, menu and people decisions live in Mailbox's ReaderWindowsCore.
+    ReaderWindowsCore { id: cardCore }
+
     // The pending id: -(outbox + 1).
     required property real messageId
     required property int index
@@ -46,8 +49,9 @@ Item {
     property bool collapsedHere: false
     property bool detailsShown: false
     function toggleDetails() {
-        collapsedHere = false
-        detailsShown = !detailsShown
+        const plan = JSON.parse(cardCore.toggleDetailsPlan(collapsedHere, detailsShown))
+        collapsedHere = plan.collapsed
+        detailsShown = plan.detailsShown
     }
     // The page's height: the one laid out before the card showed, then each measure. Bound while
     // the card is made, so the card takes it in its first layout, with no motion.
@@ -59,9 +63,9 @@ Item {
         shownBanner = banner
         made = true
     }
-    readonly property bool images: view !== null && (!stack.blockRemoteImages || stack.loadOnce[messageId] === true
-        || stack.imagesFrom.includes(view.images_from))
-    readonly property bool imagesBlocked: !!view && view.html && view.remote_content && !images
+    readonly property bool images: view !== null && cardCore.imagesAllowed(!!stack.blockRemoteImages,
+        stack.loadOnce[messageId] === true, String(view.images_from ?? ""), JSON.stringify(stack.imagesFrom ?? []))
+    readonly property bool imagesBlocked: cardCore.imagesBlocked(!!view, !!view?.html, !!view?.remote_content, images)
     onCopyChanged: if (copy) stack.attachmentActions.lookupMessage(copy)
 
     Layout.fillWidth: true
@@ -80,10 +84,12 @@ Item {
     }
     // The copy's file `i`, null while the tile is shown only.
     function copiedFile(i) {
-        return tiles[i]?.inert === true ? null : copy?.attachments[i] ?? null
+        if (!cardCore.copiedFileAvailable(JSON.stringify(tiles ?? []), JSON.stringify(copy ?? null), i)) return null
+        return copy?.attachments[i] ?? null
     }
     function onCopiedFile(i, act) {
-        const file = copiedFile(i)
+        const plan = JSON.parse(cardCore.attachmentActionPlan(JSON.stringify(tiles ?? []), JSON.stringify(copy ?? null), i))
+        const file = plan.kind === "copy" ? copiedFile(i) : null
         if (file) act(file)
         else stack.notice(fileNote)
     }
@@ -92,14 +98,14 @@ Item {
     property var shownBanner: banner
     property Item noteItem: null
     onBannerChanged: {
-        if (!made) return
-        if (banner) {
-            if (noteFade.running && noteFade.to === 0) fadeNote(1)
-            shownBanner = banner
-        } else if (shownBanner) {
-            if (noteItem) fadeNote(0)
-            else shownBanner = null
-        }
+        const fadingOut = made && noteFade.running && noteFade.to === 0
+        const plan = JSON.parse(cardCore.bannerChangePlan(JSON.stringify(banner ?? null),
+            JSON.stringify(shownBanner ?? null), made, fadingOut, !!noteItem))
+        if (plan.kind === "setBanner") {
+            if (plan.fadeIn) fadeNote(1)
+            shownBanner = plan.shownBanner
+        } else if (plan.kind === "fadeOut") fadeNote(0)
+        else if (plan.kind === "clear") shownBanner = null
     }
     function fadeNote(to) {
         noteFade.stop()
@@ -110,46 +116,41 @@ Item {
         id: noteFade
         target: root.noteItem
         duration: 200
-        onFinished: if (to === 0 && !root.banner) root.shownBanner = null
+        onFinished: if (cardCore.fadeFinishedPlan(to, !!root.banner)) root.shownBanner = null
     }
+    readonly property var notePlan: JSON.parse(cardCore.bannerTextPlan(JSON.stringify(shownBanner ?? null),
+        String(root.stack?.provider ?? ""), String(root.view?.account_name ?? root.stack?.provider ?? "")))
     readonly property string noteText: {
-        const b = shownBanner
-        if (!b) return ""
-        const provider = stack.provider
-        switch (b.kind) {
+        const p = notePlan
+        switch (p.key) {
         case "auth":
-            return qsTr("%1 signed you out. Sign in and Mailbox sends it.").arg(provider)
+            return qsTr("%1 signed you out. Sign in and Mailbox sends it.").arg(p.provider)
+        case "blockedAdmin":
+            return qsTr("Mailbox cannot send from %1 until you or your admin approve it. Then Mailbox sends it.").arg(p.account)
+        case "blockedTrust":
+            return qsTr("Mailbox cannot send from %1 until you trust the new certificate of Bridge. Then Mailbox sends it.").arg(p.account)
         case "blocked":
-            if (b.reason === "adminConsent")
-                return qsTr("Mailbox cannot send from %1 until you or your admin approve it. Then Mailbox sends it.").arg(view?.account_name ?? provider)
-            if (b.reason === "trustChanged")
-                return qsTr("Mailbox cannot send from %1 until you trust the new certificate of Bridge. Then Mailbox sends it.").arg(view?.account_name ?? provider)
-            return qsTr("%1 does not take mail from Mailbox now. Mailbox kept the message in the Outbox.").arg(provider)
+            return qsTr("%1 does not take mail from Mailbox now. Mailbox kept the message in the Outbox.").arg(p.provider)
+        case "recipientAddress":
+            return qsTr("%1 could not deliver to %2. Mailbox kept the message in the Outbox.").arg(p.provider).arg(p.address)
         case "recipient":
-            if (b.address)
-                return qsTr("%1 could not deliver to %2. Mailbox kept the message in the Outbox.").arg(provider).arg(b.address)
-            return qsTr("%1 rejected the message. Mailbox kept it in the Outbox.").arg(provider)
         case "rejected":
-            return qsTr("%1 rejected the message. Mailbox kept it in the Outbox.").arg(provider)
+            return qsTr("%1 rejected the message. Mailbox kept it in the Outbox.").arg(p.provider)
         case "tooLarge":
-            return qsTr("The message is too large for %1. Mailbox kept it in the Outbox.").arg(provider)
+            return qsTr("The message is too large for %1. Mailbox kept it in the Outbox.").arg(p.provider)
+        case "none":
+            return ""
         default:
             return qsTr("Mailbox could not send the message. It is in the Outbox.")
         }
     }
     // A sign-in or an approval waits for the person: the account's page has the fix. A message that
     // is too large goes only after an edit. Anything else can go again now.
-    readonly property string noteFix: {
-        const b = shownBanner
-        if (!b) return ""
-        if (b.kind === "auth") return "account"
-        if (b.kind === "blocked" && b.waits) return "account"
-        if (b.kind === "tooLarge") return "edit"
-        return "retry"
-    }
+    readonly property var fixState: JSON.parse(cardCore.fixPlan(JSON.stringify(shownBanner ?? null)))
+    readonly property string noteFix: fixState.fix
     function fix() {
-        if (noteFix === "account") stack.accountRequested(shownBanner.account)
-        else if (noteFix === "edit") stack.sendEditRequested(outbox)
+        if (fixState.action === "account") stack.accountRequested(fixState.account)
+        else if (fixState.action === "edit") stack.sendEditRequested(outbox)
         else stack.sendRetryRequested(outbox)
     }
 
@@ -157,7 +158,8 @@ Item {
     // details and the Message-ID. Then the message's own menu acts on the copy.
     readonly property alias menu: menu
     function showMenu(anchor, x, y, keyboard, page) {
-        if (copy) {
+        const plan = JSON.parse(cardCore.menuTarget(!!copy))
+        if (plan.kind === "message") {
             stack.messageMenuRequested(copy, anchor, x, y, keyboard, page)
             return
         }
@@ -229,7 +231,8 @@ Item {
         onAttachmentCopyRequested: i => root.onCopiedFile(i, file => root.stack.attachmentActions.copyFile(root.copyId, file))
         onAttachmentDragStarted: i => root.onCopiedFile(i, file => root.stack.attachmentActions.fetchFile(root.copyId, file, "fetch"))
         onSaveAllClicked: {
-            if (root.tiles.every((tile, i) => root.copiedFile(i) !== null)) root.stack.attachmentActions.saveAll(root.copyId)
+            if (cardCore.allCopied(JSON.stringify(root.tiles ?? []), JSON.stringify(root.copy ?? null)))
+                root.stack.attachmentActions.saveAll(root.copyId)
             else root.stack.notice(root.fileNote)
         }
     }
@@ -325,9 +328,9 @@ Item {
             onViewOriginalClicked: root.stack.originalRequested(root.copy.id)
             canCopyId: !!msg?.message_id
             function people(label, addresses) {
-                const shown = expanded[label] ? addresses.length : Math.min(addresses.length, 3)
-                return { label, value: addresses.slice(0, shown), more: addresses.length - shown,
-                         copy: true, full: addresses.map(a => a.email).join(", ") }
+                const info = JSON.parse(cardCore.peopleRow(JSON.stringify(addresses ?? []), !!expanded[label]))
+                return { label, value: addresses.slice(0, info.shown), more: info.more,
+                         copy: info.copy, full: info.full }
             }
             rows: {
                 if (!msg) return []
@@ -340,7 +343,7 @@ Item {
                     const date = new Date(msg.date * 1000)
                     output.push({ label: qsTr("Date"), value: qsTr("%1 at %2").arg(date.toLocaleDateString(Format.locale, Locale.LongFormat)).arg(date.toLocaleTimeString(Format.locale, Locale.ShortFormat)) })
                 }
-                if (msg.account_name) output.push({ label: qsTr("In"), value: [msg.account_name, (msg.folders ?? []).join(", ")].filter(Boolean).join(" · ") })
+                if (msg.account_name) output.push({ label: qsTr("In"), value: cardCore.accountLine(String(msg.account_name), JSON.stringify(msg.folders ?? [])) })
                 return output
             }
             onCopyClicked: label => root.stack.copyText(rows.find(row => row.label === label)?.full)
@@ -354,8 +357,9 @@ Item {
         objectName: "outgoingMenu"
         // The page's part of the menu, from a right click in the page: { text, link, selectAll() }.
         property var page: null
+        readonly property var pagePlan: JSON.parse(cardCore.menuPagePlan(JSON.stringify(page ?? null)))
         MenuItem {
-            visible: !!menu.page?.text
+            visible: menu.pagePlan.copy
             height: visible ? implicitHeight : 0
             text: qsTr("Copy")
             icon.name: "copy"
@@ -363,21 +367,21 @@ Item {
             onTriggered: root.stack.copyText(menu.page.text)
         }
         MenuItem {
-            visible: !!menu.page?.link
+            visible: menu.pagePlan.copyLink
             height: visible ? implicitHeight : 0
             text: qsTr("Copy link address")
             icon.name: "link"
             onTriggered: root.stack.copyText(menu.page.link)
         }
         MenuItem {
-            visible: menu.page !== null
+            visible: menu.pagePlan.hasPage
             height: visible ? implicitHeight : 0
             text: qsTr("Select all")
             kbd: "Ctrl A"
             onTriggered: menu.page.selectAll()
         }
         MenuSeparator {
-            visible: menu.page !== null
+            visible: menu.pagePlan.hasPage
             height: visible ? implicitHeight : 0
         }
         MenuItem {

@@ -31,7 +31,7 @@ Item {
     function type(text) { for (const c of text) events.keyClickChar(c, Qt.NoModifier, -1) }
     function record() { return sends.records.find(r => r.draftId === test.draftId) ?? null }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Item {
         width: 1280
         height: 800

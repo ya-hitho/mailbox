@@ -29,8 +29,8 @@ Item {
     width: Number(parts[3])
     height: Number(parts[4])
 
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         readLogo()
         look.setValue("mode", test.parts[2])

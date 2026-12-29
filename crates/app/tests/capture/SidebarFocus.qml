@@ -12,7 +12,7 @@ Item {
     readonly property bool busy: true
     readonly property var args: Qt.application.arguments.filter(a => !a.startsWith("-qmljsdebugger="))
     readonly property var parts: String(args[2]).split("/").pop().replace(/\.png$/, "").match(/^(classic|islands)-(dark|light)-(\d+)x(\d+)$/)
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

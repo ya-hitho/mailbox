@@ -193,6 +193,7 @@ use cxx_qt_lib::{QString, QUrl};
 use mailbox_core::contract::Error;
 use mailbox_core::contract::model::MessageId;
 use mailbox_core::contract::source::Priority;
+pub use mailbox_app_core::attachment_rules::runs_code;
 pub use mailbox_sync::{private_dir, safe_name};
 use tokio::task::AbortHandle;
 
@@ -877,48 +878,6 @@ fn clear_dir(root: &Path) {
     }
 }
 
-/// File types that the desktop runs as programs (or installs) when it opens them.
-const PROGRAMS: [&str; 29] = [
-    "desktop",
-    "sh",
-    "bash",
-    "zsh",
-    "fish",
-    "csh",
-    "ksh",
-    "py",
-    "pl",
-    "rb",
-    "php",
-    "lua",
-    "js",
-    "jar",
-    "jnlp",
-    "exe",
-    "msi",
-    "bat",
-    "cmd",
-    "com",
-    "scr",
-    "ps1",
-    "vbs",
-    "appimage",
-    "run",
-    "bin",
-    "deb",
-    "rpm",
-    "flatpakref",
-];
-
-/// Whether a file with this name would run code when the desktop opens it. Trailing dots and
-/// spaces do not hide the type ("setup.exe. " is still a program).
-pub fn runs_code(name: &str) -> bool {
-    let name = safe_name(name).to_ascii_lowercase();
-    let name = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
-    name.rsplit_once('.')
-        .is_some_and(|(_, ext)| PROGRAMS.contains(&ext))
-}
-
 /// Why a fetch failed, for the previewer's states (S3–S6), and when a busy server takes it again.
 fn reason(e: &Error) -> (&'static str, f64) {
     match e {
@@ -964,11 +923,17 @@ pub(crate) fn error_text(e: &Error, name: &str) -> String {
 /// GUI thread once the QGuiApplication exists.
 pub fn watch_input() {
     qobject::mailbox_app_watch_input();
+    mailbox_app_core::attachment_rules::set_quiet_source(qt_quiet_for);
+}
+
+/// The time since the person's last input, from Qt's event filter.
+fn qt_quiet_for() -> Duration {
+    Duration::from_millis(qobject::mailbox_app_quiet_ms())
 }
 
 /// The time since the person's last input.
 pub fn quiet_for() -> Duration {
-    Duration::from_millis(qobject::mailbox_app_quiet_ms())
+    qt_quiet_for()
 }
 
 #[cfg(test)]
@@ -1017,38 +982,6 @@ mod tests {
         let long = "é".repeat(150) + ".pdf";
         let cut = safe_name(&long);
         assert!(cut.len() <= 200 && cut.starts_with('é'), "{cut}");
-    }
-
-    #[test]
-    fn programs_are_not_opened_and_documents_are() {
-        for name in [
-            "setup.EXE",
-            "run.sh",
-            "evil.desktop",
-            "x.AppImage",
-            "a/b/c.jar ",
-            "t.py",
-            "s.ksh",
-            "x.js",
-            "app.jnlp",
-            "i.php",
-            "m.lua",
-            "setup.exe.",
-            "setup.exe . . ",
-            "run.SH...",
-        ] {
-            assert!(runs_code(name), "{name}");
-        }
-        for name in [
-            "itinerary.pdf",
-            "photo.jpeg",
-            "contract.docx",
-            "README",
-            "sh",
-            "a.shx",
-        ] {
-            assert!(!runs_code(name), "{name}");
-        }
     }
 
     #[cfg(unix)]

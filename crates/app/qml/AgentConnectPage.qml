@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Mailbox
 import Mailbox.Ui
 
 // Settings › AI › Connect an agent (Mailbox Screens, board SettingsAgents: AgentConnect,
@@ -8,6 +9,8 @@ import Mailbox.Ui
 //     AgentConnectPage { columns: …; onMakeClicked: (name, kind, access) => …; onCancelClicked: … }
 SettingsPage {
     id: root
+
+    SettingsMiscCore { id: core }
 
     property var columns: []
     property string kind: "claude"
@@ -34,15 +37,14 @@ SettingsPage {
 
     // A new agent: Read only in every account, nothing in Later.
     function readOnly() {
-        const accounts = {}
-        for (const c of columns) accounts[String(c.id)] = c.calendar ? ["read", "see"] : ["read"]
-        return { accounts: accounts, later: [], mailbox: [] }
+        return JSON.parse(core.agentConnectReadOnly(JSON.stringify(columns)))
     }
     function reset() {
-        kind = "claude"
-        nameField.text = ""
-        access = readOnly()
-        making = false
+        const plan = JSON.parse(core.agentConnectReset(JSON.stringify(columns)))
+        kind = plan.kind
+        nameField.text = plan.name
+        access = plan.access
+        making = plan.making
         scrollTop()
     }
     onColumnsChanged: if (!making) access = readOnly()

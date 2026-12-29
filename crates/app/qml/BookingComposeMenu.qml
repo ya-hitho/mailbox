@@ -37,6 +37,7 @@ Item {
     readonly property alias onMenu: onMenu
     readonly property alias offMenu: offMenu
     readonly property alias linkMenu: linkMenu
+    readonly property var menuPlan: BookingKit.core("compose.menu", { turnedOn: BookingKit.turnedOn, eventTypes: BookingKit.eventTypes })
     readonly property bool visibleMenu: onMenu.visible || offMenu.visible || linkMenu.visible
     // The menu that a click during its exit transition opens again when it has closed.
     property Menu reopening: null
@@ -61,7 +62,7 @@ Item {
         opener = button
         // A click toggles a checkable item's own check: it follows the draft again.
         for (const item of [plainOn, plainOff]) item.checked = Qt.binding(() => root.plainText)
-        const menu = BookingKit.turnedOn ? onMenu : offMenu
+        const menu = root.menuPlan.kind === "on" ? onMenu : offMenu
         // Qt ignores popup() while the menu's exit transition runs (an item was just chosen): the
         // click would be lost. A press on the button that closed the open menu does not open it.
         if (menu.visible && !menu.opened) {
@@ -119,11 +120,11 @@ Item {
             objectName: "bookingLinkSubmenu"
             title: qsTr("Insert booking link")
             icon.name: "link"
-            enabled: BookingKit.eventTypes.some(t => t.active)
+            enabled: root.menuPlan.linkEnabled
             cardWidth: 248
             MenuText { text: qsTr("Event types") }
             Repeater {
-                model: BookingKit.eventTypes.filter(t => t.active)
+                model: root.menuPlan.activeTypes
                 delegate: MenuItem {
                     required property var modelData
                     objectName: "bookingInsertLink"
@@ -137,14 +138,14 @@ Item {
                 objectName: "bookingInsertSingleUse"
                 text: qsTr("Single-use link…")
                 icon.name: "lock"
-                onTriggered: singleUse.run("singleUse", { eventType: BookingKit.eventTypes.find(t => t.active).id })
+                onTriggered: singleUse.run("singleUse", { eventType: root.menuPlan.singleUseType })
             }
         }
         MenuItem {
             objectName: "bookingShareTimesItem"
             text: qsTr("Share times…")
             icon.name: "calendar"
-            enabled: BookingKit.eventTypes.some(t => t.active)
+            enabled: root.menuPlan.linkEnabled
             onTriggered: Qt.callLater(root.shareTimesRequested)
         }
         MenuSeparator { visible: root.canSendLater; height: visible ? implicitHeight : 0 }

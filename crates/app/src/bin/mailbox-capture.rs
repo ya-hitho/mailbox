@@ -16,6 +16,7 @@ fn main() {
         std::process::exit(64);
     }
     // Engine warnings on stderr, as the app logs them; no log file.
+    mailbox::diagnostics::apply_qml_runtime_fixes();
     mailbox::diagnostics::start_stderr();
     // Same pixels on every machine: no desktop window, no scaling, no desktop theme. The GPU
     // renderer where the offscreen platform would fall back to software (the platform says

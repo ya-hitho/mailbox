@@ -11,6 +11,11 @@ import Mailbox.Ui
 ColumnLayout {
     id: root
 
+    // The stack rules and state transitions live in Mailbox's MessageStackCore
+    // (`crates/app-core/src/message_stack.rs`). This item keeps the QML tree, motion, timers,
+    // focus, object identity and localized wording.
+    MessageStackCore { id: stackCore }
+
     // ThreadReader's messages (view::MessageView), oldest first.
     property var messages: []
     property real accountId: -1
@@ -39,20 +44,29 @@ ColumnLayout {
     signal sendEditRequested(real outbox)
     signal accountRequested(real account)
     onOutgoingChanged: rebuild()
-    function outgoingCard(outbox) { return outgoingCards.find(card => card.outbox === outbox) ?? null }
+    function outgoingCard(outbox) {
+        const index = stackCore.outgoingCardIndex(outgoingOutboxesJson, outbox)
+        return index >= 0 ? outgoingCards[index] : null
+    }
+    readonly property string outgoingLookupJson: JSON.stringify(outgoingCards.map(card => ({ messageId: card.messageId, target: card.target })))
+    readonly property string outgoingOutboxesJson: JSON.stringify(outgoingCards.map(card => card.outbox))
+    readonly property string imagesFromJson: JSON.stringify(imagesFrom ?? [])
+    property string messageMetaJson: "[]"
     // The outgoing card that stands for message `id`: its pending id, or its copy's id once the
     // copy synced.
     function outgoingOf(id) {
-        if (id === -1) return null
-        return outgoingCards.find(card => card.messageId === id || card.target === id) ?? null
+        const index = stackCore.outgoingOfIndex(outgoingLookupJson, id)
+        return index >= 0 ? outgoingCards[index] : null
     }
     // A message of the thread (view::MessageView), or of an outgoing card: the preview of its
     // pending id, its copy's view for the copy's id.
     function messageOf(id) {
         if (byId[id]) return byId[id]
-        const card = outgoingOf(id)
-        if (!card) return null
-        return id === card.messageId ? card.view : card.copy ?? card.view
+        const index = stackCore.outgoingOfIndex(outgoingLookupJson, id)
+        if (index < 0) return null
+        const card = outgoingCards[index]
+        const field = stackCore.outgoingMessageField(id, card.messageId, card.copy !== null && card.copy !== undefined)
+        return field === "copy" ? card.copy : card.view
     }
     function showSender(anchor, message) { senderPopup.show(anchor, message) }
     // Cards and HTML show without motion (a compact window: the page push is the motion).
@@ -73,6 +87,7 @@ ColumnLayout {
     property var openMessages: ({})
     MessageBodies {
         id: messageBodies
+        core: stackCore
         reader: root.reader
         flickable: root.flickable
         liveCards: root.liveCards
@@ -114,12 +129,11 @@ ColumnLayout {
     // The page follows the caret of the reply, above the row with Send: 12 px around its line.
     function showCaret() {
         const editor = replyEditor.editor
-        if (!editor.activeFocus || revealMotion.running || revealFollow.running) return
+        if (!editor.activeFocus || !flickable) return
         const line = editor.mapToItem(flickable.contentItem, editor.cursorRectangle)
-        const over = line.y - 12 - flickable.contentY
-        const under = line.y + line.height + 12 - (flickable.contentY + flickable.height - replyEditor.foot.height)
-        if (under > 0) flickable.contentY += Math.min(under, over)
-        else if (over < 0) flickable.contentY = Math.max(flickable.originY, flickable.contentY + over)
+        const next = stackCore.caretScroll(editor.activeFocus, revealMotion.running, revealFollow.running,
+            line.y, line.height, flickable.contentY, flickable.height, flickable.originY, replyEditor.foot.height)
+        if (next !== "") flickable.contentY = Number(next)
     }
     Connections {
         target: root.replyEditor.editor
@@ -128,7 +142,8 @@ ColumnLayout {
     // Forward needs the body and its files (old-mail.md Part 2): offline without the body, it
     // waits for the network. The reason, or "" when Forward works.
     function forwardBlocked(id) {
-        return offline && messageOf(id)?.loading === true ? qsTr("Connect to the internet to forward this message.") : ""
+        return stackCore.forwardBlocked(root.offline, root.messageOf(id)?.loading === true)
+            ? qsTr("Connect to the internet to forward this message.") : ""
     }
     readonly property ReplyDraftLine draftLine: ReplyDraftLine {
         joined: true
@@ -158,13 +173,17 @@ ColumnLayout {
     // The message that R, Shift R and F answer: the one with keyboard focus, else the newest. Your
     // own message on its way is its copy once synced, else its pending id.
     function keyTarget() {
+        const focus = []
         for (let item = root.Window.activeFocusItem; item; item = item.parent) {
-            if (item.messageStackCard === true) return item.messageId
-            if (item.outgoingCard === true) return item.target
+            if (item.messageStackCard === true || item.outgoingCard === true)
+                focus.push({ messageStackCard: item.messageStackCard === true,
+                             messageId: item.messageStackCard === true ? item.messageId : -1,
+                             outgoingCard: item.outgoingCard === true,
+                             target: item.outgoingCard === true ? item.target : -1 })
         }
         const newest = items.length ? items[items.length - 1] : null
-        if (newest?.kind === "outgoing") return outgoingOf(newest.messageId)?.target ?? newest.messageId
-        return messages.length ? messages[messages.length - 1].id : -1
+        return stackCore.keyTarget(JSON.stringify(focus), messages.length ? messages[messages.length - 1].id : -1,
+            newest ? JSON.stringify({ kind: newest.kind ?? "", messageId: newest.messageId ?? -1 }) : "", outgoingLookupJson)
     }
     // The kit card of message `id`, also of an outgoing card.
     function cardOf(id) {
@@ -192,15 +211,16 @@ ColumnLayout {
     // Reply on a collapsed message expands it; the box opens in the same motion.
     onReplyMessageChanged: {
         // An outgoing card opens itself, and its copy is no card of the reader's state.
-        if (replyMessage < 0 || outgoingOf(replyMessage)) return
-        if (openMessages[replyMessage] !== true) expandClicked(replyMessage)
+        if (stackCore.shouldExpandReply(replyMessage, !!outgoingOf(replyMessage), openMessages[replyMessage] === true))
+            expandClicked(replyMessage)
     }
     function revealReply() {
         const target = replyRevealTarget()
-        if (target < 0) return
+        const mode = stackCore.revealMode(target, instantMotion, Theme.motionScale)
+        if (mode === "none") return
         replyRevealed()
         revealMotion.stop()
-        if (instantMotion || Theme.motionScale === 0) {
+        if (mode === "instant") {
             flickable.contentY = target
         } else {
             revealMotion.to = target
@@ -215,18 +235,14 @@ ColumnLayout {
         if (!card || !f) return -1
         const top = card.mapToItem(f.contentItem, 0, 0).y
         const bottom = top + card.finalHeight
-        const boxTop = bottom - card.replyTarget
-        const viewTop = f.contentY
-        if (boxTop >= viewTop && bottom <= viewTop + f.height) return -1
-        let target = Math.max(f.originY, Math.min(bottom - f.height, boxTop - 64))
         const fold = replyEditor.quoteFold
-        if (fold.visible) {
-            const foldBottom = bottom - replyEditor.height + fold.mapToItem(replyEditor, 0, fold.height).y + 12
-            // The row with Send lies over the box's part at the reader's bottom.
-            const covered = replyEditor.foot.height
-            if (foldBottom + covered > target + f.height) target = Math.min(bottom - f.height, foldBottom + covered - f.height)
-        }
-        return target
+        const foldVisible = fold.visible
+        const foldBottom = foldVisible
+            ? bottom - replyEditor.height + fold.mapToItem(replyEditor, 0, fold.height).y + 12 : 0
+        return stackCore.replyRevealTarget(JSON.stringify({
+            hasCard: true, top, finalHeight: card.finalHeight, replyTarget: card.replyTarget,
+            viewTop: f.contentY, viewHeight: f.height, originY: f.originY,
+            foldVisible, foldBottom, footHeight: replyEditor.foot.height }))
     }
     // A box that opens with its thread (Undo of Send and archive brings both back) opens while
     // the cards above it still take their heights: for a moment, each growth of the content
@@ -268,24 +284,30 @@ ColumnLayout {
         if (history) history.setChoice("details", id, visible)
         else localDetails = copyWith(localDetails, id, visible)
     }
-    function detailsVisible(id) { return expandedDetails[id] === true || (!byId[id] && outgoingOf(id)?.detailsShown === true) }
+    function detailsVisible(id) {
+        const outgoing = byId[id] ? null : outgoingOf(id)
+        return stackCore.detailsVisible(id, JSON.stringify(expandedDetails), !!byId[id], outgoing?.detailsShown === true)
+    }
     // An outgoing card keeps its own details: the reader's state never holds a pending id.
     function toggleDetails(id) {
         const outgoing = byId[id] ? null : outgoingOf(id)
-        if (outgoing) return outgoing.toggleDetails()
-        if (!byId[id]) return
-        if (!openMessages[id]) expandClicked(id)
-        setDetails(id, !detailsVisible(id))
+        const plan = JSON.parse(stackCore.toggleDetailsPlan(!!byId[id], !!outgoing, openMessages[id] === true, detailsVisible(id)))
+        if (plan.kind === "outgoing") { outgoing.toggleDetails(); return }
+        if (plan.kind !== "toggle") return
+        if (plan.expand) expandClicked(id)
+        setDetails(id, plan.value)
     }
     // The focused card wins. Otherwise the newest open message is the reader's keyboard target.
     function contextId() {
+        const focus = []
         for (let item = root.Window.activeFocusItem; item; item = item.parent) {
-            if (item.messageStackCard === true) return item.messageId
-            if (item.outgoingCard === true) return item.target
+            if (item.messageStackCard === true || item.outgoingCard === true)
+                focus.push({ messageStackCard: item.messageStackCard === true,
+                             messageId: item.messageStackCard === true ? item.messageId : -1,
+                             outgoingCard: item.outgoingCard === true,
+                             target: item.outgoingCard === true ? item.target : -1 })
         }
-        for (let i = messages.length - 1; i >= 0; --i)
-            if (openMessages[messages[i].id]) return messages[i].id
-        return -1
+        return stackCore.contextId(JSON.stringify(focus), JSON.stringify(messages.map(m => m.id)), JSON.stringify(openMessages))
     }
     KeyAction {
         action: "mail.details"
@@ -309,9 +331,9 @@ ColumnLayout {
     // How long a page that moved far from the visible part keeps its layout.
     property int farLife: 10000
     function bodyClosed(id, closed) {
-        const rest = keptBodies.filter(kept => kept !== id)
-        keptBodies = closed ? rest.concat([id]).slice(-keptBodyCount) : rest
-        if (!closed) preparedBodies = preparedBodies.filter(prepared => prepared !== id)
+        const next = JSON.parse(stackCore.bodyClosed(JSON.stringify(keptBodies), id, closed, JSON.stringify(preparedBodies), keptBodyCount))
+        keptBodies = next.keptBodies
+        preparedBodies = next.preparedBodies
     }
     // Collapsed messages that may open next (under the pointer, with the keyboard focus, the
     // newest unread one) load their page hidden, so a click shows it in the next frame at its
@@ -336,8 +358,7 @@ ColumnLayout {
     // new neighbors are prepared, until its card takes it.
     property real pinnedMessage: -1
     function pin(thread) {
-        const json = reader ? reader.newestPage(thread) : ""
-        pinnedMessage = json ? JSON.parse(json).message : -1
+        pinnedMessage = stackCore.newestPageMessage(reader ? reader.newestPage(thread) : "")
     }
     readonly property Item pageShelf: shelf
     Item {
@@ -370,76 +391,76 @@ ColumnLayout {
     readonly property var zoomSteps: [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
     // The step nearest to `zoom`, by ratio.
     function nearestZoom(zoom) {
-        return zoomSteps.reduce((best, s) => Math.abs(Math.log(s / zoom)) < Math.abs(Math.log(best / zoom)) ? s : best)
+        return stackCore.nearestZoom(zoom)
     }
     // The step `steps` away from the current one, within the list.
     function stepZoom(steps) {
-        const at = zoomSteps.indexOf(nearestZoom(textZoom))
-        return zoomSteps[Math.max(0, Math.min(zoomSteps.length - 1, at + steps))]
+        return stackCore.stepZoom(textZoom, steps)
     }
     // The page for `document`, laid out or still laying out (a long newsletter takes half a second
     // on the layout thread): the body waits for it rather than laying the same document out again.
     function takePage(message, document) {
-        if (message < -1) {
-            const page = pendingPages[message]
-            if (!page || page.html !== document) return null
+        const page = pendingPages[message]
+        const shelf = shelfPages.map(entry => ({ message: entry.message, html: entry.page.html, failed: entry.page.failed === true }))
+        const plan = JSON.parse(stackCore.takePage(message, document, !!page, page ? page.html : "", JSON.stringify(shelf)))
+        if (plan.source === "pending") {
             pendingPages = without(pendingPages, message)
             return page
         }
-        const entry = shelfPages.find(e => e.message === message && e.page.html === document && !e.page.failed)
-        if (!entry) return null
-        shelfPages = shelfPages.filter(e => e !== entry)
-        return entry.page
+        if (plan.source === "shelf") {
+            const entry = shelfPages[plan.index]
+            shelfPages = shelfPages.filter(e => e !== entry)
+            return entry.page
+        }
+        return null
     }
     function givePage(message, page, prepared) {
         if (message < -1) return keepPending(message, page)
-        if (preparedPages <= 0 || page.failed) return page.destroy()
+        const entries = shelfPages.map(entry => ({ message: entry.message, prepared: entry.prepared === true }))
+        const plan = JSON.parse(stackCore.givePagePlan(message, page.failed === true, prepared === true,
+            preparedPages, keptPages, pinnedMessage, JSON.stringify(entries)))
+        const destroy = new Set(plan.destroy)
+        const current = shelfPages
+        const next = []
+        for (let index = 0; index < current.length; index++) {
+            if (destroy.has(index)) current[index].page.destroy()
+            else next.push(current[index])
+        }
+        shelfPages = next
+        if (!plan.keepNew) { page.destroy(); return }
         // Off its card: its inputs no longer follow the body that showed it.
         for (const name of ["html", "images", "instant", "knownHeight"]) page[name] = page[name]
         // No body fetches for a page on the shelf: its image requests wait for the next one.
         page.listenForImages(false)
         page.parent = shelf
         page.width = page.width
-        shelfPages = shelfPages.filter(e => {
-            if (e.message !== message) return true
-            e.page.destroy()
-            return false
-        }).concat([{ message, page, prepared: prepared === true }])
-        for (const [kind, most] of [[true, preparedPages], [false, keptPages]]) {
-            const ofKind = shelfPages.filter(e => e.prepared === kind && e.message !== pinnedMessage)
-            const extra = ofKind.slice(0, Math.max(0, ofKind.length - most))
-            for (const e of extra) e.page.destroy()
-            shelfPages = shelfPages.filter(e => !extra.includes(e))
-        }
+        shelfPages = shelfPages.concat([{ message, page, prepared: prepared === true }])
     }
     // The pages a thread read ahead wants: its newest message, with the document its card will ask.
     property var preparing: ({})
     function prepareThread(thread) {
-        if (preparedPages <= 0 || pageWidth <= 0 || !reader) return
+        if (!reader) return
         const json = reader.newestPage(thread)
-        if (!json) return
-        const newest = JSON.parse(json)
-        const message = newest.message
-        // As the card asks it (MessageStack htmlBody): a plain-text page runs into the card padding.
-        const inset = cardInset()
-        if (newest.plain && inset === 0) return
-        const look = newest.plain ? root.look + ";--hb-bleed:" + inset + "px" : root.look
-        const request = { message, plain: newest.plain, images: !root.blockRemoteImages, look, themed: root.themedFor(message) }
-        preparing = Object.assign({}, preparing, { [message]: request })
-        const document = reader.html(message, request.images, request.look, request.themed)
+        const text = stackCore.prepareThreadPlan(json, preparedPages, pageWidth, cardInset(), blockRemoteImages,
+            look, JSON.stringify(mailColorOverrides), matchHtmlMail)
+        if (text === "") return
+        const request = JSON.parse(text)
+        preparing = Object.assign({}, preparing, { [request.message]: request })
+        const document = reader.html(request.message, request.images, request.look, request.themed)
         if (document) shelve(request, document)
     }
     function shelve(request, document) {
-        const next = Object.assign({}, preparing)
-        delete next[request.message]
-        preparing = next
-        if (shelfPages.some(e => e.message === request.message && e.page.html === document)) return
-        if (Array.from(liveCards).some(card => card.messageId === request.message)) return
-        const width = pageWidth + (request.plain ? cardInset() : 0)
+        preparing = without(preparing, request.message)
+        const shelf = shelfPages.map(entry => ({ message: entry.message, html: entry.page.html, failed: entry.page.failed === true }))
+        const liveIds = Array.from(liveCards).map(card => card.messageId)
+        const planText = stackCore.shelvePlan(JSON.stringify(request), document, pageWidth, cardInset(),
+            JSON.stringify(shelf), JSON.stringify(liveIds))
+        if (planText === "") return
+        const plan = JSON.parse(planText)
         // Over several frames, never in one with the reader's motion.
-        const made = pageComponent.incubateObject(shelf, { html: document, width,
+        const made = pageComponent.incubateObject(shelf, { html: document, width: plan.width,
             images: request.images,
-            knownHeight: PageHeights.height(request.message + "/" + Math.round(pageWidth) + (request.images ? "/images" : "")) },
+            knownHeight: PageHeights.height(plan.heightKey) },
             Qt.Asynchronous)
         const shelveMade = () => givePage(request.message, made.object, true)
         if (made.status === Component.Ready) shelveMade()
@@ -449,16 +470,18 @@ ColumnLayout {
         target: root.reader
         function onHtmlReady(message, images, look, themed, document) {
             const pending = root.pendingAsks[message]
-            if (pending && pending.images === images && pending.look === look && pending.themed === themed && document)
+            if (pending && stackCore.requestMatches(JSON.stringify(pending), images, look, themed, document))
                 root.makePending(pending, document)
             const request = root.preparing[message]
-            if (request && request.images === images && request.look === look && request.themed === themed && document)
+            if (request && stackCore.requestMatches(JSON.stringify(request), images, look, themed, document))
                 root.shelve(request, document)
         }
         function onOutboxPreviewed(outbox, json) {
             const r = root.sends?.recordOf(outbox) ?? null
             const answer = JSON.parse(json)
-            if (r && r.mode === "now" && root.sends.isReply(r.kind) && answer.view) root.preparePending(answer.view)
+            const isReply = root.sends && r ? root.sends.isReply(r.kind) : false
+            if (stackCore.previewEligible(!!r, r?.mode ?? "", isReply, !!answer.view))
+                root.preparePending(answer.view)
         }
     }
     // The pages of your own messages on their way, by pending id: each is laid out at the reader's
@@ -474,16 +497,15 @@ ColumnLayout {
         return copy
     }
     function preparePending(view) {
-        const message = view.id
-        const inset = cardInset()
-        const width = pageWidth > 0 ? pageWidth : root.width - 2 * inset
-        // With no card on screen, the reader's width is not known: the card lays its page out.
-        if (!reader || message > -2 || pendingPages[message] || inset === 0 || width <= 0) return
-        const images = !root.blockRemoteImages || root.imagesFrom.includes(view.images_from)
-        const look = view.plain ? root.look + ";--hb-bleed:" + inset + "px" : root.look
-        const request = { message, images, look, themed: root.themedFor(message), width: width + (view.plain ? inset : 0) }
-        pendingAsks = copyWith(pendingAsks, message, request)
-        const document = reader.html(message, images, look, request.themed)
+        const viewDesc = { id: view.id, plain: view.plain === true, images_from: view.images_from ?? "" }
+        const pendingIds = Object.keys(pendingPages).map(Number)
+        const text = stackCore.preparePendingPlan(JSON.stringify(viewDesc), !!reader, JSON.stringify(pendingIds),
+            blockRemoteImages, root.imagesFromJson, cardInset(), look, JSON.stringify(mailColorOverrides),
+            matchHtmlMail, pageWidth, root.width)
+        if (text === "") return
+        const request = JSON.parse(text)
+        pendingAsks = copyWith(pendingAsks, request.message, request)
+        const document = reader.html(request.message, request.images, request.look, request.themed)
         if (document) makePending(request, document)
     }
     function makePending(request, document) {
@@ -498,7 +520,7 @@ ColumnLayout {
     }
     // A pending page made, or back from its card: it waits on the shelf while its send lives.
     function keepPending(message, page) {
-        if (page.failed || !sends?.recordOf(-message - 1)) return page.destroy()
+        if (!stackCore.keepPendingAllowed(page.failed === true, !!(sends && sends.recordOf(-message - 1)))) return page.destroy()
         // Off its card: its inputs no longer follow the body that showed it.
         for (const name of ["html", "images", "instant", "knownHeight"]) page[name] = page[name]
         page.listenForImages(false)
@@ -535,23 +557,19 @@ ColumnLayout {
     }
     readonly property int preparedLife: 30000
     function prepareBody(id) {
-        if (preparedPages <= 0 || openMessages[id] === true || keptBodies.includes(id) || flickable?.moving) return
-        // Only a card near the visible part has a page (HtmlBody.near); a row from a fold
-        // downloads its body only when you open it (R11).
-        if (!Array.from(liveCards).some(card => card.messageId === id && card.kept && !card.unfoldedRow)) return
-        preparedBodies = preparedBodies.filter(prepared => prepared !== id).concat([id]).slice(-preparedPages)
+        const cards = Array.from(liveCards).map(card => ({ id: card.messageId, kept: card.kept === true, unfoldedRow: card.unfoldedRow === true }))
+        const text = stackCore.prepareBodyPlan(JSON.stringify(cards), JSON.stringify(preparedBodies), id, preparedPages,
+            openMessages[id] === true, JSON.stringify(keptBodies), flickable?.moving === true)
+        if (text === "") return
+        preparedBodies = JSON.parse(text)
         preparedRelease.restart()
     }
     function prepareLikely() {
-        for (let i = messages.length - 1; i >= 0; --i) {
-            const id = messages[i].id
-            if (planUnread.has(id) && openMessages[id] !== true) {
-                prepareBody(id)
-                return
-            }
-        }
+        const id = stackCore.prepareLikelyId(JSON.stringify(messages.map(m => m.id)),
+            JSON.stringify(Array.from(planUnread)), JSON.stringify(openMessages))
+        if (id >= 0) prepareBody(id)
     }
-    onPreparedPagesChanged: preparedBodies = preparedPages > 0 ? preparedBodies.slice(-preparedPages) : []
+    onPreparedPagesChanged: preparedBodies = JSON.parse(stackCore.trimPrepared(JSON.stringify(preparedBodies), preparedPages))
     Timer {
         id: preparedRelease
         interval: root.preparedLife
@@ -609,7 +627,7 @@ ColumnLayout {
 
     spacing: 6 // .hb-reader__scroll gap
 
-    Settings {
+    MailboxSettings {
         location: AppInfo.settingsFile
         category: "privacy"
         property alias imagesFrom: root.imagesFrom
@@ -624,21 +642,20 @@ ColumnLayout {
     property var relays: new Set()
     function photoEmail(message) {
         const email = message?.sender?.email ?? ""
-        return relays.has(email) ? "" : email
+        return stackCore.photoEmail(email, relays.has(email))
     }
     readonly property real firstId: messages.length > 0 ? messages[0].id : -1
 
     onMessagesChanged: {
         const map = {}
-        const names = new Map()
+        const meta = []
         for (const m of messages) {
             map[m.id] = m
-            const email = m.sender?.email ?? ""
-            if (!names.has(email)) names.set(email, new Set())
-            names.get(email).add(m.from)
+            meta.push({ id: m.id, from: m.from ?? null, email: m.sender?.email ?? "" })
         }
-        relays = new Set([...names].filter(([email, from]) => email && from.size > 1).map(([email]) => email))
         byId = map
+        messageMetaJson = JSON.stringify(meta)
+        relays = new Set(JSON.parse(stackCore.relays(messageMetaJson)))
         Qt.callLater(messageAttachments.lookupFiles)
         rebuild()
     }
@@ -650,40 +667,30 @@ ColumnLayout {
     onPlanChanged: rebuild()
     // The stack, in thread order: { kind: "message" | "fold", key, messageId, foldIds }. Null while
     // the plan and the messages do not match yet (one changes before the other).
+    function messageDatesJson() {
+        return JSON.stringify(Object.keys(byId).map(key => ({ id: Number(key), date: byId[key]?.date ?? 0 })))
+    }
+    function outgoingInputJson() {
+        return JSON.stringify(outgoing.map(o => ({ key: o.key, messageId: o.messageId, at: o.at })))
+    }
     function stackItems() {
         if (!messages.length) return []
-        const message = id => ({ kind: "message", key: "m" + id, messageId: id, foldIds: "" })
-        if (!history) return withOutgoing(messages.map(m => message(m.id)))
-        if (!plan) return null
-        const planned = new Set()
-        const items = plan.items.map(item => {
-            if (item.kind !== "fold") {
-                planned.add(item.id)
-                return message(item.id)
-            }
-            item.ids.forEach(id => planned.add(id))
-            return { kind: "fold", key: "f" + item.ids[0] + "-" + item.ids.length + "-" + item.ids[item.ids.length - 1],
-                     messageId: -1, foldIds: JSON.stringify(item.ids) }
-        })
-        if (planned.size !== messages.length || messages.some(m => !planned.has(m.id))) return null
-        return withOutgoing(items)
+        const messageInput = JSON.stringify(messages.map(m => ({ id: m.id, date: m.date ?? 0 })))
+        const planItems = history && plan ? JSON.stringify(plan.items) : ""
+        const text = stackCore.stackItems(messageInput, !!history, planItems, outgoingInputJson(), messageDatesJson())
+        return text === "" ? null : JSON.parse(text)
     }
     // Each outgoing card after the items older than it (`at`: when it left, ms), before any newer
     // message.
     function withOutgoing(stacked) {
-        const out = stacked.slice()
-        for (const o of outgoing.slice().sort((a, b) => a.at - b.at)) {
-            let at = out.length
-            while (at > 0 && out[at - 1].kind === "message" && (byId[out[at - 1].messageId]?.date ?? 0) * 1000 > o.at) at--
-            out.splice(at, 0, { kind: "outgoing", key: o.key, messageId: o.messageId, foldIds: "" })
-        }
-        return out
+        return JSON.parse(stackCore.withOutgoing(JSON.stringify(stacked), outgoingInputJson(), messageDatesJson()))
     }
     // The newest item that is a message of the thread, not your own on its way: the reader's anchor.
     function newestOf() {
-        for (let i = cards.count - 1; i >= 0; i--)
-            if (cards.get(i).kind !== "outgoing") return cardItems.itemAt(i)
-        return null
+        const kinds = []
+        for (let i = 0; i < cards.count; i++) kinds.push(cards.get(i).kind)
+        const index = stackCore.newestMessageIndex(JSON.stringify(kinds))
+        return index < 0 ? null : cardItems.itemAt(index)
     }
     property var items: []
     // The stack is items[firstCard…]: a new thread makes its newest cards in the first frame and
@@ -697,20 +704,20 @@ ColumnLayout {
         const next = stackItems()
         if (next === null) return
         items = next
-        const index = new Map(items.map((item, i) => [item.key, i]))
-        const keys = Array.from({ length: cards.count }, (_, i) => cards.get(i).key)
-        if (!keys.some(key => index.has(key))) {
+        const keys = []
+        for (let i = 0; i < cards.count; i++) keys.push(cards.get(i).key)
+        const plan = JSON.parse(stackCore.rebuildOps(JSON.stringify(keys), JSON.stringify(next), firstFrameCards))
+        if (plan.mode === "clear") {
             cards.clear()
-            firstCard = Math.max(0, items.length - firstFrameCards)
+            firstCard = plan.firstCard
         } else {
             // The same thread changed (a message came, went, or joined a fold): only the cards
             // that changed go or come, so open cards keep their page and the pane keeps its
             // place (it holds a card).
-            for (let i = keys.length - 1; i >= 0; i--) if (!index.has(keys[i])) cards.remove(i)
-            firstCard = index.get(cards.get(0).key)
+            for (const index of plan.removed) cards.remove(index)
+            firstCard = plan.firstCard
         }
-        for (let i = firstCard; i < items.length; i++)
-            if (i - firstCard >= cards.count || cards.get(i - firstCard).key !== items[i].key) cards.insert(i - firstCard, items[i])
+        for (const insert of plan.inserts) cards.insert(insert.at, next[insert.item])
         newestCard = newestOf()
         olderCards.running = firstCard > 0
     }
@@ -719,10 +726,10 @@ ColumnLayout {
     FrameAnimation {
         id: olderCards
         onTriggered: {
-            const from = Math.max(0, root.firstCard - 2)
-            for (let i = root.firstCard - 1; i >= from; i--) cards.insert(0, root.items[i])
-            root.firstCard = from
-            running = from > 0
+            const plan = JSON.parse(stackCore.olderCardsPlan(root.firstCard))
+            for (const index of plan.indices) cards.insert(0, root.items[index])
+            root.firstCard = plan.from
+            olderCards.running = plan.running
         }
     }
     // A new thread: "Show images" was for the last one.
@@ -759,10 +766,10 @@ ColumnLayout {
     }
     onMatchHtmlMailChanged: mailColorOverrides = ({})
     function themedFor(messageId) {
-        return mailColorOverrides[messageId] ?? matchHtmlMail
+        return stackCore.themedFor(messageId, JSON.stringify(mailColorOverrides), matchHtmlMail)
     }
     function toggleMailColors(messageId) {
-        mailColorOverrides = copyWith(mailColorOverrides, messageId, !themedFor(messageId))
+        mailColorOverrides = JSON.parse(stackCore.toggleMailColors(JSON.stringify(mailColorOverrides), messageId, matchHtmlMail))
     }
 
     function copyWith(object, key, value) {
@@ -771,12 +778,13 @@ ColumnLayout {
         return copy
     }
     function link(url) {
-        const scheme = url.toString().split(":")[0].toLowerCase()
-        if (scheme === "mailto") root.mailtoRequested(url)
-        else if (["http", "https"].includes(scheme)) root.openUrl(url)
+        const route = stackCore.linkRoute(url.toString())
+        if (route === "mailto") root.mailtoRequested(url)
+        else if (route === "open") root.openUrl(url)
     }
     function allowImagesFrom(who) {
-        if (who !== "" && !root.imagesFrom.includes(who)) root.imagesFrom = root.imagesFrom.concat([who])
+        const next = stackCore.allowImagesFrom(root.imagesFromJson, who)
+        if (next !== "") root.imagesFrom = JSON.parse(next)
     }
 
     MessageAttachments {
@@ -875,8 +883,8 @@ ColumnLayout {
             }
             Component.onDestruction: root.liveCards.delete(card)
             readonly property var message: root.byId[messageId] ?? null
-            readonly property bool images: message !== null && (!root.blockRemoteImages
-                || root.loadOnce[messageId] === true || root.imagesFrom.includes(message.images_from))
+            readonly property bool images: message !== null && stackCore.imagesAllowed(root.blockRemoteImages,
+                root.loadOnce[messageId] === true, message.images_from ?? "", root.imagesFromJson)
             function viewportTop() {
                 const f = root.flickable
                 return f ? card.mapToItem(f.contentItem, 0, 0).y - f.contentY : 0
@@ -952,13 +960,12 @@ ColumnLayout {
             snippet: message ? message.snippet : ""
             attachments: message ? message.attachments.map(a => messageAttachments.tileOf(messageId, a)) : []
             narrowFiles: root.narrowFiles
-            readonly property bool imagesBlocked: !!message && message.html && message.remote_content && !images
+            readonly property bool imagesBlocked: stackCore.imagesBlocked(!!message, !!message?.html, !!message?.remote_content, images)
             // The invitation card over the body, and the blocked images banner.
             notice: message && !message.loading ? notices : imagesBlocked ? imagesNotice : null
             // A body not here yet (old-mail.md R2–R6): the snippet and a line about it.
-            readonly property string bodyFailure: message?.loading
-                ? (root.offline ? "offline" : messageBodies.failedBodies[messageId] ?? "") : ""
-            bodyState: !message?.loading ? "" : bodyFailure || "downloading"
+            bodyState: stackCore.bodyState(message?.loading === true, root.offline,
+                message?.loading ? (messageBodies.failedBodies[messageId] ?? "") : "")
             bodyProvider: root.provider
             bodyRetryAt: messageBodies.bodyWaits[messageId] ?? 0
             onBodyRetryClicked: messageBodies.retryBody(messageId)
@@ -1014,9 +1021,8 @@ ColumnLayout {
                     onViewOriginalClicked: root.originalRequested(card.messageId)
                     canCopyId: !!msg?.message_id
                     function people(label, addresses) {
-                        const shown = expanded[label] ? addresses.length : Math.min(addresses.length, 3)
-                        return { label, value: addresses.slice(0, shown), more: addresses.length - shown,
-                                 copy: true, full: addresses.map(a => a.email).join(", ") }
+                        const row = JSON.parse(stackCore.peopleRow(JSON.stringify(addresses), !!expanded[label]))
+                        return { label, value: addresses.slice(0, row.shown), more: row.more, copy: row.copy, full: row.full }
                     }
                     rows: {
                         if (!msg) return []
@@ -1029,7 +1035,7 @@ ColumnLayout {
                             const date = new Date(msg.date * 1000)
                             output.push({ label: qsTr("Date"), value: qsTr("%1 at %2").arg(date.toLocaleDateString(Format.locale, Locale.LongFormat)).arg(date.toLocaleTimeString(Format.locale, Locale.ShortFormat)) })
                         }
-                        if (msg.account_name) output.push({ label: qsTr("In"), value: [msg.account_name, (msg.folders ?? []).join(", ")].filter(Boolean).join(" · ") })
+                        if (msg.account_name) output.push({ label: qsTr("In"), value: stackCore.accountLine(msg.account_name, JSON.stringify(msg.folders ?? [])) })
                         return output
                     }
                     onCopyClicked: label => root.copyText(rows.find(row => row.label === label)?.full)
@@ -1144,14 +1150,12 @@ ColumnLayout {
             property int foldCount: 0
             property var foldSenders: []
             function describe() {
-                if (hidden <= 0) return
-                foldCount = hidden
-                const senders = []
-                for (const id of ids.slice(0, hidden)) {
-                    const m = root.byId[id]
-                    if (m && !senders.some(s => s.name === m.from)) senders.push({ name: m.from, email: root.photoEmail(m) })
-                }
-                foldSenders = senders
+                const text = stackCore.foldDescription(JSON.stringify(ids), hidden, root.messageMetaJson,
+                    JSON.stringify(Array.from(root.relays)))
+                if (text === "") return
+                const description = JSON.parse(text)
+                foldCount = description.foldCount
+                foldSenders = description.foldSenders
             }
             onHiddenChanged: describe()
             // What the fold and the rows that show in the reader have at their end (ReaderPane.places).
@@ -1178,8 +1182,7 @@ ColumnLayout {
             Component.onCompleted: {
                 // Rows you showed earlier in this visit (the stack was made again).
                 const unfolded = root.history?.current?.unfolded ?? {}
-                let n = 0
-                while (n < ids.length && unfolded[ids[ids.length - 1 - n]]) n++
+                const n = stackCore.foldShownFromHistory(JSON.stringify(ids), JSON.stringify(unfolded))
                 shown = n
                 describe()
                 if (n > 0) blocks.append({ first: ids.length - n, count: n, last: hidden === 0, from: 0, animate: false })
@@ -1199,10 +1202,12 @@ ColumnLayout {
 
             // Shows the next `step` (or every) folded message as rows under the fold.
             function unfold(all) {
-                if (hidden <= 0) return
-                const count = all || !fold.partial ? hidden : fold.step
-                const first = hidden - count
-                const last = count === hidden
+                const planText = stackCore.foldUnfoldPlan(hidden, all)
+                if (planText === "") return
+                const plan = JSON.parse(planText)
+                const count = plan.count
+                const first = plan.first
+                const last = plan.last
                 const focused = fold.button.activeFocus || fold.showAllButton.activeFocus
                 const keyboard = fold.button.visualFocus || fold.showAllButton.visualFocus
                 const f = root.flickable
@@ -1222,8 +1227,7 @@ ColumnLayout {
                 // One exception to the anchor: a fold in the reader's bottom 64 px scrolls only so far
                 // that the first new row shows, in the same motion.
                 let scrollBy = 0
-                if (f && top > f.height - 64)
-                    scrollBy = Math.max(0, (last ? top : top + fold.height + 6) + block.rowHeight - f.height)
+                if (f) scrollBy = stackCore.foldScrollBy(top, f.height, fold.height, last, block.rowHeight)
                 block.start(scrollBy, last && focused && keyboard)
                 if (last) {
                     guard.restart()

@@ -27,7 +27,7 @@ Item {
     property int pending: 0
 
     TestEvent { id: events }
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
     Component.onCompleted: {
         look.setValue("theme", test.theme)
         look.setValue("layout", "islands")

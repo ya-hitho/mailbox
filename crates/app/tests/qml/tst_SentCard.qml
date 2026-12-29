@@ -85,7 +85,7 @@ Item {
         return worst > 2 ? "pixel " + at + " differs by " + worst + "/255" : ""
     }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Connections {
         target: shell.readerPane
         function onHeldChanged() { test.holds++ }

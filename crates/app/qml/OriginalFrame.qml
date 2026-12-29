@@ -12,6 +12,9 @@ import Mailbox.Ui
 FocusScope {
     id: root
 
+    // Find, save, preview and toast decisions live in Mailbox's ReaderWindowsCore.
+    ReaderWindowsCore { id: frameCore }
+
     required property real messageId
     // The thread can go to Spam from here (a failed check): the account has a Spam folder, and the
     // thread is not in it.
@@ -45,48 +48,52 @@ FocusScope {
     })
 
     function find() {
-        if (!ready) return
-        tab = "source"
-        if (narrow) finding = true
+        const plan = JSON.parse(frameCore.findPlan(ready, narrow))
+        if (plan.kind !== "find") return
+        tab = plan.tab
+        if (plan.finding) finding = true
         findField.input.forceActiveFocus(Qt.ShortcutFocusReason)
         findField.input.selectAll()
     }
     function step(by) {
-        if (!ready || lines.query === "") return find()
-        tab = "source"
-        lines.step(by)
+        const plan = JSON.parse(frameCore.stepPlan(ready, lines.query === "", narrow, by))
+        if (plan.kind === "find") { find(); return }
+        if (plan.kind !== "step") return
+        tab = plan.tab
+        lines.step(plan.by)
         source.showMatch()
     }
     function closeFind() {
-        lines.query = ""
-        finding = false
+        const plan = JSON.parse(frameCore.closeFindPlan())
+        lines.query = plan.query
+        finding = plan.finding
         source.forceActiveFocus(Qt.OtherFocusReason)
     }
     function showInSource(at) {
-        tab = "source"
-        source.showRow(lines.rowAt(at))
+        const plan = JSON.parse(frameCore.showInSourcePlan(at))
+        tab = plan.tab
+        source.showRow(lines.rowAt(plan.at))
         source.forceActiveFocus(Qt.OtherFocusReason)
     }
-    function notify(text) { say({ message: text, tone: "error" }) }
+    function notify(text) { say(JSON.parse(frameCore.notifyPlan(String(text ?? "")))) }
     function say(options, action) {
+        const plan = JSON.parse(frameCore.showToastPlan(JSON.stringify(options ?? {}), !!action))
         toast.perform = action ?? null
-        toast.message = options.message
-        toast.tone = options.tone ?? ""
-        toast.action = options.action ?? ""
+        toast.message = plan.message
+        toast.tone = plan.tone
+        toast.action = plan.action
         toast.show()
     }
     function save(part) {
-        if (!ready) return
-        saveDialog.part = part
-        const name = part < 0 ? head.file : files.safeName(info.parts[part].name || defaultName(info.parts[part]))
-        saveDialog.selectedFile = saveDialog.currentFolder + "/" + encodeURIComponent(name)
+        const plan = JSON.parse(frameCore.savePlan(ready, part, JSON.stringify(head ?? null),
+            JSON.stringify(info ?? null), String(saveDialog.currentFolder ?? "")))
+        if (!plan.open) return
+        saveDialog.part = plan.part
+        saveDialog.selectedFile = plan.selectedFile
         saveDialog.open()
     }
-    function defaultName(p) {
-        return { "text/plain": "message.txt", "text/html": "message.html", "text/calendar": "event.ics", "message/rfc822": "message.eml" }[p.mime]
-            ?? "part." + p.mime.split("/").pop().replace(/[^a-z0-9]/g, "")
-    }
-    function copySource() { if (ready) original.copySource() }
+    function defaultName(p) { return frameCore.defaultPartName(JSON.stringify(p ?? null)) }
+    function copySource() { if (frameCore.copySourceAllowed(ready)) original.copySource() }
 
     Component.onCompleted: original.open(messageId)
 
@@ -326,7 +333,7 @@ FocusScope {
                     size: "sm"
                     icon.name: "code"
                     text: qsTr("Show in source")
-                    onClicked: root.showInSource((root.tab === "checks" ? root.info.checks.at : root.info.path.at) ?? 0)
+                    onClicked: root.showInSource(frameCore.headerSourceAt(String(root.tab), JSON.stringify(root.info ?? null)))
                 }
             }
         }
@@ -354,10 +361,13 @@ FocusScope {
             onTextChanged: if (visible && lines.query !== text) lines.query = text
             onCleared: root.closeFind()
             keyFilter: event => {
-                if (event.key === Qt.Key_Escape && !hasQuery) { root.closeFind(); return true }
-                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return false
-                root.step(event.modifiers & Qt.ShiftModifier ? -1 : 1)
-                return true
+                const key = event.key === Qt.Key_Escape ? "escape"
+                    : (event.key === Qt.Key_Return || event.key === Qt.Key_Enter ? "enter" : "other")
+                const plan = JSON.parse(frameCore.findKeyPlan(key,
+                    (event.modifiers & Qt.ShiftModifier) !== 0, hasQuery))
+                if (plan.kind === "close") { root.closeFind(); return true }
+                if (plan.kind === "step") { root.step(plan.by); return true }
+                return false
             }
             Binding on text { value: lines.query; restoreMode: Binding.RestoreNone }
         }
@@ -387,11 +397,11 @@ FocusScope {
         id: previewer
         // The part is in a private file already (OriginalMessage.prepare): its local copy.
         function show(part, file) {
-            const p = root.info?.parts[part]
-            if (!p) return
-            if (String(file) === "") return root.notify(qsTr("Mailbox could not open this part"))
-            const item = { draftId: "original", fileId: String(part), name: p.name || root.defaultName(p), mimeType: p.mime, size: p.size }
-            localCopies = { [key(item)]: { path: Format.filePath(file), url: file } }
+            const plan = JSON.parse(frameCore.previewPartPlan(JSON.stringify(root.info ?? null), part, String(file ?? "")))
+            if (plan.kind === "ignore") return
+            if (plan.kind === "missingFile") return root.notify(qsTr("Mailbox could not open this part"))
+            const item = plan.item
+            localCopies = { [plan.key]: { path: Format.filePath(file), url: file } }
             showFiles([item], 0, null)
         }
         onNotification: (message, error) => root.say({ message, tone: error ? "error" : "" })

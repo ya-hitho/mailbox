@@ -1,0 +1,494 @@
+use mailbox_app_core::calendar_month::{day_number, weekday};
+use mailbox_ui_rune::Palette;
+use rune::{Key, KeyEvent, Mods, TextEdit};
+use super::{
+    view, BookingAction, BookingStatus, BookingView, CalendarContext, CalendarMode, CalendarState,
+    DataStatus,
+};
+
+fn key(key: Key) -> KeyEvent {
+    KeyEvent {
+        key,
+        mods: Mods::NONE,
+    }
+}
+
+fn test_ctx(dark: bool) -> CalendarContext {
+    let theme = if dark { "dark" } else { "light" };
+    CalendarContext::new(Palette::load(theme), 1.0)
+}
+
+#[test]
+fn month_grid_starts_on_monday_and_has_42_days() {
+    let state = CalendarState::demo();
+    assert_eq!(state.mode, CalendarMode::Week);
+    let month = state.month_days();
+    assert_eq!(month[0], day_number(2026, 10, 26));
+    assert_eq!(month[41], day_number(2026, 12, 6));
+    assert_eq!(weekday(month[0]), 1);
+    let week = state.week_days();
+    assert_eq!(week[0], day_number(2026, 11, 9));
+    assert_eq!(week[6], day_number(2026, 11, 15));
+    assert_eq!(state.header_title(), "November 2026");
+    assert_eq!(state.week_label(), "Week 46");
+}
+
+#[test]
+fn navigation_steps_clamp_month_and_cross_year() {
+    let mut state = CalendarState::demo();
+    state.set_mode(CalendarMode::Month);
+    state.view_day = day_number(2026, 1, 31);
+    state.selected_day = state.view_day;
+    state.step(1);
+    assert_eq!(state.view_day, day_number(2026, 2, 28));
+    state.view_day = day_number(2026, 3, 31);
+    state.step(-1);
+    assert_eq!(state.view_day, day_number(2026, 2, 28));
+
+    state.set_mode(CalendarMode::Week);
+    state.view_day = day_number(2026, 12, 28);
+    state.step(1);
+    assert_eq!(state.view_day, day_number(2027, 1, 4));
+    state.go_today();
+    assert_eq!(state.view_day, day_number(2026, 11, 12));
+    assert_eq!(state.selected_day, day_number(2026, 11, 12));
+}
+
+#[test]
+fn keyboard_moves_selection_and_switches_modes() {
+    let mut state = CalendarState::demo();
+    assert!(state.handle_key(&key(Key::Right)));
+    assert_eq!(state.selected_day, day_number(2026, 11, 13));
+    assert!(state.handle_key(&key(Key::Left)));
+    assert_eq!(state.selected_day, day_number(2026, 11, 12));
+    assert!(state.handle_key(&key(Key::Down)));
+    assert_eq!(state.selected_day, day_number(2026, 11, 19));
+    assert!(state.handle_key(&key(Key::Up)));
+    assert_eq!(state.selected_day, day_number(2026, 11, 12));
+
+    let modded = KeyEvent {
+        key: Key::Right,
+        mods: Mods {
+            ctrl: true,
+            ..Mods::NONE
+        },
+    };
+    assert!(!state.handle_key(&modded));
+    assert_eq!(state.selected_day, day_number(2026, 11, 12));
+
+    assert!(state.handle_key(&key(Key::Text("2".into()))));
+    assert_eq!(state.mode, CalendarMode::Week);
+    assert!(state.handle_key(&key(Key::Text("3".into()))));
+    assert_eq!(state.mode, CalendarMode::Bookings);
+    assert!(state.handle_key(&key(Key::Text("1".into()))));
+    assert_eq!(state.mode, CalendarMode::Month);
+    assert!(state.handle_key(&key(Key::Enter)));
+    assert!(state.draft.is_some());
+    assert!(state.handle_key(&key(Key::Escape)));
+    assert!(state.draft.is_none());
+}
+
+#[test]
+fn events_sort_and_spans_follow_calendar_month_rules() {
+    let mut state = CalendarState::demo();
+    let titles: Vec<String> = state
+        .events_for_day(day_number(2026, 11, 12))
+        .into_iter()
+        .map(|event| event.title.clone())
+        .collect();
+    assert_eq!(
+        titles,
+        vec![
+            "Ferrous Days",
+            "Standup",
+            "Q4 offsite planning",
+            "Omar Ali · 30 min meeting",
+            "Product sync",
+            "Call with the landlord",
+            "Deploy window",
+        ]
+    );
+
+    let lanes = state.week_lanes(state.week_start());
+    let day_titles = |column: usize| -> Vec<String> {
+        lanes[column]
+            .iter()
+            .map(|&index| state.events[index].title.clone())
+            .collect()
+    };
+    assert_eq!(
+        day_titles(0),
+        vec![
+            "On call",
+            "Weekly planning",
+            "Design review: calendar",
+            "Lunch with Lina",
+            "Gym: legs",
+        ]
+    );
+    assert!(day_titles(1).iter().any(|title| title == "On call"));
+    assert_eq!(
+        day_titles(2),
+        vec![
+            "Ferrous Days",
+            "Standup",
+            "1:1 with Omar",
+            "Dentist",
+            "Release 0.9 go/no-go",
+        ]
+    );
+    assert_eq!(
+        day_titles(5),
+        vec!["Brunch with the family", "Fix the balcony door"]
+    );
+    assert!(!day_titles(5).iter().any(|title| title == "Ferrous Days"));
+    let next_week = state.week_lanes(day_number(2026, 11, 16));
+    assert!(next_week.iter().all(|column| column.is_empty()));
+
+    let source = state.events.iter().find(|event| event.id == "design-review").unwrap().clone();
+    assert!(state.select_event(&source.id));
+    assert_eq!(state.selected_event.as_deref(), Some("design-review"));
+    assert_eq!(state.selected_day, day_number(2026, 11, 9));
+    assert!(!state.select_event("missing"));
+    assert_eq!(state.selected_event.as_deref(), Some("design-review"));
+}
+
+#[test]
+fn quick_create_and_editor_update_the_event() {
+    let mut state = CalendarState::demo();
+    let day = day_number(2026, 11, 12);
+    state.open_quick_create(day);
+    let draft = state.draft.as_ref().unwrap();
+    assert_eq!(draft.start_minute, 600);
+    assert_eq!(draft.end_minute, 660);
+    assert_eq!(draft.title.text, "");
+    assert!(!state.save_draft());
+    assert_eq!(
+        state.draft_error.as_deref(),
+        Some("Add a title for the event.")
+    );
+    assert!(state.draft.is_some());
+
+    state.draft_mut().title = TextEdit::new("Focus block");
+    state.draft_mut().location = TextEdit::new("Room 3");
+    state.adjust_draft_time(true, -15);
+    assert_eq!(state.draft.as_ref().unwrap().start_minute, 585);
+    assert!(state.save_draft());
+    assert!(state.draft.is_none());
+    let count = state.events.len();
+    let saved_id = state.selected_event.clone().unwrap();
+    let saved = state
+        .events
+        .iter()
+        .find(|event| event.id == saved_id)
+        .unwrap();
+    assert_eq!(saved.title, "Focus block");
+    assert_eq!(saved.start_minute, 585);
+    assert_eq!(saved.day, day);
+
+    assert!(state.open_editor(&saved_id));
+    state.draft_mut().title = TextEdit::new("Focus block v2");
+    assert!(state.save_draft());
+    assert_eq!(state.events.len(), count);
+    let updated = state
+        .events
+        .iter()
+        .find(|event| event.id == saved_id)
+        .unwrap();
+    assert_eq!(updated.title, "Focus block v2");
+
+    assert!(state.delete_event(&saved_id));
+    assert_eq!(state.events.len(), count - 1);
+    assert!(state.selected_event.is_none());
+}
+
+#[test]
+fn bookings_group_filter_and_search() {
+    let mut state = CalendarState::demo();
+    let groups = state.group_bookings();
+    assert_eq!(groups.len(), 3);
+    assert_eq!(groups[0].title, "Tomorrow · Friday, November 13");
+    assert_eq!(groups[0].ids, vec!["b1"]);
+    assert_eq!(groups[1].title, "Monday, November 16");
+    assert_eq!(groups[1].ids, vec!["b2"]);
+    assert_eq!(groups[2].title, "Tuesday, November 17");
+    assert_eq!(groups[2].ids, vec!["b5"]);
+
+    state.set_booking_view(BookingView::Pending);
+    let ids: Vec<&str> = state
+        .visible_bookings()
+        .into_iter()
+        .map(|booking| booking.id.as_str())
+        .collect();
+    assert_eq!(ids, vec!["b5"]);
+    state.set_booking_view(BookingView::Past);
+    let ids: Vec<&str> = state
+        .visible_bookings()
+        .into_iter()
+        .map(|booking| booking.id.as_str())
+        .collect();
+    assert_eq!(ids, vec!["b3"]);
+    state.set_booking_view(BookingView::Canceled);
+    let ids: Vec<&str> = state
+        .visible_bookings()
+        .into_iter()
+        .map(|booking| booking.id.as_str())
+        .collect();
+    assert_eq!(ids, vec!["b4", "b6"]);
+
+    state.set_booking_view(BookingView::Upcoming);
+    state.set_booking_query("daniel");
+    let ids: Vec<&str> = state
+        .visible_bookings()
+        .into_iter()
+        .map(|booking| booking.id.as_str())
+        .collect();
+    assert_eq!(ids, vec!["b2"]);
+    assert_eq!(state.selected_booking.as_deref(), Some("b2"));
+    state.set_booking_query("zzz");
+    assert!(state.visible_bookings().is_empty());
+    assert!(state.selected_booking.is_none());
+    assert_eq!(
+        state.booking_link,
+        "https://mailbox.example/book/studio-calls"
+    );
+}
+
+#[test]
+fn booking_decisions_update_status_and_selection() {
+    let mut state = CalendarState::demo();
+    state.set_mode(CalendarMode::Bookings);
+    state.set_booking_view(BookingView::Pending);
+    assert_eq!(state.selected_booking.as_deref(), Some("b5"));
+    assert!(state.booking_action(BookingAction::Accept));
+    let b5 = state
+        .bookings
+        .iter()
+        .find(|booking| booking.id == "b5")
+        .unwrap();
+    assert_eq!(b5.status, BookingStatus::Confirmed);
+    assert!(state.visible_bookings().is_empty());
+    assert!(state.selected_booking.is_none());
+
+    state.set_booking_view(BookingView::Upcoming);
+    state.select_booking("b2");
+    assert!(state.booking_action(BookingAction::Cancel));
+    let b2 = state
+        .bookings
+        .iter()
+        .find(|booking| booking.id == "b2")
+        .unwrap();
+    assert_eq!(b2.status, BookingStatus::Canceled);
+    assert!(b2.canceled_by_host);
+    assert_eq!(state.selected_booking.as_deref(), Some("b1"));
+
+    state.set_booking_view(BookingView::Canceled);
+    state.select_booking("b4");
+    assert!(!state.booking_action(BookingAction::Cancel));
+
+    state.set_booking_view(BookingView::Pending);
+    state.handle_key(&key(Key::Down));
+    assert_eq!(state.selected_booking, None);
+    state.handle_key(&key(Key::Left));
+    assert_eq!(state.booking_view, BookingView::Upcoming);
+}
+
+#[test]
+fn status_states_and_view_build_in_both_themes() {
+    let mut state = CalendarState::demo();
+    for status in [DataStatus::Loading, DataStatus::Empty, DataStatus::Error] {
+        state.set_status(status);
+        let _ = view(&state, test_ctx(true));
+    }
+    state.set_status(DataStatus::Ready);
+    let _ = view(&state, test_ctx(true));
+    let _ = view(&state, test_ctx(false));
+    state.set_mode(CalendarMode::Week);
+    let _ = view(&state, test_ctx(true));
+    state.set_mode(CalendarMode::Bookings);
+    let _ = view(&state, test_ctx(false));
+    state.set_mode(CalendarMode::Month);
+    let _ = view(&state, test_ctx(false));
+    state.set_mode(CalendarMode::Week);
+    state.select_event("design-review");
+    let _ = view(&state, test_ctx(true));
+    state.open_quick_create(state.today);
+    let _ = view(&state, test_ctx(true));
+}
+
+
+#[test]
+fn toggling_a_calendar_hides_and_restores_its_events() {
+    let mut state = CalendarState::demo();
+    let gmail_event = state
+        .events
+        .iter()
+        .find(|event| CalendarState::calendar_name_for_tone(event.color_tone) == "Gmail")
+        .cloned()
+        .expect("a Gmail-tone event in the demo");
+    assert!(state.matches_visible(&gmail_event));
+    state.toggle_calendar("Gmail");
+    assert!(state.is_calendar_hidden("Gmail"));
+    assert!(!state.matches_visible(&gmail_event));
+    state.toggle_calendar("Gmail");
+    assert!(!state.is_calendar_hidden("Gmail"));
+    assert!(state.matches_visible(&gmail_event));
+}
+
+#[test]
+fn quick_create_at_uses_the_clicked_hour_and_booking_link_reports_copied() {
+    let mut state = CalendarState::demo();
+    state.open_quick_create_at(state.today, 8 * 60);
+    let draft = state.draft.as_ref().expect("draft opened");
+    assert_eq!((draft.start_minute, draft.end_minute), (480, 540));
+    assert_eq!(draft.day, state.today);
+    assert!(!state.booking_link_copied);
+    state.copy_booking_link();
+    assert!(state.booking_link_copied);
+}
+
+#[test]
+fn day_mode_shows_one_day_and_steps_by_day() {
+    let mut state = CalendarState::demo();
+    let start = state.view_day;
+    assert!(state.handle_key(&key(Key::Text("d".into()))));
+    assert_eq!(state.mode, CalendarMode::Day);
+    assert_eq!(state.header_title(), "November 12, 2026");
+    assert_eq!(state.view_day, start);
+
+    assert!(state.handle_key(&key(Key::Right)));
+    assert_eq!(state.view_day, start + 1);
+    assert_eq!(state.selected_day, start + 1);
+    assert!(state.handle_key(&key(Key::Left)));
+    assert_eq!(state.view_day, start);
+
+    state.step(1);
+    assert_eq!(state.view_day, start + 1);
+    state.step(-1);
+    assert_eq!(state.view_day, start);
+
+    let lanes = state.day_lanes(start);
+    assert!(lanes.iter().any(|&index| state.events[index].id == "ferrous-days"));
+    let _ = view(&state, test_ctx(true));
+    let _ = view(&state, test_ctx(false));
+}
+
+#[test]
+fn month_overflow_opens_selects_an_event_and_closes_on_escape() {
+    let mut state = CalendarState::demo();
+    state.set_mode(CalendarMode::Month);
+    let day = day_number(2026, 11, 12);
+    state.open_overflow(day);
+    assert_eq!(state.overflow_day, Some(day));
+    let _ = view(&state, test_ctx(true));
+
+    assert!(state.handle_key(&key(Key::Escape)));
+    assert_eq!(state.overflow_day, None);
+
+    state.open_overflow(day);
+    assert!(state.select_overflow_event("standup-thu"));
+    assert_eq!(state.overflow_day, None);
+    assert_eq!(state.selected_event.as_deref(), Some("standup-thu"));
+    assert_eq!(state.selected_day, day);
+    let _ = view(&state, test_ctx(false));
+}
+
+#[test]
+fn timed_layout_packs_overlapping_events_into_columns_and_uses_24_hours() {
+    use super::types::{WEEK_END_HOUR, WEEK_START_HOUR};
+    use super::util::pack_timed_columns;
+
+    assert_eq!(WEEK_START_HOUR, 8);
+    assert_eq!(WEEK_END_HOUR, 24);
+    assert_eq!(pack_timed_columns(&[]), Vec::new());
+    assert_eq!(
+        pack_timed_columns(&[(540, 600), (570, 660), (600, 660)]),
+        vec![(0, 2), (1, 2), (0, 2)]
+    );
+    assert_eq!(
+        pack_timed_columns(&[(540, 600), (600, 660), (660, 720)]),
+        vec![(0, 1), (0, 1), (0, 1)]
+    );
+    assert_eq!(
+        pack_timed_columns(&[(0, 1440), (60, 120)]),
+        vec![(0, 2), (1, 2)]
+    );
+}
+
+#[test]
+fn sidebar_month_navigation_is_independent_from_the_view_day() {
+    let mut state = CalendarState::demo();
+    let today = state.today;
+    assert_eq!(state.sidebar_month_day, today);
+    let header = state.header_title();
+    state.step_sidebar_month(1);
+    assert_eq!(state.sidebar_month_day, day_number(2026, 12, 12));
+    assert_eq!(state.view_day, today);
+    assert_eq!(state.selected_day, today);
+    assert_eq!(state.header_title(), header);
+    let days = state.sidebar_month_days();
+    assert!(days.contains(&day_number(2026, 12, 1)));
+    assert!(!days.contains(&day_number(2026, 11, 12)));
+    state.step_sidebar_month(-1);
+    assert_eq!(state.sidebar_month_day, today);
+
+    let other = day_number(2026, 12, 3);
+    state.select_day(other);
+    assert_eq!(state.sidebar_month_day, other);
+    assert_eq!(state.view_day, other);
+    let _ = view(&state, test_ctx(true));
+}
+
+#[test]
+fn now_clock_override_can_be_set_and_cleared() {
+    let mut state = CalendarState::demo();
+    state.set_now_minute(9 * 60 + 15);
+    assert_eq!(state.now_minute(), 555);
+    state.set_now_minute(-5);
+    assert_eq!(state.now_minute(), 0);
+    state.set_now_minute(24 * 60 + 30);
+    assert_eq!(state.now_minute(), 23 * 60 + 59);
+    state.clear_now_minute();
+    let minute = state.now_minute();
+    assert!((0..1440).contains(&minute));
+}
+
+#[test]
+fn event_details_expose_notes_calendar_and_meeting_link_actions() {
+    let mut state = CalendarState::demo();
+    let linked = state
+        .events
+        .iter()
+        .find(|event| event.id == "omar-ali")
+        .unwrap()
+        .clone();
+    assert_eq!(linked.meeting_url, "https://meet.example/omar-ali");
+    assert_eq!(
+        CalendarState::calendar_name_for_tone(linked.color_tone),
+        "Gmail"
+    );
+    let with_notes = state
+        .events
+        .iter()
+        .find(|event| event.id == "design-review")
+        .unwrap()
+        .clone();
+    assert!(!with_notes.notes.is_empty());
+
+    assert!(state.select_event("omar-ali"));
+    let _ = view(&state, test_ctx(true));
+    assert!(state.copy_meeting_link("omar-ali"));
+    assert!(state.meeting_link_copied);
+    let _ = view(&state, test_ctx(false));
+
+    assert!(state.select_event("standup-thu"));
+    assert!(!state.meeting_link_copied);
+    assert!(state.create_meeting_link("standup-thu"));
+    let created = state
+        .events
+        .iter()
+        .find(|event| event.id == "standup-thu")
+        .unwrap();
+    assert_eq!(created.meeting_url, "https://meet.example/standup-thu");
+    assert!(!state.create_meeting_link("standup-thu"));
+}

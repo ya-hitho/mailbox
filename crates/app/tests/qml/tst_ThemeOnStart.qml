@@ -17,7 +17,7 @@ Item {
         if (!ok) console.error("FAIL: " + what)
     }
 
-    Settings { id: saved; location: AppInfo.settingsFile }
+    MailboxSettings { id: saved; location: AppInfo.settingsFile }
     Loader { id: mainWindow; active: false; source: "qrc:/qt/qml/Mailbox/qml/Main.qml" }
     Connections {
         target: test.main

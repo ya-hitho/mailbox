@@ -5,7 +5,7 @@
 
 mod draft_files;
 pub mod drafts;
-pub mod original;
+pub use mailbox_app_core::composer::original;
 mod original_files;
 pub(crate) use original_files::{eml_name, private_file};
 mod people;

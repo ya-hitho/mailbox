@@ -27,7 +27,7 @@ Item {
     }
     TestEvent { id: events }
     // The file the composer reads Undo send from at each send.
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
 
     function shellOf(item) {
         if (item.compose && item.listPane) return item

@@ -3,13 +3,13 @@
 //! The lock and the socket guard a second start from a terminal.
 
 #[cfg(unix)]
-use std::fs::{self, File};
+use std::fs;
 #[cfg(unix)]
 use std::io::{self, ErrorKind};
 #[cfg(unix)]
 use std::os::fd::AsRawFd;
 #[cfg(unix)]
-use std::os::unix::fs::{DirBuilderExt, FileTypeExt, PermissionsExt};
+use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 #[cfg(unix)]
 use std::os::unix::net::UnixDatagram;
 #[cfg(unix)]
@@ -18,6 +18,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 #[cfg(unix)]
+use mailbox_app_core::profile::{LockError, ProfileLock};
 use mailbox_core::ipc::SocketPath;
 use mailbox_desktop::launch::Launch;
 
@@ -79,8 +80,9 @@ fn payload(launch: &Launch) -> Vec<u8> {
 
 #[cfg(unix)]
 pub struct Instance {
-    // Keep the locked directory open until the window, engine, and IPC endpoint are gone.
-    _directory: File,
+    // Keep the profile writer lock (file and legacy directory) until the window, engine, and
+    // IPC endpoint are gone.
+    _profile: ProfileLock,
     socket: UnixDatagram,
     endpoint: SocketPath,
 }
@@ -96,19 +98,14 @@ impl Instance {
     /// [`acquire`] with `silent`: a start without a window. When an owner runs, it gets no
     /// request, so a silent start never raises a hidden window.
     pub fn acquire_with(data: &Path, launch: &Launch, silent: bool) -> io::Result<Option<Self>> {
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(data)?;
-        let directory = File::open(data)?;
         let endpoint = SocketPath::new(data, SOCKET)?;
         let deadline = Instant::now() + Duration::from_secs(3);
         let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();
         let sender = UnixDatagram::unbound()?;
         sender.set_nonblocking(true)?;
         loop {
-            match directory.try_lock() {
-                Ok(()) => {
+            match ProfileLock::acquire_with_legacy_dir(data) {
+                Ok(profile) => {
                     // A process that was killed leaves its socket name, but loses its lock.
                     match fs::symlink_metadata(&endpoint.path) {
                         Ok(meta) if meta.file_type().is_socket() => {
@@ -121,17 +118,17 @@ impl Instance {
                     let socket = UnixDatagram::bind(&endpoint.path)?;
                     fs::set_permissions(&endpoint.path, fs::Permissions::from_mode(0o600))?;
                     return Ok(Some(Self {
-                        _directory: directory,
+                        _profile: profile,
                         socket,
                         endpoint,
                     }));
                 }
-                Err(fs::TryLockError::Error(e)) => return Err(e),
-                Err(fs::TryLockError::WouldBlock) => {
+                Err(LockError::InUse { .. }) => {
                     if silent && matches!(launch, Launch::Open) {
                         return Ok(None);
                     }
                 }
+                Err(LockError::Io { source, .. }) => return Err(source),
             }
             let mut payload = payload(launch);
             if token.len() <= 4096 {
@@ -154,6 +151,11 @@ impl Instance {
         }
     }
 
+    /// The profile writer lock held for the lifetime of this instance.
+    pub fn profile_lock(&self) -> &ProfileLock {
+        &self._profile
+    }
+
     /// Dispatch queued launches on Qt's event loop, to this engine's main window.
     pub fn watch(&self, engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
         ffi::mailbox_app_watch_launcher(engine, self.socket.as_raw_fd());
@@ -172,6 +174,7 @@ impl Instance {
 mod tests {
     use super::*;
     use mailbox_desktop::mailto::{MAX_LINK, Mailto};
+    use std::fs::File;
 
     /// A second start with a link hands it to the owner through the socket, and makes no window.
     #[test]

@@ -7,6 +7,7 @@ import Mailbox.Ui
 CalendarQuickCard {
     id: editor
     objectName: "calendarEventEditor"
+    CalendarEditorsCore { id: editorCore }
     bodyHeight: form.implicitHeight
     blockDismissal: saving || (picker.item?.visible ?? false) || startTime.open || endTime.open
     property bool addMeet: false
@@ -36,63 +37,64 @@ CalendarQuickCard {
     property bool uncertain
     property bool locked: saving || uncertain
     function shiftDay(date,offset) {
-        const value=new Date(date+"T12:00:00")
-        value.setDate(value.getDate()+offset)
-        return dayText(value)
+        return editorCore.shiftDay(date, offset)
     }
     function dayText(ms) { return Qt.formatDate(new Date(ms),"yyyy-MM-dd") }
     function boundaryText(value) {
         const date = Format.locale.toString(value, "ddd, MMM d, yyyy")
-        return occurrence?.allDay ? date : qsTr("%1 · %2").arg(date).arg(Format.locale.toString(value, clockFormat))
+        return editorCore.editorBoundaryMode(!!occurrence?.allDay) === "date"
+            ? date : qsTr("%1 · %2").arg(date).arg(Format.locale.toString(value, clockFormat))
     }
     function draftFields() {
-        return { occurrence, requestId, title: title.text, startMs: startValue.getTime(), endMs: endValue.getTime(),
-            guests, address: guestField.text, addMeet, uncertain: uncertain || saving, failure }
+        return JSON.parse(editorCore.editorDraftFields(JSON.stringify({
+            occurrence, requestId, title: title.text, startMs: startValue.getTime(), endMs: endValue.getTime(),
+            guests, address: guestField.text, addMeet, uncertain: uncertain || saving, failure
+        })))
     }
     function restoreFields(fields) {
-        occurrence = fields.occurrence; requestId = fields.requestId; title.text = fields.title
-        startValue = new Date(fields.startMs); endValue = new Date(fields.endMs)
-        guestField.reset(fields.guests); guestField.text = fields.address; guestField.adding = !!fields.address
-        addMeet = fields.addMeet; uncertain = fields.uncertain; failure = fields.failure
+        const p = JSON.parse(editorCore.editorRestoreFields(JSON.stringify(fields ?? {})))
+        occurrence = p.occurrence; requestId = p.requestId; title.text = p.title
+        startValue = new Date(p.startMs); endValue = new Date(p.endMs)
+        guestField.reset(p.guests); guestField.text = p.address; guestField.adding = p.adding
+        addMeet = p.addMeet; uncertain = p.uncertain; failure = p.failure
         place(); open()
     }
     function begin(e, anchor = null, point = null) {
+        const plan = JSON.parse(editorCore.editorBegin(JSON.stringify(e ?? {})))
         anchorPoint = point
         anchorItem = anchor
-        occurrence=e; title.text=e.title
-        startValue = e.allDay ? new Date(e.startDate + "T12:00:00") : new Date(e.startMs)
-        endValue = e.allDay ? new Date(shiftDay(e.endDate, -1) + "T12:00:00") : new Date(e.endMs)
-        guestField.reset((e.guests || []).map(g => ({email:g.email || (g.name.includes("@") ? g.name : ""),name:g.name,organizer:g.status==="organizer"})))
-        addMeet=false; failure=""; saving=false;waiting=false;uncertain=false
+        occurrence=e; title.text=plan.title
+        startValue = plan.allDay ? new Date(plan.allDayStart + "T12:00:00") : new Date(plan.startMs)
+        endValue = plan.allDay ? new Date(plan.allDayEnd + "T12:00:00") : new Date(plan.endMs)
+        guestField.reset(plan.guests)
+        addMeet=plan.addMeet; failure=plan.failure; saving=plan.saving; waiting=plan.waiting; uncertain=plan.uncertain
         requestId=model.newEventId();place();open()
     }
     function submit() {
         if (saving || !title.text.trim()) return
         if (!guestField.commit()) { guestField.open(); return }
-        const e=occurrence
-        const data={key:e.key,etag:e.etag ?? "",title:title.text.trim(),addMeet:addMeet,guests:guestField.emails}
-        const retained = new Set(data.guests.map(email => email.toLowerCase()))
-        data.removedGuests = (e.guests || []).filter(g => g.status !== "organizer" && g.email && !retained.has(g.email.toLowerCase())).map(g => g.email)
-        if (isNaN(startValue.getTime()) || isNaN(endValue.getTime()) || (e.allDay ? endValue < startValue : endValue <= startValue)) {
-            failure=qsTr("Choose an end after the start.");return
-        }
-        if (e.allDay) {
-            const from = dayText(startValue), until = shiftDay(dayText(endValue), 1)
-            if (from !== e.startDate || until !== e.endDate) { data.startDate = from; data.endDate = until }
-        } else if (startValue.getTime() !== e.startMs || endValue.getTime() !== e.endMs) {
-            data.startMs = startValue.getTime()
-            data.endMs = endValue.getTime()
-        }
-        saving=true; failure="";model.updateEvent(JSON.stringify(data),requestId)
+        const startValid = !isNaN(startValue.getTime()), endValid = !isNaN(endValue.getTime())
+        const plan = JSON.parse(editorCore.editorSubmitPlan(JSON.stringify({
+            saving, title: title.text, occurrence,
+            startMs: startValid ? startValue.getTime() : null,
+            endMs: endValid ? endValue.getTime() : null,
+            startDay: startValid ? dayText(startValue) : "",
+            endDay: endValid ? dayText(endValue) : "",
+            guests: guestField.emails, addMeet
+        })))
+        if (plan.action === "fail") { failure = qsTr("Choose an end after the start."); return }
+        if (plan.action !== "submit") return
+        saving=true; failure=""; model.updateEvent(JSON.stringify(plan.payload), requestId)
     }
     Connections {
         target: editor.model
         ignoreUnknownSignals: true
         function onWriteConsentChanged(id, waiting) { if (id===editor.requestId) editor.waiting=waiting }
         function onEventCreated(id,error,uncertain) {
-            if (id!==editor.requestId) return
-            editor.waiting=false;editor.saving=false;editor.failure=error;editor.uncertain=uncertain === true
-            if (!error) editor.close()
+            const plan = JSON.parse(editorCore.editorEventCreatedPlan(id, editor.requestId, error ?? "", uncertain === true))
+            if (!plan.matches) return
+            editor.waiting=plan.waiting; editor.saving=plan.saving; editor.failure=plan.failure; editor.uncertain=plan.uncertain
+            if (plan.close) editor.close()
         }
     }
     readonly property var schedulePicker: picker.item
@@ -109,16 +111,14 @@ CalendarQuickCard {
     // The length a new start keeps. An end already before the start has no length to keep: the
     // event's own is used.
     function keptLength() {
-        const e = occurrence
-        const shown = endValue.getTime() - startValue.getTime()
-        return shown > 0 || e.allDay && shown === 0 ? shown
-            : e.allDay ? (new Date(e.endDate + "T12:00:00") - new Date(e.startDate + "T12:00:00")) - 86400000
-            : e.endMs - e.startMs
+        return editorCore.editorKeptLength(!!occurrence?.allDay, startValue.getTime(), endValue.getTime(),
+            JSON.stringify(occurrence ?? {}))
     }
     function moveStart(value) {
-        const length = keptLength()
+        const plan = JSON.parse(editorCore.editorMoveStart(JSON.stringify(occurrence ?? {}),
+            startValue.getTime(), endValue.getTime(), value.getTime()))
         startValue = value
-        endValue = new Date(value.getTime() + length)
+        endValue = new Date(plan.endMs)
         failure = ""
     }
     function minuteOf(date) { return date.getHours() * 60 + date.getMinutes() }
@@ -126,7 +126,11 @@ CalendarQuickCard {
     // so a turn and a turn back, or Esc on the wheel, change nothing).
     function onStartDay(minute, own) {
         const value = new Date(startValue.getFullYear(), startValue.getMonth(), startValue.getDate(), 0, minute)
-        return own && dayText(own) === dayText(value) && minuteOf(own) === minute ? own : value
+        const ownMs = own ? own.getTime() : NaN
+        const ownValid = !isNaN(ownMs)
+        return new Date(editorCore.editorStartInstant(ownValid, ownValid ? ownMs : 0,
+            ownValid ? dayText(ownMs) : "", ownValid ? minuteOf(own) : -1,
+            value.getTime(), dayText(value.getTime()), minuteOf(value), minute))
     }
     Loader {
         id: picker

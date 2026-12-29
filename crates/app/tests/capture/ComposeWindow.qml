@@ -19,8 +19,8 @@ Item {
         + "<p>The plan for <b>Friday</b> moved. See <a href=\"https://example.com/plan\">the new plan</a>:</p>"
         + "<ul style=\"-qt-list-indent:1;list-style-type:disc\"><li>Taxi at 07:30</li><li>Gate at 08:15</li></ul>"
         + "<p>Sam</p>"
-    Settings { id: look; location: AppInfo.settingsFile; category: "appearance" }
-    Settings { id: placement; location: AppInfo.settingsFile; category: "window" }
+    MailboxSettings { id: look; location: AppInfo.settingsFile; category: "appearance" }
+    MailboxSettings { id: placement; location: AppInfo.settingsFile; category: "window" }
     Component.onCompleted: {
         look.setValue("mode", test.parts[2])
         look.setValue("theme", "mailbox")

@@ -46,7 +46,7 @@ Item {
         return ""
     }
 
-    Settings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: composeFile; location: AppInfo.settingsFile; category: "compose" }
     Connections {
         target: test.Window.window
         function onFrameSwapped() {

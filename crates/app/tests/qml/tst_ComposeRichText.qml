@@ -43,7 +43,7 @@ Item {
         if (item) events.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, Qt.NoModifier, -1)
     }
     function html() { return sheet.bodyEditor.format.html() }
-    Settings { id: prefs; location: AppInfo.settingsFile; category: "compose" }
+    MailboxSettings { id: prefs; location: AppInfo.settingsFile; category: "compose" }
 
     AppShell { id: shell; anchors.fill: parent }
 

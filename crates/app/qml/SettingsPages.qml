@@ -16,6 +16,11 @@ import Mailbox.Ui
 Item {
     id: root
 
+    // The state, navigation stack and decision rules live in Mailbox's SettingsPagesCore
+    // (`crates/app-core/src/settings_pages.rs`). QML keeps the visual tree, motion, loaders,
+    // dialogs, timers, focus, localized copy, bridge calls and the QML property mutations.
+    SettingsPagesCore { id: core }
+
     // Islands: each page is an island (rounded corners).
     property bool island: false
     // A narrow window: the section list is the first page, and a section opens over it.
@@ -45,8 +50,8 @@ Item {
     // follows. Not while a request runs (its answer sets the choice), and never for a test or
     // demo profile, which keeps its own choice and does not touch the autostart entry.
     function followLoginItem() {
-        if (desktop.liveProfile && desktop.backgroundReady
-                && notifications.login !== system.loginItem)
+        if (core.followLoginItem(desktop.liveProfile, desktop.backgroundReady,
+                notifications.login, system.loginItem))
             notifications.login = system.loginItem
     }
     Connections {
@@ -82,13 +87,9 @@ Item {
     property string aiView: ""
     property real agentId: -1
     property var agentCommand: null
-    readonly property var aiAgents: JSON.parse(Agents.agentsJson)
-    readonly property var aiColumns: {
-        const tones = {}
-        for (const a of accounts) tones[a.id] = a.tone
-        return JSON.parse(Agents.columnsJson).map(c => Object.assign({ tone: tones[c.id] ?? 1 }, c))
-    }
-    readonly property var agent: aiAgents.find(a => a.id === agentId) ?? null
+    readonly property var aiAgents: JSON.parse(core.agents(Agents.agentsJson))
+    readonly property var aiColumns: JSON.parse(core.aiColumns(Agents.columnsJson, JSON.stringify(accounts)))
+    readonly property var agent: JSON.parse(core.agent(Agents.agentsJson, agentId))
 
     SettingsSections { id: settingsSections }
     readonly property var sections: settingsSections.names
@@ -96,9 +97,9 @@ Item {
     readonly property var summaries: settingsSections.summaries
     readonly property var accounts: JSON.parse(MailService.accountsJson)
     readonly property var states: JSON.parse(MailService.accountStatesJson)
-    readonly property var account: accounts.find(a => a.id === accountId) ?? null
+    readonly property var account: JSON.parse(core.account(JSON.stringify(accounts), accountId))
     // Every account has the same sync window; the first one's shows.
-    readonly property string syncWindow: accounts.length > 0 ? accounts[0].syncWindow : "14"
+    readonly property string syncWindow: core.syncWindow(JSON.stringify(accounts))
     // The window chosen in this run: the running syncs keep the old one until a restart.
     property string windowChosen: ""
     // The account in the remove dialog: { id, name, tone, address }.
@@ -176,43 +177,102 @@ Item {
     // The shell shows the new layout with its pane open (Main.qml).
     signal readingPaneChosen(string value)
 
+    // Maps core page keys to this file's page objects (and back by identity).
+    function pageKey(item) {
+        if (item === listPage) return "list"
+        if (item === accountPage) return "account"
+        if (item === agentPage) return "agent"
+        if (item === connectPage) return "connect"
+        if (item === commandPage) return "command"
+        const index = sectionPages.indexOf(item)
+        return index >= 0 ? "section:" + index : ""
+    }
+    function pageFor(key) {
+        if (key === "list") return listPage
+        if (key === "account") return accountPage
+        if (key === "agent") return agentPage
+        if (key === "connect") return connectPage
+        if (key === "command") return commandPage
+        if (key.startsWith("section:")) return sectionPages[Number(key.slice(8))] ?? null
+        return null
+    }
+    function applyUpdates(u) {
+        if (!u) return
+        if ("listOpen" in u) listOpen = u.listOpen
+        if ("adding" in u) adding = u.adding
+        if ("importingFile" in u) importingFile = u.importingFile
+        if ("accountId" in u) accountId = u.accountId
+        // The command page needs its command before aiView opens it.
+        if ("agentCommand" in u) agentCommand = u.agentCommand
+        if ("agentId" in u) agentId = u.agentId
+        if ("aiView" in u) aiView = u.aiView
+        if ("signingIn" in u) signingIn = u.signingIn
+        if ("signInWaiting" in u) signInWaiting = u.signInWaiting
+        if ("signInUrl" in u) signInUrl = u.signInUrl
+        if ("importingFor" in u) importingFor = u.importingFor
+        if ("fixing" in u) fixing = u.fixing
+        if ("pendingCommand" in u) pendingCommand = u.pendingCommand
+    }
+    function runAction(a) {
+        switch (a.kind) {
+        case "scrollAgent": agentPage.scrollTop(); break
+        case "clearActivity": agentPage.allActivity = false; break
+        case "loadActivity": Agents.loadActivity(a.id, a.limit); break
+        case "resetConnect": connectPage.reset(); break
+        case "clearFixStep": accountPage.fixStep = ""; break
+        case "scrollAccount": accountPage.scrollTop(); break
+        case "requestServices": MailService.requestServices(a.account); break
+        case "clearBridgeFacts": accountPage.bridgeFacts = null; break
+        case "requestBridgeCertificates": MailService.bridgeCertificates(a.account); break
+        case "clearArchiveFacts": accountPage.archiveFacts = null; break
+        case "archiveFolders": MailService.archiveFolders(a.account); break
+        case "reconnectAccount": root.reconnectAccount(a.account); break
+        case "openUrl": root.openUrl(a.url); break
+        case "fixAnswered": accountPage.fixAnswered(a.state); break
+        case "focusSignIn":
+            if (accountPage.visible && accountPage.signInButton?.visible)
+                accountPage.signInButton.forceActiveFocus(Qt.OtherFocusReason)
+            break
+        case "removeAgent": Agents.remove(a.agent); break
+        case "closeAi": root.closeAi(); break
+        case "requestBridge": root.requestBridge(); break
+        case "requestArchive": root.requestArchive(!!a.fresh); break
+        case "showToast":
+            if (a.toastKind === "gmailAddressesRead")
+                root.showToast(qsTr("Mailbox read your addresses from Gmail"), false)
+            else if (a.toastKind === "adminConsentDone")
+                root.showToast(qsTr("%1 mail is syncing again").arg(a.name), false)
+            else if (a.toastKind === "done")
+                root.showToast(qsTr("%1 is syncing again").arg(a.name), false)
+            else if (a.toastKind === "agentRemoved")
+                root.showToast(qsTr("%1 removed").arg(a.name), false)
+            else
+                root.showToast(a.message ?? "", !!a.error)
+            break
+        case "clearConnectMaking": connectPage.making = false; break
+        case "prepareCommandPage": commandPage.oneCommand = false; commandPage.scrollTop(); break
+        }
+    }
+    function applyPlan(plan) {
+        if (!plan) return
+        applyUpdates(plan.updates)
+        for (const action of (plan.actions ?? [])) runAction(action)
+    }
+
     function openSection(name) {
-        sectionPages[sections.indexOf(name)].scrollTop()
-        section = name
-        listOpen = false
-        adding = false
-        // An import goes on without its page, and shows again with its section.
-        importingFile = name === qsTr("Import and export") && importExportPage.importing
-        accountId = -1
-        closeAi()
+        const index = sections.indexOf(name)
+        const plan = JSON.parse(core.openSection(index, importExportPage.importing))
+        if (plan.scrollIndex >= 0) sectionPages[plan.scrollIndex].scrollTop()
+        if (plan.valid) section = name
+        applyUpdates(plan.updates)
     }
-    function openAgent(id) {
-        agentPage.scrollTop()
-        agentPage.allActivity = false
-        agentId = id
-        aiView = "agent"
-        Agents.loadActivity(id, 4)
-    }
-    function connectAgent() {
-        connectPage.reset()
-        aiView = "new"
-    }
+    function openAgent(id) { applyPlan(JSON.parse(core.openAgent(id))) }
+    function connectAgent() { applyPlan(JSON.parse(core.connectAgent())) }
     // Leaves the AI pages; a key that showed is gone with its page.
-    function closeAi() {
-        aiView = ""
-        agentId = -1
-        agentCommand = null
-    }
-    function showList() {
-        accountId = -1
-        listOpen = true
-    }
+    function closeAi() { applyPlan(JSON.parse(core.closeAi())) }
+    function showList() { applyPlan(JSON.parse(core.showList())) }
     function openAccount(id) {
-        if (accountId !== id) accountPage.fixStep = ""
-        accountPage.scrollTop()
-        accountId = id
-        MailService.requestServices(id)
-        requestBridge()
+        applyPlan(JSON.parse(core.openAccount(accountId, id, JSON.stringify(states))))
     }
 
     // The stack follows `narrow`, `listOpen`, `section` and `account`. Wide: the section's page,
@@ -221,22 +281,25 @@ Item {
     // and goes back (back); a change of window width sets the stack at once.
     property bool wasNarrow: narrow
     function syncStack() {
-        const page = sectionPages[sections.indexOf(section)]
-        const want = narrow ? (listOpen ? [listPage] : [listPage, page]) : [page]
-        if (section === qsTr("Accounts") && account !== null && !(narrow && listOpen)) want.push(accountPage)
-        if (section === qsTr("AI") && !(narrow && listOpen)) {
-            const over = ({ agent: agent !== null ? agentPage : null, new: connectPage, command: agentCommand ? commandPage : null })[aiView]
-            if (over) want.push(over)
-        }
-        const have = stack.pages
-        const same = (a, b) => a.length === b.length && a.every((p, i) => p === b[i])
-        if (same(want, have)) return
-        if (narrow !== wasNarrow || have.length === 0) stack.set(want)
-        else if (want.length === have.length + 1 && same(want.slice(0, -1), have)) stack.open(want[want.length - 1])
-        else if (want.length === have.length - 1 && same(want, have.slice(0, -1))) stack.back()
-        else if (want.length === 1) stack.show(want[0])
-        else stack.set(want)
-        wasNarrow = narrow
+        const plan = JSON.parse(core.syncStack(JSON.stringify({
+            narrow: narrow,
+            listOpen: listOpen,
+            sectionIndex: sections.indexOf(section),
+            hasAccount: account !== null,
+            aiView: aiView,
+            hasAgent: agent !== null,
+            hasCommand: agentCommand !== null,
+            wasNarrow: wasNarrow,
+            have: Array.from(stack.pages ?? []).map(pageKey).filter(key => key !== "")
+        })))
+        wasNarrow = plan.wasNarrow
+        const action = plan.action ?? { kind: "none" }
+        if (action.kind === "none") return
+        const pages = plan.pages.map(pageFor).filter(page => page !== null)
+        if (action.kind === "set") stack.set(pages)
+        else if (action.kind === "show") stack.show(pages[0])
+        else if (action.kind === "open") stack.open(pages[pages.length - 1])
+        else if (action.kind === "back") stack.back()
     }
     onNarrowChanged: syncStack()
     onListOpenChanged: syncStack()
@@ -248,15 +311,13 @@ Item {
 
     // The account's "Archive folder" choice: read when its page opens and after each change.
     function requestArchive(fresh) {
-        if (fresh) accountPage.archiveFacts = null
-        if (account?.archivePicker) MailService.archiveFolders(account.id)
+        applyPlan(JSON.parse(core.requestArchive(!!fresh, accountId, JSON.stringify(accounts))))
     }
     onAccountIdChanged: requestArchive(true)
 
     // FixBridgeCert: the certificates, whenever the card shows.
     function requestBridge() {
-        accountPage.bridgeFacts = null
-        if (states.find(a => a.id === accountId)?.fix === "bridgeCert") MailService.bridgeCertificates(accountId)
+        applyPlan(JSON.parse(core.requestBridge(JSON.stringify(states), accountId)))
     }
     // After openAccount: the focus on the card's first action, once the page is laid out.
     function focusFix() {
@@ -265,52 +326,32 @@ Item {
 
     // "Sign in again" for an account that signs in in the browser (Google or Microsoft).
     function reconnect() {
-        if (!["google", "microsoft"].includes(account?.signIn) || signingIn >= 0) return
-        signingIn = account.id
-        root.reconnectAccount(account.id)
+        applyPlan(JSON.parse(core.reconnect(JSON.stringify(accounts), accountId, signingIn)))
     }
     // A step of that sign-in: the browser opens; the end comes back as a toast.
     function signInStep(account, state, text, url) {
-        if (signingIn < 0 || account !== signingIn) return
-        if (state === "browser") {
-            signInUrl = url
-            root.openUrl(url)
-            return
-        }
-        if (state === "waiting") {
-            signInWaiting = true
-            return
-        }
-        signingIn = -1
-        signInWaiting = false
-        if (state === "cancelled") return
-        // The sign-in worked, but the account still cannot read mail: the card says why.
-        if (state === "refused" || (state === "done" && accountPage.fix !== "")) {
-            accountPage.fixAnswered(state === "done" ? "done" : "refused")
-            if (state === "refused") return
-        }
-        showToast(text, state !== "done")
-        if (accountPage.visible && accountPage.signInButton?.visible) accountPage.signInButton.forceActiveFocus(Qt.OtherFocusReason)
+        applyPlan(JSON.parse(core.signInStep(signingIn, account, state ?? "", text ?? "", url ?? "",
+            accountPage.fix ?? "", accountPage.visible, accountPage.signInButton?.visible ?? false)))
+    }
+    function microsoftSignInStep(account, state, json) {
+        applyPlan(JSON.parse(core.microsoftSignInStep(signingIn, account, state ?? "", json ?? "",
+            accountPage.fix ?? "", accountPage.visible, accountPage.signInButton?.visible ?? false)))
     }
 
     // An account's sync health in the words of triage.md: [status, detail].
+    readonly property var healthWords: ({
+        outlookImap: qsTr("IMAP is off"), fastmailPlan: qsTr("Password not accepted"),
+        adminConsent: qsTr("Mail needs approval"), bridgeCert: qsTr("Bridge certificate changed"),
+        idle: qsTr("Synced just now"), offline: qsTr("Offline"), busy: qsTr("Server busy"),
+        signIn: qsTr("Sign-in expired"), failed: qsTr("Could not sync"), syncing: qsTr("Syncing…")
+    })
     function health(id) {
-        const s = states.find(a => a.id === id)
-        // The short cause of a card.
-        const fix = ({ outlookImap: qsTr("IMAP is off"), fastmailPlan: qsTr("Password not accepted"),
-                       adminConsent: qsTr("Mail needs approval"), bridgeCert: qsTr("Bridge certificate changed") })[s?.fix ?? ""]
-        if (fix) return ["error", fix]
-        switch (s ? s.state : "syncing") {
-        case "idle": return ["synced", qsTr("Synced just now")]
-        case "offline": return ["error", qsTr("Offline")]
-        case "busy": return ["error", qsTr("Server busy")]
-        case "signIn": return ["error", qsTr("Sign-in expired")]
-        case "failed": return ["error", qsTr("Could not sync")]
-        default: return ["syncing", qsTr("Syncing…")]
-        }
+        const h = JSON.parse(core.health(JSON.stringify(states), id))
+        return [h.status, healthWords[h.detail] ?? qsTr("Syncing…")]
     }
     // The names of the notification choices.
     readonly property var scopeNames: ({ all: qsTr("All new mail"), people: qsTr("Mail from people"), nothing: qsTr("Nothing") })
+    readonly property var undoSendValues: JSON.parse(core.undoSendValues())
 
     function askRemove(account) {
         removing = account
@@ -320,10 +361,11 @@ Item {
     property var openFileDialog: d => d.open()
     property var toastRun: null
     function showToast(message, error, action = "", run = null) {
+        const style = JSON.parse(core.toastStyle(!!error))
         toast.action = action
         toastRun = run
-        toast.tone = error ? "error" : ""
-        toast.icon = error ? "alert" : "check"
+        toast.tone = style.tone
+        toast.icon = style.icon
         toast.message = message
         toast.show()
     }
@@ -331,66 +373,55 @@ Item {
     Connections {
         target: MailService
         function onUnsentCounted(account, outbox, drafts) {
-            if (!root.removing || root.removing.id !== account) return
-            removeDialog.unsent = outbox
-            removeDialog.localDrafts = drafts
+            const plan = JSON.parse(core.unsentCounted(JSON.stringify(root.removing), account, outbox, drafts))
+            if (!plan.apply) return
+            removeDialog.unsent = plan.unsent
+            removeDialog.localDrafts = plan.localDrafts
             removeDialog.busy = false
             removeDialog.open()
         }
         function onAccountRemoved(account, error) {
-            if (!root.removing || root.removing.id !== account) return
-            const name = root.removing.name
+            const plan = JSON.parse(core.accountRemoved(JSON.stringify(root.removing), account, error ?? "", root.accountId))
+            if (!plan.apply) return
             removeDialog.close()
             root.removing = null
-            if (error === "" && root.accountId === account) root.accountId = -1
-            root.showToast(error === "" ? qsTr("%1 removed").arg(name) : error, error !== "")
+            if (plan.clearAccountId) root.accountId = -1
+            root.showToast(plan.removed ? qsTr("%1 removed").arg(plan.name) : plan.error, !plan.removed)
             // The last account: first-run setup (Welcome) takes over in Main.qml.
-            if (error === "") AccountSetup.refresh()
+            if (plan.refreshSetup) AccountSetup.refresh()
         }
         function onArchiveFoldersFound(account, json) {
-            if (account === root.accountId) accountPage.archiveFacts = JSON.parse(json)
+            const plan = JSON.parse(core.archiveFolders(account, root.accountId, json))
+            if (plan.apply) accountPage.archiveFacts = plan.facts
         }
         function onAccountUpdated(account, error) {
-            if (account === root.accountId) root.requestArchive(false)
-            if (account === root.importingFor) {
-                root.importingFor = -1
-                if (error === "") {
-                    root.showToast(qsTr("Mailbox read your addresses from Gmail"), false)
-                    return
-                }
-            }
-            if (error !== "") root.showToast(error, true)
+            applyPlan(JSON.parse(core.accountUpdated(account, error ?? "", root.accountId, root.importingFor)))
         }
         function onSyncWindowSaved(error) {
-            if (error !== "") root.showToast(error, true)
+            applyPlan(JSON.parse(core.errorToast(error ?? "")))
         }
         function onAccountOrderSaved(error) {
             accountDrag.onSaved(error)
         }
         // A card's new app password or "Try again".
         function onFixFinished(account, state, text) {
-            const name = root.accounts.find(a => a.id === account)?.name ?? ""
-            if (account === root.accountId) {
-                if (state === "changed") root.requestBridge()
-                accountPage.fixAnswered(state)
-            }
-            if (state === "done")
-                root.showToast((root.fixing === "adminConsent" ? qsTr("%1 mail is syncing again") : qsTr("%1 is syncing again")).arg(name), false)
-            root.fixing = ""
+            applyPlan(JSON.parse(core.fixFinished(account, state ?? "", root.accountId, root.fixing ?? "",
+                JSON.stringify(root.accounts))))
         }
         function onBridgeCertificatesFound(account, json) {
-            if (account === root.accountId) accountPage.bridgeFacts = JSON.parse(json)
+            const plan = JSON.parse(core.bridgeCertificates(account, root.accountId, json))
+            if (plan.apply) accountPage.bridgeFacts = plan.facts
         }
         function onServicesReady(account, json) {
-            if (account === root.accountId) accountPage.calendars = JSON.parse(json).calendars
+            const plan = JSON.parse(core.servicesReady(account, root.accountId, json))
+            if (plan.apply) accountPage.calendars = plan.calendars
         }
         // "Sign in again" on an account's page.
         function onGoogleSignIn(account, state, text, url) {
             root.signInStep(account, state, text, url)
         }
         function onMicrosoftSignIn(account, state, json) {
-            const step = JSON.parse(json)
-            root.signInStep(account, state, step.text, step.url)
+            root.microsoftSignInStep(account, state, json)
         }
     }
 
@@ -436,9 +467,10 @@ Item {
         visible: !root.adding && !root.fileShown
         // A swipe took the top page off: the state follows, so syncStack finds nothing to do.
         onSwipedBack: {
-            if (root.aiView !== "" && ![agentPage, connectPage, commandPage].some(p => pages.includes(p))) root.closeAi()
-            else if (root.accountId >= 0 && !pages.includes(accountPage)) root.accountId = -1
-            else if (root.narrow && currentItem === listPage) root.listOpen = true
+            const stackPages = Array.from(pages ?? [])
+            applyUpdates(JSON.parse(core.swipedBack(root.aiView,
+                stackPages.includes(agentPage), stackPages.includes(connectPage), stackPages.includes(commandPage),
+                root.accountId, stackPages.includes(accountPage), root.narrow, currentItem === listPage)).updates)
         }
     }
 
@@ -509,14 +541,15 @@ Item {
                         text: qsTr("Start Mailbox at login")
                         hideLabel: true
                         property bool requested: false
-                        enabled: !root.desktop.liveProfile || root.desktop.backgroundReady
-                        checked: enabled ? root.notifications.login : requested
+                        enabled: core.loginSwitchEnabled(root.desktop.liveProfile, root.desktop.backgroundReady)
+                        checked: core.loginSwitchChecked(enabled, root.notifications.login, requested)
                         onToggled: {
+                            const on = checked
                             if (root.desktop.liveProfile) {
-                                requested = checked
-                                root.desktop.requestBackground(checked)
+                                requested = on
+                                root.desktop.requestBackground(on)
                             } else {
-                                root.notifications.login = checked
+                                root.notifications.login = on
                             }
                         }
                     }
@@ -625,7 +658,7 @@ Item {
                         label: qsTr("Sidebar counts")
                         hideLabel: true
                         options: [{ value: "new", label: qsTr("New mail") }, { value: "unread", label: qsTr("All unread mail") }]
-                        value: sidebarCountsRow.unread ? "unread" : "new"
+                        value: core.sidebarCountsValue(String(root.appearance.sidebarCounts))
                         onActivated: v => root.appearance.sidebarCounts = v
                     }
                 }
@@ -841,7 +874,7 @@ Item {
                         objectName: "matchHtmlMailSwitch"
                         text: qsTr("Match HTML mail to the theme")
                         hideLabel: true
-                        checked: root.appearance.matchHtmlMail !== false
+                        checked: core.matchHtmlMail(String(root.appearance.matchHtmlMail))
                         onToggled: root.appearance.matchHtmlMail = checked
                     }
                 }
@@ -873,14 +906,13 @@ Item {
                         Layout.preferredWidth: Theme.px(240)
                         label: qsTr("Undo send")
                         hideLabel: true
-                        options: [{ value: "0", label: qsTr("Off") }].concat([5, 10, 20, 30].map(n => ({ value: String(n), label: qsTr("%n seconds", "", n) })))
+                        options: root.undoSendValues.map(n => ({
+                            value: String(n),
+                            label: n === 0 ? qsTr("Off") : qsTr("%n seconds", "", n)
+                        }))
                         value: String(composePrefs.undoSend)
                         // The composer reads the file at each send: write it now, and tell the engine.
-                        onActivated: v => {
-                            composePrefs.undoSend = Number(v)
-                            composePrefs.setValue("undoSend", Number(v))
-                            Composer.setUndoWindow(Number(v))
-                        }
+                        onActivated: v => root.chooseUndoSend(v)
                     }
                 }
                 SettingRow {
@@ -921,7 +953,7 @@ Item {
                         hideLabel: true
                         text: root.compose.internalDomains
                         // The default: the accounts' own domains.
-                        placeholderText: JSON.parse(Composer.internalDomains("")).join(", ") || qsTr("example.com")
+                        placeholderText: core.domainsPlaceholder(Composer.internalDomains("")) || qsTr("example.com")
                         Connections {
                             target: domainsField.input
                             function onAccepted() { root.compose.internalDomains = domainsField.text.trim() }
@@ -979,8 +1011,8 @@ Item {
         id: accountDrag
         accounts: root.accounts
         repeater: accountRepeater
-        shown: root.visible && root.section === qsTr("Accounts") && root.accountId < 0
-            && !root.adding && !(root.narrow && root.listOpen)
+        shown: core.accountDragShown(root.visible, root.section === qsTr("Accounts"), root.accountId,
+            root.adding, root.narrow, root.listOpen)
         onSaveFailed: error => root.showToast(error, true)
     }
 
@@ -1004,11 +1036,13 @@ Item {
                         required property int index
                         readonly property var modelData: root.accounts[index] ?? ({ id: -1, tone: 1, name: "", address: "", signIn: "", avatar: "" })
                         readonly property var health: root.health(modelData.id)
-                        readonly property var state: root.states.find(a => a.id === modelData.id) ?? null
+                        readonly property var state: JSON.parse(core.accountState(JSON.stringify(root.states), modelData.id))
                         readonly property string fix: state?.fix ?? ""
                         // The one fix that works from the list: a fix card, or a browser sign-in again.
-                        readonly property string action: fix === "bridgeCert" ? qsTr("Review") : fix ? qsTr("Fix")
-                            : state?.state === "signIn" && ["google", "microsoft"].includes(modelData.signIn) ? qsTr("Sign in again") : ""
+                        readonly property string actionKind: core.accountAction(fix, state?.state ?? "", modelData.signIn ?? "")
+                        readonly property string action: actionKind === "review" ? qsTr("Review")
+                            : actionKind === "fix" ? qsTr("Fix")
+                            : actionKind === "signInAgain" ? qsTr("Sign in again") : ""
                         readonly property bool isMovedRow: accountDrag.holding && accountDrag.fromIndex === index
                         readonly property bool isDragged: accountDrag.active && accountDrag.fromIndex === index
                         readonly property alias dragHandleItem: dragHandleControl
@@ -1181,11 +1215,7 @@ Item {
                             { value: "all", label: qsTr("All mail") }
                         ]
                         value: root.syncWindow
-                        onActivated: v => {
-                            if (v === root.syncWindow) return
-                            root.windowChosen = v
-                            MailService.setSyncWindow(v)
-                        }
+                        onActivated: v => root.chooseSyncWindow(v)
                     }
                 }
             }
@@ -1200,13 +1230,13 @@ Item {
         account: root.account ?? { id: -1, tone: 1, name: "", address: "", provider: "", signIn: "", server: "" }
         accounts: root.accounts
         gravatar: root.privacy.gravatar
-        notifyText: {
-            if (root.account?.unified === false) return qsTr("Off · the account is not in Unified Inbox")
-            const scope = root.account ? root.notifications.scopeFor(root.account) : "same"
-            return scope === "same" ? qsTr("Default · %1 · set in Notifications").arg(root.scopeNames[root.notifications.scope])
-                : qsTr("%1 · set in Notifications").arg(root.scopeNames[scope])
-        }
-        signingIn: root.signingIn >= 0 && root.signingIn === root.accountId
+        readonly property var notifyPlan: JSON.parse(core.accountNotify(JSON.stringify(root.account),
+            root.account ? root.notifications.scopeFor(root.account) : "same", String(root.notifications.scope ?? "")))
+        notifyText: notifyPlan.kind === "off" ? qsTr("Off · the account is not in Unified Inbox")
+            : notifyPlan.kind === "default"
+                ? qsTr("Default · %1 · set in Notifications").arg(root.scopeNames[notifyPlan.defaultScope])
+                : qsTr("%1 · set in Notifications").arg(root.scopeNames[notifyPlan.scope])
+        signingIn: core.accountSigningIn(root.signingIn, root.accountId)
         onBackClicked: root.accountId = -1
         onRenamed: name => MailService.updateAccount(root.account.id, name, root.account.tone)
         onColorChosen: tone => MailService.updateAccount(root.account.id, root.account.name, tone)
@@ -1221,9 +1251,10 @@ Item {
         Connections {
             target: MailService
             function onAccountAvatarResult(account, ok, message) {
-                if (account !== root.accountId) return
-                accountPage.avatarFetching = false
-                accountPage.avatarNote = ok ? "" : message
+                const plan = JSON.parse(core.accountAvatarResult(account, root.accountId, ok, message ?? ""))
+                if (!plan.apply) return
+                accountPage.avatarFetching = plan.avatarFetching
+                accountPage.avatarNote = plan.avatarNote
             }
         }
         onUnifiedToggled: on => MailService.setAccountUnified(root.account.id, on)
@@ -1239,10 +1270,10 @@ Item {
             root.importingFor = root.account.id
             MailService.importGmailIdentities(root.account.id)
         }
-        importing: root.importingFor >= 0 && root.importingFor === root.accountId
-        signInExpired: root.states.some(a => a.id === root.accountId && a.state === "signIn")
-        syncState: root.states.find(a => a.id === root.accountId) ?? null
-        signInWaiting: root.signInWaiting && root.signingIn === root.accountId
+        importing: core.accountImporting(root.importingFor, root.accountId)
+        signInExpired: core.accountSignInExpired(JSON.stringify(root.states), root.accountId)
+        syncState: JSON.parse(core.accountState(JSON.stringify(root.states), root.accountId))
+        signInWaiting: root.signInWaiting && core.accountSigningIn(root.signingIn, root.accountId)
         signInUrl: root.signInUrl
         onSignInAgain: root.reconnect()
         onOpenUrl: url => root.openUrl(url)
@@ -1281,11 +1312,12 @@ Item {
                     id: systemNotifyRow
                     objectName: "systemNotifyRow"
                     readonly property string state: root.system.notifications
+                    readonly property var info: JSON.parse(core.systemNotifications(root.system.notifications ?? ""))
                     title: qsTr("Notifications")
-                    status: state === "needsYou" || state === "unknown" ? "warning" : ""
-                    description: state === "ok" ? qsTr("Your system shows Mailbox banners and plays their sound.")
-                        : state === "needsYou" ? qsTr("Turned off in System Settings. New mail shows no banner.")
-                        : state === "unknown" ? qsTr("Mailbox could not read the notification setting. Check System Settings.")
+                    status: info.warning ? "warning" : ""
+                    description: info.kind === "ok" ? qsTr("Your system shows Mailbox banners and plays their sound.")
+                        : info.kind === "needsYou" ? qsTr("Turned off in System Settings. New mail shows no banner.")
+                        : info.kind === "unknown" ? qsTr("Mailbox could not read the notification setting. Check System Settings.")
                         : ""
                     Button {
                         objectName: "systemNotificationSettings"
@@ -1390,7 +1422,7 @@ Item {
             }
         }
     }
-    Settings {
+    MailboxSettings {
         id: composePrefs
         location: AppInfo.settingsFile
         category: "compose"
@@ -1398,20 +1430,31 @@ Item {
         property int undoSend: 5
     }
 
-    Settings {
+    MailboxSettings {
         id: bookingPrefs
         location: AppInfo.settingsFile
         category: "booking"
         property bool notify: true
     }
+    function chooseUndoSend(value) {
+        const seconds = core.parseUndoSend(String(value))
+        composePrefs.undoSend = seconds
+        composePrefs.setValue("undoSend", seconds)
+        Composer.setUndoWindow(seconds)
+    }
+    function chooseSyncWindow(value) {
+        if (!core.syncWindowChanged(root.syncWindow, value)) return
+        root.windowChosen = value
+        MailService.setSyncWindow(value)
+    }
     // An agent changed settings that this page keeps its own copy of (docs/adr/0023).
     function reloadSettings(category) {
         if (category === "compose") {
-            composePrefs.plainText = String(composePrefs.value("plainText", false)) === "true"
-            composePrefs.undoSend = Number(composePrefs.value("undoSend", 5))
+            composePrefs.plainText = core.parsePlainText(String(JSON.stringify(composePrefs.value("plainText", false))))
+            composePrefs.undoSend = core.parseUndoSend(String(JSON.stringify(composePrefs.value("undoSend", 5))))
             snippetSettings.reload()
         } else if (category === "booking") {
-            bookingPrefs.notify = String(bookingPrefs.value("notify", true)) === "true"
+            bookingPrefs.notify = core.parseBookingNotify(String(JSON.stringify(bookingPrefs.value("notify", true))))
         }
     }
 
@@ -1496,16 +1539,11 @@ Item {
         onAccessEdited: access => Agents.setAccess(root.agentId, JSON.stringify(access))
         onAllowClicked: Agents.setAllowed(true)
         onNewKeyClicked: Agents.newKey(root.agentId)
-        onRemoveConfirmed: {
-            const name = root.agent?.name ?? ""
-            Agents.remove(root.agentId)
-            root.closeAi()
-            root.showToast(qsTr("%1 removed").arg(name), false)
-        }
+        onRemoveConfirmed: applyPlan(JSON.parse(core.agentRemoved(JSON.stringify(root.agent), root.agentId)))
         onUndoClicked: id => Agents.undo(id)
         onOpenClicked: target => {
-            const kind = target.startsWith("drf_") ? "draft" : target.startsWith("evt_") ? "event" : ""
-            if (kind) Agents.openRequested(kind, -1, target.slice(4))
+            const plan = JSON.parse(core.agentOpenTarget(target))
+            if (plan.kind !== "") Agents.openRequested(plan.kind, -1, plan.target)
         }
         onMoreActivity: {
             allActivity = true
@@ -1528,12 +1566,13 @@ Item {
         id: commandPage
         visible: false
         radius: root.island ? Theme.radiusMd : 0
-        name: root.agentCommand?.name ?? ""
-        kind: root.agentCommand?.kind ?? "claude"
-        command: root.agentCommand ? Agents.command(kind, root.agentCommand.key) : ""
-        json: root.agentCommand ? Agents.command("other", root.agentCommand.key) : ""
-        plain: root.agentCommand ? Agents.executable + " mcp --key " + root.agentCommand.key : ""
-        connected: root.agentCommand ? (root.aiAgents.find(a => a.id === root.agentCommand.agent)?.connected ?? false) : false
+        readonly property var commandData: JSON.parse(core.commandPage(JSON.stringify(root.agentCommand), Agents.agentsJson, Agents.executable))
+        name: commandData.name
+        kind: commandData.kind
+        command: commandData.has ? Agents.command(commandData.kind, commandData.key) : ""
+        json: commandData.has ? Agents.command("other", commandData.key) : ""
+        plain: commandData.plain
+        connected: commandData.connected
         onBackClicked: root.closeAi()
         onCloseClicked: root.closeAi()
     }
@@ -1543,29 +1582,22 @@ Item {
         target: Agents
         function onKeyMade(agent, key) {
             // A new agent, or a new key on an agent's page: its command shows once.
-            const known = root.aiAgents.find(a => a.id === agent)
-            const named = root.pendingCommand ?? { name: known?.name ?? "", kind: known?.kind ?? "other" }
-            root.pendingCommand = null
-            root.agentCommand = { agent: agent, name: named.name, kind: named.kind, key: key }
-            root.aiView = "command"
-            root.agentId = -1
-            commandPage.oneCommand = false
-            commandPage.scrollTop()
+            applyPlan(JSON.parse(core.keyMade(JSON.stringify(root.pendingCommand), agent, key ?? "", Agents.agentsJson)))
         }
         function onActivityReady(agent, json) {
-            if (agent === root.agentId) agentPage.activity = JSON.parse(json)
+            const plan = JSON.parse(core.activityReady(agent, root.agentId, json))
+            if (plan.apply) agentPage.activity = plan.activity
         }
         function onUndone(activity, error) {
-            if (error !== "") root.showToast(error, true)
+            applyPlan(JSON.parse(core.errorToast(error ?? "")))
         }
         function onFailed(text) {
-            connectPage.making = false
-            root.showToast(text, true)
+            applyPlan(JSON.parse(core.agentFailed(text ?? "")))
         }
         // New activity, a new last use: the open page reads its lines again.
         function onAgentsJsonChanged() {
-            if (root.aiView === "agent" && root.agentId >= 0)
-                Agents.loadActivity(root.agentId, agentPage.allActivity ? 500 : 4)
+            const plan = JSON.parse(core.agentsJsonChanged(root.aiView, root.agentId, agentPage.allActivity))
+            if (plan.reload) Agents.loadActivity(plan.agent, plan.limit)
         }
     }
 
@@ -1764,12 +1796,11 @@ Item {
         readonly property string name: root.removing ? root.removing.name : ""
         title: qsTr("Remove %1?").arg(name)
         body: qsTr("Mailbox deletes %1’s mail from this computer and its sign-in details from the keyring. Mail on the server stays.").arg(name)
-        details: [
-            ...(unsent === 1 ? [qsTr("1 unsent message in the Outbox will be deleted.")]
-                : unsent > 1 ? [qsTr("%1 unsent messages in the Outbox will be deleted.").arg(unsent)] : []),
-            ...(localDrafts === 1 ? [qsTr("One draft that is only on this computer will be deleted.")]
-                : localDrafts > 1 ? [qsTr("%1 drafts that are only on this computer will be deleted.").arg(localDrafts)] : [])
-        ]
+        readonly property var detailKinds: JSON.parse(core.removeDetails(unsent, localDrafts))
+        details: detailKinds.map(d => d.kind === "unsentOne" ? qsTr("1 unsent message in the Outbox will be deleted.")
+            : d.kind === "unsentMany" ? qsTr("%1 unsent messages in the Outbox will be deleted.").arg(d.count)
+            : d.kind === "draftsOne" ? qsTr("One draft that is only on this computer will be deleted.")
+            : qsTr("%1 drafts that are only on this computer will be deleted.").arg(d.count))
         extraText: unsent > 0 ? qsTr("Open Outbox") : ""
         confirmText: qsTr("Remove account")
         danger: true

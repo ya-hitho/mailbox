@@ -48,3 +48,54 @@ fn a_new_event_defaults_to_one_occurrence_with_the_given_details() {
     assert_eq!(details.role, Role::Organizer);
     assert_eq!(details.occurrence, Occurrence::Single);
 }
+
+#[test]
+fn guests_are_trimmed_validated_and_stored_with_the_event() {
+    let guests = normalize_guests(&[
+        "  lina@example.com ".into(),
+        "".into(),
+        "omar@example.com".into(),
+    ])
+    .unwrap();
+    assert_eq!(guests, vec!["lina@example.com", "omar@example.com"]);
+    assert!(normalize_guests(&["not-an-address".into()]).is_err());
+    assert!(normalize_guests(&["lina@example.com".into(), "a@@b.example".into()]).is_err());
+
+    let entries = guest_entries(&guests);
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].email, "lina@example.com");
+    assert_eq!(entries[0].name, "lina@example.com");
+    assert_eq!(entries[0].status, GuestStatus::Unanswered);
+    assert!(!entries[0].is_self);
+}
+
+#[test]
+fn repeat_rules_check_the_draft_shape() {
+    let weekly = RepeatRule {
+        draft: r#"{"frequency":"WEEKLY","interval":1,"weekdays":[1,3]}"#.into(),
+        timezone: "UTC".into(),
+    };
+    assert!(validate_repeat_rule(&weekly).is_ok());
+
+    let no_zone = RepeatRule {
+        timezone: " ".into(),
+        ..weekly.clone()
+    };
+    assert!(validate_repeat_rule(&no_zone).is_err());
+
+    for draft in [
+        "not json",
+        r#"{"frequency":"HOURLY","interval":1}"#,
+        r#"{"frequency":"DAILY","interval":0}"#,
+        r#"{"frequency":"DAILY","interval":1,"count":0}"#,
+        r#"{"frequency":"DAILY","interval":1,"count":3,"until":"2026-12-01"}"#,
+        r#"{"frequency":"DAILY","interval":1,"until":"not-a-date"}"#,
+        r#"{"frequency":"WEEKLY","interval":1,"weekdays":[8]}"#,
+    ] {
+        let bad = RepeatRule {
+            draft: draft.into(),
+            timezone: "UTC".into(),
+        };
+        assert!(validate_repeat_rule(&bad).is_err(), "{draft}");
+    }
+}

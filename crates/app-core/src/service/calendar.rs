@@ -9,8 +9,8 @@ use mailbox_auth::{
 };
 use mailbox_core::contract::calendar::{
     CalendarCursor, CalendarInfo, CalendarRange, CalendarSource, CalendarUpdate, Change,
-    ConferenceKind, ConferenceState, Details, EventAction, EventEdit, LocalChange, NewEvent,
-    Occurrence, Role, RoomState, Scope, When,
+    ConferenceKind, ConferenceState, Details, EventAction, EventEdit, Guest, GuestStatus,
+    LocalChange, NewEvent, Occurrence, RepeatRule, Role, RoomState, Scope, When,
 };
 use mailbox_core::contract::{
     Error, Result,
@@ -116,6 +116,78 @@ pub fn valid_guests(guests: &[String]) -> Result<()> {
     Err(Error::Invalid(
         "Enter a valid email address for each guest.".into(),
     ))
+}
+
+/// Trims the guest addresses, drops blanks and checks each address.
+pub fn normalize_guests(guests: &[String]) -> Result<Vec<String>> {
+    let cleaned: Vec<String> = guests
+        .iter()
+        .map(|email| email.trim().to_string())
+        .filter(|email| !email.is_empty())
+        .collect();
+    valid_guests(&cleaned)?;
+    Ok(cleaned)
+}
+
+fn guest_entries(guests: &[String]) -> Vec<Guest> {
+    guests
+        .iter()
+        .map(|email| Guest {
+            email: email.clone(),
+            name: email.clone(),
+            status: GuestStatus::Unanswered,
+            is_self: false,
+        })
+        .collect()
+}
+
+/// Checks the shape of a repeat rule before it is queued for the provider.
+pub fn validate_repeat_rule(repeat: &RepeatRule) -> Result<()> {
+    if repeat.timezone.trim().is_empty() {
+        return Err(Error::Invalid("Choose a time zone for the repeat.".into()));
+    }
+    let value: serde_json::Value = serde_json::from_str(&repeat.draft)
+        .map_err(|_| Error::Invalid("Choose a valid repeat schedule.".into()))?;
+    let frequency = value
+        .get("frequency")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| Error::Invalid("Choose a valid repeat schedule.".into()))?;
+    if !matches!(frequency, "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY") {
+        return Err(Error::Invalid("Choose a valid repeat schedule.".into()));
+    }
+    let interval = value
+        .get("interval")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(1);
+    if !(1..=999).contains(&interval) {
+        return Err(Error::Invalid(
+            "Choose a positive repeat interval.".into(),
+        ));
+    }
+    if let Some(weekdays) = value.get("weekdays").and_then(serde_json::Value::as_array)
+        && (!weekdays.is_empty()
+            && (frequency != "WEEKLY"
+                || weekdays
+                    .iter()
+                    .any(|day| !day.as_i64().is_some_and(|day| (1..=7).contains(&day)))))
+    {
+        return Err(Error::Invalid(
+            "Choose a valid weekday for the repeat.".into(),
+        ));
+    }
+    let count = value.get("count").and_then(serde_json::Value::as_i64);
+    let until = value.get("until").and_then(serde_json::Value::as_str);
+    if count == Some(0) || (count.is_some() && until.is_some()) {
+        return Err(Error::Invalid(
+            "Choose a positive repeat count and one ending.".into(),
+        ));
+    }
+    if let Some(until) = until {
+        until
+            .parse::<jiff::civil::Date>()
+            .map_err(|_| Error::Invalid("Choose a valid series end date.".into()))?;
+    }
+    Ok(())
 }
 
 pub(super) fn oauth() -> Result<GoogleOAuth> {
@@ -440,7 +512,9 @@ pub struct CalendarEventInput {
     pub title: String,
     pub location: String,
     pub notes: String,
+    pub guests: Vec<String>,
     pub when: When,
+    pub repeat: Option<RepeatRule>,
     pub add_meet: bool,
 }
 
@@ -451,6 +525,8 @@ pub struct CalendarEventUpdate {
     pub request: String,
     pub title: String,
     pub location: String,
+    pub notes: String,
+    pub guests: Vec<String>,
     pub when: Option<When>,
     pub add_meet: bool,
 }
@@ -486,6 +562,10 @@ impl Service {
     /// gets a Google Meet room when `add_meet` is set.
     pub async fn create_calendar_event(&self, input: CalendarEventInput) -> Result<i64> {
         validate_event_fields(&input.title, Some(&input.when))?;
+        let guests = normalize_guests(&input.guests)?;
+        if let Some(repeat) = &input.repeat {
+            validate_repeat_rule(repeat)?;
+        }
         let title = input.title.trim().to_owned();
         let calendar = self
             .calendar_read(move |store| {
@@ -512,6 +592,7 @@ impl Service {
                 role: Role::Organizer,
                 location: input.location.trim().to_owned(),
                 notes: input.notes,
+                guests: guest_entries(&guests),
                 conference: input.add_meet.then(|| ConferenceState {
                     kind: ConferenceKind::Meet,
                     state: RoomState::Pending,
@@ -530,9 +611,9 @@ impl Service {
                 id: uid.clone(),
                 title,
                 when: input.when.clone(),
-                guests: Vec::new(),
+                guests,
                 add_meet: input.add_meet,
-                repeat: None,
+                repeat: input.repeat,
             }),
         };
         let (start_ms, end_ms, start_date, end_date) = match &input.when {
@@ -589,6 +670,18 @@ impl Service {
         update: CalendarEventUpdate,
         title: String,
     ) -> Result<()> {
+        let guests = normalize_guests(&update.guests)?;
+        let old_guests: Vec<String> = event
+            .details
+            .guests
+            .iter()
+            .filter(|g| !g.email.is_empty())
+            .map(|g| g.email.clone())
+            .collect();
+        let removed_guests: Vec<String> = old_guests
+            .into_iter()
+            .filter(|old| !guests.iter().any(|new| new.eq_ignore_ascii_case(old)))
+            .collect();
         let changed_title = (title != event.title.trim()).then(|| title.clone());
         if let Some(title) = &changed_title {
             event.title.clone_from(title);
@@ -597,24 +690,19 @@ impl Service {
             event.when = when.clone();
         }
         event.details.location = update.location.trim().to_owned();
+        event.details.notes = update.notes;
+        event.details.guests = guest_entries(&guests);
         if update.add_meet && event.details.conference.is_none() {
             event.details.conference = Some(ConferenceState {
                 kind: ConferenceKind::Meet,
                 state: RoomState::Pending,
             });
         }
-        let guests: Vec<String> = event
-            .details
-            .guests
-            .iter()
-            .filter(|g| !g.email.is_empty())
-            .map(|g| g.email.clone())
-            .collect();
         let edit = EventEdit {
             title: changed_title,
             when: update.when,
             guests,
-            removed_guests: Vec::new(),
+            removed_guests,
             add_meet: update.add_meet,
         };
         let calendar_id = calendar.id;

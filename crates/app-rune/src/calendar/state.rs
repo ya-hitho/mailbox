@@ -26,6 +26,10 @@ fn demo_event(
         title: title.into(),
         location: location.into(),
         notes: String::new(),
+        guests: Vec::new(),
+        repeat: RepeatChoice::None,
+        repeats: false,
+        editable: true,
         meeting_url: String::new(),
         calendar: calendar.into(),
         account_name: String::new(),
@@ -145,6 +149,11 @@ impl CalendarState {
         ];
         if let Some(event) = events.iter_mut().find(|event| event.id == "design-review") {
             event.notes = "Bring the calendar review notes and open questions.".into();
+            event.guests = vec!["lina@example.com".into(), "omar@example.com".into()];
+        }
+        if let Some(event) = events.iter_mut().find(|event| event.id == "weekly-planning") {
+            event.repeat = RepeatChoice::Weekly;
+            event.repeats = true;
         }
         if let Some(event) = events.iter_mut().find(|event| event.id == "omar-ali") {
             event.meeting_url = "https://meet.example/omar-ali".into();
@@ -208,6 +217,7 @@ impl CalendarState {
             meeting_link_copied: false,
             draft: None,
             draft_error: None,
+            drag: None,
             bookings,
             selected_booking: Some("b1".into()),
             booking_view: BookingView::Upcoming,
@@ -574,6 +584,12 @@ impl CalendarState {
         }
     }
 
+    pub fn set_draft_repeat(&mut self, repeat: RepeatChoice) {
+        if let Some(draft) = self.draft.as_mut() {
+            draft.repeat = repeat;
+        }
+    }
+
     pub fn adjust_draft_time(&mut self, start: bool, delta: i32) {
         let Some(draft) = self.draft.as_mut() else {
             return;
@@ -604,6 +620,8 @@ impl CalendarState {
         }
         let title = draft.title.text.trim().to_string();
         let location = draft.location.text.trim().to_string();
+        let notes = draft.notes.text.trim().to_string();
+        let guests = parse_guests(&draft.guests.text).unwrap_or_default();
         let (start, end) = if draft.all_day {
             (0, 1440)
         } else {
@@ -616,6 +634,10 @@ impl CalendarState {
             };
             event.title = title;
             event.location = location;
+            event.notes = notes;
+            event.guests = guests;
+            event.repeat = draft.repeat;
+            event.repeats = draft.repeat != RepeatChoice::None;
             event.day = draft.day;
             event.start_minute = start;
             event.end_minute = end;
@@ -629,7 +651,11 @@ impl CalendarState {
                 id: id.clone(),
                 title,
                 location,
-                notes: String::new(),
+                notes,
+                guests,
+                repeat: draft.repeat,
+                repeats: draft.repeat != RepeatChoice::None,
+                editable: true,
                 meeting_url: String::new(),
                 calendar: "Work".into(),
                 account_name: String::new(),
@@ -651,6 +677,88 @@ impl CalendarState {
         self.sidebar_month_day = draft.day;
         self.draft = None;
         self.draft_error = None;
+        true
+    }
+
+    pub fn begin_event_drag(
+        &mut self,
+        event_id: &str,
+        mode: DragMode,
+        column: usize,
+        days: &[DayNumber],
+        day_width: f32,
+    ) -> bool {
+        let Some(event) = self.events.iter().find(|event| event.id == event_id) else {
+            return false;
+        };
+        if event.all_day || days.is_empty() || !event_can_move(event) {
+            return false;
+        }
+        let column = column.min(days.len() - 1);
+        self.drag = Some(EventDrag {
+            event_id: event_id.to_string(),
+            mode,
+            origin_day: event.day,
+            origin_start: event.start_minute,
+            origin_end: event.end_minute,
+            day: event.day,
+            start_minute: event.start_minute,
+            end_minute: event.end_minute,
+            origin_column: column,
+            days: days.to_vec(),
+            day_width: if day_width.is_finite() && day_width > 0.0 {
+                day_width
+            } else {
+                1.0
+            },
+        });
+        true
+    }
+
+    pub fn update_event_drag(&mut self, dx: f32, dy: f32) -> bool {
+        let Some(drag) = self.drag.as_mut() else {
+            return false;
+        };
+        let (day, start, end) = drag_preview(
+            drag.origin_day,
+            drag.origin_start,
+            drag.origin_end,
+            drag.mode,
+            dx,
+            dy,
+            drag.origin_column,
+            &drag.days,
+            drag.day_width,
+        );
+        let changed = day != drag.day || start != drag.start_minute || end != drag.end_minute;
+        drag.day = day;
+        drag.start_minute = start;
+        drag.end_minute = end;
+        changed
+    }
+
+    pub fn cancel_event_drag(&mut self) {
+        self.drag = None;
+    }
+
+    /// Commits the live drag preview on release. A drag that did not move is ignored.
+    pub fn finish_event_drag(&mut self) -> bool {
+        let Some(drag) = self.drag.take() else {
+            return false;
+        };
+        if !drag.changed() {
+            return false;
+        }
+        if self.real {
+            return self.apply_event_drag_real(&drag);
+        }
+        let Some(event) = self.events.iter_mut().find(|event| event.id == drag.event_id) else {
+            return false;
+        };
+        event.day = drag.day;
+        event.start_minute = drag.start_minute;
+        event.end_minute = drag.end_minute;
+        event.span = 1;
         true
     }
 

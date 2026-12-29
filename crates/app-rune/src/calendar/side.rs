@@ -615,6 +615,63 @@ fn event_detail<S: CalendarHost + 'static>(
                 ),
         );
     }
+    if !event.guests.is_empty() {
+        details = details.child(
+            row()
+                .w_full()
+                .items_start()
+                .gap(metrics::space::S2)
+                .child(icons::icon("users", 14.0, p.fg_subtle()))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(1.0)
+                        .child(
+                            text("Guests")
+                                .font(typography::style("text-label-sm", scale))
+                                .color(p.fg_subtle()),
+                        )
+                        .child(
+                            text(event.guests.join(", "))
+                                .font(typography::style("text-caption", scale))
+                                .color(p.fg_muted())
+                                .wrap(),
+                        ),
+                ),
+        );
+    }
+    if event.repeat != RepeatChoice::None || event.repeats {
+        let repeat_label = if event.repeat != RepeatChoice::None {
+            event.repeat.label()
+        } else {
+            "Repeats"
+        };
+        details = details.child(
+            row()
+                .w_full()
+                .items_start()
+                .gap(metrics::space::S2)
+                .child(icons::icon("refresh", 14.0, p.fg_subtle()))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(1.0)
+                        .child(
+                            text("Repeat")
+                                .font(typography::style("text-label-sm", scale))
+                                .color(p.fg_subtle()),
+                        )
+                        .child(
+                            text(repeat_label)
+                                .font(typography::style("text-caption", scale))
+                                .color(p.fg_muted())
+                                .wrap(),
+                        ),
+                ),
+        );
+    }
     if event.meeting_url.is_empty() {
         details = details.child(
             col()
@@ -687,6 +744,10 @@ fn draft_panel<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
         .draft_error
         .as_deref()
         .is_some_and(|message| message.contains("title"));
+    let guests_error = cal
+        .draft_error
+        .as_deref()
+        .is_some_and(|message| message.to_lowercase().contains("guest"));
     let title_input = rune::text_input(&draft.title, typography::style("text-control", scale))
         .key("draft-title")
         .label("Event title")
@@ -707,6 +768,28 @@ fn draft_panel<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
             .color(p.fg())
             .placeholder("Location", p.fg_subtle())
             .on_edit(|s: &mut S| &mut s.calendar_mut().draft_mut().location);
+    let notes_input = rune::text_input(&draft.notes, typography::style("text-control", scale))
+        .key("draft-notes")
+        .label("Notes")
+        .role(a11y::TEXTBOX)
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(52.0)
+        .color(p.fg())
+        .placeholder("Notes", p.fg_subtle())
+        .return_inserts_newline(true)
+        .on_edit(|s: &mut S| &mut s.calendar_mut().draft_mut().notes);
+    let guests_input = rune::text_input(&draft.guests, typography::style("text-control", scale))
+        .key("draft-guests")
+        .label("Guests")
+        .role(a11y::TEXTBOX)
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(34.0)
+        .color(p.fg())
+        .placeholder("Guests, commas or new lines", p.fg_subtle())
+        .return_inserts_newline(true)
+        .on_edit(|s: &mut S| &mut s.calendar_mut().draft_mut().guests);
     let mut panel = col()
         .key("draft-panel")
         .w_full()
@@ -736,6 +819,15 @@ fn draft_panel<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
         )
         .child(primitives::field_shell(p, title_input, title_error))
         .child(primitives::field_shell(p, location_input, false))
+        .child(multiline_field(p, scale, "Notes", notes_input, false))
+        .child(multiline_field(
+            p,
+            scale,
+            "Guests",
+            guests_input,
+            guests_error,
+        ))
+        .child(repeat_picker::<S>(p, scale, draft.repeat))
         .child(
             text(format!(
                 "{} · {}",
@@ -818,6 +910,90 @@ fn draft_panel<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El 
                 },
             )),
     )
+}
+
+fn multiline_field(
+    p: &Palette,
+    scale: f32,
+    label: &'static str,
+    input: El,
+    invalid: bool,
+) -> El {
+    col()
+        .w_full()
+        .gap(2.0)
+        .child(
+            text(label)
+                .font(typography::style("text-label-sm", scale))
+                .color(p.fg_subtle()),
+        )
+        .child(
+            row()
+                .w_full()
+                .px(metrics::space::S2)
+                .py(metrics::space::S2)
+                .radius(metrics::radius::MD)
+                .fill(p.surface_raised())
+                .border(1.0, if invalid { p.danger() } else { p.line() })
+                .hover_border(if invalid {
+                    p.danger()
+                } else {
+                    p.control_hover()
+                })
+                .focus_within_ring(
+                    1.0,
+                    1.0,
+                    if invalid {
+                        p.danger()
+                    } else {
+                        p.accent_solid()
+                    },
+                )
+                .items_start()
+                .child(input),
+        )
+}
+
+fn repeat_picker<S: CalendarHost + 'static>(
+    p: &Palette,
+    scale: f32,
+    current: RepeatChoice,
+) -> El {
+    let mut picker = col()
+        .w_full()
+        .gap(metrics::space::S1)
+        .child(
+            text("Repeat")
+                .font(typography::style("text-label-sm", scale))
+                .color(p.fg_subtle()),
+        );
+    for choices in RepeatChoice::ALL.as_slice().chunks(3) {
+        let mut line = row().w_full().gap(metrics::space::S1);
+        for &choice in choices {
+            let active = current == choice;
+            line = line.child(
+                primitives::button(
+                    p,
+                    choice.label(),
+                    if active {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Ghost
+                    },
+                    ButtonSize::Sm,
+                    move |s: &mut S| s.calendar_mut().set_draft_repeat(choice),
+                )
+                .key(format!(
+                    "draft-repeat-{}",
+                    choice.label().to_lowercase().replace(' ', "-")
+                ))
+                .checked(active)
+                .grow(1.0),
+            );
+        }
+        picker = picker.child(line);
+    }
+    picker
 }
 
 fn stepper<S: CalendarHost + 'static>(

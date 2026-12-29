@@ -1,6 +1,67 @@
 use mailbox_app_core::booking_ui;
+use mailbox_app_core::calendar_editors::recurrence_state;
 use mailbox_app_core::calendar_month::{self, civil_date, day_number, weekday, DayNumber};
+use mailbox_app_core::compose::valid_address;
 use super::types::*;
+
+/// Splits the guest field on commas and new lines, trims each address and drops repeats.
+pub(crate) fn parse_guests(text: &str) -> Result<Vec<String>, &'static str> {
+    let mut guests: Vec<String> = Vec::new();
+    for part in text.split([',', '\n', '\r', ';']) {
+        let address = part.trim();
+        if address.is_empty() {
+            continue;
+        }
+        if !valid_address(address) {
+            return Err("Enter a valid email address for each guest.");
+        }
+        if !guests.iter().any(|known| known.eq_ignore_ascii_case(address)) {
+            guests.push(address.to_string());
+        }
+    }
+    Ok(guests)
+}
+
+/// The repeat rule draft JSON for a choice, using the app-core recurrence rules. `None`: no
+/// repeat. The weekday preset needs a Monday to Friday start.
+pub(crate) fn repeat_rule_json(
+    choice: RepeatChoice,
+    day: DayNumber,
+) -> Result<Option<String>, &'static str> {
+    let date = civil_date(day);
+    let preset = match choice {
+        RepeatChoice::None => "none",
+        RepeatChoice::Daily => "DAILY",
+        RepeatChoice::Weekly => "WEEKLY",
+        RepeatChoice::Monthly => "MONTHLY",
+        RepeatChoice::Weekdays => "workdays",
+        RepeatChoice::Yearly => "YEARLY",
+    };
+    let state = recurrence_state(&serde_json::json!({
+        "year": date.year,
+        "month": date.month,
+        "day": date.day,
+        "preset": preset,
+        "frequency": preset,
+        "weekdays": [],
+        "ending": "never",
+        "monthly": "date",
+        "until": "",
+        "untilPicked": false,
+        "intervalText": "1",
+        "countText": "10",
+        "intervalAcceptable": true,
+        "countAcceptable": true,
+        "eventDays": 1,
+    }));
+    if state.get("errorKind").and_then(serde_json::Value::as_str) == Some("weekday") {
+        return Err("Choose a Monday to Friday start for a weekday repeat.");
+    }
+    match state.get("rule") {
+        Some(rule) if !rule.is_null() => Ok(Some(rule.to_string())),
+        _ => Ok(None),
+    }
+}
 
 pub(crate) fn validate_draft(draft: &EventDraft) -> Result<(), &'static str> {
     if draft.title.text.trim().is_empty() {
@@ -14,7 +75,63 @@ pub(crate) fn validate_draft(draft: &EventDraft) -> Result<(), &'static str> {
             return Err("The end time must be after the start time.");
         }
     }
+    parse_guests(&draft.guests.text)?;
+    repeat_rule_json(draft.repeat, draft.day)?;
     Ok(())
+}
+
+/// Snaps a vertical drag distance in points to whole 15-minute steps.
+pub(crate) fn drag_minute_delta(dy: f32) -> i32 {
+    if !dy.is_finite() {
+        return 0;
+    }
+    let minutes = dy / WEEK_HOUR_HEIGHT * 60.0;
+    (minutes / 15.0).round() as i32 * 15
+}
+
+/// The day, start and end a drag produces from the event's original values.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn drag_preview(
+    origin_day: DayNumber,
+    origin_start: i32,
+    origin_end: i32,
+    mode: DragMode,
+    dx: f32,
+    dy: f32,
+    origin_column: usize,
+    days: &[DayNumber],
+    day_width: f32,
+) -> (DayNumber, i32, i32) {
+    let delta = drag_minute_delta(dy);
+    let (day, start, end) = match mode {
+        DragMode::Move => {
+            let duration = (origin_end - origin_start).max(15);
+            let latest = (1440 - duration).max(0);
+            let start = (origin_start + delta).clamp(0, latest);
+            (origin_day, start, start + duration)
+        }
+        DragMode::ResizeEnd => {
+            let end = (origin_end + delta).clamp(origin_start + 15, 1440);
+            (origin_day, origin_start, end)
+        }
+    };
+    if days.len() <= 1 || !dx.is_finite() || !day_width.is_finite() || day_width <= 0.0 {
+        return (day, start, end);
+    }
+    let columns = (dx / day_width).round() as i32;
+    let last = days.len().saturating_sub(1) as i32;
+    let column = (origin_column as i32 + columns).clamp(0, last) as usize;
+    let day = days.get(column).copied().unwrap_or(day);
+    (day, start, end)
+}
+
+pub(crate) fn event_can_move(event: &Event) -> bool {
+    let guests = if event.guests.is_empty() {
+        "[]"
+    } else {
+        r#"[{"status":"unanswered"}]"#
+    };
+    mailbox_app_core::calendar_week_page::can_move(event.editable, false, guests)
 }
 
 pub(crate) fn booking_visible(booking: &Booking, view: BookingView, today: DayNumber) -> bool {

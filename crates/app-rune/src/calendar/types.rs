@@ -140,12 +140,50 @@ pub enum BookingAction {
     Cancel,
 }
 
+/// The repeat choices of the event editor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RepeatChoice {
+    #[default]
+    None,
+    Daily,
+    Weekly,
+    Monthly,
+    Weekdays,
+    Yearly,
+}
+
+impl RepeatChoice {
+    pub const ALL: [Self; 6] = [
+        Self::None,
+        Self::Daily,
+        Self::Weekly,
+        Self::Monthly,
+        Self::Weekdays,
+        Self::Yearly,
+    ];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Daily => "Daily",
+            Self::Weekly => "Weekly",
+            Self::Monthly => "Monthly",
+            Self::Weekdays => "Weekdays",
+            Self::Yearly => "Yearly",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
     pub id: String,
     pub title: String,
     pub location: String,
     pub notes: String,
+    pub guests: Vec<String>,
+    pub repeat: RepeatChoice,
+    pub repeats: bool,
+    pub editable: bool,
     pub meeting_url: String,
     pub calendar: String,
     pub account_name: String,
@@ -197,6 +235,9 @@ pub struct EventDraft {
     pub editing: Option<String>,
     pub title: TextEdit,
     pub location: TextEdit,
+    pub notes: TextEdit,
+    pub guests: TextEdit,
+    pub repeat: RepeatChoice,
     pub day: DayNumber,
     pub start_minute: i32,
     pub end_minute: i32,
@@ -209,6 +250,9 @@ impl EventDraft {
             editing: None,
             title: TextEdit::new(""),
             location: TextEdit::new(""),
+            notes: TextEdit::new(""),
+            guests: TextEdit::new(""),
+            repeat: RepeatChoice::None,
             day,
             start_minute: 600,
             end_minute: 660,
@@ -221,11 +265,45 @@ impl EventDraft {
             editing: Some(event.id.clone()),
             title: TextEdit::new(event.title.clone()),
             location: TextEdit::new(event.location.clone()),
+            notes: TextEdit::new(event.notes.clone()),
+            guests: TextEdit::new(event.guests.join(", ")),
+            repeat: event.repeat,
             day: event.day,
             start_minute: if event.all_day { 0 } else { event.start_minute },
             end_minute: if event.all_day { 1440 } else { event.end_minute },
             all_day: event.all_day,
         }
+    }
+}
+
+/// What a pointer drag on a calendar event changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragMode {
+    Move,
+    ResizeEnd,
+}
+
+/// The live preview of an event drag in the week and day views.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EventDrag {
+    pub event_id: String,
+    pub mode: DragMode,
+    pub origin_day: DayNumber,
+    pub origin_start: i32,
+    pub origin_end: i32,
+    pub day: DayNumber,
+    pub start_minute: i32,
+    pub end_minute: i32,
+    pub origin_column: usize,
+    pub days: Vec<DayNumber>,
+    pub day_width: f32,
+}
+
+impl EventDrag {
+    pub fn changed(&self) -> bool {
+        self.day != self.origin_day
+            || self.start_minute != self.origin_start
+            || self.end_minute != self.origin_end
     }
 }
 
@@ -276,6 +354,7 @@ pub struct CalendarState {
     pub meeting_link_copied: bool,
     pub draft: Option<EventDraft>,
     pub draft_error: Option<String>,
+    pub drag: Option<EventDrag>,
     pub bookings: Vec<Booking>,
     pub selected_booking: Option<String>,
     pub booking_view: BookingView,

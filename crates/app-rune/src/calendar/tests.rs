@@ -1,9 +1,12 @@
 use mailbox_app_core::calendar_month::{day_number, weekday};
 use mailbox_ui_rune::Palette;
 use rune::{Key, KeyEvent, Mods, TextEdit};
+use super::util::{
+    drag_minute_delta, drag_preview, parse_guests, repeat_rule_json, validate_draft,
+};
 use super::{
     view, BookingAction, BookingStatus, BookingView, CalendarContext, CalendarMode, CalendarState,
-    DataStatus,
+    DataStatus, DragMode, EventDraft, RepeatChoice,
 };
 
 fn key(key: Key) -> KeyEvent {
@@ -491,4 +494,218 @@ fn event_details_expose_notes_calendar_and_meeting_link_actions() {
         .unwrap();
     assert_eq!(created.meeting_url, "https://meet.example/standup-thu");
     assert!(!state.create_meeting_link("standup-thu"));
+}
+
+#[test]
+fn guest_list_parsing_trims_splits_and_validates_addresses() {
+    let parsed = parse_guests(" lina@example.com, omar@example.com\nlena@example.com; , ").unwrap();
+    assert_eq!(
+        parsed,
+        vec!["lina@example.com", "omar@example.com", "lena@example.com"]
+    );
+    assert_eq!(
+        parse_guests("Lina@example.com, lina@example.com").unwrap(),
+        vec!["Lina@example.com"]
+    );
+    assert!(parse_guests("").unwrap().is_empty());
+    assert_eq!(
+        parse_guests("lina@example.com, not-an-address"),
+        Err("Enter a valid email address for each guest.")
+    );
+}
+
+#[test]
+fn repeat_choices_build_the_app_core_rule_drafts() {
+    let thursday = day_number(2026, 11, 12);
+    assert_eq!(RepeatChoice::None.label(), "None");
+    assert_eq!(RepeatChoice::Weekdays.label(), "Weekdays");
+    assert_eq!(RepeatChoice::Yearly.label(), "Yearly");
+    assert_eq!(repeat_rule_json(RepeatChoice::None, thursday), Ok(None));
+
+    let weekly: serde_json::Value =
+        serde_json::from_str(&repeat_rule_json(RepeatChoice::Weekly, thursday).unwrap().unwrap())
+            .unwrap();
+    assert_eq!(weekly["frequency"], "WEEKLY");
+    assert_eq!(weekly["interval"], 1);
+    assert_eq!(weekly["weekdays"], serde_json::json!([4]));
+
+    let weekdays: serde_json::Value = serde_json::from_str(
+        &repeat_rule_json(RepeatChoice::Weekdays, thursday)
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(weekdays["frequency"], "WEEKLY");
+    assert_eq!(weekdays["weekdays"], serde_json::json!([1, 2, 3, 4, 5]));
+
+    for (choice, frequency) in [
+        (RepeatChoice::Daily, "DAILY"),
+        (RepeatChoice::Monthly, "MONTHLY"),
+        (RepeatChoice::Yearly, "YEARLY"),
+    ] {
+        let value: serde_json::Value =
+            serde_json::from_str(&repeat_rule_json(choice, thursday).unwrap().unwrap()).unwrap();
+        assert_eq!(value["frequency"], frequency);
+        assert_eq!(value["interval"], 1);
+    }
+
+    let saturday = day_number(2026, 11, 14);
+    assert_eq!(
+        repeat_rule_json(RepeatChoice::Weekdays, saturday),
+        Err("Choose a Monday to Friday start for a weekday repeat.")
+    );
+}
+
+#[test]
+fn draft_validation_covers_title_time_guests_and_repeat() {
+    let mut draft = EventDraft::quick(day_number(2026, 11, 12));
+    assert_eq!(validate_draft(&draft), Err("Add a title for the event."));
+    draft.title = TextEdit::new("Plan");
+    draft.start_minute = 600;
+    draft.end_minute = 600;
+    assert_eq!(
+        validate_draft(&draft),
+        Err("The end time must be after the start time.")
+    );
+    draft.end_minute = 660;
+    draft.guests = TextEdit::new("lina@example.com, omar@example.com");
+    draft.repeat = RepeatChoice::Weekdays;
+    assert_eq!(validate_draft(&draft), Ok(()));
+    draft.guests = TextEdit::new("lina@example.com, bad-address");
+    assert_eq!(
+        validate_draft(&draft),
+        Err("Enter a valid email address for each guest.")
+    );
+    draft.guests = TextEdit::new("");
+    draft.day = day_number(2026, 11, 14);
+    assert_eq!(
+        validate_draft(&draft),
+        Err("Choose a Monday to Friday start for a weekday repeat.")
+    );
+}
+
+#[test]
+fn saving_a_draft_persists_notes_guests_and_repeat() {
+    let mut state = CalendarState::demo();
+    let day = day_number(2026, 11, 12);
+    state.open_quick_create(day);
+    state.draft_mut().title = TextEdit::new("Sync with design");
+    state.draft_mut().notes = TextEdit::new("Bring the review notes.");
+    state.draft_mut().guests = TextEdit::new("lina@example.com\nomar@example.com");
+    state.set_draft_repeat(RepeatChoice::Weekly);
+    assert!(state.save_draft());
+    let id = state.selected_event.clone().unwrap();
+    let event = state.events.iter().find(|event| event.id == id).unwrap();
+    assert_eq!(event.notes, "Bring the review notes.");
+    assert_eq!(event.guests, vec!["lina@example.com", "omar@example.com"]);
+    assert_eq!(event.repeat, RepeatChoice::Weekly);
+    assert!(event.repeats);
+    let _ = view(&state, test_ctx(true));
+
+    assert!(state.open_editor(&id));
+    let draft = state.draft.as_ref().unwrap();
+    assert_eq!(draft.notes.text, "Bring the review notes.");
+    assert_eq!(draft.guests.text, "lina@example.com, omar@example.com");
+    assert_eq!(draft.repeat, RepeatChoice::Weekly);
+    state.draft_mut().notes = TextEdit::new("Updated notes");
+    state.set_draft_repeat(RepeatChoice::Monthly);
+    assert!(state.save_draft());
+    let updated = state.events.iter().find(|event| event.id == id).unwrap();
+    assert_eq!(updated.notes, "Updated notes");
+    assert_eq!(updated.repeat, RepeatChoice::Monthly);
+    let _ = view(&state, test_ctx(false));
+}
+
+#[test]
+fn drag_math_snaps_moves_across_days_and_clamps() {
+    assert_eq!(drag_minute_delta(f32::NAN), 0);
+    assert_eq!(drag_minute_delta(0.0), 0);
+    assert_eq!(drag_minute_delta(12.5), 15);
+    assert_eq!(drag_minute_delta(50.0), 60);
+    assert_eq!(drag_minute_delta(-25.0), -30);
+
+    let days: Vec<_> = (0..7)
+        .map(|offset| day_number(2026, 11, 9) + offset)
+        .collect();
+    let (day, start, end) =
+        drag_preview(days[0], 570, 600, DragMode::Move, 100.0, 25.0, 0, &days, 100.0);
+    assert_eq!(day, days[1]);
+    assert_eq!((start, end), (600, 630));
+
+    let (_, start, end) =
+        drag_preview(days[0], 60, 120, DragMode::Move, 0.0, -10000.0, 0, &days, 100.0);
+    assert_eq!((start, end), (0, 60));
+    let (_, start, end) =
+        drag_preview(days[0], 1380, 1440, DragMode::Move, 0.0, 10000.0, 0, &days, 100.0);
+    assert_eq!((start, end), (1380, 1440));
+
+    let (day, start, end) =
+        drag_preview(days[6], 570, 600, DragMode::Move, 1000.0, 0.0, 6, &days, 100.0);
+    assert_eq!(day, days[6]);
+    assert_eq!((start, end), (570, 600));
+    let (day, _, _) = drag_preview(days[2], 570, 600, DragMode::Move, -1000.0, 0.0, 2, &days, 100.0);
+    assert_eq!(day, days[0]);
+    let (day, _, _) =
+        drag_preview(days[0], 570, 600, DragMode::Move, 1000.0, 0.0, 0, &days[..1], 100.0);
+    assert_eq!(day, days[0]);
+
+    let (_, start, end) =
+        drag_preview(days[0], 570, 600, DragMode::ResizeEnd, 0.0, 50.0, 0, &days, 100.0);
+    assert_eq!((start, end), (570, 660));
+    let (_, start, end) =
+        drag_preview(days[0], 570, 600, DragMode::ResizeEnd, 0.0, -10000.0, 0, &days, 100.0);
+    assert_eq!((start, end), (570, 585));
+    let (_, start, end) =
+        drag_preview(days[0], 570, 600, DragMode::ResizeEnd, 0.0, 10000.0, 0, &days, 100.0);
+    assert_eq!((start, end), (570, 1440));
+}
+
+#[test]
+fn dragging_moves_and_resizes_demo_events_but_ignores_click_and_guests() {
+    let mut state = CalendarState::demo();
+    let days = state.week_days();
+    assert!(state.begin_event_drag("lunch-lina", DragMode::Move, 0, &days, 100.0));
+    assert!(!state.update_event_drag(1.0, 1.0));
+    assert!(!state.finish_event_drag());
+    let original = state
+        .events
+        .iter()
+        .find(|event| event.id == "lunch-lina")
+        .unwrap();
+    assert_eq!(original.day, days[0]);
+
+    assert!(state.begin_event_drag("lunch-lina", DragMode::Move, 0, &days, 100.0));
+    assert!(state.update_event_drag(100.0, 25.0));
+    let drag = state.drag.as_ref().unwrap();
+    assert_eq!((drag.day, drag.start_minute, drag.end_minute), (days[1], 810, 870));
+    let moved_preview = state
+        .events
+        .iter()
+        .find(|event| event.id == "lunch-lina")
+        .unwrap();
+    assert_eq!(moved_preview.day, days[0]);
+    let _ = view(&state, test_ctx(true));
+    let _ = view(&state, test_ctx(false));
+    assert!(state.finish_event_drag());
+    assert!(state.drag.is_none());
+    let moved = state
+        .events
+        .iter()
+        .find(|event| event.id == "lunch-lina")
+        .unwrap();
+    assert_eq!(moved.day, days[1]);
+    assert_eq!((moved.start_minute, moved.end_minute), (810, 870));
+
+    assert!(state.begin_event_drag("lunch-lina", DragMode::ResizeEnd, 1, &days, 100.0));
+    assert!(state.update_event_drag(0.0, 50.0));
+    assert!(state.finish_event_drag());
+    let resized = state
+        .events
+        .iter()
+        .find(|event| event.id == "lunch-lina")
+        .unwrap();
+    assert_eq!((resized.start_minute, resized.end_minute), (810, 930));
+
+    assert!(!state.begin_event_drag("design-review", DragMode::Move, 0, &days, 100.0));
+    assert!(!state.finish_event_drag());
 }

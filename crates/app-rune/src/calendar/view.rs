@@ -1,7 +1,7 @@
 use mailbox_app_core::calendar_month::{civil_date, weekday, DayNumber};
 use mailbox_ui_rune::primitives::{self, ButtonSize, ButtonVariant};
 use mailbox_ui_rune::{a11y, icons, lists, metrics, states, typography, Palette};
-use rune::{col, el, row, spacer, text, Color, Current, El, KeyEvent, Tx};
+use rune::{col, el, row, spacer, text, Color, Current, Drag, El, KeyEvent, Phase, Tx};
 use super::bookings::bookings_screen;
 use super::side::{calendar_sidebar, detail_overlay};
 use super::types::*;
@@ -684,6 +684,7 @@ fn event_is_past(event: &Event, today: DayNumber, now_minute: i32) -> bool {
         && (event.day < today || (event.day == today && event.end_minute <= now_minute))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn event_block<S: CalendarHost + 'static>(
     event: &Event,
     p: &Palette,
@@ -694,8 +695,11 @@ fn event_block<S: CalendarHost + 'static>(
     past: bool,
     column: usize,
     columns: usize,
+    dragging: bool,
+    day_column: usize,
+    days: &[DayNumber],
+    preview: bool,
 ) -> El {
-    let id = event.id.clone();
     let tone = p.account(event.color_tone);
     let title_color = if past { p.fg_muted() } else { p.fg() };
     let mut content = col()
@@ -724,8 +728,13 @@ fn event_block<S: CalendarHost + 'static>(
                 .truncate(),
         );
     }
+    let key = if preview {
+        format!("week-event-preview-{}", event.id)
+    } else {
+        format!("week-event-{}", event.id)
+    };
     let mut block = col()
-        .key(format!("week-event-{}", event.id))
+        .key(key)
         .pin(None, Some(top), None, None)
         .h(height)
         .padding(metrics::space::S1)
@@ -733,18 +742,77 @@ fn event_block<S: CalendarHost + 'static>(
         .gap(0.0)
         .radius(metrics::radius::SM)
         .border_sides([0.0, 0.0, 0.0, 3.0], tone)
-        .fill(if selected {
+        .fill(if selected || preview {
             p.accent_soft()
         } else {
             tone.alpha(if past { 0.10 } else { 0.30 })
         })
-        .role(a11y::BUTTON)
+        .opacity(if dragging { 0.35 } else { 1.0 })
+        .role(if preview {
+            a11y::GROUP
+        } else {
+            a11y::BUTTON
+        })
         .label(format!("{}, {}", event.title, event_when_label(event)))
-        .focusable(true)
-        .focus_ring(2.0, 2.0, p.focus_color())
-        .on_press(move |s: &mut S| {
-            s.calendar_mut().select_event(&id);
-        });
+        .focusable(!preview)
+        .focus_ring(2.0, 2.0, p.focus_color());
+    if preview {
+        block = block.border(1.5, p.accent_solid());
+    } else {
+        let click_id = event.id.clone();
+        let drag_id = event.id.clone();
+        let drag_days = days.to_vec();
+        let drag_columns = columns;
+        let drag_day_column = day_column;
+        block = block
+            .on_press(move |s: &mut S| {
+                s.calendar_mut().select_event(&click_id);
+            })
+            .on_drag(move |s: &mut S, d: &mut Drag, _tx: &mut Tx| {
+                let width = if drag_columns <= 1 {
+                    d.w
+                } else {
+                    d.w * drag_columns as f32
+                };
+                let edge = (d.h * 0.3).clamp(4.0, 10.0);
+                let mode = if d.start_y >= d.h - edge {
+                    DragMode::ResizeEnd
+                } else {
+                    DragMode::Move
+                };
+                match d.phase {
+                    Phase::Down => {
+                        s.calendar_mut().begin_event_drag(
+                            &drag_id,
+                            mode,
+                            drag_day_column,
+                            &drag_days,
+                            width,
+                        );
+                    }
+                    Phase::Move => {
+                        let cal = s.calendar_mut();
+                        if cal.drag.is_none() {
+                            cal.begin_event_drag(
+                                &drag_id,
+                                mode,
+                                drag_day_column,
+                                &drag_days,
+                                width,
+                            );
+                        }
+                        cal.update_event_drag(d.dx, d.dy);
+                    }
+                    Phase::Up => {
+                        if d.cancelled() {
+                            s.calendar_mut().cancel_event_drag();
+                        } else {
+                            s.calendar_mut().finish_event_drag();
+                        }
+                    }
+                }
+            });
+    }
     if columns <= 1 {
         block = block.pin(Some(2.0), Some(top), Some(2.0), None);
     } else {
@@ -1076,6 +1144,10 @@ fn range_screen<S: CalendarHost + 'static>(
             let top = ((start - WEEK_START_HOUR * 60) as f32 / 60.0) * WEEK_HOUR_HEIGHT;
             let height = (((end - start) as f32 / 60.0) * WEEK_HOUR_HEIGHT).max(24.0);
             let past = event_is_past(event, cal.today, cal.now_minute());
+            let dragging = cal
+                .drag
+                .as_ref()
+                .is_some_and(|drag| drag.event_id == event.id && drag.changed());
             column_el = column_el.child(event_block::<S>(
                 event,
                 p,
@@ -1086,7 +1158,48 @@ fn range_screen<S: CalendarHost + 'static>(
                 past,
                 lane_column,
                 lane_columns,
+                dragging,
+                column,
+                days,
+                false,
             ));
+        }
+        if let Some(drag) = cal.drag.as_ref().filter(|drag| drag.changed() && drag.day == day) {
+            if let Some(event) = cal.events.iter().find(|event| event.id == drag.event_id) {
+                if !event.all_day && cal.matches_visible(event) {
+                    let start = drag.start_minute.max(WEEK_START_HOUR * 60);
+                    let end = drag
+                        .end_minute
+                        .min(WEEK_END_HOUR * 60)
+                        .max(start + 1)
+                        .min(WEEK_END_HOUR * 60);
+                    if end > start {
+                        let top = ((start - WEEK_START_HOUR * 60) as f32 / 60.0)
+                            * WEEK_HOUR_HEIGHT;
+                        let height =
+                            (((end - start) as f32 / 60.0) * WEEK_HOUR_HEIGHT).max(24.0);
+                        let mut preview_event = event.clone();
+                        preview_event.day = drag.day;
+                        preview_event.start_minute = drag.start_minute;
+                        preview_event.end_minute = drag.end_minute;
+                        column_el = column_el.child(event_block::<S>(
+                            &preview_event,
+                            p,
+                            scale,
+                            top,
+                            height,
+                            true,
+                            false,
+                            0,
+                            1,
+                            false,
+                            column,
+                            days,
+                            true,
+                        ));
+                    }
+                }
+            }
         }
         if today {
             let now = cal.now_minute();

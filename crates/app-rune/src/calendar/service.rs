@@ -11,13 +11,13 @@ use mailbox_app_core::service::booking::bookings;
 use mailbox_app_core::service::calendar::{calendarless, connected, supports_google};
 use mailbox_app_core::service::caldav;
 use mailbox_app_core::service::Service;
-use mailbox_core::contract::calendar::When;
+use mailbox_core::contract::calendar::{Occurrence, RepeatRule, Role, When};
 use mailbox_core::contract::model::Account;
 use mailbox_store::calendar::{Calendar, CalendarEvent};
 use serde_json::Value;
 
 use super::types::*;
-use super::util::{iso_date, parse_iso};
+use super::util::{iso_date, parse_guests, parse_iso, repeat_rule_json};
 
 static REQUEST_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -79,6 +79,24 @@ fn local_minute_ms(day: DayNumber, minute: i32, tz: &TimeZone) -> Result<i64, St
         .map_err(|_| "Pick a time inside the day.".to_string())
 }
 
+pub(crate) fn timed_when(
+    day: DayNumber,
+    start_minute: i32,
+    end_minute: i32,
+    tz: &TimeZone,
+) -> Result<When, String> {
+    let start = local_minute_ms(day, start_minute, tz)?;
+    let end = local_minute_ms(day, end_minute, tz)?;
+    if start >= end {
+        return Err("The end time must be after the start time.".to_string());
+    }
+    Ok(When::Timed {
+        start,
+        end,
+        timezone: tz.iana_name().unwrap_or("UTC").to_string(),
+    })
+}
+
 pub(crate) fn draft_when(draft: &EventDraft, tz: &TimeZone) -> Result<When, String> {
     if draft.all_day {
         Ok(When::AllDay {
@@ -86,16 +104,7 @@ pub(crate) fn draft_when(draft: &EventDraft, tz: &TimeZone) -> Result<When, Stri
             end: iso_date(draft.day + 1),
         })
     } else {
-        let start = local_minute_ms(draft.day, draft.start_minute, tz)?;
-        let end = local_minute_ms(draft.day, draft.end_minute, tz)?;
-        if start >= end {
-            return Err("The end time must be after the start time.".to_string());
-        }
-        Ok(When::Timed {
-            start,
-            end,
-            timezone: tz.iana_name().unwrap_or("UTC").to_string(),
-        })
+        timed_when(draft.day, draft.start_minute, draft.end_minute, tz)
     }
 }
 
@@ -131,9 +140,15 @@ fn event_calendar(
     cal_id: i64,
     calendars: &[CalendarRow],
     accounts: &[CalendarAccount],
-) -> (String, String, String, usize) {
+) -> (String, String, String, usize, bool) {
     let Some(cal) = calendars.iter().find(|c| c.id == cal_id) else {
-        return (String::new(), format!("c:{cal_id}"), String::new(), 1);
+        return (
+            String::new(),
+            format!("c:{cal_id}"),
+            String::new(),
+            1,
+            false,
+        );
     };
     let account = accounts.iter().find(|a| a.id == cal.account);
     let tone = map_tone(cal, account);
@@ -142,6 +157,7 @@ fn event_calendar(
         cal.key.clone(),
         account.map(|a| a.name.clone()).unwrap_or_default(),
         tone,
+        cal.writable,
     )
 }
 
@@ -160,10 +176,20 @@ pub(crate) fn map_stored_event(
     if event.details.cancelled {
         return Vec::new();
     }
-    let (calendar, calendar_key, account_name, tone) =
+    let (calendar, calendar_key, account_name, tone, writable) =
         event_calendar(event.calendar, calendars, accounts);
     let notes = event.details.notes.clone();
     let location = event.details.location.clone();
+    let guests: Vec<String> = event
+        .details
+        .guests
+        .iter()
+        .map(|guest| guest.email.trim().to_string())
+        .filter(|email| !email.is_empty())
+        .collect();
+    let repeats = !event.details.series_id.is_empty()
+        || event.details.occurrence == Occurrence::Instance;
+    let editable = writable && event.details.role == Role::Organizer;
     let meeting_url = event
         .details
         .conference
@@ -182,6 +208,10 @@ pub(crate) fn map_stored_event(
                 title: event.title.clone(),
                 location,
                 notes,
+                guests,
+                repeat: RepeatChoice::None,
+                repeats,
+                editable,
                 meeting_url,
                 calendar,
                 account_name,
@@ -239,6 +269,10 @@ pub(crate) fn map_stored_event(
                     title: event.title.clone(),
                     location: location.clone(),
                     notes: notes.clone(),
+                    guests: guests.clone(),
+                    repeat: RepeatChoice::None,
+                    repeats,
+                    editable,
                     meeting_url: meeting_url.clone(),
                     calendar: calendar.clone(),
                     account_name: account_name.clone(),
@@ -737,6 +771,25 @@ impl CalendarState {
         };
         let title = draft.title.text.trim().to_string();
         let location = draft.location.text.trim().to_string();
+        let notes = draft.notes.text.trim().to_string();
+        let guests = match parse_guests(&draft.guests.text) {
+            Ok(guests) => guests,
+            Err(message) => {
+                self.draft_error = Some(message.to_string());
+                return false;
+            }
+        };
+        let repeat = match repeat_rule_json(draft.repeat, draft.day) {
+            Ok(Some(rule)) => Some(RepeatRule {
+                draft: rule,
+                timezone: tz.iana_name().unwrap_or("UTC").to_string(),
+            }),
+            Ok(None) => None,
+            Err(message) => {
+                self.draft_error = Some(message.to_string());
+                return false;
+            }
+        };
         let request = request_id("rune-event");
         if let Some(editing) = &draft.editing {
             let Some(event) = self.events.iter().find(|event| &event.id == editing) else {
@@ -753,6 +806,8 @@ impl CalendarState {
                 request,
                 title,
                 location,
+                notes,
+                guests,
                 when: Some(when),
                 add_meet: false,
             };
@@ -767,6 +822,14 @@ impl CalendarState {
                 .iter()
                 .find(|event| event.source_id == source_id)
                 .map(|event| event.id.clone());
+            if let Some(event) = self
+                .events
+                .iter_mut()
+                .find(|event| Some(&event.id) == edited.as_ref())
+            {
+                event.repeat = draft.repeat;
+                event.repeats = draft.repeat != RepeatChoice::None || event.repeats;
+            }
             self.selected_event = edited;
             self.meeting_link_copied = false;
         } else {
@@ -784,8 +847,10 @@ impl CalendarState {
                 request,
                 title,
                 location,
-                notes: String::new(),
+                notes,
+                guests,
                 when,
+                repeat,
                 add_meet: false,
             };
             let local_id = match service.block_on(service.create_calendar_event(input)) {
@@ -797,11 +862,20 @@ impl CalendarState {
                 }
             };
             let _ = self.load_range(service, true);
-            self.selected_event = self
+            let created = self
                 .events
                 .iter()
                 .find(|event| event.source_id == local_id)
                 .map(|event| event.id.clone());
+            if let Some(event) = self
+                .events
+                .iter_mut()
+                .find(|event| Some(&event.id) == created.as_ref())
+            {
+                event.repeat = draft.repeat;
+                event.repeats = draft.repeat != RepeatChoice::None;
+            }
+            self.selected_event = created;
             self.meeting_link_copied = false;
         }
         self.selected_day = draft.day;
@@ -844,6 +918,57 @@ impl CalendarState {
         true
     }
 
+    pub(crate) fn apply_event_drag_real(&mut self, drag: &EventDrag) -> bool {
+        let Some(service) = self.service else {
+            self.last_error = Some("The calendar service is not available.".into());
+            return false;
+        };
+        let Some(event) = self
+            .events
+            .iter()
+            .find(|event| event.id == drag.event_id)
+            .cloned()
+        else {
+            return false;
+        };
+        if event.source_id == 0 || !event.editable {
+            self.last_error = Some("This event cannot be moved.".into());
+            return false;
+        }
+        let tz = TimeZone::system();
+        let when = match timed_when(drag.day, drag.start_minute, drag.end_minute, &tz) {
+            Ok(when) => when,
+            Err(message) => {
+                self.last_error = Some(message);
+                return false;
+            }
+        };
+        let update = mailbox_app_core::service::calendar::CalendarEventUpdate {
+            id: event.source_id,
+            request: request_id("rune-event-move"),
+            title: event.title.clone(),
+            location: event.location.clone(),
+            notes: event.notes.clone(),
+            guests: event.guests.clone(),
+            when: Some(when),
+            add_meet: false,
+        };
+        if let Err(error) = service.block_on(service.update_calendar_event(update)) {
+            self.last_error = Some(mailbox_app_core::calendar_week::user_text(&error));
+            self.status = DataStatus::Error;
+            return false;
+        }
+        let _ = self.load_range(service, true);
+        let source_id = event.source_id;
+        self.selected_event = self
+            .events
+            .iter()
+            .find(|candidate| candidate.source_id == source_id)
+            .map(|candidate| candidate.id.clone());
+        self.meeting_link_copied = false;
+        true
+    }
+
     pub(crate) fn create_meeting_link_real(&mut self, id: &str) -> bool {
         let Some(service) = self.service else {
             return false;
@@ -859,6 +984,8 @@ impl CalendarState {
             request: request_id("rune-meet"),
             title: event.title.clone(),
             location: event.location.clone(),
+            notes: event.notes.clone(),
+            guests: event.guests.clone(),
             when: None,
             add_meet: true,
         };

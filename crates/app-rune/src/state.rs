@@ -218,6 +218,11 @@ pub struct State {
     pub pending_server_search: Option<String>,
     pub window_shown: bool,
     hide_frames: u8,
+    spelling_choice: String,
+    pub compose_window: Option<rune::WindowHandle>,
+    pub reader_window: Option<rune::WindowHandle>,
+    pending_backup: Option<bool>,
+    backup_result: Arc<Mutex<Option<BackupResult>>>,
 }
 
 /// Process-level hooks the launcher gives the state.
@@ -233,6 +238,12 @@ pub struct RuntimeOptions {
     pub profile_lock: Option<mailbox_app_core::profile::ProfileLock>,
 }
 
+struct BackupResult {
+    message: String,
+    error: bool,
+    reload: bool,
+}
+
 impl State {
     pub fn init() -> Self {
         Self::init_with(RuntimeOptions::default())
@@ -245,6 +256,10 @@ impl State {
         let palette = Palette::load_for(theme_id, startup.layout);
         let store = startup.profile.as_ref().map(ProfileSession::store);
         let keyboard_store = store.clone();
+        let spelling_choice = store
+            .as_ref()
+            .map(|store| store.get(mailbox_app_core::settings::COMPOSE_SPELLING))
+            .unwrap_or_default();
         let settings = settings::SettingsState::from_optional_store(store, demo);
         let adapter: Box<dyn MailAdapter> = if demo {
             Box::new(DemoAdapter::new())
@@ -366,6 +381,11 @@ impl State {
             pending_server_search: None,
             window_shown: !(options.start_hidden && !demo),
             hide_frames: if options.start_hidden && !demo { 2 } else { 0 },
+            spelling_choice,
+            compose_window: None,
+            reader_window: None,
+            pending_backup: None,
+            backup_result: Arc::new(Mutex::new(None)),
         };
         if !demo {
             if let Some(store) = keyboard_store {
@@ -762,11 +782,140 @@ impl State {
     }
 
     fn request_backup(&mut self, export: bool) {
-        let _ = export;
-        self.show_toast(
-            "Import and export is not available in this Rune build yet.",
-            true,
-        );
+        if !self.adapter.is_real() || self.settings.store().is_none() {
+            self.show_toast(
+                if export {
+                    "Mailbox cannot export settings without a writable profile."
+                } else {
+                    "Mailbox cannot import settings without a writable profile."
+                },
+                true,
+            );
+            return;
+        }
+        self.pending_backup = Some(export);
+    }
+
+    fn start_backup_export(&mut self, target: std::path::PathBuf) {
+        let Some(service) = mailbox_app_core::service::started() else {
+            self.show_toast("Mailbox could not start the export.", true);
+            return;
+        };
+        let Some(store) = self.settings.store().cloned() else {
+            self.show_toast("Mailbox cannot export settings without a writable profile.", true);
+            return;
+        };
+        let slot = Arc::clone(&self.backup_result);
+        mailbox_app_core::migrate_file::Working::clean();
+        let working = mailbox_app_core::migrate_file::Working::export();
+        self.show_toast("Exporting Mailbox data...", false);
+        service.spawn(async move {
+            use mailbox_migrate::file::Part;
+            let now = jiff::Timestamp::now().as_second();
+            let parts = vec![Part::Accounts, Part::Settings, Part::SignIns];
+            let outcome = mailbox_app_core::migrate_file::export::export(
+                service,
+                parts,
+                None,
+                target.clone(),
+                working,
+                now,
+                mailbox_app_core::migrate_file::Stop::default(),
+                &store,
+            )
+            .await;
+            let result = match outcome {
+                Ok(size) => BackupResult {
+                    message: format!(
+                        "Exported Mailbox data to {} ({} bytes)",
+                        target.display(),
+                        size
+                    ),
+                    error: false,
+                    reload: false,
+                },
+                Err(error) => BackupResult {
+                    message: format!("Mailbox could not export the file: {error:?}"),
+                    error: true,
+                    reload: false,
+                },
+            };
+            if let Ok(mut guard) = slot.lock() {
+                *guard = Some(result);
+            }
+        });
+    }
+
+    fn start_backup_import(&mut self, source: std::path::PathBuf) {
+        let Some(service) = mailbox_app_core::service::started() else {
+            self.show_toast("Mailbox could not start the import.", true);
+            return;
+        };
+        let Some(store) = self.settings.store().cloned() else {
+            self.show_toast("Mailbox cannot import settings without a writable profile.", true);
+            return;
+        };
+        let slot = Arc::clone(&self.backup_result);
+        mailbox_app_core::migrate_file::Working::clean();
+        let run = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let working = mailbox_app_core::migrate_file::Working::import(run);
+        self.show_toast("Importing Mailbox data...", false);
+        service.spawn(async move {
+            use mailbox_app_core::migrate_file::import::{Opened, Take, apply, open_error};
+            use mailbox_app_core::migrate_file::{Failed, blocking};
+            let result = async {
+                let opened = blocking(move || {
+                    Opened::open(&source, None, &working)
+                        .map_err(|error| Failed::Error(open_error(&error).to_string()))
+                })
+                .await?;
+                let take = Take {
+                    accounts: true,
+                    sign_ins: true,
+                    settings: true,
+                };
+                apply(
+                    service,
+                    &store,
+                    &opened,
+                    take,
+                    &mailbox_app_core::migrate_file::Stop::default(),
+                )
+                .await
+            }
+            .await;
+            let result = match result {
+                Ok(done) => BackupResult {
+                    message: format!(
+                        "Imported {} account(s), {} setting(s), {} word(s)",
+                        done.added,
+                        done.settings.len(),
+                        done.words.len()
+                    ),
+                    error: false,
+                    reload: true,
+                },
+                Err(error) => BackupResult {
+                    message: format!(
+                        "Mailbox could not import the file: {}",
+                        match error {
+                            mailbox_app_core::migrate_file::Failed::Stopped => "stopped".to_string(),
+                            mailbox_app_core::migrate_file::Failed::NoRoom =>
+                                "the disk is full".to_string(),
+                            mailbox_app_core::migrate_file::Failed::Error(text) => text,
+                        }
+                    ),
+                    error: true,
+                    reload: false,
+                },
+            };
+            if let Ok(mut guard) = slot.lock() {
+                *guard = Some(result);
+            }
+        });
     }
 
     fn rebuild_palette(&mut self) {
@@ -1375,6 +1524,31 @@ impl State {
         self.selected_thread = None;
         self.current = None;
         self.expanded.clear();
+        if let Some(window) = self.reader_window.take() {
+            window.close();
+        }
+    }
+
+    pub fn open_reader_window(&mut self) {
+        self.reader_menu_open = false;
+        if self.reader_window.is_some() || self.current.is_none() {
+            return;
+        }
+        let Some(handle) = self.handle.clone() else {
+            return;
+        };
+        let spec = rune::SharedWindowSpec::new(
+            "reader",
+            "Mailbox",
+            (760.0, 820.0),
+            crate::shell::reader_window_view,
+        )
+        .on_key(on_key)
+        .on_close(|state, _| {
+            state.reader_window = None;
+        });
+        let window = handle.open_shared_window(spec);
+        self.reader_window = Some(window);
     }
 
     pub fn toggle_reader_full(&mut self) {
@@ -1402,6 +1576,7 @@ impl State {
         self.compose.set_internal_domains(self.internal_domains.clone());
         self.compose.set_snippets(&self.snippets);
         self.compose.set_undo_window_seconds(self.undo_seconds);
+        self.compose.spellcheck = self.spelling_choice.trim() != "off";
         if self.adapter.is_real()
             && let Some(service) = mailbox_app_core::service::started()
         {
@@ -1453,6 +1628,9 @@ impl State {
         }
         self.compose.close();
         self.close_dialog();
+        if let Some(window) = self.compose_window.take() {
+            window.close();
+        }
         if self.folder == "drafts" || self.folder == "outbox" || self.folder == "scheduled" {
             self.refresh_threads();
         }
@@ -1674,10 +1852,57 @@ impl compose::ComposeHost for State {
     fn done_compose_dialog(&mut self) {
         self.compose.done();
         self.close_dialog();
+        if let Some(window) = self.compose_window.take() {
+            window.close();
+        }
+    }
+
+    fn compose_pop_out(&mut self) {
+        if !self.compose.open || self.compose_window.is_some() {
+            return;
+        }
+        let Some(handle) = self.handle.clone() else {
+            return;
+        };
+        let spec = rune::SharedWindowSpec::new(
+            "compose",
+            "New message",
+            (680.0, 640.0),
+            crate::shell::compose_window_view,
+        )
+        .on_key(on_key)
+        .on_close(|state, _| {
+            state.compose_window = None;
+            if state.compose.open {
+                state.close_compose();
+            }
+        });
+        let window = handle.open_shared_window(spec);
+        self.compose_window = Some(window);
+        self.close_dialog();
     }
 
     fn pick_attachments(&mut self) {
         self.pending_pick_attachments = true;
+    }
+
+    fn set_compose_spellcheck(&mut self, on: bool) {
+        self.compose.spellcheck = on;
+        let choice = if on { "" } else { "off" };
+        if self.spelling_choice.as_str() != choice {
+            self.spelling_choice = choice.to_string();
+            if let Some(store) = self.settings.store().cloned() {
+                let _ = store.set(
+                    mailbox_app_core::settings::COMPOSE_SPELLING,
+                    choice.to_string(),
+                );
+            }
+        }
+    }
+
+    fn set_compose_plain_text(&mut self, on: bool) {
+        self.compose.plain_text = on;
+        let _ = self.settings.apply(settings::SettingsAction::SetPlainText(on));
     }
 
     fn discard_compose_draft(&mut self) {
@@ -2476,6 +2701,61 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
                 ),
             },
         );
+    }
+    if let Some(export) = s.pending_backup.take() {
+        if export {
+            tx.save_file(
+                rune::FileDialogOptions {
+                    title: "Export Mailbox data".into(),
+                    file_name: Some(format!("Mailbox.{}", mailbox_migrate::file::EXTENSION)),
+                    ..Default::default()
+                },
+                |state: &mut State, result, _| match result {
+                    Ok(Some(path)) => state.start_backup_export(path),
+                    Ok(None) => {}
+                    Err(error) => state.show_toast(
+                        format!("Mailbox could not open the save dialog: {error}"),
+                        true,
+                    ),
+                },
+            );
+        } else {
+            tx.open_file(
+                rune::FileDialogOptions {
+                    title: "Import Mailbox data".into(),
+                    ..Default::default()
+                },
+                |state: &mut State, result, _| match result {
+                    Ok(Some(path)) => state.start_backup_import(path),
+                    Ok(None) => {}
+                    Err(error) => state.show_toast(
+                        format!("Mailbox could not open the file: {error}"),
+                        true,
+                    ),
+                },
+            );
+        }
+    }
+    let backup_done = s.backup_result.lock().ok().and_then(|mut slot| slot.take());
+    if let Some(result) = backup_done {
+        s.show_toast(result.message, result.error);
+        if result.reload {
+            if let Some(store) = s.settings.store().cloned() {
+                let section = s.settings.section;
+                s.settings = settings::SettingsState::from_store(store);
+                s.settings.section = section;
+                s.apply_settings_snapshot();
+                s.rebuild_palette();
+            }
+            if let Some(service) = mailbox_app_core::service::started() {
+                s.accounts.load_real(service, s.settings.store().cloned());
+                s.accounts.refresh_real();
+            }
+            s.calendar_loaded = false;
+            s.sync_keymap();
+            s.refresh_threads();
+        }
+        changed = true;
     }
     attachments::drain_state_requests(s, tx);
     if s.pending_server_search.is_some()

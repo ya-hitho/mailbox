@@ -269,6 +269,8 @@ pub struct ComposeState {
     pub open: bool, pub mode: Mode, pub account: i64,
     pub to: TextEdit, pub cc: TextEdit, pub bcc: TextEdit,
     pub subject: TextEdit, pub body: TextEdit, pub plain_text: bool,
+    /// Native spell check on the message body.
+    pub spellcheck: bool,
     pub show_cc: bool, pub show_bcc: bool,
     pub attachments: Vec<Attachment>, pub original_message: i64, pub in_bcc: bool,
     pub internal_domains: Vec<String>, pub phase: SendPhase, pub undo_left_ms: u64,
@@ -311,7 +313,7 @@ impl ComposeState {
             open: false, mode: Mode::New, account: 1,
             to: TextEdit::new(""), cc: TextEdit::new(""), bcc: TextEdit::new(""),
             subject: TextEdit::new(""), body: TextEdit::new("").rich(),
-            plain_text: false, show_cc: false, show_bcc: false,
+            plain_text: false, spellcheck: true, show_cc: false, show_bcc: false,
             attachments: Vec::new(), original_message: -1, in_bcc: false,
             internal_domains: Vec::new(), phase: SendPhase::Editing, undo_left_ms: 0,
             pending_checks: Vec::new(), error: None, notice: None, draft_id: None,
@@ -1905,6 +1907,13 @@ pub trait ComposeHost: 'static {
     fn pick_attachments(&mut self) {
         self.compose_mut().add_next_placeholder();
     }
+    /// Called when the field menu turns native spell check on or off.
+    fn set_compose_spellcheck(&mut self, on: bool) {
+        self.compose_mut().spellcheck = on;
+    }
+    fn set_compose_plain_text(&mut self, on: bool) {
+        self.compose_mut().plain_text = on;
+    }
     /// Discards the current draft, without saving it. The state deletes its stored copy first.
     fn discard_compose_draft(&mut self) {
         let _ = self.compose_mut().discard();
@@ -2050,7 +2059,7 @@ pub fn view<S: ComposeHost>(host: &S, ctx: ComposeContext<'_>) -> El {
     form = form
         .child(labeled_field::<S>(ctx, "Subject", "compose-subject", "", &s.subject, false, locked,
             move |state: &mut S| &mut state.compose_mut().subject))
-        .child(body_field::<S>(ctx, &s.body, locked));
+        .child(body_field::<S>(ctx, &s.body, locked, s.spellcheck));
     if s.signature_visible {
         form = form.child(signature_block(ctx, &s.signature_text));
     }
@@ -2334,7 +2343,7 @@ fn labeled_field<S: ComposeHost>(ctx: ComposeContext<'_>, label: &str, key: &'st
         .child(text(label.to_string()).font(typography::style("text-caption", scale)).color(if invalid { p.danger() } else { p.fg_muted() }).w(64.0))
         .child(input.grow(1.0).min_w(0.0))
 }
-fn body_field<S: ComposeHost>(ctx: ComposeContext<'_>, edit: &TextEdit, locked: bool) -> El {
+fn body_field<S: ComposeHost>(ctx: ComposeContext<'_>, edit: &TextEdit, locked: bool, spellcheck: bool) -> El {
     let p = ctx.palette;
     let scale = ctx.text_scale;
     let input = rune::text_input(edit, typography::style("text-body", scale))
@@ -2342,11 +2351,15 @@ fn body_field<S: ComposeHost>(ctx: ComposeContext<'_>, edit: &TextEdit, locked: 
         .grow(1.0).min_h(150.0).color(p.fg())
         .placeholder("Write your message", p.fg_subtle()).read_only(locked)
         .return_inserts_newline(true)
+        .spellcheck(spellcheck && !locked)
+        .on_spellcheck(spellcheck, move |state: &mut S, on, _| state.set_compose_spellcheck(on))
         .on_edit(move |state: &mut S| &mut state.compose_mut().body)
         .on_input_change(move |state: &mut S, _| state.compose_mut().edited())
         .on_submit(move |state: &mut S, _| { let _ = state.compose_mut().send(); });
     col().key("compose-body-wrap").w_full().min_h(190.0).px(metrics::space::S6)
-        .py(metrics::space::S4).gap(metrics::space::S1).child(input)
+        .py(metrics::space::S4).gap(metrics::space::S1)
+        .on_spellcheck(spellcheck, move |state: &mut S, on, _| state.set_compose_spellcheck(on))
+        .child(input)
 }
 #[allow(clippy::too_many_arguments)]
 fn recipient_row<S: ComposeHost>(

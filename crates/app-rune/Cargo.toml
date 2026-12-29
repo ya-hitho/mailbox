@@ -26,6 +26,7 @@ mailbox-sync = { path = "../sync" }
 mailbox-desktop = { workspace = true }
 mailbox-keymap = { path = "../keymap" }
 mailbox-mcp = { path = "../mcp" }
+mailbox-migrate = { path = "../migrate" }
 log = "0.4"
 env_filter = { version = "2", default-features = false, features = ["std"] }
 mailbox-crash = { path = "../crash" }

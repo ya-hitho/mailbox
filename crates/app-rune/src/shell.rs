@@ -10,6 +10,41 @@ use crate::mail;
 use crate::state::{DialogKind, Screen, StartupStatus, State};
 use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, settings, theme_editor};
 
+/// The content of a detached reader window.
+pub fn reader_window_view(s: &State, _cx: &mut Cx<State>) -> El {
+    let p = s.palette();
+    mail::reader_pane(s, p)
+}
+
+/// The content of a popped-out compose window.
+pub fn compose_window_view(s: &State, _cx: &mut Cx<State>) -> El {
+    let p = s.palette();
+    let account = s.compose_account();
+    let tone = account.tone as usize;
+    let senders: Vec<compose::ComposeSender> = s
+        .adapter
+        .accounts()
+        .into_iter()
+        .map(|entry| compose::ComposeSender {
+            account: entry.id,
+            name: entry.name,
+            address: entry.address,
+            tone: entry.tone as usize,
+        })
+        .collect();
+    compose::view(
+        s,
+        compose::ComposeContext::new(
+            p,
+            s.text_scale,
+            &account.name,
+            &account.address,
+            tone,
+        )
+        .with_senders(&senders),
+    )
+}
+
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let p = s.palette();
     if !matches!(s.startup, StartupStatus::Ready) {
@@ -985,6 +1020,7 @@ fn action_overlay(s: &State, p: &Palette) -> Option<El> {
             ]
         } else {
             vec![
+                ("open-window", "Open in new window", "maximize"),
                 ("reply-all", "Reply all", "reply-all"),
                 ("forward", "Forward", "forward"),
                 ("mark-unread", "Mark unread", "mail"),
@@ -1013,6 +1049,7 @@ fn action_overlay(s: &State, p: &Palette) -> Option<El> {
                         state.reader_menu_open = false;
                         match action_id {
                             "send-now" => state.outbox_current("send-now"),
+                            "open-window" => state.open_reader_window(),
                             "reply-all" => state.open_reply_all_to_current(),
                             "forward" => state.open_forward_from_current(),
                             "mark-unread" => state.mark_current_unread(),

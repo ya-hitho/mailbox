@@ -2,6 +2,11 @@
 //! account rows. The format is `mailbox_migrate::file`.
 
 pub mod accounts;
+pub mod export;
+pub mod import;
+pub mod settings;
+#[cfg(test)]
+mod tests;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

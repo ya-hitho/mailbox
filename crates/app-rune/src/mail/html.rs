@@ -688,6 +688,10 @@ fn add_repaint(callbacks: &mut Vec<Repaint>, repaint: Option<&Repaint>) {
 
 fn queue_remote_fetch(url: &str, repaint: Option<&Repaint>) {
     let service = mailbox_app_core::service::started();
+    // Tests own network state: another module may have started the shared demo service, which
+    // would otherwise spawn a real fetch and race the pending-fetch assertions.
+    #[cfg(test)]
+    let service = service.filter(|_| false);
     let start = {
         let Ok(mut pending) = pending_remote().lock() else {
             return;

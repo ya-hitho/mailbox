@@ -260,6 +260,34 @@ fn list_pane_impl(s: &State, p: &Palette, width: Option<f32>, min_width: f32) ->
     pane.child(body).child(footer)
 }
 
+fn row_time_account_mark(
+    p: &Palette,
+    style: crate::settings::AccountStyle,
+    one_account: bool,
+    tone: usize,
+    icon: &str,
+    letter: &str,
+) -> Option<El> {
+    if one_account {
+        return None;
+    }
+    let mark = match style {
+        crate::settings::AccountStyle::Bar => return None,
+        crate::settings::AccountStyle::Dot => el()
+            .key("row-account-dot")
+            .size(6.0, 6.0)
+            .radius(3.0)
+            .fill(p.account(tone)),
+        crate::settings::AccountStyle::Icon => {
+            crate::account_mark::mark(p, tone, icon, letter, 14.0).key("row-account-icon")
+        }
+        crate::settings::AccountStyle::Avatar => {
+            crate::account_mark::mark(p, tone, icon, letter, 16.0).key("row-account-avatar")
+        }
+    };
+    Some(mark.a11y_hidden())
+}
+
 fn initials(name: &str, single: bool) -> String {
     let mut words = name.split_whitespace();
     let first = words.next().unwrap_or("?");
@@ -462,6 +490,29 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
     }
 
     let avatar_size = if comfortable { 28.0 } else { 22.0 };
+    let accounts = s.adapter.accounts();
+    let one_account = accounts.len() <= 1;
+    let account = accounts
+        .iter()
+        .find(|account| account.id == thread.account_id);
+    let account_tone = account
+        .map(|account| account.tone as usize)
+        .unwrap_or(thread.account_tone as usize);
+    let account_icon = account.map(|account| account.icon.as_str()).unwrap_or("");
+    let account_letter = account
+        .map(|account| crate::account_mark::letter_for(&account.name, &account.address))
+        .unwrap_or_else(|| crate::account_mark::letter_for(&thread.sender, ""));
+    let show_bar = !one_account && s.account_style == crate::settings::AccountStyle::Bar;
+    let time_mark = |p: &Palette| {
+        row_time_account_mark(
+            p,
+            s.account_style,
+            one_account,
+            account_tone,
+            account_icon,
+            &account_letter,
+        )
+    };
     let multiselect = !s.selected_threads.is_empty();
     let mut lead = el()
         .w(18.0)
@@ -494,31 +545,35 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
     } else if thread.unread {
         lead = lead.child(primitives::unread_dot(p, thread.unread));
     }
-    row_el = row_el
-        .child(
+    let mut bar_slot = el().w(3.0).h(row_height).center();
+    if show_bar {
+        bar_slot = bar_slot.child(
             el()
+                .key("row-account-bar")
                 .w(3.0)
                 .h((row_height - 14.0).max(8.0))
                 .radius(1.5)
-                .fill(p.account(thread.account_tone as usize)),
-        )
-        .child(lead)
-        .child(
-            el()
-                .size(avatar_size, avatar_size)
-                .radius(avatar_size * 0.5)
-                .center()
-                .fill(p.surface_pressed())
-                .border(1.0, p.line())
-                .child(
-                    text(initials(&thread.sender, avatar_size <= 24.0))
-                        .font(typography::style(
-                            if avatar_size <= 24.0 { "text-micro" } else { "text-initials" },
-                            s.text_scale,
-                        ))
-                        .color(p.fg_muted()),
-                ),
+                .fill(p.account(account_tone))
+                .a11y_hidden(),
         );
+    }
+    row_el = row_el.child(bar_slot).child(lead).child(
+        el()
+            .key("row-sender-avatar")
+            .size(avatar_size, avatar_size)
+            .radius(avatar_size * 0.5)
+            .center()
+            .fill(p.surface_pressed())
+            .border(1.0, p.line())
+            .child(
+                text(initials(&thread.sender, avatar_size <= 24.0))
+                    .font(typography::style(
+                        if avatar_size <= 24.0 { "text-micro" } else { "text-initials" },
+                        s.text_scale,
+                    ))
+                    .color(p.fg_muted()),
+            ),
+    );
 
     if comfortable {
         row_el = row_el.child(
@@ -526,8 +581,8 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
                 .grow(1.0)
                 .min_w(0.0)
                 .gap(2.0)
-                .child(
-                    row()
+                .child({
+                    let mut sender_row = row()
                         .w_full()
                         .gap(metrics::space::S2)
                         .center_y()
@@ -537,13 +592,16 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
                                 .color(sender_color)
                                 .truncate()
                                 .grow(1.0),
-                        )
-                        .child(
-                            text(thread.time.clone())
-                                .font(typography::style("text-caption", s.text_scale))
-                                .color(p.fg_subtle()),
-                        ),
-                )
+                        );
+                    if let Some(mark) = time_mark(p) {
+                        sender_row = sender_row.child(mark);
+                    }
+                    sender_row.child(
+                        text(thread.time.clone())
+                            .font(typography::style("text-caption", s.text_scale))
+                            .color(p.fg_subtle()),
+                    )
+                })
                 .child(
                     row()
                         .w_full()
@@ -605,6 +663,9 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
         row_el = row_el.child(icons::icon("star-fill", 14.0, p.star()));
     }
     if !comfortable {
+        if let Some(mark) = time_mark(p) {
+            row_el = row_el.child(mark);
+        }
         row_el = row_el.child(
             text(thread.time.clone())
                 .font(typography::style("text-caption", s.text_scale))
@@ -1274,5 +1335,122 @@ mod tests {
         assert!(!images_allowed_for(&[], &allowed, &public_other));
         let plain = message("plain-one", "carol@example.com", false);
         assert!(images_allowed_for(&[], &[], &plain));
+    }
+
+    fn collect_keys(element: &El, out: &mut Vec<String>) {
+        if let Some(key) = element.key_ref() {
+            out.push(key.to_owned());
+        }
+        for child in &element.children {
+            collect_keys(child, out);
+        }
+    }
+
+    fn row_test_thread() -> ThreadSummary {
+        ThreadSummary {
+            id: "thread-1".to_string(),
+            sender: "Lina Haddad".to_string(),
+            subject: "Subject".to_string(),
+            snippet: "Snippet".to_string(),
+            time: "09:41".to_string(),
+            account_id: 2,
+            account_tone: 2,
+            unread: true,
+            starred: false,
+            attachment: false,
+            message_count: 1,
+            automated: false,
+        }
+    }
+
+    const ACCOUNT_MARK_KEYS: [&str; 4] = [
+        "row-account-bar",
+        "row-account-dot",
+        "row-account-icon",
+        "row-account-avatar",
+    ];
+
+    #[test]
+    fn thread_row_account_style_controls_the_visible_mark() {
+        let cases = [
+            (crate::settings::AccountStyle::Bar, "row-account-bar"),
+            (crate::settings::AccountStyle::Dot, "row-account-dot"),
+            (crate::settings::AccountStyle::Icon, "row-account-icon"),
+            (crate::settings::AccountStyle::Avatar, "row-account-avatar"),
+        ];
+        for (style, expected) in cases {
+            let mut state = State::test_demo();
+            state.account_style = style;
+            let thread = row_test_thread();
+            let row_el = render_thread_row(&state, state.palette(), &thread);
+            let mut keys = Vec::new();
+            collect_keys(&row_el, &mut keys);
+            for key in ACCOUNT_MARK_KEYS {
+                assert_eq!(
+                    keys.iter().any(|found| found == key),
+                    key == expected,
+                    "{style:?}: {key} should only show for its own style"
+                );
+            }
+            assert!(
+                keys.iter().any(|found| found == "row-sender-avatar"),
+                "the sender avatar stays at the left"
+            );
+        }
+    }
+
+    #[test]
+    fn thread_row_hides_account_marks_when_only_one_account_exists() {
+        for style in crate::settings::AccountStyle::ALL {
+            let mut state = State::test_demo();
+            state.adapter = Box::new(crate::adapter::EmptyAdapter);
+            state.account_style = style;
+            let thread = row_test_thread();
+            let row_el = render_thread_row(&state, state.palette(), &thread);
+            let mut keys = Vec::new();
+            collect_keys(&row_el, &mut keys);
+            for key in ACCOUNT_MARK_KEYS {
+                assert!(
+                    !keys.iter().any(|found| found == key),
+                    "{style:?}: {key} must hide when one account exists"
+                );
+            }
+            assert!(
+                keys.iter().any(|found| found == "row-sender-avatar"),
+                "the sender avatar stays at the left"
+            );
+        }
+    }
+
+    #[test]
+    fn thread_row_account_mark_falls_back_to_thread_tone_and_sender_letter() {
+        let mut state = State::test_demo();
+        state.account_style = crate::settings::AccountStyle::Icon;
+        let mut thread = row_test_thread();
+        thread.account_id = 999;
+        let row_el = render_thread_row(&state, state.palette(), &thread);
+        let mut keys = Vec::new();
+        collect_keys(&row_el, &mut keys);
+        assert!(keys.iter().any(|found| found == "row-account-icon"));
+    }
+
+    #[test]
+    fn account_style_setting_updates_shell_state() {
+        use crate::settings::{
+            AccountStyle, ApplyOutcome, SettingsAction, SettingsChange, SettingsHost,
+        };
+        let mut state = State::test_demo();
+        let outcome = state
+            .settings_mut()
+            .apply(SettingsAction::SetAccountStyle(AccountStyle::Icon));
+        assert_eq!(
+            outcome,
+            ApplyOutcome::Applied {
+                change: SettingsChange::AccountStyle(AccountStyle::Icon),
+                persisted: false,
+            }
+        );
+        state.settings_applied(outcome);
+        assert_eq!(state.account_style, AccountStyle::Icon);
     }
 }

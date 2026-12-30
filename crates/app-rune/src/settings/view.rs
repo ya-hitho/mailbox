@@ -292,7 +292,7 @@ fn section_elements<S: SettingsHost + 'static>(
 ) -> Vec<El> {
     match state.section {
         Section::General => general_section::<S>(p, state, scale),
-        Section::Appearance => appearance_section::<S>(host, p, state, scale),
+        Section::Appearance => appearance_section::<S>(host, p, state, ctx.accounts, scale),
         Section::Compose => compose_section::<S>(p, state, scale),
         Section::Keyboard => keyboard_section::<S>(p, state, scale),
         Section::Accounts => accounts_section::<S>(p, state, ctx.accounts, scale),
@@ -617,6 +617,7 @@ fn appearance_section<S: SettingsHost + 'static>(
     host: &S,
     p: &Palette,
     state: &SettingsState,
+    accounts: &[AccountSummary],
     scale: f32,
 ) -> Vec<El> {
     let mode = segmented::<S>(
@@ -722,38 +723,6 @@ fn appearance_section<S: SettingsHost + 'static>(
                 strings::COMFORTABLE,
                 state.density == Density::Comfortable,
                 SettingsAction::SetDensity(Density::Comfortable),
-            ),
-        ],
-        scale,
-    );
-    let account_style = segmented::<S>(
-        p,
-        "account-style",
-        strings::ACCOUNT_STYLE,
-        &[
-            (
-                "bar",
-                strings::ACCOUNT_STYLE_BAR,
-                state.account_style == AccountStyle::Bar,
-                SettingsAction::SetAccountStyle(AccountStyle::Bar),
-            ),
-            (
-                "dot",
-                strings::ACCOUNT_STYLE_DOT,
-                state.account_style == AccountStyle::Dot,
-                SettingsAction::SetAccountStyle(AccountStyle::Dot),
-            ),
-            (
-                "icon",
-                strings::ACCOUNT_STYLE_ICON,
-                state.account_style == AccountStyle::Icon,
-                SettingsAction::SetAccountStyle(AccountStyle::Icon),
-            ),
-            (
-                "avatar",
-                strings::ACCOUNT_STYLE_AVATAR,
-                state.account_style == AccountStyle::Avatar,
-                SettingsAction::SetAccountStyle(AccountStyle::Avatar),
             ),
         ],
         scale,
@@ -904,12 +873,10 @@ fn appearance_section<S: SettingsHost + 'static>(
                     density,
                     scale,
                 ),
-                setting_row(
+                account_style_choice_cards::<S>(
                     p,
-                    "account-style",
-                    strings::ACCOUNT_STYLE,
-                    strings::ACCOUNT_STYLE_DESC,
-                    account_style,
+                    state.account_style,
+                    accounts,
                     scale,
                 ),
                 toggle_row::<S>(
@@ -1595,6 +1562,219 @@ fn style_choice_cards<S: SettingsHost + 'static>(
             inverted_preview,
             scale,
         ))
+}
+
+fn account_style_choice_cards<S: SettingsHost + 'static>(
+    p: &Palette,
+    current: AccountStyle,
+    accounts: &[AccountSummary],
+    scale: f32,
+) -> El {
+    let samples = [
+        AccountSummary::new("Work", "work@example.com", 1),
+        AccountSummary::new("Personal", "personal@example.com", 2),
+        AccountSummary::new("School", "school@example.com", 3),
+    ];
+    let preview_accounts: Vec<AccountSummary> = (0..3)
+        .map(|index| {
+            accounts
+                .get(index)
+                .cloned()
+                .unwrap_or_else(|| samples[index].clone())
+        })
+        .collect();
+    let mut grid = col()
+        .key("settings-segment-account-style")
+        .w_full()
+        .gap(metrics::space::S2)
+        .role("radiogroup")
+        .label(strings::ACCOUNT_STYLE);
+    for chunk in AccountStyle::ALL.chunks(2) {
+        let mut line = row().w_full().gap(metrics::space::S2).items_stretch();
+        for style in chunk {
+            let preview = account_style_preview(p, *style, &preview_accounts);
+            line = line.child(account_style_card::<S>(
+                p,
+                *style,
+                current == *style,
+                preview,
+                scale,
+            ));
+        }
+        grid = grid.child(line);
+    }
+    col()
+        .key("settings-choice-account-style")
+        .w_full()
+        .px(metrics::space::S3)
+        .py(metrics::space::S2)
+        .gap(metrics::space::S2)
+        .child(
+            col()
+                .w_full()
+                .gap(2.0)
+                .child(
+                    text(strings::ACCOUNT_STYLE.to_owned())
+                        .font(typography::style_weight("text-heading", 500.0, scale))
+                        .color(p.fg()),
+                )
+                .child(
+                    text(strings::ACCOUNT_STYLE_DESC.to_owned())
+                        .font(typography::style("text-row", scale))
+                        .color(p.fg_subtle())
+                        .wrap(),
+                ),
+        )
+        .child(grid)
+}
+
+fn account_style_preview(
+    p: &Palette,
+    style: AccountStyle,
+    accounts: &[AccountSummary],
+) -> El {
+    let mut list = col().w_full().gap(2.0);
+    for (index, account) in accounts.iter().enumerate() {
+        list = list.child(account_style_preview_row(
+            p,
+            style,
+            account,
+            index == 0,
+        ));
+    }
+    list
+}
+
+fn account_style_preview_row(
+    p: &Palette,
+    style: AccountStyle,
+    account: &AccountSummary,
+    selected: bool,
+) -> El {
+    let letter = crate::account_mark::letter_for(&account.name, &account.address);
+    let tone = account.tone;
+    let mut line = row()
+        .w_full()
+        .h(20.0)
+        .px(5.0)
+        .gap(4.0)
+        .radius(3.0)
+        .center_y()
+        .fill(if selected {
+            p.surface_selected()
+        } else {
+            Color::TRANSPARENT
+        });
+    if style == AccountStyle::Bar {
+        line = line.child(
+            el().w(3.0)
+                .h(14.0)
+                .radius(1.5)
+                .fill(p.account(tone)),
+        );
+    }
+    line = line
+        .child(
+            el().size(12.0, 12.0)
+                .radius(6.0)
+                .fill(p.surface_pressed())
+                .border(1.0, p.line()),
+        )
+        .child(
+            el().w_frac(0.42)
+                .h(4.0)
+                .radius(2.0)
+                .fill(p.fg().alpha(if selected { 0.65 } else { 0.35 })),
+        )
+        .child(spacer());
+    line = match style {
+        AccountStyle::Bar => line,
+        AccountStyle::Dot => line.child(
+            el().size(6.0, 6.0)
+                .radius(3.0)
+                .fill(p.account(tone)),
+        ),
+        AccountStyle::Icon => {
+            line.child(crate::account_mark::mark(p, tone, &account.icon, &letter, 12.0))
+        }
+        AccountStyle::Avatar => {
+            line.child(crate::account_mark::mark(p, tone, &account.icon, &letter, 13.0))
+        }
+    };
+    line.child(
+        el().w(14.0)
+            .h(4.0)
+            .radius(2.0)
+            .fill(p.fg().alpha(0.25)),
+    )
+}
+
+fn account_style_card<S: SettingsHost + 'static>(
+    p: &Palette,
+    style: AccountStyle,
+    selected: bool,
+    preview: El,
+    scale: f32,
+) -> El {
+    let mut card = col()
+        .key(format!("settings-segment-account-style-{}", style.as_str()))
+        .grow(1.0)
+        .min_w(0.0)
+        .radius(metrics::radius::MD)
+        .fill(if selected {
+            p.surface_card_hover()
+        } else {
+            Color::TRANSPARENT
+        })
+        .border(
+            if selected { 2.0 } else { 1.0 },
+            if selected { p.fg() } else { p.line() },
+        )
+        .role("radio")
+        .label(style.label().to_owned())
+        .description(style.detail().to_owned())
+        .checked(selected)
+        .focusable(true)
+        .focus_ring(2.0, 2.0, p.accent_solid())
+        .hover_fill(p.surface_card_hover())
+        .press_fill(p.surface_card_pressed())
+        .on_press(handler::<S>(SettingsAction::SetAccountStyle(style)))
+        .child(
+            row()
+                .w_full()
+                .px(metrics::space::S2)
+                .pt(metrics::space::S2)
+                .child(preview),
+        );
+    let mut foot = row()
+        .w_full()
+        .px(metrics::space::S3)
+        .pt(8.0)
+        .pb(metrics::space::S3)
+        .gap(metrics::space::S2)
+        .center_y()
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(2.0)
+                .child(
+                    text(style.label().to_owned())
+                        .font(typography::style("text-row", scale))
+                        .color(p.fg()),
+                )
+                .child(
+                    text(style.detail().to_owned())
+                        .font(typography::style("text-caption", scale))
+                        .color(p.fg_muted())
+                        .truncate(),
+                ),
+        );
+    if selected {
+        foot = foot.child(icons::icon("check", 14.0, p.fg()));
+    }
+    card = card.child(foot);
+    card
 }
 
 #[allow(clippy::too_many_arguments)]

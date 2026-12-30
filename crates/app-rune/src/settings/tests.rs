@@ -1601,6 +1601,58 @@ fn views_render_empty_snippets_and_font_search_filter() {
 }
 
 #[test]
+fn appearance_account_style_choice_cards_render_all_four_options() {
+    let palette = Palette::load("dark");
+    let accounts = test_accounts();
+    let mut state = SettingsState::demo();
+    state.section = Section::Appearance;
+    for style in AccountStyle::ALL {
+        state.account_style = style;
+        let element = view(
+            &state,
+            SettingsContext::new(&palette, 1.0).with_accounts(&accounts),
+        );
+        let mut keys = Vec::new();
+        collect_keys(&element, &mut keys);
+        for key in [
+            "settings-choice-account-style",
+            "settings-segment-account-style",
+            "settings-segment-account-style-bar",
+            "settings-segment-account-style-dot",
+            "settings-segment-account-style-icon",
+            "settings-segment-account-style-avatar",
+        ] {
+            assert!(keys.iter().any(|found| found == key), "missing {key}");
+        }
+    }
+}
+
+#[test]
+fn account_style_applies_and_persists_to_the_store() {
+    use mailbox_app_core::profile::ProfileLock;
+    use mailbox_app_core::settings::{APPEARANCE_ACCOUNT_STYLE, SettingsStore};
+
+    let dir = tempfile::tempdir().unwrap();
+    let lock = ProfileLock::acquire(dir.path()).unwrap();
+    let path = dir.path().join("settings.conf");
+    let store = SettingsStore::open(&path, &lock).unwrap();
+    let mut state = SettingsState::from_store(store.clone());
+    assert_eq!(state.account_style, AccountStyle::Bar);
+    assert_eq!(
+        state.apply(SettingsAction::SetAccountStyle(AccountStyle::Avatar)),
+        ApplyOutcome::Applied {
+            change: SettingsChange::AccountStyle(AccountStyle::Avatar),
+            persisted: true,
+        }
+    );
+    assert_eq!(state.account_style, AccountStyle::Avatar);
+    store.flush().unwrap();
+    assert_eq!(store.get(APPEARANCE_ACCOUNT_STYLE), "avatar".to_owned());
+    let reloaded = SettingsState::from_store(SettingsStore::open(&path, &lock).unwrap());
+    assert_eq!(reloaded.account_style, AccountStyle::Avatar);
+}
+
+#[test]
 fn layout_previews_are_distinct_in_both_themes() {
     use crate::settings::view::preview_spec;
     for theme in ["dark", "light"] {

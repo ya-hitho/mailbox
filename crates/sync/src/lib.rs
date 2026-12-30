@@ -47,6 +47,7 @@ pub use invitations::{Invitation, Outcome as InvitationOutcome};
 mod jobs;
 pub use jobs::{FailedJob, MAX_ATTEMPTS};
 mod local;
+pub use local::Moved;
 mod moving;
 pub use moving::{KeyListing, KeyPage, MessageKey, Switched};
 mod outcomes;
@@ -62,6 +63,7 @@ mod search;
 pub use search::CachedMatches;
 mod sending;
 mod sent_bodies;
+mod sent_elsewhere;
 mod syncing;
 mod watching;
 
@@ -623,6 +625,7 @@ impl Engine {
             blocked: Default::default(),
             sync_works: std::sync::atomic::AtomicBool::new(true),
             jobs_wait_for_sync: Default::default(),
+            jobs_wait_for_keyring: Default::default(),
         });
         let running = Arc::clone(&worker);
         let task = self.inner.runtime.spawn(async move {
@@ -1008,6 +1011,33 @@ impl Engine {
         remove: Vec<FolderId>,
     ) -> Result<()> {
         self.local(move |s| local::move_to(s, thread, &add, &remove))
+            .await
+    }
+
+    /// Moves the Thread to the Folder `to`. `from` is the Folder that the person looks at; without
+    /// it (a search), the engine finds which Messages move and what each one leaves. Gives each
+    /// Message that changed, for [`Engine::move_back`]: none when the Thread is in `to` already.
+    /// `Error::Invalid` for a Folder of another Account and for a Thread of drafts only.
+    pub async fn move_thread(
+        &self,
+        thread: ThreadId,
+        to: FolderId,
+        from: Option<FolderId>,
+    ) -> Result<Vec<Moved>> {
+        let (changed, moved) = self
+            .inner
+            .db
+            .call(move |s| local::move_thread(s, thread, to, from))
+            .await?;
+        self.changed(changed.account);
+        changed.error.map_or(Ok(moved), Err)
+    }
+
+    /// Undoes [`Engine::move_thread`] to `to`: each Message gets its own Folders back.
+    /// `Error::NotFound` when no Message is left; `Error::Rejected` when the Folder that a
+    /// Message left is gone and it would be in none.
+    pub async fn move_back(&self, to: FolderId, messages: Vec<Moved>) -> Result<()> {
+        self.local(move |s| local::move_back(s, to, &messages))
             .await
     }
 

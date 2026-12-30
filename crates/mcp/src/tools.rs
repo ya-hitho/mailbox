@@ -160,10 +160,10 @@ pub fn all() -> Vec<Tool> {
             name: "organize_threads",
             title: "Organize threads",
             description: "Does one action to at most 100 threads: read, unread, star, unstar, \
-                archive, unarchive, move (to `folder`, out of `from` when given), add_folder, \
-                remove_folder or trash. Mailbox changes its store at once and the server when \
-                the account is online. It stops at the first error and says which threads it \
-                did. The result has an `undo` id for the undo tool.",
+                archive, unarchive, move (to `folder`, out of `from` or of the folder that \
+                Mailbox finds), add_folder, remove_folder or trash. Mailbox changes its store \
+                at once and the server when the account is online. It stops at the first error \
+                and says which threads it did. The result has an `undo` id for the undo tool.",
             needs: &[Action::Flags, Action::Move, Action::Trash],
             read_only: false,
             destructive: true,
@@ -173,7 +173,9 @@ pub fn all() -> Vec<Tool> {
                 "action": {"type": "string", "enum": ["read", "unread", "star", "unstar",
                     "archive", "unarchive", "move", "add_folder", "remove_folder", "trash"]},
                 "folder": {"type": "string", "description": "A folder id (fld_…) for move, add_folder and remove_folder"},
-                "from": {"type": "string", "description": "For move: the folder id it leaves"},
+                "from": {"type": "string", "description": "For move: the folder id it leaves. \
+                    Without it, mail leaves the folder it is in on IMAP and Outlook, and only \
+                    the inbox on Gmail and Fastmail; mail in the trash or in spam leaves it"},
             }}),
         },
         Tool {

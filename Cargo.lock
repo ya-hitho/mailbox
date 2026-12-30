@@ -3298,8 +3298,10 @@ dependencies = [
 name = "mailbox-net"
 version = "0.0.0-dev"
 dependencies = [
+ "bytes",
  "fastrand",
  "futures-util",
+ "http-body",
  "mailbox-core",
  "reqwest",
  "tokio",
@@ -3335,6 +3337,7 @@ dependencies = [
  "log",
  "mailbox-ai",
  "mailbox-app-core",
+ "mailbox-avatars",
  "mailbox-core",
  "mailbox-crash",
  "mailbox-desktop",
@@ -3349,6 +3352,7 @@ dependencies = [
  "parley",
  "rune",
  "serde_json",
+ "sha2 0.10.9",
  "stylo",
  "tempfile",
  "tokio",

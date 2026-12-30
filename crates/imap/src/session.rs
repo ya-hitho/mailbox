@@ -10,7 +10,7 @@
 //! Every command passes the account's limits first, and every answer line counts its bytes.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -28,9 +28,10 @@ use imap_proto::{
 use rustls::ClientConfig;
 
 use crate::limits::{Limits, SearchForm, THROTTLE_SECS};
+use crate::namespace::Namespaces;
 use crate::net::Conn;
 use crate::settings::{Secret, Security, Server, bearer_failure, plain};
-use crate::uidset::UidSet;
+use crate::uidset::{self, UidSet};
 
 /// How many bytes the client reads for one command, its untagged answers included. A server
 /// that sends more (a stream of unsolicited lines, a huge literal) gets a [`Error::Server`].
@@ -166,10 +167,13 @@ pub(crate) struct Session {
     capabilities: Vec<String>,
     pub(crate) use_gmail: bool,
     gmail_folders: Option<Vec<mailbox_core::contract::source::RemoteFolder>>,
+    namespaces: Option<Namespaces>,
     qresync: bool,
     /// The mailbox of the last successful SELECT or EXAMINE. STATUS is not used on it
     /// (RFC 3501 §6.3.10).
     selected: Option<String>,
+    /// The last STATUS answer of each mailbox, for a server whose EXAMINE has no UIDNEXT.
+    statuses: HashMap<String, Mailbox>,
     /// The last command got a FETCH or VANISHED line that could not be read.
     unreadable: bool,
     pub(crate) last_used: Instant,
@@ -243,8 +247,10 @@ impl Session {
             capabilities: Vec::new(),
             use_gmail: false,
             gmail_folders: None,
+            namespaces: None,
             qresync: false,
             selected: None,
+            statuses: HashMap::new(),
             unreadable: false,
             last_used: Instant::now(),
             handed_out: None,
@@ -277,7 +283,9 @@ impl Session {
                 qresync: false,
                 use_gmail: false,
                 gmail_folders: None,
+                namespaces: None,
                 selected: None,
+                statuses: HashMap::new(),
                 unreadable: false,
                 last_used,
                 handed_out,
@@ -542,9 +550,62 @@ impl Session {
         Ok(self.gmail_folders.as_deref().unwrap_or_default())
     }
 
+    /// The namespaces of the server, asked once for each connection. A server that has none, or
+    /// that refuses to tell them, gives the default.
+    pub(crate) async fn namespaces(&mut self) -> Result<&Namespaces> {
+        if self.namespaces.is_none() && self.has("NAMESPACE") {
+            match self.run(Command::new("NAMESPACE"), |_| false).await {
+                Ok(_) => {}
+                Err(Error::Rejected(_)) if self.usable() => {}
+                Err(e) => return Err(e),
+            }
+            if self.namespaces.is_none() {
+                log::warn!("NAMESPACE: the IMAP server gave no answer that can be read");
+            }
+        }
+        Ok(self.namespaces.get_or_insert_default())
+    }
+
     /// Opens a mailbox read-only.
     pub(crate) async fn examine(&mut self, path: &str) -> Result<Mailbox> {
-        self.open_mailbox("EXAMINE", path).await
+        let mut mailbox = self.open_mailbox("EXAMINE", path).await?;
+        if mailbox.uidnext == 0 {
+            mailbox.uidnext = self.missing_uidnext(path, &mailbox).await?;
+        }
+        Ok(mailbox)
+    }
+
+    /// UIDNEXT for a server that leaves it out of EXAMINE (Mailo): one above the highest UID,
+    /// or the value of the last STATUS when that is higher (the newest messages are expunged).
+    /// 0 when the server does not tell.
+    async fn missing_uidnext(&mut self, path: &str, mailbox: &Mailbox) -> Result<u32> {
+        let from_status = self
+            .statuses
+            .get(path)
+            .filter(|s| s.uidvalidity == mailbox.uidvalidity)
+            .map_or(0, |s| s.uidnext);
+        if mailbox.exists == 0 {
+            return Ok(from_status.max(1));
+        }
+        let command = Command::new("UID FETCH").raw("* (UID)");
+        let answer = match self
+            .run(command, |r| matches!(r, Response::Fetch(..)))
+            .await
+        {
+            Ok(answer) => answer,
+            Err(Error::Rejected(_)) if self.usable() => return Ok(from_status),
+            Err(e) => return Err(e),
+        };
+        let highest = answer
+            .into_iter()
+            .filter_map(|r| match r {
+                Response::Fetch(_, attributes) => fetched(attributes).map(|f| f.uid),
+                _ => None,
+            })
+            .max();
+        Ok(highest
+            .map_or(0, |uid| uid.saturating_add(1))
+            .max(from_status))
     }
 
     /// Opens a mailbox to change it.
@@ -598,7 +659,7 @@ impl Session {
                 _ => {}
             }
         }
-        Ok(match (uidvalidity, uidnext, exists) {
+        let status = match (uidvalidity, uidnext, exists) {
             (Some(uidvalidity), Some(uidnext), Some(exists)) if uidvalidity != 0 => Some(Mailbox {
                 uidvalidity,
                 uidnext,
@@ -606,7 +667,11 @@ impl Session {
                 highest_modseq,
             }),
             _ => None,
-        })
+        };
+        if let Some(status) = status {
+            self.statuses.insert(path.to_owned(), status);
+        }
+        Ok(status)
     }
 
     async fn open_mailbox(&mut self, verb: &'static str, path: &str) -> Result<Mailbox> {
@@ -664,7 +729,25 @@ impl Session {
 
     /// `UID FETCH <set> <items> [<modifiers>]`. Answers for UIDs outside `set` (unsolicited
     /// ones, or the highest UID that `n:*` matches when no UID is `n` or above) are dropped.
+    /// A long set takes several commands.
     pub(crate) async fn uid_fetch(
+        &mut self,
+        set: &str,
+        items: &str,
+        modifiers: Option<&str>,
+        budget: Budget,
+    ) -> Result<FetchAnswer> {
+        let mut answer = FetchAnswer::default();
+        for part in uidset::parts(set) {
+            let more = self.fetch_part(part, items, modifiers, budget).await?;
+            answer.messages.extend(more.messages);
+            answer.vanished.extend(more.vanished);
+            answer.incomplete |= more.incomplete;
+        }
+        Ok(answer)
+    }
+
+    async fn fetch_part(
         &mut self,
         set: &str,
         items: &str,
@@ -796,8 +879,17 @@ impl Session {
 
     /// The UIDs of `set` that still exist. A search without its result line, or a server that
     /// refuses `UID SEARCH UID` with `BAD` while basic search works, falls back to a FETCH,
-    /// whose answer names each message, so a lost line never reads as an expunge.
+    /// whose answer names each message, so a lost line never reads as an expunge. A long set
+    /// takes several commands.
     pub(crate) async fn uid_present(&mut self, set: &str) -> Result<BTreeSet<u32>> {
+        let mut present = BTreeSet::new();
+        for part in uidset::parts(set) {
+            present.extend(self.present_part(part).await?);
+        }
+        Ok(present)
+    }
+
+    async fn present_part(&mut self, set: &str) -> Result<BTreeSet<u32>> {
         if !self.limits.search_refused(SearchForm::Uid) {
             let search = Command::search().raw(format!("UID {set}"));
             match self.search_lines(search).await {
@@ -1129,7 +1221,23 @@ impl Session {
             .map_err(ReplyError::into_error)
     }
 
+    /// [`Self::exchange`], with the command named in the text of a lost connection. Only the
+    /// name: the arguments can hold a password.
     async fn run_checked(
+        &mut self,
+        command: Command,
+        keep: impl Fn(&Response<'_>) -> bool,
+    ) -> std::result::Result<Vec<Response<'static>>, ReplyError> {
+        let name = command.name;
+        self.exchange(command, keep).await.map_err(|e| match e {
+            ReplyError::Other(Error::Offline(text)) => {
+                ReplyError::Other(Error::Offline(format!("{name}: {text}")))
+            }
+            e => e,
+        })
+    }
+
+    async fn exchange(
         &mut self,
         command: Command,
         keep: impl Fn(&Response<'_>) -> bool,
@@ -1195,7 +1303,9 @@ impl Session {
                 // Some servers send untagged lines that `imap-proto` does not know. The caller
                 // must hear of one that names messages: a missing line reads as missing mail.
                 Err(_) if line.starts_with(b"* ") => {
-                    if names_messages(&line) {
+                    if let Some(namespaces) = Namespaces::parse(&line) {
+                        self.namespaces = Some(namespaces);
+                    } else if names_messages(&line) {
                         log::warn!("{name}: a line of the IMAP server could not be read");
                         self.unreadable = true;
                     }
@@ -1529,13 +1639,13 @@ fn is_capabilities(response: &Response<'_>) -> bool {
     matches!(response, Response::Capabilities(_))
 }
 
-/// `imap-proto` gives a quoted mailbox name with its escapes; `\\` and `\"` are one character.
 /// INBOX is case-insensitive; other names are compared as they are.
 fn same_mailbox(a: &str, b: &str) -> bool {
     a == b || (a.eq_ignore_ascii_case("INBOX") && b.eq_ignore_ascii_case("INBOX"))
 }
 
-fn unquote(name: &str) -> String {
+/// `imap-proto` gives a quoted mailbox name with its escapes; `\\` and `\"` are one character.
+pub(crate) fn unquote(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut chars = name.chars();
     while let Some(c) = chars.next() {

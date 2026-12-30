@@ -17,6 +17,7 @@ pub mod http;
 mod limiter;
 
 pub use backoff::Backoff;
+mod upload;
 pub use gate::{Gate, Hold, Pass};
 pub use http::{Answer, ErrorStatusHook, Http, Received, ResponseHook, Transport};
 pub use limiter::{Budget, Lane, Limiter};

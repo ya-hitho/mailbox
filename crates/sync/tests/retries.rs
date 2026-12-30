@@ -1,12 +1,12 @@
 //! Queued jobs that the server fails: each waits on its own, the account's other changes go on,
 //! and after `MAX_ATTEMPTS` server errors a job is failed until the person retries or discards
-//! it. Offline tries, a server outage and a refused sign-in do not count.
+//! it. Offline tries, a server outage, a refused sign-in and a locked keyring do not count.
 
 use mailbox_conformance::engine::*;
 use mailbox_conformance::mail::*;
 use mailbox_conformance::store::*;
 use mailbox_core::contract::Error;
-use mailbox_core::contract::model::FlagChanges;
+use mailbox_core::contract::model::{Address, Draft, FlagChanges};
 use mailbox_core::contract::session::Session;
 use mailbox_core::contract::source::Action;
 use mailbox_sync::{
@@ -252,6 +252,41 @@ async fn a_refused_sign_in_stops_the_batch_at_once_and_does_not_count() {
     assert!(t.engine.failed_actions(t.account).await.unwrap().is_empty());
 }
 
+/// The keyring is locked, so no connection opens. The server never saw the changes: they stay
+/// as the person made them, nothing is reported as failed, and they go when it is unlocked.
+#[tokio::test(start_paused = true)]
+async fn a_locked_keyring_keeps_the_changes() {
+    let mut t = synced_with_a_bad_message().await;
+    let locked = Error::Storage("the keyring failed: the prompt was dismissed".into());
+    {
+        let mut s = t.fake.script();
+        s.apply_errors.clear();
+        s.down = Some(locked.clone());
+    }
+    t.events();
+    archive_message(&t, 1).await;
+    archive_message(&t, 2).await;
+    run_for(1).await;
+    let applies = t.fake.calls("apply").len();
+    run_for(3 * 60 * 60).await;
+    assert!(t.find(1).await.1.folders.is_empty());
+    assert!(t.find(2).await.1.folders.is_empty());
+    assert!(!action_failed(&t.events()));
+    assert!(t.engine.failed_actions(t.account).await.unwrap().is_empty());
+    assert_eq!(
+        t.engine.account_state(t.account),
+        Some(AccountState::Failed(locked))
+    );
+    // One question to the person in a round: the connection, not the changes too.
+    assert!(t.fake.calls("apply").len() <= applies + 1);
+
+    t.fake.script().down = None;
+    t.engine.wake(t.account);
+    run_for(1).await;
+    assert_eq!(t.fake.script().applied, vec![archive("m1"), archive("m2")]);
+    assert_eq!(t.engine.account_state(t.account), Some(AccountState::Idle));
+}
+
 /// Mailbox stops between two tries: the next start goes on with the count, not from 0.
 #[tokio::test(start_paused = true)]
 async fn a_restart_while_a_job_waits_keeps_its_count() {
@@ -306,4 +341,103 @@ async fn a_restart_while_a_job_waits_keeps_its_count() {
         failed |= matches!(event, Event::ActionFailed { .. });
     }
     assert!(failed);
+}
+
+/// The queue file refuses the end of each change (a full disk) until the trigger goes.
+fn full_disk(t: &Setup) -> rusqlite::Connection {
+    let queue = rusqlite::Connection::open(t.dir.path().join("queue.sqlite3")).unwrap();
+    queue
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE DELETE ON actions
+             BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END",
+        )
+        .unwrap();
+    queue
+}
+
+/// The server took the Sent copy, and the queue file cannot save that: the copy goes once.
+#[tokio::test(start_paused = true)]
+async fn a_sent_copy_whose_end_was_not_saved_goes_once() {
+    let fake = Fake::new(imap_folders());
+    let t = setup(imap_account(), fake.clone()).await;
+    t.start();
+    run_for(1).await;
+    let queue = full_disk(&t);
+    let draft = Draft {
+        to: vec![Address {
+            name: None,
+            email: "lina@example.com".into(),
+        }],
+        subject: "The offer".into(),
+        ..Draft::default()
+    };
+    t.engine.send(t.account, draft, None, None).await.unwrap();
+    run_for(ALL_TRIES).await;
+    let gone = || {
+        let script = fake.script();
+        (script.sent.len(), script.appended.len())
+    };
+    assert_eq!(gone(), (1, 1));
+
+    queue.execute_batch("DROP TRIGGER full").unwrap();
+    run_for(ALL_TRIES).await;
+    assert_eq!(gone(), (1, 1));
+    let left: i64 = queue
+        .query_row("SELECT count(*) FROM actions", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(left, 0, "the queue has the end now");
+}
+
+/// The server took an archive, and the queue file cannot save that. The changes of other Messages
+/// go on. When the file works again, the later change of the same Message goes without a restart.
+#[tokio::test(start_paused = true)]
+async fn a_change_whose_end_was_not_saved_goes_once_and_stops_no_other() {
+    let fake = Fake::new(gmail_folders());
+    fake.page(vec![inbox(1), inbox(2)], "c1", false);
+    let t = setup(gmail_account(), fake.clone()).await;
+    t.start();
+    run_for(1).await;
+    let queue = full_disk(&t);
+    archive_message(&t, 1).await;
+    run_for(1).await;
+    archive_message(&t, 2).await;
+    run_for(ALL_TRIES).await;
+    assert_eq!(fake.script().applied, [archive("m1"), archive("m2")]);
+
+    let change = FlagChanges {
+        starred: Some(true),
+        ..FlagChanges::default()
+    };
+    let id = t.message_id(1).await;
+    t.engine.set_flags(id, change).await.unwrap();
+    queue.execute_batch("DROP TRIGGER full").unwrap();
+    run_for(ALL_TRIES).await;
+    assert_eq!(
+        fake.script().applied,
+        [archive("m1"), archive("m2"), star("m1")]
+    );
+}
+
+/// The server fails a change, and the queue file cannot save that. The change does not go again in
+/// each batch: it waits until the file works, and then its tries count to the end.
+#[tokio::test(start_paused = true)]
+async fn a_failed_try_that_was_not_saved_counts_and_does_not_repeat() {
+    let t = synced_with_a_bad_message().await;
+    let queue = rusqlite::Connection::open(t.dir.path().join("queue.sqlite3")).unwrap();
+    queue
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE UPDATE ON actions
+             WHEN OLD.state = 'sending' AND NEW.state = 'queued'
+             BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END",
+        )
+        .unwrap();
+    archive_message(&t, 1).await;
+    run_for(ALL_TRIES).await;
+    assert_eq!(t.fake.calls("apply").len(), 1);
+
+    queue.execute_batch("DROP TRIGGER full").unwrap();
+    run_for(ALL_TRIES).await;
+    let tries = t.fake.calls("apply").len();
+    assert!((2..=MAX_ATTEMPTS as usize).contains(&tries), "{tries}");
+    assert_eq!(t.engine.failed_actions(t.account).await.unwrap().len(), 1);
 }

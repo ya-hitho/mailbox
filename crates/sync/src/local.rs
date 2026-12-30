@@ -92,26 +92,173 @@ pub fn move_to(
     remove: &[FolderId],
 ) -> Result<Changed> {
     let t = load(s.store.as_ref(), thread)?;
-    let find = |ids: &[FolderId]| -> Result<Vec<Folder>> {
+    let find = |ids: &[FolderId]| {
         ids.iter()
-            .map(|id| {
-                t.folders
-                    .iter()
-                    .find(|f| f.id == *id)
-                    .cloned()
-                    .ok_or_else(|| Error::Invalid("The folder is not in this account.".into()))
-            })
-            .collect()
+            .map(|id| t.folder(*id))
+            .collect::<Result<Vec<_>>>()
     };
     let (add, remove) = (find(add)?, find(remove)?);
-    let add: Vec<&Folder> = add.iter().collect();
-    let remove: Vec<&Folder> = remove.iter().collect();
     let one_folder = t.account.mail.backend == MailBackend::Graph;
     let messages = t
         .messages
         .iter()
         .filter(|m| !one_folder || remove.iter().any(|f| m.folders.contains(&f.id)));
     folder_change(s, &t, messages, &add, &remove, false)
+}
+
+/// What [`move_thread`] changed on one Message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moved {
+    pub message: MessageId,
+    /// The Folders it left.
+    pub left: Vec<FolderId>,
+    /// The Folders it got.
+    pub got: Vec<FolderId>,
+}
+
+/// Where a Message is. Of a Thread that moves out of a search, only the Messages in the first
+/// Place that has one move.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Place {
+    /// The Inbox, Archive or a Folder of the person; on Gmail also All Mail alone.
+    Kept,
+    /// Trash or Spam, also when it is in another Folder too.
+    Deleted,
+    /// Sent alone.
+    Sent,
+}
+
+/// The Place of a Message in the Folders `own`; none for a draft, which never moves. A discarded
+/// draft counts as deleted, so it comes back from Trash with its Thread.
+fn place(m: &MessageMeta, own: &[&Folder]) -> Option<Place> {
+    let has = |role| own.iter().any(|f| f.role == Some(role));
+    if own.iter().any(|f| holds_deleted(f)) {
+        Some(Place::Deleted)
+    } else if has(FolderRole::Drafts) || (own.is_empty() && m.flags.draft) {
+        None
+    } else if has(FolderRole::Sent) && own.len() == 1 {
+        Some(Place::Sent)
+    } else {
+        Some(Place::Kept)
+    }
+}
+
+/// Mail in Trash or Spam: a server deletes it after some time.
+fn holds_deleted(folder: &Folder) -> bool {
+    matches!(folder.role, Some(FolderRole::Trash | FolderRole::Spam))
+}
+
+/// Moves the Thread to the Folder `to`: the Messages in `from`, the Folder that the person looks
+/// at, or without one (a search) those of the first [`Place`]. A `from` that no Message can leave,
+/// such as Gmail's Sent, counts as none.
+///
+/// They leave `from`, else Trash and Spam, else the Inbox; on IMAP and Outlook also the one Folder
+/// that a Message is in. An IMAP Message with copies outside the Inbox gets one more, so no mail
+/// is lost. On Gmail and Fastmail the rest of the Thread gets `to` too, except deleted mail.
+pub fn move_thread(
+    s: &mut State,
+    thread: ThreadId,
+    to: FolderId,
+    from: Option<FolderId>,
+) -> Result<(Changed, Vec<Moved>)> {
+    let t = load(s.store.as_ref(), thread)?;
+    let to = t.folder(to)?;
+    let from = from.map(|id| t.folder(id)).transpose()?;
+    let labels = t.account.semantics.labels;
+    let many = labels || matches!(t.account.mail.backend, MailBackend::Jmap { .. });
+    // Fastmail shows a deleted Message in each folder that it keeps, so it keeps none, as in
+    // `Action::Trash`. A Gmail Message keeps its labels: "Not spam" must find them again.
+    let alone = many && !labels && holds_deleted(to);
+
+    let mail: Vec<_> = t
+        .messages
+        .iter()
+        .filter_map(|m| {
+            let own = t.own_folders(m);
+            place(m, &own).map(|place| (m, own, place))
+        })
+        .collect();
+    if mail.is_empty() {
+        return Err(Error::Invalid(
+            "Mailbox cannot move a draft. It stays in Drafts until you send it.".into(),
+        ));
+    }
+    let is_in = |own: &[&Folder], folder: &Folder| own.iter().any(|f| f.id == folder.id);
+    let from =
+        from.filter(|f| !server_fills(f, labels) && mail.iter().any(|(_, own, _)| is_in(own, f)));
+    let first = mail.iter().map(|(.., place)| *place).min();
+
+    let (mut steps, mut moved) = (Vec::new(), Vec::new());
+    for (m, own, place) in &mail {
+        let moves = from.map_or(Some(*place) == first, |f| is_in(own, f));
+        let leaves = |f: &Folder| match from {
+            _ if alone => true,
+            Some(from) => f.id == from.id,
+            None if *place == Place::Deleted => holds_deleted(f),
+            None => f.role == Some(FolderRole::Inbox) || (!many && own.len() == 1),
+        };
+        let gets = moves || (many && !alone && *place != Place::Deleted);
+        let left: Vec<&Folder> = own
+            .iter()
+            .copied()
+            .filter(|f| moves && f.id != to.id && leaves(f))
+            .collect();
+        let got: Vec<&Folder> = [to]
+            .into_iter()
+            .filter(|f| gets && !m.folders.contains(&f.id))
+            .collect();
+        if left.is_empty() && got.is_empty() {
+            continue;
+        }
+        let ids = |list: &[&Folder]| list.iter().map(|f| f.id).collect();
+        moved.push(Moved {
+            message: m.id,
+            left: ids(&left),
+            got: ids(&got),
+        });
+        steps.push(step(m, &got, &left));
+    }
+    Ok((apply(s, t.account.id, steps)?, moved))
+}
+
+/// Undoes [`move_thread`] to `to`: each Message leaves only what the move gave it and gets back
+/// what it left. A Message that left `to` since, or was deleted, stays where it is, and one that
+/// is gone is left out; when all are gone it is `NotFound`.
+pub fn move_back(s: &mut State, to: FolderId, messages: &[Moved]) -> Result<Changed> {
+    let store = s.store.as_ref();
+    let found = still_stored(store, messages, |m| m.message)?;
+    let Some((first, _)) = found.first() else {
+        return Err(Error::NotFound("The moved messages are gone.".into()));
+    };
+    let account = account(store, first.account)?;
+    let all = store.folders(account.id)?;
+    let stayed = |m: &MessageMeta| {
+        let mut others = all
+            .iter()
+            .filter(|f| f.id != to && m.folders.contains(&f.id));
+        m.folders.contains(&to) && !others.any(holds_deleted)
+    };
+    let mut steps = Vec::new();
+    for (meta, moved) in found.iter().filter(|(m, _)| stayed(m)) {
+        let pick = |ids: &[FolderId], inside: bool| {
+            let mine = all.iter().filter(|f| ids.contains(&f.id));
+            mine.filter(|f| meta.folders.contains(&f.id) == inside)
+                .collect::<Vec<_>>()
+        };
+        let (back, taken) = (pick(&moved.left, false), pick(&moved.got, true));
+        if back.is_empty() && taken.is_empty() {
+            continue;
+        }
+        let step = step(meta, &back, &taken);
+        if step.1.is_empty() && !account.semantics.labels {
+            return Err(Error::Rejected(
+                "The folder that the message left is gone. Move the message to another folder."
+                    .into(),
+            ));
+        }
+        steps.push(step);
+    }
+    apply(s, account.id, steps)
 }
 
 /// To the trash: locally the Message is only in the Trash Folder (in no Folder when the Account
@@ -141,14 +288,7 @@ pub fn trash(s: &mut State, thread: ThreadId) -> Result<Changed> {
 /// out; when all are gone it is `NotFound`.
 pub fn restore(s: &mut State, messages: &[(MessageId, Vec<FolderId>)]) -> Result<Changed> {
     let store = s.store.as_ref();
-    let mut found = Vec::new();
-    for (id, folders) in messages {
-        match message(store, *id) {
-            Ok(meta) => found.push((meta, folders)),
-            Err(Error::NotFound(_)) => {}
-            Err(e) => return Err(e),
-        }
-    }
+    let found = still_stored(store, messages, |(id, _)| *id)?;
     let Some((first, _)) = found.first() else {
         return Err(Error::NotFound("The deleted messages are gone.".into()));
     };
@@ -160,7 +300,7 @@ pub fn restore(s: &mut State, messages: &[(MessageId, Vec<FolderId>)]) -> Result
         None => m.folders.is_empty(),
     };
     let mut steps = Vec::new();
-    for (meta, folders) in found.iter().filter(|(m, _)| in_trash(m)) {
+    for (meta, (_, folders)) in found.iter().filter(|(m, _)| in_trash(m)) {
         let back: Vec<&Folder> = all.iter().filter(|f| folders.contains(&f.id)).collect();
         let labels = account.semantics.labels;
         let mut add: Vec<&Folder> = back
@@ -222,27 +362,35 @@ fn folder_change<'a>(
         if added.is_empty() && removed.is_empty() {
             continue;
         }
-        let mut folders: Vec<FolderId> = m
-            .folders
-            .iter()
-            .copied()
-            .filter(|id| !removed.iter().any(|f| f.id == *id))
-            .collect();
-        folders.extend(added.iter().map(|f| f.id));
-        if folders.is_empty() && !t.account.semantics.labels {
+        let step = step(m, if add_always { add } else { &added }, &removed);
+        if step.1.is_empty() && !t.account.semantics.labels {
             return Err(Error::Rejected(
                 "An IMAP message must stay in a folder. Choose a folder to move it to.".into(),
             ));
         }
-        let remote = |list: &[&Folder]| list.iter().map(|f| f.remote_id.clone()).collect();
-        let action = Action::Move {
-            remote_id: m.remote_id.clone(),
-            add: remote(if add_always { add } else { &added }),
-            remove: remote(&removed),
-        };
-        steps.push((m, folders, action));
+        steps.push(step);
     }
     apply(s, t.account.id, steps)
+}
+
+/// A Message, the Folders it is in next, and the action that puts it there.
+type Step<'a> = (&'a MessageMeta, Vec<FolderId>, Action);
+
+fn step<'a>(m: &'a MessageMeta, add: &[&Folder], remove: &[&Folder]) -> Step<'a> {
+    let mut folders = m.folders.clone();
+    folders.retain(|id| !remove.iter().any(|f| f.id == *id));
+    for f in add {
+        if !folders.contains(&f.id) {
+            folders.push(f.id);
+        }
+    }
+    let remote = |list: &[&Folder]| list.iter().map(|f| f.remote_id.clone()).collect();
+    let action = Action::Move {
+        remote_id: m.remote_id.clone(),
+        add: remote(add),
+        remove: remote(remove),
+    };
+    (m, folders, action)
 }
 
 /// A local action that changed the store: its Account, and the error that stopped it after
@@ -263,11 +411,7 @@ impl Changed {
 
 /// For each Message in turn: queues its action and sets its Folders. A failure at the first
 /// Message is an error; a later one is a part-way [`Changed`].
-fn apply(
-    s: &mut State,
-    account: AccountId,
-    steps: Vec<(&MessageMeta, Vec<FolderId>, Action)>,
-) -> Result<Changed> {
+fn apply(s: &mut State, account: AccountId, steps: Vec<Step<'_>>) -> Result<Changed> {
     let State { store, queue } = s;
     for (i, (meta, folders, action)) in steps.into_iter().enumerate() {
         let done = queue.edit(store.as_mut(), meta, action, Projection::Folders(folders));
@@ -295,6 +439,23 @@ struct ThreadFacts {
 impl ThreadFacts {
     fn role(&self, role: FolderRole) -> Option<&Folder> {
         self.folders.iter().find(|f| f.role == Some(role))
+    }
+
+    fn folder(&self, id: FolderId) -> Result<&Folder> {
+        self.folders.iter().find(|f| f.id == id).ok_or_else(|| {
+            Error::Invalid("The folder is not in this account. Choose another folder.".into())
+        })
+    }
+
+    /// The Folders that the Message leaves only when it moves. All Mail, Starred and Important
+    /// are views of the server.
+    fn own_folders(&self, m: &MessageMeta) -> Vec<&Folder> {
+        use FolderRole::{All, Important, Starred};
+        self.folders
+            .iter()
+            .filter(|f| m.folders.contains(&f.id))
+            .filter(|f| !matches!(f.role, Some(All | Starred | Important)))
+            .collect()
     }
 
     /// Where archive moves to: the Folder the person chose, else the Archive role, else a
@@ -329,3 +490,20 @@ pub fn account(store: &dyn Store, id: AccountId) -> Result<Account> {
 pub fn message(store: &dyn Store, id: MessageId) -> Result<MessageMeta> {
     store.message(id).map(|(_, meta, _)| meta)
 }
+/// The Messages of an undo that are still stored, each with its item.
+fn still_stored<'a, T>(
+    store: &dyn Store,
+    items: &'a [T],
+    id: impl Fn(&T) -> MessageId,
+) -> Result<Vec<(MessageMeta, &'a T)>> {
+    let mut found = Vec::new();
+    for item in items {
+        match message(store, id(item)) {
+            Ok(meta) => found.push((meta, item)),
+            Err(Error::NotFound(_)) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(found)
+}
+

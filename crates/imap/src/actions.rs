@@ -8,7 +8,8 @@ use std::collections::HashSet;
 use crate::gmail;
 
 use base64::Engine;
-use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::alphabet;
+use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use mailbox_core::contract::model::{FlagChanges, FolderRole};
 use mailbox_core::contract::source::{Action, Applied, Change};
 use mailbox_core::contract::{Error, Result};
@@ -35,9 +36,7 @@ pub(crate) async fn apply(session: &mut Session, action: &Action) -> Result<Appl
             Some(id) if session.gmail() => gmail::move_labels(session, id, add, remove)
                 .await
                 .map(|()| Applied::Unchanged),
-            _ => already_moved(
-                move_message(session, remote_id, add, remove, Unsearchable::Reject).await,
-            ),
+            _ => already_moved(move_message(session, remote_id, add, remove, Takes::Named).await),
         },
         Action::Trash { remote_id } => {
             let folders = session.list().await?;
@@ -57,15 +56,22 @@ pub(crate) async fn apply(session: &mut Session, action: &Action) -> Result<Appl
                 .await
                 .map(|()| Applied::Unchanged);
             }
-            // Every real mailbox loses its copy. Removing from a virtual mailbox can delete
-            // the Message for good on some servers.
-            let remove: Vec<String> = folders
+            // Every own mailbox loses its copy. The copies of a team or of another person stay.
+            // Removing from a virtual mailbox can delete the Message for good on some servers.
+            let namespaces = session.namespaces().await?;
+            let (own, shared): (Vec<_>, Vec<_>) = folders
                 .iter()
                 .filter(|f| f.remote_id != trash.remote_id && !is_virtual(f.role))
-                .map(|f| f.remote_id.clone())
-                .collect();
+                .partition(|f| namespaces.own(f));
+            let home = parse_remote_id(remote_id).map(|(path, ..)| path);
+            let takes = if shared.iter().any(|f| Some(f.remote_id.as_str()) == home) {
+                Takes::OwnElseHome
+            } else {
+                Takes::Own
+            };
             let add = [trash.remote_id.clone()];
-            already_moved(move_message(session, remote_id, &add, &remove, Unsearchable::Skip).await)
+            let remove: Vec<String> = own.iter().map(|f| f.remote_id.clone()).collect();
+            already_moved(move_message(session, remote_id, &add, &remove, takes).await)
         }
     }
 }
@@ -118,6 +124,7 @@ pub(crate) async fn recheck(session: &mut Session, ids: &[String]) -> Result<Vec
         }
         let mut paths = vec![home.clone()];
         let mut complete = true;
+        // The sync joins copies by their Message-ID: a message without one has no other copy.
         if let Some(header) = message
             .header
             .as_deref()
@@ -129,15 +136,14 @@ pub(crate) async fn recheck(session: &mut Session, ids: &[String]) -> Result<Vec
                     Copies::Found(copies) if !copies.is_empty() => {
                         paths.push(folder.remote_id.clone());
                     }
-                    Copies::Found(_) => {}
-                    Copies::Unopened | Copies::Refused => {
+                    // The sync does not see a mailbox that does not open either.
+                    Copies::Found(_) | Copies::Unopened => {}
+                    Copies::Refused => {
                         complete = false;
                         break;
                     }
                 }
             }
-        } else {
-            complete = false;
         }
         if complete {
             changes.push(Change::Folders {
@@ -178,18 +184,24 @@ async fn set_flags(session: &mut Session, remote_id: &str, changes: &FlagChanges
     Ok(())
 }
 
-/// What `move_message` does when a mailbox in `remove` refuses `UID SEARCH HEADER Message-ID`.
+/// Which copies `move_message` takes, and what it does when a mailbox in `remove` refuses
+/// `UID SEARCH HEADER Message-ID`.
 #[derive(Clone, Copy)]
-enum Unsearchable {
-    /// Reject the action (`Action::Move`): the caller explicitly named the folder to leave.
-    Reject,
-    /// Skip unsearchable folders and still move the Message's own copy (`Action::Trash`).
-    Skip,
+enum Takes {
+    /// `Action::Move`: the copies in `remove`. The refusal rejects the action, because the caller
+    /// explicitly named the folder to leave.
+    Named,
+    /// `Action::Trash`: the copies in `remove`, the person's own mailboxes. It skips a mailbox
+    /// that cannot be searched, and still moves the copy that the id names.
+    Own,
+    /// `Action::Trash` when the id names a copy that is not the person's own. That copy goes only
+    /// when they have no other one, so a mailbox that cannot be searched rejects the action.
+    OwnElseHome,
 }
 
 /// Puts the Message in the `add` mailboxes and takes its copies out of the `remove` ones. A
 /// copy that leaves a mailbox moves to a new one when it can (UID MOVE), so the server keeps
-/// one copy; other new mailboxes get a UID COPY of the Message's own copy.
+/// one copy; other new mailboxes get a UID COPY of the Message's own copy, unless they have one.
 ///
 /// The source never picks a destination and never deletes a Message: a move that would leave
 /// the Message in no mailbox is `Rejected` before any change.
@@ -203,11 +215,11 @@ async fn move_message(
     remote_id: &str,
     add: &[String],
     remove: &[String],
-    unsearchable: Unsearchable,
+    takes: Takes,
 ) -> Result<Applied> {
     let (home, uid) = open(session, remote_id, true).await?;
-    let targets = unique(add.iter().filter(|p| **p != home && !remove.contains(p)));
-    let leaving = unique(remove.iter().filter(|p| !add.contains(p)));
+    let mut targets = unique(add.iter().filter(|p| **p != home && !remove.contains(p)));
+    let mut leaving = unique(remove.iter().filter(|p| !add.contains(p)));
     if targets.is_empty() && leaving.is_empty() {
         return Ok(Applied::Unchanged);
     }
@@ -225,19 +237,40 @@ async fn move_message(
                     copies.extend(found.into_iter().map(|c| ((*path).clone(), c.uid)));
                 }
                 Copies::Unopened => {}
-                Copies::Refused => match unsearchable {
-                    Unsearchable::Reject => {
+                Copies::Refused => match takes {
+                    Takes::Named | Takes::OwnElseHome => {
                         return Err(Error::Rejected(
                             "the server cannot search for copies in a mailbox being left".into(),
                         ));
                     }
-                    Unsearchable::Skip => {
+                    Takes::Own => {
                         leaving_refused = true;
                         break;
                     }
                 },
             }
         }
+    }
+    if matches!(takes, Takes::OwnElseHome) && copies.is_empty() {
+        // An own copy in the trash: the server did this delete before, and its answer was lost.
+        if let (Some(id), Some(trash)) = (&message_id, targets.first()) {
+            match copies_in(session, trash, &[id.as_str()]).await? {
+                Copies::Found(found) if found.is_empty() => {}
+                Copies::Found(_) => return Ok(Applied::Unchanged),
+                Copies::Unopened | Copies::Refused => {
+                    return Err(Error::Rejected(
+                        "the server cannot search for a copy in the trash".into(),
+                    ));
+                }
+            }
+        }
+        leaving.push(&home);
+        copies.push((home.clone(), uid));
+    }
+    if targets.len() > copies.len()
+        && let Some(id) = &message_id
+    {
+        targets = empty_first(session, targets, copies.len(), id).await?;
     }
 
     // The Message must stay somewhere: in a new mailbox, in its own mailbox, or in a copy
@@ -307,6 +340,27 @@ async fn move_message(
         return Ok(Applied::Unknown);
     }
     Ok(Applied::Renamed(remote_id_of(target, uidvalidity, new)))
+}
+
+/// The `targets` that get a copy, the ones without the Message first. The Undo of a delete names
+/// each former folder, also a shared one that kept its copy, and that one gets no second copy.
+/// Only when more copies move than there are empty targets, a filled one takes a copy too.
+async fn empty_first<'a>(
+    session: &mut Session,
+    targets: Vec<&'a String>,
+    moves: usize,
+    id: &str,
+) -> Result<Vec<&'a String>> {
+    let (mut empty, mut filled) = (Vec::new(), Vec::new());
+    for target in targets {
+        match copies_in(session, target, &[id]).await? {
+            Copies::Found(found) if !found.is_empty() => filled.push(target),
+            _ => empty.push(target),
+        }
+    }
+    let others = moves.saturating_sub(empty.len());
+    empty.extend(filled.into_iter().take(others));
+    Ok(empty)
 }
 
 /// The items in their first order, without repeats.
@@ -432,15 +486,87 @@ fn encoding<'a>(part: &'a BodyStructure<'a>) -> Option<&'a ContentEncoding<'a>> 
     }
 }
 
+/// Takes data without padding and with stray bits at its end.
+const BASE64: GeneralPurpose = base64_with(DecodePaddingMode::RequireNone);
+/// Takes data with its padding, or whole without it.
+const PADDED_BASE64: GeneralPurpose = base64_with(DecodePaddingMode::RequireCanonical);
+
+const fn base64_with(padding: DecodePaddingMode) -> GeneralPurpose {
+    GeneralPurpose::new(
+        &alphabet::STANDARD,
+        GeneralPurposeConfig::new()
+            .with_decode_padding_mode(padding)
+            .with_decode_allow_trailing_bits(true),
+    )
+}
+
+/// A text after the base64 data is the footer of a gateway or a list. A longer text, or one with a
+/// line of base64 this long, is data that would get lost.
+const MAX_FOOTER: usize = 2048;
+const MIN_LOST_LINE: usize = 40;
+
+fn is_base64(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'+' || b == b'/'
+}
+
+fn base64(data: &[u8]) -> std::result::Result<Vec<u8>, String> {
+    // RFC 2045 6.8: characters outside the alphabet are skipped, and `=` ends the data. Gateways
+    // leave the padding out or add a text after it.
+    let end = data.iter().position(|&b| b == b'=').unwrap_or(data.len());
+    let (first, rest) = data.split_at(end);
+    let mut clean: Vec<u8> = first.iter().copied().filter(|&b| is_base64(b)).collect();
+    // One character left over holds no whole byte.
+    if clean.len() % 4 == 1 {
+        clean.pop();
+    }
+    let mut bytes = BASE64.decode(clean).map_err(|e| e.to_string())?;
+    let padding = rest.iter().take_while(|&&b| b == b'=').count();
+    let footer = joined_base64(rest[padding..].trim_ascii(), &mut bytes);
+    let lost_line = |line: &[u8]| {
+        let line = line.trim_ascii();
+        line.iter().all(|&b| is_base64(b) || b == b'=')
+            && line.iter().filter(|&&b| b != b'=').count() >= MIN_LOST_LINE
+    };
+    if footer.len() > MAX_FOOTER || footer.split(|&b| b == b'\n').any(lost_line) {
+        return Err("data after the end of the base64".into());
+    }
+    Ok(bytes)
+}
+
+/// Some programs join parts that each have their own padding. Adds the bytes of those that follow
+/// the first, and returns the text after the last one. A line without padding counts when a line
+/// with padding or the end of the text follows: a word of a footer can look like base64 too.
+fn joined_base64<'a>(mut text: &'a [u8], bytes: &mut Vec<u8>) -> &'a [u8] {
+    let (mut rest, mut unpadded) = (text, Vec::new());
+    while !rest.is_empty() {
+        let end = rest.iter().position(|&b| b == b'\n').unwrap_or(rest.len());
+        let line = rest[..end].trim_ascii();
+        rest = rest[end..].trim_ascii_start();
+        let Some(part) = base64_line(line) else { break };
+        unpadded.extend(part);
+        if line.contains(&b'=') || rest.is_empty() {
+            bytes.append(&mut unpadded);
+            text = rest;
+        }
+    }
+    text
+}
+
+/// The bytes of a line that is base64 from its start to its end, with padding anywhere in it.
+fn base64_line(mut line: &[u8]) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    while !line.is_empty() {
+        let end = line.iter().position(|&b| b == b'=');
+        let (part, rest) = line.split_at_checked(end.map_or(line.len(), |at| (at / 4 + 1) * 4))?;
+        bytes.extend(PADDED_BASE64.decode(part).ok()?);
+        line = rest;
+    }
+    Some(bytes)
+}
+
 fn decode(encoding: &ContentEncoding<'_>, data: Vec<u8>) -> std::result::Result<Vec<u8>, String> {
     match encoding {
-        ContentEncoding::Base64 => {
-            let clean: Vec<u8> = data
-                .into_iter()
-                .filter(|b| !b.is_ascii_whitespace())
-                .collect();
-            BASE64.decode(clean).map_err(|e| e.to_string())
-        }
+        ContentEncoding::Base64 => base64(&data),
         ContentEncoding::QuotedPrintable => Ok(quoted_printable(&data)),
         _ => Ok(data),
     }
@@ -551,5 +677,73 @@ mod tests {
     fn decodes_base64_with_line_breaks() {
         let data = b"aGVs\r\nbG8=\r\n".to_vec();
         assert_eq!(decode(&ContentEncoding::Base64, data).unwrap(), b"hello");
+    }
+
+    /// RFC 2045 6.8: other characters are ignored, and the padding ends the data. Gateways and
+    /// list servers send such parts, and the file did not open.
+    #[test]
+    fn decodes_base64_that_is_not_exact() {
+        for (data, text) in [
+            ("aGVsbG8", "hello"),
+            ("aGVsbA=", "hell"),
+            ("aGVsbG8h", "hello!"),
+            ("aGVs\r\n--bG8=\r\n", "hello"),
+            ("aGVsbG8=\r\n\r\nSent through the list\r\n", "hello"),
+            ("aGVsbG8h\r\n====\r\nfooter\r\n", "hello!"),
+            ("aGVsbH==", "hell"),
+            ("", ""),
+        ] {
+            assert_eq!(
+                decode(&ContentEncoding::Base64, data.into()),
+                Ok(text.as_bytes().to_vec()),
+                "{data:?}"
+            );
+        }
+    }
+
+    /// Some programs encode a file in pieces, each with its own padding: the pieces after the first
+    /// were left out, and the file opened cut short.
+    #[test]
+    fn decodes_joined_base64() {
+        for (data, text) in [
+            ("aGVsbG8=aGVsbG8=", "hellohello"),
+            ("aGVsbA==aGVsbA==", "hellhell"),
+            ("aGVs\r\nbG8=\r\naGVs\r\nbG8=\r\n", "hellohello"),
+            ("aGVsbG8=\r\naGVsbG8h\r\n", "hellohello!"),
+            (
+                "aGVsbG8=aGVsbG8=\r\n\r\nSent through the list\r\n",
+                "hellohello",
+            ),
+            (
+                "aGVsbG8=aGVsbG8=aGVsbG8h\r\nFor you only.\r\n",
+                "hellohellohello!",
+            ),
+            ("aGVsbG8=\r\nConfidential\r\nFor you only.\r\n", "hello"),
+        ] {
+            assert_eq!(
+                decode(&ContentEncoding::Base64, data.into()),
+                Ok(text.as_bytes().to_vec()),
+                "{data:?}"
+            );
+        }
+    }
+
+    /// What is no footer is lost data: an error, not a file that opens cut short.
+    #[test]
+    fn data_after_the_base64_is_an_error() {
+        let with = |line: &str, times| format!("aGVsbG8=\r\n{}", line.repeat(times)).into_bytes();
+        let footer = with("This mail is for you only.\r\n", 40);
+        assert_eq!(decode(&ContentEncoding::Base64, footer).unwrap(), b"hello");
+        let long = with("aGVs*bG8h*\r\n", 400);
+        assert!(decode(&ContentEncoding::Base64, long).is_err());
+        // A line of 75 characters, as no encoder with padding writes it.
+        let odd = with(&format!("{}\r\n", "A".repeat(75)), 1);
+        assert!(decode(&ContentEncoding::Base64, odd).is_err());
+        // Padding at a place where no encoder puts it.
+        let padded = with(&format!("{}=\r\n", "A".repeat(74)), 1);
+        assert!(decode(&ContentEncoding::Base64, padded).is_err());
+        // A line of signs is part of a footer.
+        let signs = with(&format!("{}\r\nFor you only.\r\n", "=".repeat(70)), 1);
+        assert_eq!(decode(&ContentEncoding::Base64, signs).unwrap(), b"hello");
     }
 }

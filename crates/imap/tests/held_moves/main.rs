@@ -1,6 +1,8 @@
 //! The engine on `ImapSource` and a fake IMAP server: a queued move whose mailbox UID is gone
 //! when it is sent (contract v13, docs/adr/0016 D3). No network, no real accounts.
 
+mod shared;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -213,6 +215,7 @@ async fn held_until_rematch(offline: Offline, gone: Gone) {
     })
     .await;
     let [kept] = stored(&engine, id).await.try_into().unwrap();
+    assert_eq!(kept.id, moved.id, "an Undo can still name the message");
     assert!(kept.flags.starred);
     assert_eq!(kept.folders, [destination]);
     assert!(!action_failed(&drain(&mut events)));

@@ -94,11 +94,21 @@ pub struct Server {
     pub idle_noise: Vec<String>,
     /// LIST sends mailbox names as literals.
     pub list_literals: bool,
+    /// SELECT and EXAMINE leave out UIDNEXT (Mailo).
+    pub examine_omits_uidnext: bool,
+    /// The server closes the connection on a longer command line.
+    pub max_line: Option<usize>,
     /// STATUS leaves out UIDNEXT and MESSAGES, whatever was asked.
     pub status_partial: bool,
     /// STATUS adds HIGHESTMODSEQ unasked, even without CONDSTORE (a server that does not
     /// match its CAPABILITY).
     pub status_modseq: bool,
+    /// The answer to NAMESPACE (RFC 2342), without its first two words.
+    pub namespace: String,
+    /// The server reports HIGHESTMODSEQ on EXAMINE without advertising CONDSTORE.
+    pub examine_modseq: bool,
+    /// The tagged reply to a FETCH with CHANGEDSINCE, if the server refuses it.
+    pub reject_changed_since: Option<&'static str>,
     /// STATUS answers these UIDNEXT and MESSAGES for a mailbox, whatever it holds (a server
     /// that answers STATUS from a stale cache).
     pub stale_status: Vec<(String, u32, usize)>,
@@ -253,8 +263,13 @@ impl FakeImap {
             noise: Vec::new(),
             idle_noise: Vec::new(),
             list_literals: false,
+            examine_omits_uidnext: false,
+            max_line: None,
             status_partial: false,
             status_modseq: false,
+            namespace: "NIL NIL NIL".into(),
+            examine_modseq: false,
+            reject_changed_since: None,
             stale_status: Vec::new(),
             alpn: Vec::new(),
         }));
@@ -391,6 +406,10 @@ where
         };
         let args = &toks[1..];
         let logged = args.iter().map(Tok::text).collect::<Vec<_>>().join(" ");
+        let max_line = server.lock().unwrap().max_line;
+        if max_line.is_some_and(|max| line.len() > max) {
+            return None;
+        }
         let pause = {
             let mut server = server.lock().unwrap();
             if server
@@ -638,6 +657,10 @@ fn handle(server: &mut Server, conn: &mut Conn, tag: &str, args: &[Tok]) -> (Str
             }
             out += &ok("listed");
         }
+        "NAMESPACE" => {
+            out += &format!("* NAMESPACE {}\r\n", server.namespace);
+            out += &ok("namespaces");
+        }
         "STATUS" => {
             let path = rest[0].text();
             let asked: Vec<String> = match rest.get(1) {
@@ -691,8 +714,10 @@ fn handle(server: &mut Server, conn: &mut Conn, tag: &str, args: &[Tok]) -> (Str
                     out += "* FLAGS (\\Seen \\Flagged \\Answered \\Draft \\Deleted)\r\n";
                     out += &format!("* {} EXISTS\r\n", m.messages.len());
                     out += &format!("* OK [UIDVALIDITY {}] valid\r\n", m.uidvalidity);
-                    out += &format!("* OK [UIDNEXT {}] next\r\n", m.uidnext);
-                    if condstore {
+                    if !server.examine_omits_uidnext {
+                        out += &format!("* OK [UIDNEXT {}] next\r\n", m.uidnext);
+                    }
+                    if condstore || server.examine_modseq {
                         out += &format!("* OK [HIGHESTMODSEQ {}] modseq\r\n", highest.unwrap());
                     }
                     conn.selected = Some(path);
@@ -888,6 +913,11 @@ fn fetch(server: &mut Server, conn: &Conn, tag: &str, args: &[Tok]) -> String {
         }
     }
     let condstore = server.capabilities.iter().any(|c| c == "CONDSTORE");
+    if changed_since.is_some()
+        && let Some(reply) = server.reject_changed_since
+    {
+        return format!("{tag} {reply}\r\n");
+    }
     let mailbox = server.mailbox(&path);
     let max = mailbox.messages.iter().map(|m| m.uid).max().unwrap_or(0);
     let mut out = String::new();

@@ -95,12 +95,13 @@ impl Worker {
             let date = self.clock.mail_date(now);
             let synced = self.synced.get(account);
             let recovery = self.db.clone();
-            let (claimed, held, waiting) = self
+            let (claimed, held, elsewhere, waiting) = self
                 .db
                 .call(move |s| {
                     // A scheduled reply that someone answered first never leaves, and one
                     // that watches for replies leaves only after a sync since its time.
                     let held = crate::replies::hold_replied(s, account, now)?;
+                    let elsewhere = crate::sent_elsewhere::hold(s, account, now, synced)?;
                     let waiting =
                         crate::replies::waits_for_sync(&s.queue.conn, account, now, synced)?;
                     // If the worker stops while SQLite is claiming the row, dropping the
@@ -123,11 +124,17 @@ impl Worker {
                         let claim = Claim::new(recovery, row.id);
                         (row, claim, parts_kept)
                     });
-                    Ok((claimed, held, waiting))
+                    Ok((claimed, held, elsewhere, waiting))
                 })
                 .await?;
             for replied in held {
                 self.emit(Event::RepliedFirst(replied));
+            }
+            for id in elsewhere {
+                let reason = crate::sent_elsewhere::SENT_ELSEWHERE;
+                log::warn!("account {}: not sent: {reason}", account.0);
+                self.send_failed(id, &Error::Invalid(reason.into()), false);
+                self.outbox_event(id, OutboxState::Failed(reason.into()));
             }
             if let Some(at) = waiting
                 && self.synced.ask(account, at)

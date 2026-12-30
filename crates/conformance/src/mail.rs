@@ -44,6 +44,8 @@ pub struct Remote {
 #[derive(Default)]
 pub struct Script {
     pub mirror_hold: Option<Arc<tokio::sync::Notify>>,
+    /// Answers to `mirror_draft`, in order; `Ok` when none is left.
+    pub mirror_answers: VecDeque<Result<()>>,
     /// `connect` says the server keeps no draft copies (JMAP), and `mirror_draft`
     /// refuses as the contract's default does.
     pub no_draft_mirror: bool,
@@ -711,7 +713,9 @@ impl MailSource for Fake {
             if let Some(hold) = hold {
                 hold.notified().await;
             }
-            self.script()
+            let mut script = self.script();
+            script.mirror_answers.pop_front().unwrap_or(Ok(()))?;
+            script
                 .mirrored
                 .push((draft.revision(), raw.map(ToOwned::to_owned)));
             Ok(Some(format!("remote-{}", draft.revision())))

@@ -4,7 +4,9 @@
 
 use std::collections::HashMap;
 
-use mailbox_core::contract::model::{AccountId, Flags, FolderId, FolderRole, MessageMeta};
+use mailbox_core::contract::model::{
+    AccountId, Flags, FolderId, FolderRole, MailBackend, MessageMeta,
+};
 use mailbox_core::contract::source::Action;
 use mailbox_core::contract::store::Store;
 use mailbox_core::contract::{Error, Result};
@@ -40,7 +42,7 @@ pub enum Projection {
     Moved(AfterMove),
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub enum AfterMove {
     Rename {
         new: String,
@@ -238,19 +240,22 @@ impl Queue {
         prune(&self.conn, account, remote)
     }
 
-    /// A provider may have lost the old UID. Reconcile its normal window once and keep
-    /// the exact ID until a trustworthy update also covers older cached mail.
-    pub fn start_reconciliation(&mut self, account: AccountId) -> Result<()> {
-        let needed: bool = self
-            .conn
+    /// Whether [`Self::start_reconciliation`] starts a full sync, unless a recheck answers first.
+    pub fn needs_reconciliation(&self, account: AccountId) -> Result<bool> {
+        self.conn
             .query_row(
                 "SELECT EXISTS (SELECT 1 FROM action_reconcile
             WHERE account = ? AND scanned = 0)",
                 [account.0],
                 |r| r.get(0),
             )
-            .db()?;
-        if needed {
+            .db()
+    }
+
+    /// A provider may have lost the old UID. Reconcile its normal window once and keep
+    /// the exact ID until a trustworthy update also covers older cached mail.
+    pub fn start_reconciliation(&mut self, account: AccountId) -> Result<()> {
+        if self.needs_reconciliation(account)? {
             self.begin_full_sync(account)?;
             self.conn
                 .execute(
@@ -289,7 +294,8 @@ impl Queue {
     }
 
     /// On success advance the base by this job. On failure remove this job and journal
-    /// the recalculated local value before writing it to the store.
+    /// the recalculated local value before writing it to the store. Returns whether a sync has
+    /// to ask the server for the Message ([`Self::rechecks`]).
     pub fn settle_action(
         &mut self,
         store: &mut dyn Store,
@@ -328,7 +334,7 @@ impl Queue {
             Action::SetFlags { .. } => flags
                 .map(|v| Result::Ok(Projection::Flags(delta::flags_after(parse(&v)?, &others))))
                 .transpose()?,
-            _ => match folders {
+            _ => match &folders {
                 None => None,
                 Some(v) => {
                     let list = store.folders(account)?;
@@ -338,7 +344,7 @@ impl Queue {
                         .map(|f| f.id);
                     let ids: HashMap<_, _> =
                         list.into_iter().map(|f| (f.remote_id, f.id)).collect();
-                    let mut base: Vec<FolderId> = parse(&v)?;
+                    let mut base: Vec<FolderId> = parse(v)?;
                     base.retain(|id| ids.values().any(|known| known == id));
                     Some(Projection::Folders(delta::folders_after(
                         base, &others, &ids, trash,
@@ -346,7 +352,7 @@ impl Queue {
                 }
             },
         };
-        let reconcile = !accepted && projection.is_none();
+        let mut reconcile = !accepted && projection.is_none();
         if accepted {
             match projection {
                 Some(Projection::Flags(flags)) => {
@@ -356,10 +362,27 @@ impl Queue {
                     )
                     .db()?;
                 }
-                Some(Projection::Folders(folders)) => {
+                Some(Projection::Folders(after)) => {
+                    let after = json(&after)?;
+                    // A copy in a shared folder stays, but the store shows the Message only in
+                    // the Trash. A sync that saw this copy before the answer does not name it
+                    // again, so ask for it. The server knows the id: that needs no full sync.
+                    if matches!(action, Action::Trash { .. })
+                        && matches!(resolution, Resolution::Accepted(None))
+                        && folders.as_ref() != Some(&after)
+                        && keeps_copies(store, account)?
+                    {
+                        reconcile = true;
+                        tx.execute(
+                            "INSERT OR IGNORE INTO action_reconcile(account,remote_id,kind,scanned)
+                             VALUES (?, ?, 'folders', 1)",
+                            params![account.0, remote],
+                        )
+                        .db()?;
+                    }
                     tx.execute(
                         "UPDATE action_bases SET folders = ? WHERE account = ? AND remote_id = ?",
-                        params![json(&folders)?, account.0, remote],
+                        params![after, account.0, remote],
                     )
                     .db()?;
                 }
@@ -444,6 +467,13 @@ impl Queue {
         }
         Ok(reconcile)
     }
+}
+
+/// Whether a delete can leave copies of a Message in other Folders. Over IMAP without labels each
+/// Folder has its own copy, and the ones that are not the person's own stay.
+fn keeps_copies(store: &dyn Store, account: AccountId) -> Result<bool> {
+    let record = crate::local::account(store, account)?;
+    Ok(!record.semantics.labels && matches!(record.mail.backend, MailBackend::Imap(_)))
 }
 
 pub fn prune(conn: &Connection, account: AccountId, remote: &str) -> Result<()> {

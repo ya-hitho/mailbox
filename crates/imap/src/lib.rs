@@ -9,7 +9,8 @@
 //!   Message-ID is one Message across mailboxes. Later syncs use QRESYNC or CONDSTORE when the
 //!   server has them, else a UID and flag diff (module `sync`; the cursor is in module `cursor`).
 //! - `apply`: UID STORE of the changed flags only; UID MOVE (or COPY, `\Deleted` and expunge)
-//!   for moves and the trash (module `actions`).
+//!   for moves and the trash (module `actions`). The trash takes only the person's own copies
+//!   (module `namespace`).
 //! - `attachment`: `BODY.PEEK[<part>]`, decoded by the part's transfer encoding.
 //! - `append`: IMAP APPEND, for the Sent copy when the SMTP server keeps none.
 //! - [`SmtpSubmission`]: SMTP submission without the `Bcc` fields (module `smtp`). It says
@@ -42,6 +43,7 @@ mod drafts;
 mod folders;
 mod gmail;
 mod limits;
+mod namespace;
 mod net;
 mod pin;
 mod session;
@@ -630,7 +632,6 @@ impl MailSource for ImapSource {
                 Err(error) if error.is_transient() => {
                     // Share only when the server refused a connection and no body command
                     // was sent. On normal servers sync keeps its own connection available.
-                    self.readers_share.store(true, Ordering::Relaxed);
                     let waited = Instant::now();
                     let mut commands = self.connection.lock().await;
                     debug_fetch::stage(
@@ -642,7 +643,13 @@ impl MailSource for ImapSource {
                         return Err(error);
                     }
                     reader.share_commands = true;
-                    return self.shared_body(&mut commands, remote_id, tag).await;
+                    let body = self.shared_body(&mut commands, remote_id, tag).await;
+                    // The command connection works, so it was the second one that the server
+                    // did not take. An outage stops both and says nothing about its limit.
+                    if !body.as_ref().is_err_and(Error::is_transient) {
+                        self.readers_share.store(true, Ordering::Relaxed);
+                    }
+                    return body;
                 }
                 Err(error) => return Err(error),
             };

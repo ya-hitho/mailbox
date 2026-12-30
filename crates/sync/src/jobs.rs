@@ -14,6 +14,10 @@
 //! Folder ([`Queue::release`]); with none or several, they are dropped and reported
 //! ([`Queue::drop_held`]).
 //!
+//! A job that the server took and whose end this file cannot save (a full disk) stays `sending`.
+//! In this run it never goes out again: each batch tries to save its end ([`Taken`]). A job whose
+//! try ended without a known end counts as one that the server failed.
+//!
 //! A job that the server fails without a reason to wait for the whole account (an IMAP
 //! `[SERVERBUG]`, a 5xx without `Retry-After`) waits on its own: each such error counts, the
 //! job waits longer after each ([`wait_after`]), and after [`MAX_ATTEMPTS`] it is `failed`
@@ -37,6 +41,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::delta;
+use crate::edits::AfterMove;
 use crate::queue::{Db, Queue, json, parse};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +107,7 @@ pub struct FailedJob {
 }
 
 /// A job taken for sending.
+#[derive(Clone)]
 pub struct Queued {
     pub id: i64,
     pub job: Job,
@@ -109,7 +115,58 @@ pub struct Queued {
     pub header: Option<String>,
 }
 
+/// A change that the server took, and what is left to save of it.
+#[derive(Clone)]
+pub(crate) struct Taken {
+    pub account: AccountId,
+    /// Without its bytes.
+    pub job: Queued,
+    pub after: Option<AfterMove>,
+    /// The Message whose `remote_id` a move kept ([`Queue::moved_in_place`]).
+    pub in_place: Option<String>,
+}
+
 impl Queue {
+    /// The Account's changes that wait for their end to be saved.
+    pub(crate) fn taken(&self, account: AccountId) -> Vec<Taken> {
+        let of_account = self.taken.values().filter(|t| t.account == account);
+        of_account.cloned().collect()
+    }
+
+    pub(crate) fn has_job(&self, id: i64) -> Result<bool> {
+        self.conn
+            .prepare_cached("SELECT 1 FROM actions WHERE id = ?")
+            .db()?
+            .exists([id])
+            .db()
+    }
+
+    /// The Account's jobs that are `sending` while its loop sends none, and that no server is known
+    /// to have taken: what became of the last try could not be saved. Such a try counts as a server
+    /// error, so the job waits, and it is `failed` in the end. Returns the jobs that are `failed`
+    /// now.
+    pub(crate) fn count_cut_jobs(
+        &mut self,
+        account: AccountId,
+        now_ms: i64,
+        error: &Error,
+    ) -> Result<usize> {
+        let mut cut: Vec<i64> = self
+            .conn
+            .prepare_cached("SELECT id FROM actions WHERE account = ? AND state = 'sending'")
+            .db()?
+            .query_map([account.0], |r| r.get(0))
+            .db()?
+            .collect::<rusqlite::Result<_>>()
+            .db()?;
+        cut.retain(|id| !self.taken.contains_key(id));
+        let mut failed = 0;
+        for id in cut {
+            failed += usize::from(self.count_failure(id, now_ms, error)?);
+        }
+        Ok(failed)
+    }
+
     /// Adds the action for one Message (merged with its unsent jobs) and runs `then`, the local
     /// change, in one transaction of this file: when `then` fails, the queue stays as it was.
     #[cfg(test)]

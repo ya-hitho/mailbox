@@ -195,6 +195,27 @@ async fn a_move_the_server_did_already_holds_the_later_actions() {
     assert!(t.fake.remote("u1").unwrap().flags.starred);
 }
 
+/// The Message-ID tells which new copy is which.
+#[tokio::test(start_paused = true)]
+async fn two_messages_that_move_together_stay_apart() {
+    let mut t = imap(Ids::Unknown).await;
+    t.fake.page(vec![inbox(2)], "c2", false);
+    t.engine.wake(t.account);
+    run_for(1).await;
+    let moved = [t.find(1).await, t.find(2).await];
+    t.fake.script().down = Some(Error::Offline("down".into()));
+    for (thread, _) in &moved {
+        t.engine.archive(*thread).await.unwrap();
+    }
+    run_for(1).await;
+    t.fake.script().down = None;
+    run_for(300).await;
+    for (remote_id, (_, m)) in ["u1", "u2"].iter().zip(&moved) {
+        assert_eq!(t.find_remote(remote_id).await.1.id, m.id, "{remote_id}");
+    }
+    assert!(!action_failed(&t.events()));
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_move_without_copyuid_then_a_star_reaches_the_moved_copy() {
     let mut t = imap(Ids::Unknown).await;
@@ -212,11 +233,40 @@ async fn a_move_without_copyuid_then_a_star_reaches_the_moved_copy() {
     assert!(on_server.flags.starred);
     assert_eq!(on_server.folders, ["Archive"]);
     let (_, local) = t.find_remote("u1").await;
+    assert_eq!(local.id, m.id, "an Undo can still name the Message");
     assert!(
         local.flags.starred,
         "the local star is on the new row at once"
     );
     assert_eq!(local.folders, vec![t.folder_id("Archive").await]);
+    assert!(!action_failed(&t.events()));
+}
+
+/// The page that takes the old copy away comes before the page with the new one.
+#[tokio::test(start_paused = true)]
+async fn a_moved_message_on_a_later_page_comes_back_with_its_star() {
+    let mut t = imap(Ids::Unknown).await;
+    {
+        let mut s = t.fake.script();
+        s.apply_delay = Some(Duration::from_secs(5));
+        s.sync_delay = Some(Duration::from_secs(5));
+    }
+    let (thread, m) = t.find(1).await;
+    t.engine.archive(thread).await.unwrap();
+    run_for(1).await;
+    t.engine.set_flags(m.id, star()).await.unwrap();
+    run_for(6).await;
+    // The move is done (u1), and the sync after it runs.
+    t.fake.page(
+        vec![mailbox_core::contract::source::Change::Deleted {
+            remote_id: "m1".into(),
+        }],
+        "c2",
+        true,
+    );
+    run_for(30).await;
+    assert!(t.fake.remote("u1").unwrap().flags.starred);
+    assert!(t.find_remote("u1").await.1.flags.starred);
     assert!(!action_failed(&t.events()));
 }
 
@@ -374,6 +424,7 @@ async fn a_copy_known_before_the_move_is_not_the_moved_message() {
     run_for(mailbox_sync::DEFAULT_POLL.as_secs()).await;
     assert!(t.fake.remote("u1").unwrap().flags.starred);
     assert!(!t.fake.remote("old-copy").unwrap().flags.starred);
+    assert_eq!(t.find_remote("u1").await.1.id, m.id);
     assert!(!action_failed(&t.events()));
 }
 
@@ -406,6 +457,7 @@ async fn a_new_copy_in_another_folder_is_not_the_moved_message() {
         "the copy in Archive"
     );
     assert!(!t.fake.remote("s1").unwrap().flags.starred);
+    assert_eq!(t.find_remote("u1").await.1.id, m.id);
     assert!(!action_failed(&t.events()));
 }
 
@@ -440,4 +492,6 @@ async fn two_new_copies_with_the_message_id_drop_the_held_actions() {
     );
     assert!(!t.fake.remote("u1").unwrap().flags.starred);
     assert!(!t.fake.remote("x1").unwrap().flags.starred);
+    let moved = t.engine.read(move |s| s.message(m.id)).await;
+    assert!(matches!(moved, Err(Error::NotFound(_))), "{moved:?}");
 }

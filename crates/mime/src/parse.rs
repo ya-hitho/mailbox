@@ -11,13 +11,15 @@ use mail_parser::{
 };
 
 use crate::automated::{automated, list_post};
+use crate::rfc2047::merge_encoded_words;
 use crate::snippet::snippet;
 
 /// Read a server draft for editing, including private recipients and decoded attachment bytes.
 pub fn parse_draft(raw: &[u8]) -> Result<mailbox_core::contract::model::Draft> {
     use mailbox_core::contract::model::{Draft, DraftAttachment};
+    let normalized = merge_encoded_words(raw);
     let m = MessageParser::default()
-        .parse(raw)
+        .parse(&normalized)
         .filter(|m| !m.parts.is_empty())
         .ok_or_else(|| Error::Parse("Could not read this draft.".into()))?;
     let attachments = attachment_ids(&m)
@@ -71,8 +73,9 @@ pub fn parse(
     remote_id: &str,
     received: Option<Timestamp>,
 ) -> Result<(MessageMeta, MessageBody)> {
+    let normalized = merge_encoded_words(raw);
     let message = MessageParser::default()
-        .parse(raw)
+        .parse(&normalized)
         .filter(|message| !message.parts.is_empty())
         .ok_or_else(|| Error::Parse(format!("{remote_id}: no message headers")))?;
     let headers: Vec<(&str, &str)> = message.headers_raw().collect();
@@ -271,7 +274,8 @@ pub struct ContentPart {
 /// images by the ids they had in the original.
 pub fn content_parts(raw: &[u8]) -> Vec<ContentPart> {
     let mut found = Vec::new();
-    if let Some(message) = MessageParser::default().parse(raw) {
+    let normalized = merge_encoded_words(raw);
+    if let Some(message) = MessageParser::default().parse(&normalized) {
         collect_content_parts(&message, &mut found);
     }
     found

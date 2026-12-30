@@ -26,6 +26,7 @@ pub mod headers;
 mod imip;
 pub mod original;
 mod parse;
+mod rfc2047;
 mod snippet;
 
 pub use automated::{automated, automated_header, list_post};

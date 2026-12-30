@@ -381,3 +381,99 @@ See you there.\r\n";
     let (meta, _) = parse(announce, AccountId(7), "1:44", None).unwrap();
     assert_eq!(meta.list_post, None);
 }
+
+#[test]
+fn rfc2047_iso_2022_jp_words_decode_separately() {
+    let raw = b"Subject: =?ISO-2022-JP?B?GyRCTEBGfBsoQg==?=\r\n \
+                =?ISO-2022-JP?B?GyRCMnE1RBsoQg==?=\r\n\r\n";
+    let (meta, _) = parse(raw, AccountId(7), "1:45", None).unwrap();
+    assert_eq!(meta.subject, "明日会議");
+}
+
+#[test]
+fn rfc2047_split_utf8_characters_across_adjacent_words_decode_cleanly() {
+    // `τ` (0xCF 0x84) split across adjacent UTF-8 Q-encoded words in From,
+    // and final `ν` (0xCE 0xBD) split across folded UTF-8 B-encoded words in Subject.
+    let raw = concat!(
+        "From: =?utf-8?Q?school_=CE=95=CE=BD=CE=B7=CE=BC=CE=B5=CF=81=CF=89=CF?=",
+        " =?utf-8?Q?=84=CE=B9=CE=BA=CF=8C_=CE=A3=CE=B7=CE=BC=CE=B5=CE=AF=CF=89?=",
+        " =?utf-8?Q?=CE=BC=CE=B1?= <notices@example.com>\r\n",
+        "To: =?utf-8?Q?=CE=91=CE?= =?utf-8?Q?=BB=CE=AF=CE=BD=CE=B1?= <alina@example.com>,",
+        " =?iso-8859-7?B?xe3n7N3x+fPn?= <updates@example.org>\r\n",
+        "Subject: =?utf-8?B?zpXOuc60zr/PgM6/zq/Ot8+DzrcgzpHPgM6/z4XPg865z47O?=\r\n",
+        " =?utf-8?B?vQ==?=\r\n",
+        "\r\n",
+        "Body\r\n",
+    )
+    .as_bytes();
+    let (meta, _) = parse(raw, AccountId(7), "1:45", None).unwrap();
+    assert_eq!(
+        meta.from,
+        addr(Some("school Ενημερωτικό Σημείωμα"), "notices@example.com")
+    );
+    assert_eq!(meta.subject, "Ειδοποίηση Απουσιών");
+    assert_eq!(
+        meta.to,
+        [
+            addr(Some("Αλίνα"), "alina@example.com"),
+            addr(Some("Ενημέρωση"), "updates@example.org"),
+        ]
+    );
+
+    // Single-byte Greek charsets (Windows-1253) also decode without replacement characters.
+    let win1253 = concat!(
+        "From: notices@example.com\r\n",
+        "Subject: =?windows-1253?B?xe3n7N3x+fPn?=\r\n",
+        "\r\n",
+        "Body\r\n",
+    )
+    .as_bytes();
+    let (meta, _) = parse(win1253, AccountId(7), "1:46", None).unwrap();
+    assert_eq!(meta.subject, "Ενημέρωση");
+}
+
+#[test]
+fn rfc2047_split_utf8_characters_in_part_headers_and_attached_messages() {
+    // `β` (0xCE 0xB2) split across two encoded words in `filename=`, `name=`, and an attached
+    // message's Subject, while identical encoded-word text in a text/plain part body stays literal.
+    let raw = concat!(
+        "From: Lina <lina@example.com>\r\n",
+        "Subject: Files\r\n",
+        "Content-Type: multipart/mixed; boundary=\"outer\"\r\n",
+        "\r\n",
+        "--outer\r\n",
+        "Content-Type: text/plain; charset=utf-8\r\n",
+        "\r\n",
+        "Literal =?utf-8?Q?=CE=B1=CE?= =?utf-8?Q?=B2?=\r\n",
+        "--outer\r\n",
+        "Content-Type: application/pdf\r\n",
+        "Content-Disposition: attachment;\r\n",
+        " filename=\"=?utf-8?Q?=CE=B1=CE?= =?utf-8?Q?=B2.pdf?=\"\r\n",
+        "\r\n",
+        "%PDF-1.4\r\n",
+        "--outer\r\n",
+        "Content-Type: text/plain;\r\n",
+        " name=\"=?utf-8?Q?=CE=B1=CE?=\r\n",
+        " =?utf-8?Q?=B2.txt?=\"\r\n",
+        "\r\n",
+        "Notes\r\n",
+        "--outer\r\n",
+        "Content-Type: message/rfc822\r\n",
+        "Content-Disposition: attachment\r\n",
+        "\r\n",
+        "From: Karim <karim@example.com>\r\n",
+        "Subject: =?utf-8?Q?=CE=B1=CE?= =?utf-8?Q?=B2?=\r\n",
+        "\r\n",
+        "Inner body\r\n",
+        "--outer--\r\n",
+    )
+    .as_bytes();
+
+    let (meta, body) = parse(raw, AccountId(7), "1:47", None).unwrap();
+    assert_eq!(
+        body.text.as_deref().map(str::trim),
+        Some("Literal =?utf-8?Q?=CE=B1=CE?= =?utf-8?Q?=B2?=")
+    );
+    let names: Vec<_> = meta.attachments.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["αβ.pdf", "αβ.txt", "αβ.eml"]);
+}

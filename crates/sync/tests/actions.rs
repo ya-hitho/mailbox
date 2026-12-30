@@ -511,6 +511,47 @@ async fn move_to_and_trash() {
     );
 }
 
+/// Over IMAP a copy in a shared folder stays, so the engine asks for the Message at once after a
+/// delete. That costs a sync, so it does not ask after another change, when the delete changed
+/// nothing or took the only copy (it gave the new id), or when the server has each Message once.
+#[tokio::test(start_paused = true)]
+async fn only_an_imap_delete_asks_for_the_copies_that_stay() {
+    let mut graph = imap_account();
+    graph.mail.backend = MailBackend::Graph;
+    for (account, ids, asks) in [
+        (imap_account(), Ids::Stable, 1),
+        (imap_account(), Ids::Copyuid, 0),
+        (google_imap_account(), Ids::Stable, 0),
+        (gmail_account(), Ids::Stable, 0),
+        (graph, Ids::Stable, 0),
+    ] {
+        let server = format!("{:?} {ids:?}", account.mail);
+        let t = synced_then_offline(account).await;
+        {
+            let mut s = t.fake.script();
+            s.down = None;
+            s.ids = ids;
+            s.rechecked_changes = vec![Change::Folders {
+                remote_id: "m1".into(),
+                folders: vec!["Trash".into()],
+            }];
+        }
+        let syncs = t.fake.calls("sync").len();
+        let [(deleted, _), (archived, _)] = [t.find(1).await, t.find(2).await];
+        t.engine.archive(archived).await.unwrap();
+        run_for(1).await;
+        assert!(t.fake.script().rechecks.is_empty(), "{server}");
+        assert_eq!(t.fake.calls("sync").len(), syncs, "{server}");
+        for deletes in 1..=2 {
+            t.engine.trash(deleted).await.unwrap();
+            run_for(1).await;
+            assert_eq!(t.fake.script().applied.len(), 1 + deletes, "{server}");
+            assert_eq!(t.fake.script().rechecks, vec![["m1"]; asks], "{server}");
+            assert_eq!(t.fake.calls("sync").len(), syncs + asks, "{server}");
+        }
+    }
+}
+
 /// A thread with a received Message (1), your own answer (2) and a Message that was in the trash
 /// before (3).
 async fn answered_thread(account: Account, folders: Vec<RemoteFolder>, names: [&str; 3]) -> Setup {

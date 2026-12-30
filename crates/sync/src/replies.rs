@@ -514,11 +514,13 @@ pub(crate) fn hold_replied(
 }
 
 /// The SQL test of an Outbox row (`outbox`) that may not leave yet: someone replied first, or
-/// it watches for replies and the Account has not synced since its time (`?synced`).
-pub(crate) fn held_sql(synced: &str) -> String {
+/// it watches for replies or has a draft on the server, and the Account has not synced since its
+/// time (`?synced`).
+pub(crate) fn held_sql(synced: &str, now: &str) -> String {
     format!(
-        "EXISTS (SELECT 1 FROM reply_watch w WHERE w.outbox = outbox.id AND w.kind = 'cancel'
-             AND (w.replied IS NOT NULL OR {synced} < outbox.send_at))"
+        "(EXISTS (SELECT 1 FROM reply_watch w WHERE w.outbox = outbox.id AND w.kind = 'cancel'
+             AND (w.replied IS NOT NULL OR {synced} < outbox.send_at)) OR {})",
+        crate::sent_elsewhere::waits_sql(synced, now)
     )
 }
 
@@ -530,9 +532,14 @@ pub(crate) fn waits_for_sync(
     synced: i64,
 ) -> Result<Option<i64>> {
     conn.query_row(
-        "SELECT min(o.send_at) FROM outbox o JOIN reply_watch w ON w.outbox = o.id
-         WHERE o.account = ? AND o.state = 'queued' AND o.send_at <= ? AND w.kind = 'cancel'
-             AND w.replied IS NULL AND ? < o.send_at",
+        &format!(
+            "SELECT min(send_at) FROM outbox
+             WHERE account = ?1 AND state = 'queued' AND send_at <= ?2
+                 AND ((?3 < send_at AND EXISTS (SELECT 1 FROM reply_watch w
+                     WHERE w.outbox = outbox.id AND w.kind = 'cancel' AND w.replied IS NULL))
+                 OR {})",
+            crate::sent_elsewhere::waits_sql("?3", "?2")
+        ),
         params![account.0, now, synced],
         |r| r.get(0),
     )

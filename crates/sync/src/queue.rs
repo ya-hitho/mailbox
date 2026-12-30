@@ -2,7 +2,7 @@
 //! full sync. It is separate from the `Store`, so pending work survives a restart without a
 //! change to the store contract.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use mailbox_core::contract::model::{AccountId, Draft, DraftAttachment, MessageId};
@@ -11,7 +11,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::clock::Clock;
-use crate::jobs::{self, Job};
+use crate::jobs::{self, Job, Taken};
 use crate::outcomes::{Ending, Outcomes};
 use crate::replies::NewWatch;
 use crate::{OutboxId, OutboxItem, OutboxState};
@@ -220,6 +220,9 @@ pub struct Queue {
     /// How the Outbox Messages of this run left the Outbox, in memory beside the rows: each
     /// outcome is recorded in the store call that drops its row, under the same lock.
     pub(crate) outcomes: Outcomes,
+    /// The changes that a server took and whose end this file could not save (a full disk), by
+    /// job. In memory: in this run they never go out again.
+    pub(crate) taken: HashMap<i64, Taken>,
 }
 
 impl Queue {
@@ -306,6 +309,7 @@ impl Queue {
         // A cache that any version may lack or ignore: no version, so an older Mailbox still
         // opens the file.
         tx.execute_batch(crate::sent_bodies::SCHEMA).db()?;
+        tx.execute_batch(crate::sent_elsewhere::SCHEMA).db()?;
         tx.execute(
             "UPDATE outbox SET state = 'failed', error = ?, submitting = 0 WHERE state = 'sending' AND submitting",
             [Error::SendUnconfirmed.to_string()],
@@ -328,6 +332,7 @@ impl Queue {
             conn,
             edit_pending: true,
             outcomes: Outcomes::new(Clock::new()),
+            taken: HashMap::new(),
         })
     }
 
@@ -493,6 +498,9 @@ impl Queue {
             !new.undo_window,
         );
         let id = insert_outbox(&tx, new)?;
+        if scheduled {
+            crate::sent_elsewhere::schedule(&tx, id, true)?;
+        }
         if let Some(watch) = watch {
             crate::replies::insert(
                 &tx,
@@ -630,6 +638,7 @@ impl Queue {
             .db()?;
         if let Some(account) = account {
             crate::replies::release(&self.conn, id)?;
+            crate::sent_elsewhere::schedule(&self.conn, id, false)?;
             return Ok(AccountId(account));
         }
         if self
@@ -646,8 +655,15 @@ impl Queue {
     }
 
     /// Bulk send may only expedite rows that are still queued when this statement runs. A
-    /// scheduled Message keeps its time.
+    /// scheduled Message keeps its time until that comes.
     pub fn send_all_queued_now(&self, now: i64) -> Result<HashSet<AccountId>> {
+        self.conn
+            .execute(
+                "DELETE FROM scheduled WHERE outbox IN
+                     (SELECT id FROM outbox WHERE state = 'queued' AND send_at <= ?)",
+                [now],
+            )
+            .db()?;
         self.conn
             .prepare_cached(
                 "UPDATE outbox SET send_at = ?1, undo_window = 0, held_ms = NULL
@@ -674,6 +690,7 @@ impl Queue {
             .optional()
             .db()?;
         if let Some(account) = account {
+            crate::sent_elsewhere::schedule(&self.conn, id, true)?;
             return Ok(AccountId(account));
         }
         if self
@@ -708,21 +725,26 @@ impl Queue {
     /// The send time (ms) of the Account's next queued Outbox Message.
     #[cfg(test)]
     pub fn next_due(&self, account: AccountId) -> Result<Option<i64>> {
-        self.next_due_synced(account, i64::MAX)
+        self.next_due_synced(account, i64::MAX, i64::MAX)
     }
 
-    /// The next send time of the Account's Outbox, without the Messages that its reply watches
-    /// hold: someone replied first, or the Account has not synced since their time (`synced`,
+    /// The next send time of the Account's Outbox, without the Messages that may not leave at
+    /// `now`: someone replied first, or the Account has not synced since their time (`synced`,
     /// ms; [`crate::replies`]).
-    pub fn next_due_synced(&self, account: AccountId, synced: i64) -> Result<Option<i64>> {
+    pub fn next_due_synced(
+        &self,
+        account: AccountId,
+        now: i64,
+        synced: i64,
+    ) -> Result<Option<i64>> {
         self.conn
             .query_row(
                 &format!(
                     "SELECT min(send_at) FROM outbox WHERE account = ?1 AND state = 'queued'
                      AND held_ms IS NULL AND NOT {}",
-                    crate::replies::held_sql("?2")
+                    crate::replies::held_sql("?3", "?2")
                 ),
-                params![account.0, synced],
+                params![account.0, now, synced],
                 |r| r.get(0),
             )
             .db()
@@ -751,7 +773,7 @@ impl Queue {
                          AND send_at <= ?2 AND NOT {}
                      ORDER BY send_at, id LIMIT 1)
                  RETURNING id, message_id, provider_thread, reply",
-                    crate::replies::held_sql("?3")
+                    crate::replies::held_sql("?3", "?2")
                 ),
                 params![account.0, now, synced],
                 |r| {

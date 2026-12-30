@@ -28,7 +28,7 @@ pub enum Organize {
     Unstar,
     Archive,
     Unarchive,
-    /// To a Folder, out of `from` (or out of none: on labels it only adds).
+    /// To a Folder, out of `from`. Without it Mailbox finds what each Message leaves.
     Move {
         to: i64,
         from: Option<i64>,

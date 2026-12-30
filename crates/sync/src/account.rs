@@ -1,7 +1,7 @@
 //! One Account's loop. Each round sends the Outbox Messages that are due, then the queued
-//! jobs, then (when a sync is due) asks the source what the server offers (`connect`) and
-//! syncs, then loads a page of older mail when the app asked; a long sync stops between pages
-//! for new local work (`syncing.rs`). A round stops at the
+//! jobs, in slices (`local_work`), then (when a sync is due) asks the source what the server
+//! offers (`connect`) and syncs, then loads a page of older mail when the app asked; a long
+//! sync stops between pages for one slice (`syncing.rs`). A round stops at the
 //! first error, and the error kind decides what happens next (contract `Error`). While the loop
 //! waits after a good round, it downloads the bodies of recent mail (`bodies.rs`). While the
 //! mail service is blocked (contract v14d), the loop only sends the Outbox until
@@ -24,12 +24,27 @@ use crate::bodies::InFlight;
 use crate::clock::{Backoff, Clock};
 use crate::db::{Db, State};
 use crate::edits::{AfterMove, Resolution};
-use crate::jobs::{self, Job, Queued};
+use crate::jobs::{self, Job, Queued, Taken};
 use crate::{AccountState, Event, Service, SyncPhase};
 
 /// The longest the loop sleeps without a look at the clock: monotonic time stops while the
 /// computer is suspended, wall time (the Outbox send times) does not.
 const MAX_SLEEP: Duration = Duration::from_secs(60);
+
+/// A slice starts no job after this many, or after this time. A send, a Folder that opens and a
+/// search on the server wait for the slice: the count keeps the wait short on a fast server, the
+/// time on a slow one.
+const SLICE_JOBS: usize = 20;
+const SLICE_TIME: Duration = Duration::from_secs(2);
+
+/// What a batch of local work knows from slice to slice.
+#[derive(Default)]
+pub(crate) struct Batch {
+    /// The last job ended with a server error of its own (`flush_queue`).
+    server_failed: bool,
+    /// A server draft did not go up: only the last slice tries the drafts again.
+    draft_failed: bool,
+}
 
 /// The last state of each running Account, for the app after a restart or a lagged receiver.
 pub type States = Arc<Mutex<HashMap<AccountId, AccountState>>>;
@@ -38,6 +53,9 @@ pub type States = Arc<Mutex<HashMap<AccountId, AccountState>>>;
 #[derive(Default)]
 pub struct Signals {
     pub phase: tokio::sync::watch::Sender<Option<SyncPhase>>,
+    /// One piece of mail work at a time: a slice of the local work, a page of a sync, a Folder
+    /// that opens or a search on the server. The first in the line is the next one, so whoever
+    /// has more to do asks again and never keeps it.
     pub page_gate: Arc<tokio::sync::Mutex<()>>,
     selected: tokio::sync::watch::Sender<Option<(String, Instant)>>,
     pub foreground_waiting: Notify,
@@ -140,6 +158,8 @@ pub struct Worker {
     /// `flush_queue` of this round stopped at a server error that did not count: a sync that
     /// works after it shows that the server works, and the job's next error counts.
     pub(crate) jobs_wait_for_sync: AtomicBool,
+    /// A queued job waits because the keyring did not give the sign-in (`flush_queue`).
+    pub(crate) jobs_wait_for_keyring: AtomicBool,
 }
 
 impl Worker {
@@ -218,12 +238,10 @@ impl Worker {
             // After a failure nothing runs before the next try, unless the app wakes or kicks
             // the loop; after success, the next sync or Outbox send time.
             let mut idle = false;
-            let started = self.clock.now_ms();
             let deadline = match self.round(sync_due).await {
                 Ok(()) => {
                     backoff.reset();
                     if sync_due {
-                        self.synced.set(self.account, started);
                         sync_at = Instant::now() + self.poll();
                         self.report(&mut state, AccountState::Idle);
                     }
@@ -308,6 +326,16 @@ impl Worker {
     /// refused sign-in or a blocked mail service stops everything.
     async fn round(&self, sync_due: bool) -> Result<()> {
         self.jobs_wait_for_sync.store(false, Ordering::SeqCst);
+        // Connect before the jobs then: a keyring that is still locked asks the person once in
+        // this round, not for the job and again for the sync.
+        if sync_due
+            && self.jobs_wait_for_keyring.swap(false, Ordering::SeqCst)
+            && let Err(e @ Error::Storage(_)) = self.connect().await
+        {
+            self.jobs_wait_for_keyring.store(true, Ordering::SeqCst);
+            self.sync_works.store(false, Ordering::SeqCst);
+            return Err(e);
+        }
         let local = self.local_work().await;
         if matches!(local, Err(Error::Auth(_) | Error::Blocked { .. })) {
             return local;
@@ -319,6 +347,7 @@ impl Worker {
         if let Err(e) = &local {
             log::warn!("account {}: outbox or actions: {e}", self.account.0);
         }
+        let started = self.clock.now_ms();
         let synced = match self.connect().await {
             Ok(()) => self.sync().await,
             Err(e) => {
@@ -328,6 +357,8 @@ impl Worker {
         };
         self.set_phase(None);
         if synced.is_ok() {
+            // Also when an action failed: the store has what the server had.
+            self.synced.set(self.account, started);
             self.older_work().await;
         }
         let local = match local {
@@ -388,14 +419,41 @@ impl Worker {
             .unwrap_or(self.poll)
     }
 
-    /// The Outbox Messages that are due, then the queued jobs.
-    pub(crate) async fn local_work(&self) -> Result<()> {
+    /// A batch of local work: the Outbox Messages that are due, then the queued jobs, in slices
+    /// until no job may go. A large change is many slices, and what the person does meanwhile
+    /// waits for one of them.
+    async fn local_work(&self) -> Result<()> {
+        let mut batch = Batch::default();
+        while self.slice(&mut batch).await? {}
+        Ok(())
+    }
+
+    /// One slice of the local work, a new Outbox Message first. `true` when it stopped at a
+    /// limit: more jobs can be ready.
+    pub(crate) async fn slice(&self, batch: &mut Batch) -> Result<bool> {
         self.signals.take_kick();
         let _guard = self.signals.page_gate.lock().await;
         self.send_due().await?;
         self.retire_drafts().await?;
-        self.flush_queue().await?;
-        self.flush_drafts().await
+        let more = self.flush_queue(batch).await?;
+        if more && batch.draft_failed {
+            return Ok(more);
+        }
+        match self.flush_drafts().await {
+            // Perhaps the server cannot take this one draft: the jobs that wait do not stop for
+            // it. When it is the connection, the next job says so.
+            Err(
+                e @ (Error::Offline(_)
+                | Error::Server {
+                    retry_after: None, ..
+                }),
+            ) if more => {
+                log::warn!("account {}: a server draft waits: {e}", self.account.0);
+                batch.draft_failed = true;
+            }
+            result => result?,
+        }
+        Ok(more)
     }
 
     /// The server drafts of other clients whose local editor was sent or discarded, when a stop
@@ -427,11 +485,11 @@ impl Worker {
         let outbox = !self.is_blocked(Service::Submit);
         let mail = !self.is_blocked(Service::Mail);
         let drafts = mail && self.mirrors_drafts() == Some(true);
-        let synced = self.synced.get(account);
+        let (now, synced) = (self.clock.now_ms(), self.synced.get(account));
         self.db
             .call(move |s| {
                 let outbox = if outbox {
-                    s.queue.next_due_synced(account, synced)?
+                    s.queue.next_due_synced(account, now, synced)?
                 } else {
                     None
                 };
@@ -477,30 +535,38 @@ impl Worker {
         let _ = self.events.send(event);
     }
 
-    /// Sends the queued jobs that may go, in order (`jobs.rs`). What an error does:
+    /// Sends the queued jobs that may go, in order (`jobs.rs`), up to the limits of a slice:
+    /// `true` when it stopped at one. A job that waits for its time, is held or failed may not
+    /// go, so it never makes one more slice. What an error does:
     /// - offline, sign-in, blocked, or a server that asked to wait (`retry_after`): the
     ///   account waits, not the job. The batch stops here and the job keeps its count.
+    /// - a local failure (the keyring did not give the sign-in): the server never saw the job,
+    ///   so it waits in the same way.
     /// - another server error while the account works: the job's own problem (one Message the
     ///   server cannot change). It counts, the job waits, and the batch goes on with the jobs of
     ///   other Messages; it is not the account's error, so a sync that works shows the account
-    ///   working. A second one in a row stops the batch as the server's error: the server fails
-    ///   as a whole, and the next jobs must not each spend a try on it.
+    ///   working. A second one in a row, also in the next slice, stops the batch as the server's
+    ///   error: the server fails as a whole, and the next jobs must not each spend a try on it.
     /// - a server error while the last sync did not work: perhaps the server's, as a whole. It
     ///   does not count, so an outage does not use up the jobs' tries, and the batch stops with
     ///   the error: the account waits. When the sync of the same round works, the round drops
     ///   this error (`round`), and the job's next error counts.
     /// - any other error: the job is dropped and reported.
-    async fn flush_queue(&self) -> Result<()> {
+    async fn flush_queue(&self, batch: &mut Batch) -> Result<bool> {
         let account = self.account;
-        let mut server_failed = false;
-        loop {
+        self.end_cut_jobs().await;
+        let started = Instant::now();
+        for sent in 0..SLICE_JOBS {
+            if sent > 0 && started.elapsed() >= SLICE_TIME {
+                break;
+            }
             let now = self.clock.now_ms();
             let Some(queued) = self
                 .db
                 .call(move |s| s.queue.claim_job(account, now))
                 .await?
             else {
-                return Ok(());
+                return Ok(false);
             };
             let result = match &queued.job {
                 Job::Apply(action) => self.source.apply(action).await,
@@ -515,18 +581,12 @@ impl Worker {
             let sync_works = self.sync_works.load(Ordering::SeqCst);
             match result {
                 Ok(applied) => {
-                    server_failed = false;
-                    let (held, changed) = self
+                    batch.server_failed = false;
+                    let ended = self
                         .db
                         .call(move |s| after_apply(s, account, queued, applied))
                         .await?;
-                    if changed {
-                        self.emit(Event::ThreadsChanged { account });
-                    }
-                    if held {
-                        // The held jobs wait for this sync to find the moved Message.
-                        self.signals.wake.notify_one();
-                    }
+                    self.job_ended(ended);
                     continue;
                 }
                 Err(
@@ -546,13 +606,20 @@ impl Worker {
                             error: error.clone(),
                         });
                     }
-                    if std::mem::replace(&mut server_failed, true) {
+                    if std::mem::replace(&mut batch.server_failed, true) {
                         return Err(error);
                     }
                 }
                 Err(e)
-                    if e.is_transient() || matches!(e, Error::Auth(_) | Error::Blocked { .. }) =>
+                    if e.is_transient()
+                        || matches!(
+                            e,
+                            Error::Auth(_) | Error::Blocked { .. } | Error::Storage(_)
+                        ) =>
                 {
+                    if matches!(e, Error::Storage(_)) {
+                        self.jobs_wait_for_keyring.store(true, Ordering::SeqCst);
+                    }
                     if matches!(
                         e,
                         Error::Server {
@@ -581,7 +648,7 @@ impl Worker {
                     return Err(e);
                 }
                 Err(error) => {
-                    server_failed = false;
+                    batch.server_failed = false;
                     log::warn!("account {}: action failed: {error}", account.0);
                     self.emit(Event::ActionFailed { account, error });
                     let reconcile = self
@@ -602,47 +669,127 @@ impl Worker {
                 }
             }
         }
+        Ok(true)
+    }
+}
+
+impl Worker {
+    fn job_ended(&self, (held, changed): (bool, bool)) {
+        if changed {
+            let account = self.account;
+            self.emit(Event::ThreadsChanged { account });
+        }
+        if held {
+            // The held jobs wait for this sync to find the moved Message.
+            self.signals.wake.notify_one();
+        }
+    }
+
+    /// The jobs that are `sending` before a slice, when nothing is on its way: saves the end of the
+    /// ones that the server took, and counts the others. An error here stops no other job.
+    async fn end_cut_jobs(&self) {
+        let account = self.account;
+        let now = self.clock.now_ms();
+        let taken = self.db.call(move |s| Ok(s.queue.taken(account))).await;
+        for job in taken.unwrap_or_default() {
+            match self.db.call(move |s| end_job(s, job)).await {
+                Ok(ended) => self.job_ended(ended),
+                Err(e) => log::warn!("account {}: the end of a change: {e}", account.0),
+            }
+        }
+        let error = Error::Server {
+            message: "Mailbox could not save what the server answered.".into(),
+            retry_after: None,
+        };
+        let cut = error.clone();
+        match (self.db)
+            .call(move |s| s.queue.count_cut_jobs(account, now, &cut))
+            .await
+        {
+            Ok(failed) => {
+                for _ in 0..failed {
+                    let error = error.clone();
+                    self.emit(Event::ActionFailed { account, error });
+                }
+            }
+            Err(e) => log::warn!("account {}: the changes that were cut: {e}", account.0),
+        }
     }
 }
 
 /// A job is done. A move that gave the Message a new `remote_id` renames it in the store and in
 /// the later jobs; one that kept it notes it as seen for a full sync in progress. A move or
-/// trash whose new id the source cannot tell holds the later jobs with the Message-ID header;
-/// returns `true` then, and the loop syncs at once to find the Message.
+/// trash whose new id the source cannot tell holds the later jobs with the Message-ID header.
+///
+/// Returns whether the loop has to sync at once, to find that Message or the copies that a trash
+/// left, and whether the store changed.
 fn after_apply(
     s: &mut State,
     account: AccountId,
-    queued: Queued,
+    mut queued: Queued,
     applied: Applied,
 ) -> Result<(bool, bool)> {
-    let remap = match &queued.job {
+    let mut in_place = None;
+    let after = match &queued.job {
         Job::Apply(action @ (Action::Move { remote_id, .. } | Action::Trash { remote_id })) => {
             match applied {
                 Applied::Renamed(new) if new != *remote_id => {
                     Some(AfterMove::Rename { new, target: None })
                 }
-                Applied::Unknown => Some(AfterMove::Hold {
-                    header: queued.header.clone(),
-                    folder: destination(s, account, action)?,
-                }),
+                Applied::Unknown => {
+                    // The server took it, so an error of the store does not send it again.
+                    let folder = destination(s, account, action).unwrap_or_else(|e| {
+                        log::warn!("account {}: a moved message: {e}", account.0);
+                        None
+                    });
+                    Some(AfterMove::Hold {
+                        header: queued.header.clone(),
+                        folder,
+                    })
+                }
                 Applied::Renamed(_) | Applied::Unchanged => {
-                    // Before the job ends: a stop between the two sends the job again.
-                    s.queue.moved_in_place(account, remote_id)?;
+                    in_place = Some(remote_id.clone());
                     None
                 }
             }
         }
         _ => None,
     };
-    let changed = matches!(remap, Some(AfterMove::Rename { .. }));
-    let held = matches!(remap, Some(AfterMove::Hold { .. }));
-    s.queue.settle_action(
+    queued.raw = Vec::new();
+    end_job(
+        s,
+        Taken {
+            account,
+            job: queued,
+            after,
+            in_place,
+        },
+    )
+}
+
+/// Saves the end of a job that the server took. When that fails, the queue keeps it in memory, and
+/// the next batch tries again.
+fn end_job(s: &mut State, taken: Taken) -> Result<(bool, bool)> {
+    let changed = matches!(taken.after, Some(AfterMove::Rename { .. }));
+    let held = matches!(taken.after, Some(AfterMove::Hold { .. }));
+    let id = taken.job.id;
+    s.queue.taken.insert(id, taken.clone());
+    if !s.queue.has_job(id)? {
+        // An earlier try saved it and failed after that.
+        s.queue.taken.remove(&id);
+        return Ok((held, changed));
+    }
+    if let Some(remote_id) = &taken.in_place {
+        s.queue.moved_in_place(taken.account, remote_id)?;
+    }
+    let reconcile = s.queue.settle_action(
         s.store.as_mut(),
-        account,
-        &queued,
-        Resolution::Accepted(remap),
+        taken.account,
+        &taken.job,
+        Resolution::Accepted(taken.after),
     )?;
-    Ok((held, changed))
+    s.queue.taken.remove(&id);
+    Ok((held || reconcile, changed))
 }
 
 /// Where a move or trash put the Message: the Folder it was added to, or the Trash Folder.

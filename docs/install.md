@@ -1,6 +1,6 @@
 # Install on Arch Linux on Hyprland
 
-Mailbox builds and runs on Arch Linux with the distribution's Qt 6 packages. This is my personal
+Mailbox builds and runs on Arch Linux with the distribution toolchain and Rust. This is my personal
 home fork for my Arch Linux + Hyprland machine, and it releases only the Arch Linux tarball with
 the single `mailbox` binary. There are no macOS, Windows, AppImage, Nix, Homebrew, scoop or AUR
 packages, and I do not support other desktops, distributions or workflows.
@@ -8,15 +8,14 @@ packages, and I do not support other desktops, distributions or workflows.
 ## Packages
 
 ```sh
-sudo pacman -S --needed base-devel git rust clang \
-    qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
+sudo pacman -S --needed base-devel git rust clang sqlite
 ```
 
 ## Build and run
 
 ```sh
-cargo build --release --locked -p mailbox
-./target/release/mailbox --demo
+cargo build --release --locked -p mailbox-rune
+./target/release/mailbox-rune --demo
 ```
 
 To build the release tarball and checksums locally:

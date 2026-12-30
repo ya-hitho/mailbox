@@ -1,0 +1,11 @@
+[package]
+name = "mailbox-ui-rune"
+description = "Token-driven Mailbox UI kit foundation on Rune (Phase 3)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rune = { workspace = true }
+mailbox-tokens = { workspace = true }

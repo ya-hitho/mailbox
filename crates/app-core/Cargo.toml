@@ -1,0 +1,52 @@
+[package]
+name = "mailbox-app-core"
+description = "Toolkit-free Mailbox app core: session, view models, commands, events, settings and async coordination."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+base64 = "0.22"
+encoding_rs = "0.8"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+getrandom = "0.3"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+log = "0.4"
+lol_html = "2"
+mailbox-auth = { path = "../auth" }
+mailbox-avatars = { path = "../avatars" }
+mailbox-backends = { path = "../backends" }
+mailbox-booking = { path = "../booking" }
+mailbox-caldav = { path = "../caldav" }
+mailbox-core = { workspace = true }
+mailbox-demo = { path = "../demo" }
+mailbox-desktop = { workspace = true }
+mailbox-gmail = { path = "../gmail" }
+mailbox-graph = { path = "../graph" }
+mailbox-imap = { path = "../imap" }
+mailbox-keymap = { path = "../keymap" }
+mailbox-migrate = { path = "../migrate" }
+mailbox-mime = { path = "../mime" }
+mailbox-providers = { workspace = true }
+mailbox-signature = { path = "../signature" }
+mailbox-store = { path = "../store" }
+mailbox-sync = { path = "../sync" }
+mailbox-tokens = { workspace = true }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+shlex = "2"
+
+[dev-dependencies]
+mailbox-backends = { path = "../backends", features = ["fake"] }
+mailbox-conformance = { path = "../conformance" }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util", "time"] }
+wiremock = "0.6"

@@ -34,7 +34,7 @@ pub fn is_silent(arg: &str) -> bool {
     arg == SILENT_FLAG || arg == BACKGROUND_FLAG
 }
 pub(crate) static ICON: LazyLock<image::RgbaImage> = LazyLock::new(|| {
-    image::load_from_memory(include_bytes!("../../ui/images/mailbox-icon@2x.png"))
+    image::load_from_memory(include_bytes!("../data/mailbox-icon@2x.png"))
         .expect("bundled app icon is a PNG")
         .to_rgba8()
 });

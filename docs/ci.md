@@ -28,7 +28,8 @@ After a push, `.lazygit.post-push.sh` runs `local-ci ship`.
 | --- | --- | --- |
 | `rust:fmt` | format | `cargo fmt --all -- --check` (optional) |
 | `docs:check` | test | `python3 scripts/check-docs.py` |
-| `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins` |
+| `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp -p mailbox-app-core -p mailbox-rune -p mailbox-ui-rune --lib --bins` |
+| `rune:integration` | test | `cargo test --locked -p mailbox-app-core --tests` |
 | `rust:build` | build | `bash scripts/package-local.sh` |
 | `rust:install` | pipeline | `bash scripts/install-local.sh` |
 
@@ -46,5 +47,5 @@ this machine if needed and creates or updates the GitHub release. `local-ci` rep
 
 ## Tooling
 
-The full upstream test and QML harness remains available through `tools/hb.py` and
-`tools/ci.py` for local debugging on Arch Linux.
+For local debugging on Arch Linux, run the cargo commands directly and use the Rune headless
+`--snap` and `--tree` flags for captures.

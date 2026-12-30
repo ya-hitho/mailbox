@@ -22,8 +22,6 @@ FILES = [
     "docs/agents/qml.md",
     "docs/bench/README.md",
     "crates/desktop/data/email.mailbox.Mailbox.metainfo.xml",
-    "crates/app/qml/SettingsPages.qml",
-    "crates/app/qml/FileImport.qml",
 ]
 
 SKIP_DIRS = {".git", "target", "dist", "node_modules", ".opencode"}

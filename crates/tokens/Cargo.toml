@@ -11,9 +11,5 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [[bin]]
-name = "mailbox-gen-theme"
-path = "src/bin/mailbox-gen-theme.rs"
-
-[[bin]]
 name = "mailbox-system-palette"
 path = "src/bin/mailbox-system-palette.rs"

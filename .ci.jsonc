@@ -1,8 +1,8 @@
 {
   // Local CI for the Arch Linux build on this machine. The pre-push hook runs
   // `local-ci check`; after a push `.lazygit.post-push.sh` runs `local-ci ship`,
-  // which checks, builds the single-binary tarball, installs it into ~/.local and
-  // posts the GitHub release.
+  // which checks, builds the Rune binary as the single `mailbox` tarball, installs it
+  // into ~/.local and posts the GitHub release.
   "install": "never",
   "requireTests": true,
   // Keep local CI to two worker threads and reuse Cargo's target and incremental
@@ -33,8 +33,14 @@
     {
       "id": "rust:test",
       "kind": "test",
-      "run": "nice -n 5 cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins",
+      "run": "nice -n 5 cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp -p mailbox-app-core -p mailbox-rune -p mailbox-ui-rune --lib --bins",
       "timeout": "20m"
+    },
+    {
+      "id": "rune:integration",
+      "kind": "test",
+      "run": "nice -n 5 cargo test --locked -p mailbox-app-core --tests",
+      "timeout": "10m"
     },
     {
       "id": "rust:build",

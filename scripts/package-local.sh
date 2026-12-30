@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds Mailbox release for this Arch Linux machine and packs the single mailbox binary
-# as dist/mailbox-<version>-<arch>.tar.gz. The version is derived from the commit count
-# unless MAILBOX_VERSION is set.
+# Builds Mailbox (the Rune app) release for this Arch Linux machine and packs the single
+# mailbox binary as dist/mailbox-<version>-<arch>.tar.gz. The version is derived from the
+# commit count unless MAILBOX_VERSION is set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,14 +21,14 @@ export RUSTC_WRAPPER=${RUSTC_WRAPPER:-}
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
 export CARGO_INCREMENTAL=${CARGO_INCREMENTAL:-1}
 
-cargo build --release --locked -p mailbox --bin mailbox
+cargo build --release --locked -p mailbox-rune --bin mailbox-rune --no-default-features
 
 mkdir -p "$out"
 tarball="$out/mailbox-$version-$arch.tar.gz"
 tmp="$out/.mailbox-$version-$arch.tar.gz.tmp"
 stage=$(mktemp -d "$out/.stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-cp target/release/mailbox "$stage/mailbox"
+cp target/release/mailbox-rune "$stage/mailbox"
 # Debug line tables make the binary about 1 GB; the release tarball ships the stripped binary.
 strip --strip-debug "$stage/mailbox" 2>/dev/null || true
 tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "$tmp" mailbox

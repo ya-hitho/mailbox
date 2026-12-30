@@ -1,15 +1,15 @@
 [workspace]
 resolver = "3"
-default-members = ["crates/app"]
+default-members = ["crates/app-rune"]
 members = [
   "crates/avatars",
   "crates/core",
   "crates/store",
   "crates/tokens",
   "crates/desktop",
-  "crates/ui",
-  "crates/render",
-  "crates/app",
+  "crates/app-core",
+  "crates/ui-rune",
+  "crates/app-rune",
   "crates/gmail",
   "crates/imap",
   "crates/providers",
@@ -36,25 +36,21 @@ members = [
 
 [workspace.package]
 # A placeholder, on purpose: the release version is the tag, and the release build passes it as
-# MAILBOX_VERSION, which only crates/app/src/main.rs reads. A version here would be an input of
+# MAILBOX_VERSION, which only crates/app-rune/src/main.rs reads. A version here would be an input of
 # every crate, and each release would compile the whole workspace again (docs/release.md).
 version = "0.0.0-dev"
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.89"
+rust-version = "1.99"
 
 [workspace.dependencies]
 mailbox-core = { path = "crates/core" }
+mailbox-app-core = { path = "crates/app-core" }
 mailbox-desktop = { path = "crates/desktop" }
 mailbox-providers = { path = "crates/providers" }
 mailbox-tokens = { path = "crates/tokens" }
-mailbox-ui = { path = "crates/ui" }
-mailbox-render = { path = "crates/render" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "ac0e23fe09372bc3f444b6d29b3c619dbc103023", default-features = false, features = ["full-runtime", "cpu-boot", "accessibility", "a11y-tree", "animated", "icons", "svg", "svg-raster", "png", "jpeg", "webp", "gif", "bmp", "json", "text-full", "embedded-fonts", "text-edit", "text-selection", "virtual-list", "desktop-shell", "dbus", "wayland-csd-frame", "wayland-csd-title", "kde-blur", "uber-shaders", "layer-effects", "retained-paint", "retained-region", "partial-damage", "eager-scroll-cull", "css-grid", "app-drag", "native-file-dialog", "pdf-preview", "spellcheck", "hunspell", "media"] }
 mailbox-mcp = { path = "crates/mcp" }
-cxx = "1"
-cxx-qt = "0.10"
-cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml"] }
-cxx-qt-build = "0.10"
 
 # Each worktree has its own target/; full debug info made each one 5-15 GB.
 # File and line in backtraces are enough.

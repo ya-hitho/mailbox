@@ -944,6 +944,40 @@ fn source_fallback(thread: &crate::adapter::ThreadDetail, message_id: &str) -> O
     }))
 }
 
+/// Whether the reader may load remote content for `message` under the image policy.
+fn images_allowed_for(
+    shown_images: &[String],
+    allowed_image_senders: &[String],
+    message: &Message,
+) -> bool {
+    if !message.remote_images {
+        return true;
+    }
+    if shown_images.iter().any(|id| id == &message.id) {
+        return true;
+    }
+    let who = mailbox_app_core::html::images_from(&message.email);
+    !who.is_empty()
+        && allowed_image_senders
+            .iter()
+            .any(|known| known == &who || known == &message.email)
+}
+
+fn show_images_once(shown_images: &mut Vec<String>, message_id: &str) {
+    if !shown_images.iter().any(|id| id == message_id) {
+        shown_images.push(message_id.to_owned());
+    }
+}
+
+fn always_show_sender(allowed_image_senders: &mut Vec<String>, email: &str) {
+    let who = mailbox_app_core::html::images_from(email);
+    if let Some(next) =
+        mailbox_app_core::message_stack::allow_images_from(allowed_image_senders, &who)
+    {
+        *allowed_image_senders = next;
+    }
+}
+
 fn message_card(
     s: &State,
     p: &Palette,
@@ -1018,11 +1052,14 @@ fn message_card(
         if let Some(card) = invitation::render(s, p, &message.id) {
             body = body.child(card);
         }
-        let images_allowed = !message.remote_images || s.message_images_allowed(message);
+        let images_allowed = images_allowed_for(
+            &s.shown_images,
+            &s.allowed_image_senders,
+            message,
+        ) || s.message_images_allowed(message);
         if message.remote_images && !images_allowed {
             let message_id_once = message.id.clone();
             let email_always = message.email.clone();
-            let email_blocked = message.email.clone();
             body = body.child(
                 row()
                     .key(format!("remote-images-{index}"))
@@ -1046,9 +1083,7 @@ fn message_card(
                         ButtonVariant::Ghost,
                         ButtonSize::Sm,
                         move |state: &mut State| {
-                            if !state.shown_images.contains(&message_id_once) {
-                                state.shown_images.push(message_id_once.clone());
-                            }
+                            show_images_once(&mut state.shown_images, &message_id_once);
                         },
                     ))
                     .child(primitives::button(
@@ -1057,21 +1092,10 @@ fn message_card(
                         ButtonVariant::Ghost,
                         ButtonSize::Sm,
                         move |state: &mut State| {
-                            let who = mailbox_app_core::html::images_from(&email_always);
-                            if let Some(next) = mailbox_app_core::message_stack::allow_images_from(
-                                &state.allowed_image_senders,
-                                &who,
-                            ) {
-                                state.allowed_image_senders = next;
-                            }
-                            if !state
-                                .allowed_image_senders
-                                .iter()
-                                .any(|known| known == &email_always)
-                            {
-                                state.allowed_image_senders.push(email_always.clone());
-                            }
-                            let _ = &email_blocked;
+                            always_show_sender(
+                                &mut state.allowed_image_senders,
+                                &email_always,
+                            );
                         },
                     )),
             );
@@ -1178,4 +1202,77 @@ fn message_card(
         .hover_fill(p.surface_card_hover())
         .on_press(move |state: &mut State| state.toggle_message(index))
         .child(body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn message(id: &str, email: &str, remote_images: bool) -> Message {
+        Message {
+            id: id.to_string(),
+            from: "Example Sender".to_string(),
+            email: email.to_string(),
+            time: "now".to_string(),
+            body: "Body".to_string(),
+            attachments: Vec::new(),
+            html_available: true,
+            remote_images,
+            html: Some("<p>Body</p>".to_string()),
+            account: 1,
+            to: Vec::new(),
+            cc: Vec::new(),
+            bcc: Vec::new(),
+            reply_to: Vec::new(),
+            message_id: None,
+            in_reply_to: None,
+            references: Vec::new(),
+            list_post: None,
+            date: 0,
+        }
+    }
+
+    #[test]
+    fn show_images_applies_to_one_message_only() {
+        let first = message("msg-one", "alice@example.org", true);
+        let second = message("msg-two", "bob@example.net", true);
+        let mut shown = Vec::new();
+        let allowed = Vec::new();
+        assert!(!images_allowed_for(&shown, &allowed, &first));
+        assert!(!images_allowed_for(&shown, &allowed, &second));
+        show_images_once(&mut shown, &first.id);
+        assert!(images_allowed_for(&shown, &allowed, &first));
+        assert!(
+            !images_allowed_for(&shown, &allowed, &second),
+            "one message's Show images must not enable another message"
+        );
+        show_images_once(&mut shown, &first.id);
+        assert_eq!(shown, vec!["msg-one".to_string()]);
+    }
+
+    #[test]
+    fn always_show_uses_sender_policy_and_normalized_images_from() {
+        let mut allowed = Vec::new();
+        let alice = message("alice-one", "Alice@Example.org", true);
+        let bob = message("bob-one", "bob@other.example", true);
+        always_show_sender(&mut allowed, &alice.email);
+        assert_eq!(allowed, vec!["example.org".to_string()]);
+        assert!(images_allowed_for(&[], &allowed, &alice));
+        let alice_second = message("alice-two", "alice@example.org", true);
+        assert!(images_allowed_for(&[], &allowed, &alice_second));
+        assert!(!images_allowed_for(&[], &allowed, &bob));
+        always_show_sender(&mut allowed, &bob.email);
+        assert_eq!(
+            allowed,
+            vec!["example.org".to_string(), "other.example".to_string()]
+        );
+        assert!(images_allowed_for(&[], &allowed, &bob));
+        let public_first = message("gmail-one", "alice@gmail.com", true);
+        always_show_sender(&mut allowed, &public_first.email);
+        assert!(allowed.iter().any(|entry| entry == "alice@gmail.com"));
+        let public_other = message("gmail-two", "bob@gmail.com", true);
+        assert!(!images_allowed_for(&[], &allowed, &public_other));
+        let plain = message("plain-one", "carol@example.com", false);
+        assert!(images_allowed_for(&[], &[], &plain));
+    }
 }

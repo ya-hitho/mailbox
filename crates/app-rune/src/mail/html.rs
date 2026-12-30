@@ -68,6 +68,10 @@ pub fn clear() {
     if let Ok(mut folds) = expanded_folds().lock() {
         folds.clear();
     }
+    if let Ok(mut cache) = layout_cache().lock() {
+        cache.map.clear();
+        cache.order.clear();
+    }
 }
 
 /// Quote folds expanded natively in the reader, by message id.
@@ -127,6 +131,9 @@ pub fn reader_window_content_width(window_width: f32) -> f32 {
     (window_width.clamp(0.0, metrics::size::READER_COLUMN_MAX) - 2.0 * READER_PAGE_PAD).max(160.0)
 }
 
+/// Asks the UI loop to rebuild and redraw the reader after background work changes what it draws.
+type Repaint = std::sync::Arc<dyn Fn() + Send + Sync>;
+
 /// Fetched remote image bytes by URL, shared rather than copied between renders.
 type RemoteImageMap = HashMap<String, Arc<[u8]>>;
 
@@ -165,6 +172,14 @@ fn store_remote_bytes(url: &str, bytes: Vec<u8>) -> bool {
     true
 }
 
+#[cfg(test)]
+static LAYOUT_BUILDS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(test)]
+fn layout_build_count() -> usize {
+    LAYOUT_BUILDS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// URLs a fetch is already running for.
 fn pending_remote() -> &'static Mutex<HashSet<String>> {
     static PENDING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -174,6 +189,148 @@ fn pending_remote() -> &'static Mutex<HashSet<String>> {
 fn image_cache() -> &'static ImageCache {
     static CACHE: OnceLock<ImageCache> = OnceLock::new();
     CACHE.get_or_init(|| ImageCache::new(std::sync::Arc::new(|| {})))
+}
+
+/// Saved remote bytes change the layout of every message whose layout reported that URL missing.
+static REMOTE_GENERATION: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+fn remote_generation() -> u64 {
+    REMOTE_GENERATION.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct ThemeKey {
+    surface: [u64; 4],
+    fg: [u64; 4],
+    link: [u64; 4],
+    quote: [u64; 4],
+    hover: [u64; 4],
+    pressed: [u64; 4],
+    dark: bool,
+    body_font_size: u32,
+    body_line_height: u32,
+}
+
+fn oklch_key(color: mailbox_tokens::color::Oklch) -> [u64; 4] {
+    [
+        color.l.to_bits(),
+        color.c.to_bits(),
+        color.h.to_bits(),
+        color.alpha.to_bits(),
+    ]
+}
+
+fn theme_key(theme: &MailLayoutTheme) -> ThemeKey {
+    ThemeKey {
+        surface: oklch_key(theme.surface),
+        fg: oklch_key(theme.fg),
+        link: oklch_key(theme.link),
+        quote: oklch_key(theme.quote),
+        hover: oklch_key(theme.hover),
+        pressed: oklch_key(theme.pressed),
+        dark: theme.dark,
+        body_font_size: theme.body_font_size.to_bits(),
+        body_line_height: theme.body_line_height.to_bits(),
+    }
+}
+
+const HASH_SEED: u64 = 0xcbf2_9ce4_8422_2325;
+
+fn hash_add(mut hash: u64, bytes: &[u8]) -> u64 {
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn cid_hash(cid: &HashMap<String, Vec<u8>>) -> u64 {
+    let mut entries: Vec<_> = cid.iter().collect();
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    let mut hash = HASH_SEED;
+    hash = hash_add(hash, &(entries.len() as u64).to_le_bytes());
+    for (key, bytes) in entries {
+        hash = hash_add(hash, &(key.len() as u64).to_le_bytes());
+        hash = hash_add(hash, key.as_bytes());
+        hash = hash_add(hash, &(bytes.len() as u64).to_le_bytes());
+        hash = hash_add(hash, bytes);
+    }
+    hash
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct LayoutKey {
+    message_id: String,
+    html_hash: u64,
+    html_len: usize,
+    width_bits: u32,
+    scale_bits: u32,
+    theme: ThemeKey,
+    images_allowed: bool,
+    folds: Vec<String>,
+    cid_hash: u64,
+}
+
+const LAYOUT_KEEP: usize = 64;
+
+struct LayoutCache {
+    map: HashMap<LayoutKey, MailLayout>,
+    order: VecDeque<LayoutKey>,
+}
+
+impl LayoutCache {
+    fn get(&self, key: &LayoutKey) -> Option<MailLayout> {
+        self.map.get(key).cloned()
+    }
+
+    fn insert(&mut self, key: LayoutKey, layout: MailLayout) {
+        if !self.map.contains_key(&key) {
+            self.order.push_back(key.clone());
+            while self.order.len() > LAYOUT_KEEP {
+                if let Some(old) = self.order.pop_front() {
+                    self.map.remove(&old);
+                }
+            }
+        }
+        self.map.insert(key, layout);
+    }
+
+    fn remove(&mut self, key: &LayoutKey) {
+        if self.map.remove(key).is_some() {
+            self.order.retain(|known| known != key);
+        }
+    }
+}
+
+fn layout_cache() -> &'static Mutex<LayoutCache> {
+    static CACHE: OnceLock<Mutex<LayoutCache>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        Mutex::new(LayoutCache {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+        })
+    })
+}
+
+fn invalidate_layouts_for_url(url: &str) {
+    let Ok(mut cache) = layout_cache().lock() else {
+        return;
+    };
+    let stale: Vec<LayoutKey> = cache
+        .map
+        .iter()
+        .filter(|(_, layout)| {
+            layout
+                .missing_remote_images
+                .iter()
+                .any(|missing| missing == url)
+        })
+        .map(|(key, _)| key.clone())
+        .collect();
+    for key in stale {
+        cache.remove(&key);
+    }
 }
 
 /// Rune's linear Color from an sRGB fraction.
@@ -295,7 +452,13 @@ pub fn render_message(
         }
     }
     set_cid_candidates(&message.id, pairs);
-    let result = render_html_at_width(
+    let repaint = s.handle.as_ref().map(|handle| {
+        let handle = handle.clone();
+        std::sync::Arc::new(move || {
+            handle.update_if(|_state, _tx| true);
+        }) as Repaint
+    });
+    let result = render_html_at_width_with_repaint(
         p,
         &message.id,
         &html,
@@ -303,6 +466,7 @@ pub fn render_message(
         images_allowed,
         index,
         reader_width,
+        repaint.as_ref(),
     );
     clear_cid_candidates();
     result
@@ -338,20 +502,86 @@ pub fn render_html_at_width(
     index: usize,
     layout_width: f32,
 ) -> El {
-    let remote_images = remote_snapshot();
-    let input = MailLayoutInput {
-        html: html.to_owned(),
-        viewport_width: layout_width.max(1.0),
-        text_scale: scale,
-        theme: theme_for(p),
+    render_html_at_width_with_repaint(
+        p,
+        message_id,
+        html,
+        scale,
         images_allowed,
-        cid_images: cid_images(message_id),
-        remote_images,
-        open_folds: expanded_folds_for(message_id),
+        index,
+        layout_width,
+        None,
+    )
+}
+
+fn render_html_at_width_with_repaint(
+    p: &Palette,
+    message_id: &str,
+    html: &str,
+    scale: f32,
+    images_allowed: bool,
+    index: usize,
+    layout_width: f32,
+    repaint: Option<&Repaint>,
+) -> El {
+    let width = layout_width.max(1.0);
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
     };
-    let layout = layout_mail_html(input);
-    for url in &layout.missing_remote_images {
-        queue_remote_fetch(url);
+    let theme = theme_for(p);
+    let cid = cid_images(message_id);
+    let folds = expanded_folds_for(message_id);
+    let mut fold_keys: Vec<String> = folds.iter().cloned().collect();
+    fold_keys.sort();
+    let key = LayoutKey {
+        message_id: message_id.to_owned(),
+        html_hash: hash_add(HASH_SEED, html.as_bytes()),
+        html_len: html.len(),
+        width_bits: width.to_bits(),
+        scale_bits: scale.to_bits(),
+        theme: theme_key(&theme),
+        images_allowed,
+        folds: fold_keys,
+        cid_hash: cid_hash(&cid),
+    };
+    if let Some(layout) = layout_cache().lock().ok().and_then(|cache| cache.get(&key)) {
+        return convert_layout(&layout, p, scale, html, index, message_id);
+    }
+    let mut layout = MailLayout::default();
+    for attempt in 0..3 {
+        let generation = remote_generation();
+        let remote_images = remote_snapshot();
+        let input = MailLayoutInput {
+            html: html.to_owned(),
+            viewport_width: width,
+            text_scale: scale,
+            theme: theme.clone(),
+            images_allowed,
+            cid_images: cid.clone(),
+            remote_images,
+            open_folds: folds.clone(),
+        };
+        #[cfg(test)]
+        LAYOUT_BUILDS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        layout = layout_mail_html(input);
+        if let Ok(mut cache) = layout_cache().lock() {
+            cache.insert(key.clone(), layout.clone());
+        }
+        if remote_generation() == generation {
+            for url in &layout.missing_remote_images {
+                queue_remote_fetch(url, repaint);
+            }
+            break;
+        }
+        // New bytes arrived while this layout was running: drop the stale entry and redo.
+        if let Ok(mut cache) = layout_cache().lock() {
+            cache.remove(&key);
+        }
+        if attempt == 2 {
+            break;
+        }
     }
     convert_layout(&layout, p, scale, html, index, message_id)
 }
@@ -359,7 +589,7 @@ pub fn render_html_at_width(
 #[cfg(test)]
 static FETCH_REQUESTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn queue_remote_fetch(url: &str) {
+fn queue_remote_fetch(url: &str, repaint: Option<&Repaint>) {
     let Ok(mut pending) = pending_remote().lock() else {
         return;
     };
@@ -369,20 +599,30 @@ fn queue_remote_fetch(url: &str) {
     #[cfg(test)]
     FETCH_REQUESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let service = mailbox_app_core::service::started();
+    let repaint = repaint.cloned();
     drop(pending);
     if let Some(service) = service {
         let fetch_url = url.to_owned();
         service.spawn(async move {
             let bytes = mailbox_app_core::public_host::fetch_image(&fetch_url).await;
-            if let Some(bytes) = bytes {
-                store_remote_bytes(&fetch_url, bytes);
-            }
-            if let Ok(mut pending) = pending_remote().lock() {
-                pending.remove(&fetch_url);
-            }
+            finish_remote_fetch(&fetch_url, bytes, repaint.as_ref());
         });
     } else if let Ok(mut pending) = pending_remote().lock() {
         pending.remove(url);
+    }
+}
+
+fn finish_remote_fetch(url: &str, bytes: Option<Vec<u8>>, repaint: Option<&Repaint>) {
+    let stored = bytes.is_some_and(|bytes| store_remote_bytes(url, bytes));
+    if let Ok(mut pending) = pending_remote().lock() {
+        pending.remove(url);
+    }
+    if stored {
+        REMOTE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        invalidate_layouts_for_url(url);
+        if let Some(repaint) = repaint {
+            repaint();
+        }
     }
 }
 
@@ -643,10 +883,17 @@ fn image_element(image: &MailImage, index: usize, image_index: usize) -> Option<
 
 #[cfg(test)]
 mod tests {
+
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+        TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner())
+    }
     use super::*;
 
     #[test]
     fn store_remembers_and_evicts() {
+        let _guard = test_lock();
         clear();
         remember("a", "<p>one</p>");
         assert_eq!(html_for("a").as_deref(), Some("<p>one</p>"));
@@ -654,136 +901,9 @@ mod tests {
         assert!(html_for("a").is_none());
     }
 
-    fn find_key<'a>(element: &'a El, key: &str) -> Option<&'a El> {
-        if element.key_ref() == Some(key) {
-            return Some(element);
-        }
-        element
-            .children
-            .iter()
-            .find_map(|child| find_key(child, key))
-    }
-
-    fn collect_text(element: &El, out: &mut String) {
-        if let Some(spec) = &element.text {
-            out.push_str(spec.content.as_str());
-            out.push(' ');
-        }
-        for child in &element.children {
-            collect_text(child, out);
-        }
-    }
-
-    fn text_of_element(element: &El) -> String {
-        let mut out = String::new();
-        collect_text(element, &mut out);
-        out
-    }
-
-    fn count_text(element: &El) -> usize {
-        usize::from(element.text.is_some())
-            + element.children.iter().map(count_text).sum::<usize>()
-    }
-
-    #[test]
-    fn closed_quote_fold_opens_natively() {
-        clear();
-        let p = Palette::load("light");
-        let quoted = "Quoted body text ".repeat(40);
-        let html = format!("<blockquote>{quoted}</blockquote><p>Visible reply</p>");
-        let closed = render_html_at_width(&p, "fold-msg", &html, 1.0, false, 0, 600.0);
-        assert!(find_key(&closed, "mail-fold-0-0").is_some());
-        let closed_text = text_of_element(&closed);
-        assert!(closed_text.contains("Show quoted text"), "{closed_text}");
-        assert!(!closed_text.contains("Quoted body text"), "{closed_text}");
-
-        toggle_quote_fold("fold-msg", "hb-quote-0");
-        let open = render_html_at_width(&p, "fold-msg", &html, 1.0, false, 0, 600.0);
-        assert!(find_key(&open, "mail-fold-0-0").is_none());
-        let open_text = text_of_element(&open);
-        assert!(open_text.contains("Quoted body text"), "{open_text}");
-        assert!(open_text.contains("Visible reply"), "{open_text}");
-        assert!(!open_text.contains("Show quoted text"), "{open_text}");
-        clear();
-    }
-
-    #[test]
-    fn narrow_reader_width_reflows() {
-        let p = Palette::load("light");
-        let narrow = reader_content_width(920.0, false, false, 240.0, 420.0, false);
-        let wide = reader_content_width(1600.0, false, false, 240.0, 420.0, false);
-        assert!(narrow < wide, "narrow={narrow} wide={wide}");
-        assert!(narrow >= 160.0);
-        assert!(wide <= metrics::size::READER_COLUMN_MAX);
-        let html = "<p>one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</p>";
-        let wide_el = render_html_at_width(&p, "width-wide", html, 1.0, false, 0, wide);
-        let narrow_el = render_html_at_width(&p, "width-narrow", html, 1.0, false, 0, narrow);
-        assert!(count_text(&narrow_el) > count_text(&wide_el));
-    }
-
-    #[test]
-    fn remote_fetch_candidates_follow_sanitized_dom() {
-        clear();
-        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
-        let p = Palette::load("light");
-        let hidden = r#"<!-- <img src="https://example.com/hidden-comment.png"> -->
-            <script>var img = '<img src="https://example.com/hidden-script.png">';</script>
-            <template><img src="https://example.com/hidden-template.png"></template>
-            <noscript><img src="https://example.com/hidden-noscript.png"></noscript>
-            <p>Visible text</p>"#;
-        let _ = render_html_at_width(&p, "candidate-hidden", hidden, 1.0, true, 0, 600.0);
-        assert_eq!(
-            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
-            0
-        );
-        let visible = r#"<p><img src="https://example.com/candidate-visible.png" alt="Visible"></p>"#;
-        let _ = render_html_at_width(&p, "candidate-visible", visible, 1.0, true, 0, 600.0);
-        assert_eq!(
-            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
-            1
-        );
-        let _ = render_html_at_width(&p, "candidate-blocked", visible, 1.0, false, 0, 600.0);
-        assert_eq!(
-            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
-            1
-        );
-        clear();
-    }
-
-    #[test]
-    fn render_html_handles_the_uber_pattern_without_panicking() {
-        let p = Palette::load("light");
-        let html = "<!doctype html><html><head><style>.x{color:red}</style></head><body>\
-            <table width=\"100%\" cellpadding=\"0\" style=\"background-color:#d6d6d5\">\
-            <tr><td style=\"background-color:#000000; padding: 32px 14px;\">\
-            <h1 style=\"font-size:34px; line-height:40px; color:#77d5e3;\">Yasril A., take 40% off your next 2 rides</h1>\
-            <p style=\"color:#ffffff\">Roboto &amp; friends</p>\
-            </td></tr></table><span style=\"display:none\">preheader &shy;</span>\
-            <a href=\"https://example.com\" style=\"color:#000000\">Request a ride</a></body></html>";
-        let root = render_html(&p, "m", html, 1.0, false, 0);
-        fn inspect(el: &El, opaque: &mut usize, dark: &mut usize, texts: &mut usize) {
-            if el.vis.fill.a > 0.01 {
-                *opaque += 1;
-                if el.vis.fill.r + el.vis.fill.g + el.vis.fill.b < 0.5 {
-                    *dark += 1;
-                }
-            }
-            if el.text.is_some() {
-                *texts += 1;
-            }
-            for child in &el.children {
-                inspect(child, opaque, dark, texts);
-            }
-        }
-        let (mut opaque, mut dark, mut texts) = (0, 0, 0);
-        inspect(&root, &mut opaque, &mut dark, &mut texts);
-        assert!(opaque > 0, "table cells keep their painted grounds");
-        assert!(dark > 0, "the black hero section stays dark");
-        assert!(texts >= 2, "block text stays in separate text elements");
-    }
-
     #[test]
     fn inline_image_render_does_not_wait_for_decode() {
+        let _guard = test_lock();
         clear();
         let image = MailImage {
             rect: MailRect {
@@ -819,6 +939,7 @@ mod tests {
 
     #[test]
     fn remote_cache_buffers_are_shared_across_renders() {
+        let _guard = test_lock();
         clear();
         let p = Palette::load("light");
         let url = "https://example.test/shared-cache.png";
@@ -835,7 +956,15 @@ mod tests {
             "snapshot must share the cached buffer"
         );
         let before = Arc::strong_count(&buffer);
-        let _ = render_html_at_width(&p, "shared-cache", "<p>Unrelated body</p>", 1.0, true, 0, 600.0);
+        let _ = render_html_at_width(
+            &p,
+            "shared-cache",
+            "<p>Unrelated body</p>",
+            1.0,
+            true,
+            0,
+            600.0,
+        );
         assert_eq!(
             Arc::strong_count(&buffer),
             before,
@@ -845,5 +974,289 @@ mod tests {
             Arc::make_mut(&mut *cache).remove(url);
         }
         clear();
+    }
+
+    const TEST_PNG_B64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=";
+
+    fn test_png() -> Vec<u8> {
+        crate::mail::blitz_layout::decode_base64(TEST_PNG_B64).expect("test png")
+    }
+
+    fn remove_remote(url: &str) {
+        if let Ok(mut cache) = remote_bytes().lock() {
+            Arc::make_mut(&mut *cache).remove(url);
+        }
+        if let Ok(mut pending) = pending_remote().lock() {
+            pending.remove(url);
+        }
+    }
+
+    fn count_image_keys(element: &El) -> usize {
+        let own = usize::from(
+            element
+                .key_ref()
+                .is_some_and(|key| key.starts_with("mail-image-")),
+        );
+        own + element.children.iter().map(count_image_keys).sum::<usize>()
+    }
+
+    #[test]
+    fn policy_change_produces_image_bearing_layout() {
+        let _guard = test_lock();
+        clear();
+        let p = Palette::load("light");
+        let url = "https://example.test/policy-change.png";
+        remove_remote(url);
+        if let Ok(mut cache) = remote_bytes().lock() {
+            Arc::make_mut(&mut *cache).insert(url.to_string(), Arc::from(test_png()));
+        }
+        let html = format!(
+            r#"<p>Hello reader</p><img src="{url}" alt="Remote badge" width="20" height="20">"#
+        );
+        let blocked = render_html_at_width(&p, "policy-msg", &html, 1.0, false, 0, 600.0);
+        assert_eq!(count_image_keys(&blocked), 0);
+        assert!(text_of_element(&blocked).contains("Remote badge"));
+        let allowed = render_html_at_width(&p, "policy-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(count_image_keys(&allowed), 1);
+        remove_remote(url);
+        clear();
+    }
+
+    #[test]
+    fn blocked_remote_image_has_no_image_resource_or_fetch() {
+        let _guard = test_lock();
+        clear();
+        let p = Palette::load("light");
+        let url = "https://example.test/blocked-resource.png";
+        remove_remote(url);
+        if let Ok(mut cache) = remote_bytes().lock() {
+            Arc::make_mut(&mut *cache).insert(url.to_string(), Arc::from(test_png()));
+        }
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let html = format!(r#"<img src="{url}" alt="Blocked badge" width="20" height="20">"#);
+        let blocked = render_html_at_width(&p, "blocked-msg", &html, 1.0, false, 0, 600.0);
+        assert_eq!(count_image_keys(&blocked), 0);
+        assert!(text_of_element(&blocked).contains("Blocked badge"));
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            0,
+            "blocked policy must not request remote bytes"
+        );
+        remove_remote(url);
+        clear();
+    }
+
+    #[test]
+    fn layout_cache_reuses_redraws_and_keys_policy_dimensions() {
+        let _guard = test_lock();
+        clear();
+        let light = Palette::load("light");
+        let dark = Palette::load("dark");
+        let html = "<p>Cache body text</p>";
+        let before = layout_build_count();
+        let _ = render_html_at_width(&light, "cache-msg", html, 1.0, false, 0, 600.0);
+        let first = layout_build_count();
+        assert_eq!(first - before, 1);
+        let _ = render_html_at_width(&light, "cache-msg", html, 1.0, false, 0, 600.0);
+        assert_eq!(
+            layout_build_count(),
+            first,
+            "redraw with the same key must reuse the cached layout"
+        );
+        let _ = render_html_at_width(&light, "cache-msg", html, 1.0, false, 0, 500.0);
+        assert_eq!(layout_build_count(), first + 1, "width is part of the key");
+        let _ = render_html_at_width(&light, "cache-msg", html, 1.5, false, 0, 600.0);
+        assert_eq!(layout_build_count(), first + 2, "text scale is part of the key");
+        let _ = render_html_at_width(&dark, "cache-msg", html, 1.0, false, 0, 600.0);
+        assert_eq!(layout_build_count(), first + 3, "theme is part of the key");
+        let _ = render_html_at_width(&light, "cache-msg", html, 1.0, true, 0, 600.0);
+        assert_eq!(layout_build_count(), first + 4, "image policy is part of the key");
+        clear();
+    }
+
+    #[test]
+    fn arriving_remote_bytes_invalidate_affected_layout_and_repaint() {
+        let _guard = test_lock();
+        clear();
+        let p = Palette::load("light");
+        let url_a = "https://example.test/arrive-a.png";
+        let url_b = "https://example.test/arrive-b.png";
+        remove_remote(url_a);
+        remove_remote(url_b);
+        let html_a = format!(r#"<img src="{url_a}" alt="A badge" width="20" height="20">"#);
+        let html_b = format!(r#"<img src="{url_b}" alt="B badge" width="20" height="20">"#);
+        let _ = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
+        let _ = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
+        let builds = layout_build_count();
+        let _ = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
+        let _ = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
+        assert_eq!(layout_build_count(), builds, "pre-arrival redraws are cached");
+        let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let flag = woke.clone();
+        let repaint: Repaint = std::sync::Arc::new(move || {
+            flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        finish_remote_fetch(url_a, Some(test_png()), Some(&repaint));
+        assert_eq!(
+            woke.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "arriving bytes must wake the reader"
+        );
+        let a = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
+        assert_eq!(
+            layout_build_count(),
+            builds + 1,
+            "only the affected layout is invalidated"
+        );
+        assert_eq!(count_image_keys(&a), 1);
+        let _ = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
+        assert_eq!(layout_build_count(), builds + 1, "new bytes layout stays cached");
+        let b = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
+        assert_eq!(layout_build_count(), builds + 1, "unaffected layout stays cached");
+        assert_eq!(count_image_keys(&b), 0);
+        finish_remote_fetch(url_b, None, Some(&repaint));
+        let failed = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
+        assert_eq!(count_image_keys(&failed), 0);
+        assert!(text_of_element(&failed).contains("B badge"));
+        assert_eq!(
+            woke.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "a failed fetch leaves the placeholder without a redraw"
+        );
+        remove_remote(url_a);
+        remove_remote(url_b);
+        clear();
+    }
+
+    fn find_key<'a>(element: &'a El, key: &str) -> Option<&'a El> {
+        if element.key_ref() == Some(key) {
+            return Some(element);
+        }
+        element
+            .children
+            .iter()
+            .find_map(|child| find_key(child, key))
+    }
+
+    fn collect_text(element: &El, out: &mut String) {
+        if let Some(spec) = &element.text {
+            out.push_str(spec.content.as_str());
+            out.push(' ');
+        }
+        for child in &element.children {
+            collect_text(child, out);
+        }
+    }
+
+    fn text_of_element(element: &El) -> String {
+        let mut out = String::new();
+        collect_text(element, &mut out);
+        out
+    }
+
+    fn count_text(element: &El) -> usize {
+        usize::from(element.text.is_some())
+            + element.children.iter().map(count_text).sum::<usize>()
+    }
+
+    #[test]
+    fn closed_quote_fold_opens_natively() {
+        let _guard = test_lock();
+        clear();
+        let p = Palette::load("light");
+        let quoted = "Quoted body text ".repeat(40);
+        let html = format!("<blockquote>{quoted}</blockquote><p>Visible reply</p>");
+        let closed = render_html_at_width(&p, "fold-msg", &html, 1.0, false, 0, 600.0);
+        assert!(find_key(&closed, "mail-fold-0-0").is_some());
+        let closed_text = text_of_element(&closed);
+        assert!(closed_text.contains("Show quoted text"), "{closed_text}");
+        assert!(!closed_text.contains("Quoted body text"), "{closed_text}");
+
+        toggle_quote_fold("fold-msg", "hb-quote-0");
+        let open = render_html_at_width(&p, "fold-msg", &html, 1.0, false, 0, 600.0);
+        assert!(find_key(&open, "mail-fold-0-0").is_none());
+        let open_text = text_of_element(&open);
+        assert!(open_text.contains("Quoted body text"), "{open_text}");
+        assert!(open_text.contains("Visible reply"), "{open_text}");
+        assert!(!open_text.contains("Show quoted text"), "{open_text}");
+        clear();
+    }
+
+    #[test]
+    fn narrow_reader_width_reflows() {
+        let _guard = test_lock();
+        let p = Palette::load("light");
+        let narrow = reader_content_width(920.0, false, false, 240.0, 420.0, false);
+        let wide = reader_content_width(1600.0, false, false, 240.0, 420.0, false);
+        assert!(narrow < wide, "narrow={narrow} wide={wide}");
+        assert!(narrow >= 160.0);
+        assert!(wide <= metrics::size::READER_COLUMN_MAX);
+        let html = "<p>one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</p>";
+        let wide_el = render_html_at_width(&p, "width-wide", html, 1.0, false, 0, wide);
+        let narrow_el = render_html_at_width(&p, "width-narrow", html, 1.0, false, 0, narrow);
+        assert!(count_text(&narrow_el) > count_text(&wide_el));
+    }
+
+    #[test]
+    fn remote_fetch_candidates_follow_sanitized_dom() {
+        let _guard = test_lock();
+        clear();
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let p = Palette::load("light");
+        let hidden = r#"<!-- <img src="https://example.com/hidden-comment.png"> -->
+            <script>var img = '<img src="https://example.com/hidden-script.png">';</script>
+            <template><img src="https://example.com/hidden-template.png"></template>
+            <noscript><img src="https://example.com/hidden-noscript.png"></noscript>
+            <p>Visible text</p>"#;
+        let _ = render_html_at_width(&p, "candidate-hidden", hidden, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            0
+        );
+        let visible = r#"<p><img src="https://example.com/candidate-visible.png" alt="Visible"></p>"#;
+        let _ = render_html_at_width(&p, "candidate-visible", visible, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        let _ = render_html_at_width(&p, "candidate-blocked", visible, 1.0, false, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        clear();
+    }
+
+    #[test]
+    fn render_html_handles_the_uber_pattern_without_panicking() {
+        let _guard = test_lock();
+        let p = Palette::load("light");
+        let html = "<!doctype html><html><head><style>.x{color:red}</style></head><body>\
+            <table width=\"100%\" cellpadding=\"0\" style=\"background-color:#d6d6d5\">\
+            <tr><td style=\"background-color:#000000; padding: 32px 14px;\">\
+            <h1 style=\"font-size:34px; line-height:40px; color:#77d5e3;\">Yasril A., take 40% off your next 2 rides</h1>\
+            <p style=\"color:#ffffff\">Roboto &amp; friends</p>\
+            </td></tr></table><span style=\"display:none\">preheader &shy;</span>\
+            <a href=\"https://example.com\" style=\"color:#000000\">Request a ride</a></body></html>";
+        let root = render_html(&p, "m", html, 1.0, false, 0);
+        fn inspect(el: &El, opaque: &mut usize, dark: &mut usize, texts: &mut usize) {
+            if el.vis.fill.a > 0.01 {
+                *opaque += 1;
+                if el.vis.fill.r + el.vis.fill.g + el.vis.fill.b < 0.5 {
+                    *dark += 1;
+                }
+            }
+            if el.text.is_some() {
+                *texts += 1;
+            }
+            for child in &el.children {
+                inspect(child, opaque, dark, texts);
+            }
+        }
+        let (mut opaque, mut dark, mut texts) = (0, 0, 0);
+        inspect(&root, &mut opaque, &mut dark, &mut texts);
+        assert!(opaque > 0, "table cells keep their painted grounds");
+        assert!(dark > 0, "the black hero section stays dark");
+        assert!(texts >= 2, "block text stays in separate text elements");
     }
 }

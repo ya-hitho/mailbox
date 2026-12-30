@@ -1255,6 +1255,7 @@ fn message_card(
     primitives::card(p)
         .key(format!("message-card-{index}"))
         .w_full()
+        .continuous_corners()
         .padding(metrics::space::S4)
         .role(a11y::BUTTON)
         .label(format!(

@@ -784,6 +784,7 @@ fn convert_layout(
         .w_full()
         .h(layout.height.max(1.0))
         .radius(metrics::radius::LG)
+        .continuous_corners()
         .clip_rounded(metrics::radius::LG)
         .role("group");
 

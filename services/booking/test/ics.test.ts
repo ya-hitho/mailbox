@@ -51,6 +51,54 @@ test("free, canceled and declined events do not block; the booking marker is kep
   assert.deepEqual(blocks, [{ start: at("2026-11-25T16:00:00Z"), end: at("2026-11-25T16:30:00Z"), bookingId: "bk1" }]);
 });
 
+test("a calendar day in Berlin can be 23 or 25 hours, but PT24H is always 24", () => {
+  for (const [date, nominal, exact] of [
+    ["20260328", "2026-03-29T07:00:00Z", "2026-03-29T08:00:00Z"],
+    ["20261024", "2026-10-25T08:00:00Z", "2026-10-25T07:00:00Z"],
+  ]) {
+    const end = (duration: string) => {
+      const text = cal(["UID:d", `DTSTART;TZID=Europe/Berlin:${date}T090000`, `DURATION:${duration}`]);
+      return busyFromIcs(text, range, { zone: "UTC" }).map((b) => iso(b.end));
+    };
+    assert.deepEqual(end("PT24H"), [exact]);
+    assert.deepEqual(end("P1D"), [nominal]);
+  }
+});
+
+test("a recurrence repeats a nominal DURATION but keeps the exact length from DTEND", () => {
+  const ends = (length: string) => {
+    const text = cal(["UID:r", "DTSTART;TZID=Europe/Berlin:20260327T090000", length, "RRULE:FREQ=DAILY;COUNT=3"]);
+    return busyFromIcs(text, range, { zone: "UTC" }).map((b) => iso(b.end));
+  };
+  assert.deepEqual(ends("DTEND;TZID=Europe/Berlin:20260328T090000"), [
+    "2026-03-28T08:00:00Z", "2026-03-29T08:00:00Z", "2026-03-30T07:00:00Z",
+  ]);
+  assert.deepEqual(ends("DURATION:P1D"), [
+    "2026-03-28T08:00:00Z", "2026-03-29T07:00:00Z", "2026-03-30T07:00:00Z",
+  ]);
+});
+
+test("a floating time adds calendar days before exact hours and keeps the seconds", () => {
+  const text = cal(
+    ["UID:f", "DTSTART:20260328T033015", "DURATION:P1DT2H"],
+    ["UID:g", "DTSTART:20260328T013015", "DURATION:P1DT2H"],
+  );
+  const blocks = busyFromIcs(text, range, { zone: "Europe/Berlin" });
+  assert.deepEqual(blocks.map((b) => iso(b.end)).sort(), ["2026-03-29T02:30:15Z", "2026-03-29T03:30:15Z"]);
+});
+
+test("a day ending in Auckland's repeated hour uses the first occurrence", () => {
+  const text = cal(["UID:a", "DTSTART;TZID=Pacific/Auckland:20260404T023000", "DURATION:P1D"]);
+  const blocks = busyFromIcs(text, range, { zone: "UTC" });
+  assert.deepEqual(blocks.map((b) => iso(b.end)), ["2026-04-04T13:30:00Z"]);
+});
+
+test("the last hour of a fall-back week still blocks a range starting inside it", () => {
+  const text = cal(["UID:w", "DTSTART;TZID=Europe/Berlin:20261018T090000", "DURATION:P1W"]);
+  const tail = { start: at("2026-10-25T07:30:00Z"), end: at("2026-10-25T09:00:00Z") };
+  assert.deepEqual(busyFromIcs(text, tail, { zone: "UTC" }).map((b) => iso(b.end)), ["2026-10-25T08:00:00Z"]);
+});
+
 test("weekly rule with BYDAY and COUNT keeps 09:00 Berlin across spring forward", () => {
   const text = cal(["UID:w", "DTSTART;TZID=Europe/Berlin:20260323T090000", "DTEND;TZID=Europe/Berlin:20260323T100000", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=5"]);
   assert.deepEqual(starts(text), [

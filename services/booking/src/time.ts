@@ -69,7 +69,8 @@ export function zonedToUtc(date: string, minute: number, tz: string): number | n
   const [y, m, d] = parseDate(date);
   const asUtc = Date.UTC(y, m - 1, d, 0, minute);
   const candidates = new Set<number>();
-  for (const probe of [asUtc - DAY / 2, asUtc, asUtc + DAY / 2]) {
+  // Half a day misses the earlier offset when the clock goes back from UTC+13 (Auckland).
+  for (const probe of [asUtc - DAY, asUtc, asUtc + DAY]) {
     candidates.add(asUtc - offset(probe, tz));
   }
   const hits = [...candidates].filter((t) => wallAsUtc(wall(t, tz)) === asUtc).sort((a, b) => a - b);

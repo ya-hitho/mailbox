@@ -3,7 +3,7 @@
 
 import type { Busy, Interval } from "../availability.ts";
 import { wallInstant, wallInstantShifted } from "../availability.ts";
-import { addDays, dateKey, DAY, icsStamp, isValidZone, pad, parseDate, weekday } from "../time.ts";
+import { addDays, dateKey, DAY, icsStamp, isDate, isValidZone, pad, parseDate, weekday } from "../time.ts";
 
 export interface Prop {
   name: string;
@@ -320,7 +320,7 @@ function* ruleDates(rule: Rule, startDate: string): Generator<string> {
 interface Parsed {
   uid: string;
   start: Time;
-  /** Exact length of a timed event; whole days of an all-day one. */
+  /** Calendar days followed by elapsed milliseconds. A timed DTEND gives only elapsed time. */
   length: { days: number; ms: number };
   rule: Rule | null;
   exdates: Set<number>;
@@ -345,7 +345,7 @@ function parseEvent(c: Component, zone: string, self: string | null): Parsed | n
     else if (end) length = { days: 0, ms: Math.max(0, end.ms - start.ms) };
   } else if (durProp) {
     const dur = parseDuration(durProp.value);
-    if (dur) length = start.allDay ? { days: dur.days, ms: 0 } : { days: 0, ms: Math.max(0, dur.days * DAY + dur.ms) };
+    if (dur) length = start.allDay ? { days: dur.days, ms: 0 } : { days: Math.max(0, dur.days), ms: Math.max(0, dur.ms) };
   }
   const exdates = new Set<number>();
   const exDays = new Set<string>();
@@ -387,7 +387,13 @@ function parseEvent(c: Component, zone: string, self: string | null): Parsed | n
 
 function endOf(e: Parsed, start: Time): number {
   if (start.allDay) return wallInstant(addDays(start.date, e.length.days), 0, start.zone);
-  return start.ms + e.length.ms;
+  // Add the nominal part in this occurrence's zone before the exact part (RFC 5545 §3.3.6).
+  const { days, ms } = e.length;
+  if (!days) return start.ms + ms;
+  const date = addDays(start.date, days);
+  // Keep an out-of-range duration from passing an invalid date to the zone lookup.
+  if (!isDate(date)) return start.ms + days * DAY + ms;
+  return wallInstantShifted(date, start.minute, start.zone) + start.second * 1000 + ms;
 }
 
 /** The start times of an event in [from, to), its exceptions removed. */

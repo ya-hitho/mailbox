@@ -228,7 +228,7 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     let cleaned = disable_narrow_media_queries(&strip_hidden_markup(&input.html));
     let document = mailbox_app_core::html::document(&cleaned, input.images_allowed, &look, true);
     let document = scale_text_css(&document, scale);
-    let table_fix = "<style>td,th{display:table-cell!important}tr{display:table-row!important}tbody{display:table-row-group!important}thead{display:table-header-group!important}tfoot{display:table-footer-group!important}td[style*=\"display:none\"],td[style*=\"display: none\"],th[style*=\"display:none\"],th[style*=\"display: none\"],tr[style*=\"display:none\"],tr[style*=\"display: none\"]{display:none!important}</style>";
+    let table_fix = "<style>td,th{display:table-cell!important}tr{display:table-row!important}tbody{display:table-row-group!important}thead{display:table-header-group!important}tfoot{display:table-footer-group!important}td[style*=\"display:none\"],td[style*=\"display: none\"],th[style*=\"display:none\"],th[style*=\"display: none\"],tr[style*=\"display:none\"],tr[style*=\"display: none\"]{display:none!important}table,img{max-width:100%!important}img{height:auto!important}</style>";
     let document = if let Some(at) = document.rfind("</head>") {
         format!("{}{}{}", &document[..at], table_fix, &document[at..])
     } else {
@@ -1833,6 +1833,20 @@ mod tests {
         assert!((inline_scaled.font_size - 36.0).abs() < 0.5, "{inline_scaled:?}");
         assert!((inline_scaled.line_height - 45.0).abs() < 0.5, "{inline_scaled:?}");
         assert!(layout_scaled.height > layout_base.height);
+    }
+
+    #[test]
+    fn wide_fixed_table_fits_viewport() {
+        let html = "<table width=\"640\" cellpadding=\"0\" cellspacing=\"0\"><tr><td style=\"padding:0 20px\"><p style=\"font-size:16px;line-height:24px\">Renewal date January 22 2027</p></td></tr></table>";
+        let mut req = input(html, theme(false));
+        req.viewport_width = 600.0;
+        let layout = layout_mail_html(req);
+        let max_text = layout
+            .texts
+            .iter()
+            .map(|run| run.rect.right())
+            .fold(0.0f32, f32::max);
+        assert!(max_text <= 600.5, "text right {max_text} layout width {}", layout.width);
     }
 
     #[test]

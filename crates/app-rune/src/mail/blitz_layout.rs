@@ -16,7 +16,6 @@ use blitz_html::HtmlDocument;
 use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
 use blitz_traits::shell::{ColorScheme, Viewport};
 use mailbox_tokens::color::Oklch;
-use parley::PositionedLayoutItem;
 use style::color::AbsoluteColor;
 use style::properties::ComputedValues;
 use style::properties::generated::longhands::visibility::computed_value::T as StyloVisibility;
@@ -226,7 +225,7 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
         (input.theme.body_font_size * scale).max(1.0),
         (input.theme.body_line_height * scale).max(1.0),
     );
-    let cleaned = strip_hidden_markup(&input.html);
+    let cleaned = disable_narrow_media_queries(&strip_hidden_markup(&input.html));
     let document = mailbox_app_core::html::document(&cleaned, input.images_allowed, &look, true);
     let document = scale_text_css(&document, scale);
     let table_fix = "<style>td,th{display:table-cell!important}tr{display:table-row!important}tbody{display:table-row-group!important}thead{display:table-header-group!important}tfoot{display:table-footer-group!important}td[style*=\"display:none\"],td[style*=\"display: none\"],th[style*=\"display:none\"],th[style*=\"display: none\"],tr[style*=\"display:none\"],tr[style*=\"display: none\"]{display:none!important}</style>";
@@ -878,6 +877,35 @@ fn walk_node(
     }
 }
 
+struct PendingText {
+    run: MailTextRun,
+    background: Option<Oklch>,
+    span: NodeId,
+}
+
+fn push_pending_text(layout: &mut MailLayout, pending: &mut Option<PendingText>) {
+    let Some(pending) = pending.take() else {
+        return;
+    };
+    if pending.run.text.trim().is_empty() || pending.run.rect.is_empty() {
+        return;
+    }
+    if let Some(background) = pending.background {
+        layout.boxes.push(MailBox {
+            rect: pending.run.rect,
+            background: Some(background),
+            borders: MailBorders::default(),
+        });
+    }
+    if let Some(url) = &pending.run.link {
+        layout.links.push(MailLink {
+            rect: pending.run.rect,
+            url: url.clone(),
+        });
+    }
+    layout.texts.push(pending.run);
+}
+
 fn extract_inline_text(
     doc: &BaseDocument,
     root_node: &blitz_dom::Node,
@@ -905,76 +933,80 @@ fn extract_inline_text(
         let line_height = ((metrics.block_max_coord - metrics.block_min_coord) / layout_scale)
             .max(metrics.line_height / layout_scale)
             .max(1.0);
-        for item in line.items() {
-            let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
-                continue;
-            };
-            let run = glyph_run.run();
-            let raw = inline.text.get(run.text_range()).unwrap_or_default();
-            let text: String = raw.chars().filter(|ch| *ch != '\u{FFFC}').collect();
-            if text.trim().is_empty() {
-                continue;
-            }
-            let span_id = glyph_run.style().brush.id;
-            let span_node = doc.get_node(span_id).unwrap_or(root_node);
-            let span_styles = span_node.primary_styles();
-            let styles: &ComputedValues = span_styles
-                .as_deref()
-                .map(|styles| &**styles)
-                .unwrap_or(root_styles);
-            let color = oklch(styles.get_inherited_text().color);
-            if color.alpha <= 0.001 {
-                continue;
-            }
-            let font = styles.get_font();
-            let font_size = (run.font_size() / layout_scale).max(1.0);
-            let weight = font.font_weight.value();
-            let italic = font.font_style != style::values::computed::FontStyle::normal();
-            let mono = is_mono_span(doc, span_id);
-            let (underline, strike) = decorations(doc, span_id);
-            let link = link_for_node(doc, span_id, &sanitized.links);
-            let underline = underline || link.is_some();
-            let x = content_x + glyph_run.offset() / layout_scale;
-            let width = (glyph_run.advance() / layout_scale).max(0.0);
-            let rect = MailRect {
-                x,
-                y: line_top,
-                width,
-                height: line_height,
-            };
-            if rect.is_empty() {
-                continue;
-            }
-            if span_id != root_node.id {
-                let bg = style_color(styles, &styles.get_background().background_color);
-                if bg.alpha > 0.001 {
-                    layout.boxes.push(MailBox {
-                        rect,
-                        background: Some(bg),
-                        borders: MailBorders::default(),
-                    });
+        let mut cursor_x =
+            content_x + (metrics.offset + metrics.inline_min_coord) / layout_scale;
+        let mut pending: Option<PendingText> = None;
+        for run in line.runs() {
+            for cluster in run.visual_clusters() {
+                let advance = (cluster.advance() / layout_scale).max(0.0);
+                let raw = inline.text.get(cluster.text_range()).unwrap_or_default();
+                let text: String = raw.chars().filter(|ch| *ch != '\u{FFFC}').collect();
+                let span_id = cluster.style().brush.id;
+                let span_node = doc.get_node(span_id).unwrap_or(root_node);
+                let span_styles = span_node.primary_styles();
+                let styles: &ComputedValues = span_styles
+                    .as_deref()
+                    .map(|styles| &**styles)
+                    .unwrap_or(root_styles);
+                let color = oklch(styles.get_inherited_text().color);
+                if color.alpha <= 0.001 {
+                    cursor_x += advance;
+                    continue;
                 }
+                if !text.is_empty() {
+                    let same_span = pending
+                        .as_ref()
+                        .is_some_and(|current| current.span == span_id);
+                    if !same_span {
+                        push_pending_text(layout, &mut pending);
+                    }
+                    if let Some(current) = pending.as_mut() {
+                        current.run.text.push_str(&text);
+                        current.run.rect.width = (cursor_x + advance) - current.run.rect.x;
+                    } else {
+                        let font = styles.get_font();
+                        let font_size = (font.font_size.computed_size().px() / layout_scale)
+                            .max(1.0);
+                        let weight = font.font_weight.value();
+                        let italic = font.font_style != style::values::computed::FontStyle::normal();
+                        let mono = is_mono_span(doc, span_id);
+                        let (underline, strike) = decorations(doc, span_id);
+                        let link = link_for_node(doc, span_id, &sanitized.links);
+                        let underline = underline || link.is_some();
+                        let background = if span_id != root_node.id {
+                            let bg = style_color(styles, &styles.get_background().background_color);
+                            (bg.alpha > 0.001).then_some(bg)
+                        } else {
+                            None
+                        };
+                        pending = Some(PendingText {
+                            run: MailTextRun {
+                                rect: MailRect {
+                                    x: cursor_x,
+                                    y: line_top,
+                                    width: advance,
+                                    height: line_height,
+                                },
+                                text: text.clone(),
+                                color,
+                                font_size,
+                                line_height,
+                                weight,
+                                italic,
+                                underline,
+                                strike,
+                                mono,
+                                link,
+                            },
+                            background,
+                            span: span_id,
+                        });
+                    }
+                }
+                cursor_x += advance;
             }
-            if let Some(url) = &link {
-                layout.links.push(MailLink {
-                    rect,
-                    url: url.clone(),
-                });
-            }
-            layout.texts.push(MailTextRun {
-                rect,
-                text,
-                color,
-                font_size,
-                line_height,
-                weight,
-                italic,
-                underline,
-                strike,
-                mono,
-                link,
-            });
         }
+        push_pending_text(layout, &mut pending);
     }
 }
 
@@ -1031,6 +1063,51 @@ fn link_for_node(
     None
 }
 
+
+fn disable_narrow_media_queries(html: &str) -> String {
+    let bytes = html.as_bytes();
+    let mut out = String::with_capacity(html.len());
+    let mut pos = 0;
+    while let Some(found) = html[pos..].find("@media") {
+        let start = pos + found;
+        out.push_str(&html[pos..start]);
+        let Some(open_rel) = html[start..].find('{') else {
+            out.push_str(&html[start..]);
+            return out;
+        };
+        let open = start + open_rel;
+        let mut prelude = html[start..open].to_string();
+        let mut search = 0;
+        while let Some(rel) = prelude[search..].find("max-width") {
+            let at = search + rel;
+            let rest = &prelude[at + "max-width".len()..];
+            let trimmed = rest.trim_start();
+            if let Some(after_colon) = trimmed.strip_prefix(':') {
+                let after_space = after_colon.trim_start();
+                let digits: String = after_space.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if let Ok(value) = digits.parse::<u32>() {
+                    if value <= 900 {
+                        let colon_at = at + "max-width".len() + (rest.len() - trimmed.len());
+                        let digits_start = colon_at
+                            + 1
+                            + (after_colon.len() - after_space.len());
+                        let prefix = prelude[..digits_start].to_string();
+                        let suffix = prelude[digits_start + digits.len()..].to_string();
+                        prelude = format!("{prefix}0{suffix}");
+                        search = digits_start + 1;
+                        continue;
+                    }
+                }
+            }
+            search = at + "max-width".len();
+        }
+        out.push_str(&prelude);
+        out.push('{');
+        pos = open + 1;
+    }
+    out.push_str(&html[pos..]);
+    out
+}
 
 fn strip_hidden_markup(html: &str) -> String {
     let lower = html.to_ascii_lowercase();
@@ -1866,6 +1943,56 @@ mod tests {
             Arc::ptr_eq(&layout.images[0].bytes, &shared),
             "layout must share the cached remote image buffer"
         );
+    }
+
+    #[test]
+    fn mixed_inline_and_block_heading_does_not_repeat_text() {
+        let html = r##"<table width="600"><tr><td style="font-size:0;text-align:center"><div style="font-family:Arial;font-size:28px;font-weight:700;line-height:36px;text-align:center;color:#1c3ae8"><font color="#585656">Less Planning, Less Hassle.</font>&nbsp;<div>One Plan for Your Group</div></div></td></tr></table>"##;
+        let mut req = input(html, theme(false));
+        req.viewport_width = 600.0;
+        let layout = layout_mail_html(req);
+        let joined = layout.texts.iter().map(|run| run.text.as_str()).collect::<String>();
+        assert_eq!(joined.matches("Less Planning").count(), 1, "{joined}");
+        assert_eq!(joined.matches("Hassle").count(), 1, "{joined}");
+        assert_eq!(joined.matches("One Plan").count(), 1, "{joined}");
+        for (i, a) in layout.texts.iter().enumerate() {
+            for b in layout.texts.iter().skip(i + 1) {
+                assert!(!text_rects_overlap(a.rect, b.rect), "overlap {:?} vs {:?}", a.text, b.text);
+            }
+        }
+    }
+
+    #[test]
+    fn wrapped_inline_links_are_not_repeated_or_overlapping() {
+        let html = r#"<table width="300"><tr><td><p style="font-size:15px;line-height:22px;width:300px">Visit <a href="https://github.com/settings/security-log">https://github.com/settings/security-log</a> and review this and other security events for your account, then run the review.</p></td></tr></table>"#;
+        let mut req = input(html, theme(false));
+        req.viewport_width = 320.0;
+        let layout = layout_mail_html(req);
+        let joined = layout.texts.iter().map(|run| run.text.as_str()).collect::<String>();
+        assert_eq!(joined.matches("Visit").count(), 1, "{joined}");
+        assert_eq!(joined.matches("security-log").count(), 1, "{joined}");
+        assert_eq!(joined.matches("review").count(), 2, "{joined}");
+        for (i, a) in layout.texts.iter().enumerate() {
+            for b in layout.texts.iter().skip(i + 1) {
+                assert!(!text_rects_overlap(a.rect, b.rect), "overlap {:?} vs {:?}", a.text, b.text);
+            }
+        }
+    }
+
+    #[test]
+    fn narrow_responsive_media_queries_are_disabled() {
+        let html = "<style>@media only screen and (max-width: 640px) { .container { width: 95% } } @media (min-width: 100px) { .a { color: red } }</style><p>Body</p>";
+        let cleaned = disable_narrow_media_queries(html);
+        assert!(cleaned.contains("@media only screen and (max-width: 0px)"), "{cleaned}");
+        assert!(cleaned.contains("@media (min-width: 100px)"), "{cleaned}");
+    }
+
+    fn text_rects_overlap(a: MailRect, b: MailRect) -> bool {
+        let left = a.x.max(b.x);
+        let right = a.right().min(b.right());
+        let top = a.y.max(b.y);
+        let bottom = a.bottom().min(b.bottom());
+        right > left + 1.0 && bottom > top + 1.0
     }
 
     #[test]

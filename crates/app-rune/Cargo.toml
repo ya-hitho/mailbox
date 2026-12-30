@@ -28,6 +28,7 @@ mailbox-keymap = { path = "../keymap" }
 mailbox-mcp = { path = "../mcp" }
 mailbox-migrate = { path = "../migrate" }
 mailbox-ai = { path = "../ai" }
+mailbox-signature = { path = "../signature" }
 log = "0.4"
 env_filter = { version = "2", default-features = false, features = ["std"] }
 mailbox-crash = { path = "../crash" }

@@ -1000,6 +1000,38 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
     );
     let signature = state.signature(id).cloned();
     let has_signature = signature.is_some();
+    let signature_name = settings
+        .as_ref()
+        .map(|settings| settings.sender_name_edit.text.trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| account.name.clone());
+    let signature_address = account.address.clone();
+    editor = editor.child(
+        row()
+            .w_full()
+            .gap(metrics::space::S2)
+            .center_y()
+            .child(
+                text("Designed signature")
+                    .font(typography::style("text-control", scale))
+                    .color(p.fg())
+                    .grow(1.0),
+            )
+            .child(primitives::button(
+                p,
+                "Edit design",
+                ButtonVariant::Secondary,
+                ButtonSize::Sm,
+                move |state: &mut S| {
+                    S::open_signature_window(
+                        state,
+                        id,
+                        signature_address.clone(),
+                        signature_name.clone(),
+                    );
+                },
+            )),
+    );
     editor = editor.child(
         row()
             .w_full()

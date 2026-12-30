@@ -3309,6 +3309,7 @@ dependencies = [
  "mailbox-keymap",
  "mailbox-mcp",
  "mailbox-migrate",
+ "mailbox-signature",
  "mailbox-store",
  "mailbox-sync",
  "mailbox-tokens",

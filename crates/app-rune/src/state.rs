@@ -12,7 +12,10 @@ use crate::adapter::{AccountSummary, DemoAdapter, EmptyAdapter, MailAdapter, Thr
 use crate::service_adapter::ServiceAdapter;
 use crate::appearance::{self, ProfileSession};
 use crate::commands::CommandHost;
-use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, keys, settings, theme_editor};
+use crate::{
+    accounts, attachments, booking_flow, calendar, commands, compose, keyboard, keys, settings,
+    signature_editor, theme_editor,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Density {
@@ -141,6 +144,8 @@ pub struct State {
     pub current: Option<ThreadDetail>,
     pub expanded: Vec<bool>,
     pub sidebar_open: bool,
+    pub signature_editor: signature_editor::SignatureEditorState,
+    pub signature_window: Option<rune::WindowHandle>,
     pub account_filter: Option<u8>,
     pub unread_only: bool,
     pub show_only: ShowOnly,
@@ -362,6 +367,8 @@ impl State {
             current: None,
             expanded: Vec::new(),
             sidebar_open: true,
+            signature_editor: signature_editor::SignatureEditorState::default(),
+            signature_window: None,
             account_filter: None,
             unread_only: false,
             show_only: ShowOnly::All,
@@ -2034,6 +2041,152 @@ impl State {
             .unwrap_or(1)
     }
 
+    /// Opens the signature editor window for an address of an account.
+    pub fn open_signature_editor(&mut self, account_id: u64, address: &str, name: &str) {
+        let stored = if self.accounts.is_real() {
+            mailbox_app_core::service::started().and_then(|service| {
+                let id = mailbox_core::contract::model::AccountId(account_id as i64);
+                service.account(id).and_then(|account| {
+                    mailbox_app_core::compose::sender::stored_signature(&account, address).cloned()
+                })
+            })
+        } else {
+            None
+        };
+        self.accounts.signature_request = Some(accounts::SignatureRequest {
+            account_id,
+            address: address.to_owned(),
+            name: name.to_owned(),
+        });
+        self.signature_editor
+            .open(account_id, address, name, stored);
+        if self.signature_editor.is_new {
+            self.signature_editor.lookup_sent();
+        }
+        if let Some(window) = &self.signature_window {
+            window.focus();
+            return;
+        }
+        let Some(handle) = self.handle.clone() else {
+            return;
+        };
+        let spec = rune::SharedWindowSpec::new(
+            "signature",
+            "Signature",
+            (1040.0, 760.0),
+            crate::shell::signature_window_view,
+        )
+        .min_size((640.0, 480.0))
+        .on_key(signature_window_on_key)
+        .poll(signature_window_poll)
+        .on_close(|state: &mut State, _| {
+            state.signature_window = None;
+            state.accounts.signature_request = None;
+            state.signature_editor.close();
+        });
+        let window = handle.open_shared_window(spec);
+        self.signature_window = Some(window);
+    }
+
+    /// Closes the signature editor window and drops its request.
+    pub fn close_signature_editor(&mut self) {
+        self.accounts.signature_request = None;
+        self.signature_editor.close();
+        if let Some(window) = self.signature_window.take() {
+            window.close();
+        }
+    }
+
+    /// Saves the signature: real accounts through the service, demo accounts in memory.
+    pub fn save_signature_editor(&mut self, without_logo: bool) {
+        match self.signature_editor.prepare_save(without_logo) {
+            signature_editor::SaveOutcome::Saved(request) => {
+                if self.accounts.is_real() {
+                    if mailbox_app_core::service::started().is_some() {
+                        self.signature_editor.spawn_save(request);
+                    } else {
+                        let generation = request.generation;
+                        let _ = self.signature_editor.finish_save(
+                            generation,
+                            Err("Mailbox is not ready to save the signature yet.".into()),
+                        );
+                    }
+                } else {
+                    let generation = request.generation;
+                    let _ = self.signature_editor.finish_save(generation, Ok(()));
+                    self.poll_signature_editor();
+                }
+            }
+            signature_editor::SaveOutcome::Error(message) => {
+                self.signature_editor.set_notice(message);
+            }
+            signature_editor::SaveOutcome::Busy | signature_editor::SaveOutcome::Nothing => {}
+        }
+    }
+
+    /// Removes the signature of the open address.
+    pub fn remove_signature_editor(&mut self) {
+        match self.signature_editor.prepare_remove() {
+            signature_editor::SaveOutcome::Saved(request) => {
+                if self.accounts.is_real() {
+                    if mailbox_app_core::service::started().is_some() {
+                        self.signature_editor.spawn_save(request);
+                    } else {
+                        let generation = request.generation;
+                        let _ = self.signature_editor.finish_save(
+                            generation,
+                            Err("Mailbox is not ready to save the signature yet.".into()),
+                        );
+                    }
+                } else {
+                    let generation = request.generation;
+                    let _ = self.signature_editor.finish_save(generation, Ok(()));
+                    self.poll_signature_editor();
+                }
+            }
+            signature_editor::SaveOutcome::Error(message) => {
+                self.signature_editor.set_notice(message);
+            }
+            signature_editor::SaveOutcome::Busy | signature_editor::SaveOutcome::Nothing => {}
+        }
+    }
+
+    /// Drains signature editor background work and closes the window after a successful save.
+    pub fn poll_signature_editor(&mut self) -> bool {
+        let mut changed = self.signature_editor.poll_async();
+        if let Some(notice) = self.signature_editor.take_save_notice() {
+            self.apply_signature_save_notice(notice);
+            self.close_signature_editor();
+            changed = true;
+        }
+        changed
+    }
+
+    fn apply_signature_save_notice(&mut self, notice: signature_editor::SignatureSaveNotice) {
+        let Some(settings) = self.accounts.settings_mut(notice.account_id) else {
+            return;
+        };
+        if notice.remove {
+            settings.signature = None;
+            settings.signature_draft.clear();
+            settings.signature_edit = rune::TextEdit::new("");
+        } else {
+            settings.signature_draft = notice.text.clone();
+            settings.signature_edit = rune::TextEdit::new(notice.text.clone());
+            if let Some(signature) = settings.signature.as_mut() {
+                signature.text = notice.text;
+                signature.for_replies = notice.for_replies;
+                signature.above_quote = notice.above_quote;
+            } else {
+                settings.signature = Some(accounts::Signature {
+                    text: notice.text,
+                    for_replies: notice.for_replies,
+                    above_quote: notice.above_quote,
+                });
+            }
+        }
+    }
+
     pub fn open_dialog(&mut self, dialog: DialogKind) {
         if dialog == DialogKind::Compose && !self.compose.open {
             let account = self.default_account_id();
@@ -2413,14 +2566,77 @@ impl accounts::AccountsHost for State {
         self.settings.section = settings::Section::Notifications;
     }
 
-    fn open_signature_window(&mut self, account_id: u64, _address: String, _name: String) {
+    fn open_signature_window(&mut self, account_id: u64, address: String, name: String) {
         self.accounts.select_account(account_id);
-        self.screen = Screen::Accounts;
+        self.open_signature_editor(account_id, &address, &name);
     }
 
     fn open_bridge(&mut self) {
         self.screen = Screen::Accounts;
         self.show_toast("Install and start Proton Bridge, then connect again.", false);
+    }
+}
+
+impl signature_editor::SignatureEditorHost for State {
+    fn signature_editor(&self) -> &signature_editor::SignatureEditorState {
+        &self.signature_editor
+    }
+
+    fn signature_editor_mut(&mut self) -> &mut signature_editor::SignatureEditorState {
+        &mut self.signature_editor
+    }
+
+    fn signature_account_tone(&self) -> usize {
+        self.accounts
+            .accounts
+            .iter()
+            .find(|account| account.id == self.signature_editor.account_id)
+            .map(|account| account.tone)
+            .unwrap_or(1)
+    }
+
+    fn signature_ai_config(&self) -> signature_editor::SignatureAiConfig {
+        let ai = &self.accounts.ai;
+        let backend = if ai.selected_backend.is_empty() {
+            self.settings.agent_backend.clone()
+        } else {
+            ai.selected_backend.clone()
+        };
+        signature_editor::SignatureAiConfig {
+            enabled: ai.enabled,
+            backend,
+            model: ai.model.clone(),
+            commands: serde_json::to_string(&ai.commands).unwrap_or_default(),
+            search_path: String::new(),
+        }
+    }
+
+    fn signature_ai_enabled(&self) -> bool {
+        self.accounts.ai.enabled
+    }
+
+    fn signature_close(&mut self) {
+        self.close_signature_editor();
+    }
+
+    fn signature_ai_start(&mut self, words: Option<String>) {
+        let config = self.signature_ai_config();
+        let request = self.signature_editor.begin_ai(words, &config);
+        if let Some(request) = request {
+            self.signature_editor.spawn_ai(request);
+        }
+    }
+
+    fn signature_enable_ai(&mut self) {
+        self.accounts.set_ai_enabled(true);
+    }
+
+    fn signature_save_request(&mut self, without_logo: bool) {
+        self.save_signature_editor(without_logo);
+    }
+
+    fn signature_remove_request(&mut self) {
+        self.remove_signature_editor();
     }
 }
 
@@ -2605,6 +2821,43 @@ impl commands::CommandHost for State {
             commands::CommandAction::Noop => {}
         }
     }
+}
+
+fn signature_window_poll(s: &mut State, _now: f64, _tx: &mut rune::Tx) -> bool {
+    s.poll_signature_editor()
+}
+
+/// Keys for the signature editor window: Esc steps back, then cancel; the keymap runs
+/// signature actions.
+pub fn signature_window_on_key(
+    s: &mut State,
+    ev: &rune::KeyEvent,
+    _tx: &mut rune::Tx,
+) -> bool {
+    use rune::Key;
+    if !s.signature_editor.open {
+        return false;
+    }
+    if matches!(ev.key, Key::Escape) {
+        if s.signature_editor.is_ai_busy() {
+            s.signature_editor.stop_ai();
+        } else if s.signature_editor.show_html {
+            s.signature_editor.show_html = false;
+        } else {
+            s.close_signature_editor();
+        }
+        return true;
+    }
+    if let Some(handled) = s.dispatch_keymap(
+        ev,
+        &[
+            mailbox_keymap::Scope::App,
+            mailbox_keymap::Scope::Signature,
+        ],
+    ) {
+        return handled;
+    }
+    false
 }
 
 /// Global unhandled-key shortcuts, dispatched through the saved keymap.
@@ -2832,6 +3085,20 @@ impl State {
             "compose.attach" => {
                 self.pending_pick_attachments = true;
             }
+            "signature.save" => {
+                if self.signature_editor.is_open()
+                    && self.signature_editor.is_dirty()
+                    && !self.signature_editor.is_busy()
+                {
+                    self.save_signature_editor(false);
+                }
+            }
+            "signature.toggleHtml" => {
+                if self.signature_editor.is_open() {
+                    self.signature_editor.show_html = !self.signature_editor.show_html;
+                }
+            }
+            "signature.askAi" => {}
             _ => {}
         }
         true
@@ -3083,6 +3350,9 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
         if s.compose.phase != before {
             changed = true;
         }
+    }
+    if s.signature_editor.open && s.poll_signature_editor() {
+        changed = true;
     }
     changed
 }

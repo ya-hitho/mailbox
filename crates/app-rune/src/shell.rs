@@ -8,7 +8,16 @@ use mailbox_ui_rune::{a11y, icons, metrics, overlay, typography, Palette};
 use crate::adapter::{AccountSummary, FolderItem};
 use crate::mail;
 use crate::state::{DialogKind, Screen, StartupStatus, State};
-use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, settings, theme_editor};
+use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, settings, signature_editor, theme_editor};
+
+/// The content of the signature editor window.
+pub fn signature_window_view(s: &State, _cx: &mut Cx<State>) -> El {
+    let p = s.palette();
+    signature_editor::view(
+        s,
+        signature_editor::SignatureEditorContext::new(p, s.text_scale),
+    )
+}
 
 /// The content of a detached reader window.
 pub fn reader_window_view(s: &State, _cx: &mut Cx<State>) -> El {

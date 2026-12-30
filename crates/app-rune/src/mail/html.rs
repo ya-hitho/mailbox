@@ -944,6 +944,12 @@ fn text_run(run: &MailTextRun, p: &Palette, index: usize, text_index: usize) -> 
     }
     let len = run.text.len();
     let mut style = TextStyle::new(run.font_size.max(1.0), run.weight).lh(run.line_height.max(1.0));
+    if !run.family.trim().is_empty() {
+        style = style.family(rune::Family::intern(&run.family));
+    }
+    if run.tracking.is_finite() && run.tracking.abs() > 0.0001 {
+        style = style.tracking(run.tracking);
+    }
     if run.italic {
         style = style.italic();
     }

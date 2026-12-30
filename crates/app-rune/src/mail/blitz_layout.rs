@@ -19,7 +19,9 @@ use mailbox_tokens::color::Oklch;
 use style::color::AbsoluteColor;
 use style::properties::ComputedValues;
 use style::properties::generated::longhands::visibility::computed_value::T as StyloVisibility;
+use style::values::computed::Length;
 use style::values::computed::TextDecorationLine;
+use style::values::computed::font::{GenericFontFamily, SingleFontFamily};
 
 /// Resolved colors and typography for one layout pass.
 #[derive(Clone, Debug)]
@@ -123,6 +125,8 @@ pub struct MailTextRun {
     pub font_size: f32,
     pub line_height: f32,
     pub weight: f32,
+    pub tracking: f32,
+    pub family: String,
     pub italic: bool,
     pub underline: bool,
     pub strike: bool,
@@ -228,7 +232,11 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     let cleaned = disable_narrow_media_queries(&strip_hidden_markup(&input.html));
     let document = mailbox_app_core::html::document(&cleaned, input.images_allowed, &look, true);
     let document = scale_text_css(&document, scale);
-    let table_fix = "<style>td,th{display:table-cell!important}tr{display:table-row!important}tbody{display:table-row-group!important}thead{display:table-header-group!important}tfoot{display:table-footer-group!important}td[style*=\"display:none\"],td[style*=\"display: none\"],th[style*=\"display:none\"],th[style*=\"display: none\"],tr[style*=\"display:none\"],tr[style*=\"display: none\"]{display:none!important}table,img{max-width:100%!important}img{height:auto!important}</style>";
+    let width = input.viewport_width.max(1.0);
+    let document = normalize_table_widths(&document, width);
+    let document = normalize_body_width(&document, width);
+    let document = normalize_image_dimensions(&document);
+    let table_fix = "<style>td,th{display:table-cell!important}tr{display:table-row!important}tbody{display:table-row-group!important}thead{display:table-header-group!important}tfoot{display:table-footer-group!important}td[style*=\"display:none\"],td[style*=\"display: none\"],th[style*=\"display:none\"],th[style*=\"display: none\"],tr[style*=\"display:none\"],tr[style*=\"display: none\"]{display:none!important}table,img{max-width:100%}</style>";
     let document = if let Some(at) = document.rfind("</head>") {
         format!("{}{}{}", &document[..at], table_fix, &document[at..])
     } else {
@@ -239,7 +247,6 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     let provider = Arc::new(LocalResources {
         resources: resources.clone(),
     });
-    let width = input.viewport_width.max(1.0);
     let viewport = Viewport::new(
         width.ceil() as u32,
         2000,
@@ -322,6 +329,164 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     layout.height = max_bottom.max(1.0);
     layout.missing_remote_images = missing_remote;
     layout
+}
+
+fn image_dimension_attr(value: &str) -> Option<String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    if let Some(number) = lower.strip_suffix('%') {
+        let number = number.trim();
+        if number.parse::<f32>().is_ok() {
+            return Some(format!("{number}%"));
+        }
+        return None;
+    }
+    let number = lower.strip_suffix("px").unwrap_or(&lower).trim();
+    if number.parse::<f32>().is_ok() {
+        Some(format!("{number}px"))
+    } else {
+        None
+    }
+}
+
+fn style_has_property(style: &str, property: &str) -> bool {
+    style.split(';').any(|part| {
+        part.split(':')
+            .next()
+            .is_some_and(|name| name.trim().eq_ignore_ascii_case(property))
+    })
+}
+
+fn find_attr_value(tag: &str, target: &str) -> Option<(usize, usize)> {
+    let bytes = tag.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'>' {
+        i += 1;
+    }
+    while i < bytes.len() {
+        while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] == b'>' {
+            break;
+        }
+        let name_start = i;
+        while i < bytes.len()
+            && !bytes[i].is_ascii_whitespace()
+            && bytes[i] != b'='
+            && bytes[i] != b'>'
+        {
+            i += 1;
+        }
+        let name = &tag[name_start..i];
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i < bytes.len() && bytes[i] == b'=' {
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            let (vstart, vend) = if i < bytes.len() && (bytes[i] == b'"' || bytes[i] == b'\'') {
+                let quote = bytes[i];
+                i += 1;
+                let start = i;
+                while i < bytes.len() && bytes[i] != quote {
+                    i += 1;
+                }
+                let end = i;
+                if i < bytes.len() {
+                    i += 1;
+                }
+                (start, end)
+            } else {
+                let start = i;
+                while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'>' {
+                    i += 1;
+                }
+                (start, i)
+            };
+            if name.eq_ignore_ascii_case(target) {
+                return Some((vstart, vend));
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+fn normalize_image_tag(tag: &str) -> String {
+    let width = find_attr_value(tag, "width").map(|(s, e)| tag[s..e].to_string());
+    let height = find_attr_value(tag, "height").map(|(s, e)| tag[s..e].to_string());
+    let style_range = find_attr_value(tag, "style");
+    let style = style_range.map(|(s, e)| tag[s..e].to_string()).unwrap_or_default();
+    let mut additions = Vec::new();
+    if !style_has_property(&style, "width") {
+        if let Some(width) = width.as_deref().and_then(image_dimension_attr) {
+            additions.push(format!("width:{width}"));
+        }
+    }
+    if !style_has_property(&style, "height") {
+        if let Some(height) = height.as_deref().and_then(image_dimension_attr) {
+            additions.push(format!("height:{height}"));
+        }
+    }
+    if additions.is_empty() {
+        return tag.to_string();
+    }
+    let mut updated = style.trim().trim_end_matches(';').to_string();
+    if !updated.is_empty() {
+        updated.push(';');
+    }
+    updated.push_str(&additions.join(";"));
+    if let Some((s, e)) = style_range {
+        let mut out = String::with_capacity(tag.len() + 24);
+        out.push_str(&tag[..s]);
+        out.push_str(&updated);
+        out.push_str(&tag[e..]);
+        out
+    } else if let Some(gt) = tag.rfind('>') {
+        let insert = if gt > 0 && tag.as_bytes()[gt - 1] == b'/' { gt - 1 } else { gt };
+        let mut out = String::with_capacity(tag.len() + 24);
+        out.push_str(&tag[..insert]);
+        out.push_str(&format!(" style=\"{updated}\""));
+        out.push_str(&tag[insert..]);
+        out
+    } else {
+        tag.to_string()
+    }
+}
+
+fn normalize_body_width(html: &str, viewport: f32) -> String {
+    map_start_tags(html, "body", |tag| normalize_table_tag(tag, viewport))
+}
+
+fn normalize_image_dimensions(html: &str) -> String {
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len() + 64);
+    let mut pos = 0usize;
+    while let Some(rel) = lower[pos..].find("<img") {
+        let start = pos + rel;
+        let after = lower.as_bytes().get(start + 4).copied();
+        if !after.is_some_and(|b| b.is_ascii_whitespace() || b == b'>' || b == b'/') {
+            out.push_str(&html[pos..start + 4]);
+            pos = start + 4;
+            continue;
+        }
+        out.push_str(&html[pos..start]);
+        let Some(end) = find_tag_end(html, start) else {
+            out.push_str(&html[start..]);
+            return out;
+        };
+        out.push_str(&normalize_image_tag(&html[start..=end]));
+        pos = end + 1;
+    }
+    out.push_str(&html[pos..]);
+    out
 }
 
 fn prepare_node(mutr: &mut DocumentMutator<'_>, id: NodeId, prep: &mut Prepare<'_>) {
@@ -883,6 +1048,37 @@ struct PendingText {
     span: NodeId,
 }
 
+fn css_font_family(styles: &ComputedValues) -> String {
+    styles
+        .get_font()
+        .font_family
+        .families
+        .iter()
+        .map(|family| match family {
+            SingleFontFamily::FamilyName(name) => name.name.as_str().to_string(),
+            SingleFontFamily::Generic(generic) => match generic {
+                GenericFontFamily::Serif => "serif".to_string(),
+                GenericFontFamily::SansSerif => "sans-serif".to_string(),
+                GenericFontFamily::Monospace => "monospace".to_string(),
+                GenericFontFamily::Cursive => "cursive".to_string(),
+                GenericFontFamily::Fantasy => "fantasy".to_string(),
+                _ => "sans-serif".to_string(),
+            },
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn css_letter_spacing(styles: &ComputedValues) -> f32 {
+    let font_size = styles.get_font().font_size.computed_size().px();
+    styles
+        .get_inherited_text()
+        .letter_spacing
+        .0
+        .resolve(Length::new(font_size))
+        .px()
+}
+
 fn push_pending_text(layout: &mut MailLayout, pending: &mut Option<PendingText>) {
     let Some(pending) = pending.take() else {
         return;
@@ -968,6 +1164,8 @@ fn extract_inline_text(
                         let font_size = (font.font_size.computed_size().px() / layout_scale)
                             .max(1.0);
                         let weight = font.font_weight.value();
+                        let tracking = css_letter_spacing(styles) / layout_scale;
+                        let family = css_font_family(styles);
                         let italic = font.font_style != style::values::computed::FontStyle::normal();
                         let mono = is_mono_span(doc, span_id);
                         let (underline, strike) = decorations(doc, span_id);
@@ -992,6 +1190,8 @@ fn extract_inline_text(
                                 font_size,
                                 line_height,
                                 weight,
+                                tracking,
+                                family,
                                 italic,
                                 underline,
                                 strike,
@@ -1167,6 +1367,173 @@ fn strip_hidden_markup(html: &str) -> String {
         pos = start + 1;
     }
     out
+}
+
+fn parse_px_decl(value: &str) -> Option<f32> {
+    let value = value.trim().trim_end_matches("!important").trim();
+    let lower = value.to_ascii_lowercase();
+    let number = lower.strip_suffix("px")?.trim();
+    number.parse::<f32>().ok().filter(|n| n.is_finite() && *n > 0.0)
+}
+
+fn normalize_table_style(style: &str, viewport: f32) -> String {
+    let mut has_width = false;
+    let mut max_width = None;
+    for declaration in style.split(';') {
+        let Some((property, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        let property = property.trim();
+        if property.eq_ignore_ascii_case("width") {
+            has_width = true;
+        } else if property.eq_ignore_ascii_case("max-width") {
+            max_width = parse_px_decl(value);
+        }
+    }
+    let Some(max_width) = max_width else {
+        return style.to_string();
+    };
+    if has_width {
+        return style.to_string();
+    }
+    let width = max_width.min(viewport).max(1.0);
+    let mut updated = style.trim().trim_end_matches(';').to_string();
+    if !updated.is_empty() {
+        updated.push(';');
+    }
+    updated.push_str(&format!("width:{width}px"));
+    updated
+}
+
+fn normalize_table_tag(tag: &str, viewport: f32) -> String {
+    let bytes = tag.as_bytes();
+    let mut i = 0usize;
+    while i + 5 <= tag.len() {
+        let boundary_before = i == 0 || bytes[i - 1].is_ascii_whitespace();
+        let boundary_after = i + 5 == tag.len()
+            || bytes[i + 5].is_ascii_whitespace()
+            || bytes[i + 5] == b'=';
+        if boundary_before && boundary_after && tag[i..i + 5].eq_ignore_ascii_case("style") {
+            let mut k = i + 5;
+            while k < tag.len() && bytes[k].is_ascii_whitespace() {
+                k += 1;
+            }
+            if k < tag.len() && bytes[k] == b'=' {
+                let mut vstart = k + 1;
+                while vstart < tag.len() && bytes[vstart].is_ascii_whitespace() {
+                    vstart += 1;
+                }
+                if vstart < tag.len() && (bytes[vstart] == b'"' || bytes[vstart] == b'\'') {
+                    let quote = bytes[vstart];
+                    let mut vend = vstart + 1;
+                    while vend < tag.len() && bytes[vend] != quote {
+                        vend += 1;
+                    }
+                    if vend < tag.len() {
+                        let style = &tag[vstart + 1..vend];
+                        let updated = normalize_table_style(style, viewport);
+                        if updated != style {
+                            let mut out = String::with_capacity(tag.len() + 24);
+                            out.push_str(&tag[..vstart + 1]);
+                            out.push_str(&updated);
+                            out.push_str(&tag[vend..]);
+                            return out;
+                        }
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    tag.to_string()
+}
+
+fn map_start_tags(html: &str, name: &str, mut map: impl FnMut(&str) -> String) -> String {
+    let lower = html.to_ascii_lowercase();
+    let needle = format!("<{name}");
+    let mut out = String::with_capacity(html.len() + 32);
+    let mut pos = 0usize;
+    while let Some(rel) = lower[pos..].find(&needle) {
+        let start = pos + rel;
+        let after = lower.as_bytes().get(start + needle.len()).copied();
+        if !after.is_some_and(|b| b.is_ascii_whitespace() || b == b'>' || b == b'/') {
+            out.push_str(&html[pos..start + needle.len()]);
+            pos = start + needle.len();
+            continue;
+        }
+        out.push_str(&html[pos..start]);
+        let Some(end) = find_tag_end(html, start) else {
+            out.push_str(&html[start..]);
+            return out;
+        };
+        out.push_str(&map(&html[start..=end]));
+        pos = end + 1;
+    }
+    out.push_str(&html[pos..]);
+    out
+}
+
+fn body_max_width(html: &str, viewport: f32) -> f32 {
+    let lower = html.to_ascii_lowercase();
+    let Some(start) = lower.find("<body") else {
+        return viewport;
+    };
+    let after = lower.as_bytes().get(start + 5).copied();
+    if !after.is_some_and(|b| b.is_ascii_whitespace() || b == b'>') {
+        return viewport;
+    }
+    let Some(end) = find_tag_end(html, start) else {
+        return viewport;
+    };
+    let tag = &html[start..=end];
+    let Some((s, e)) = find_attr_value(tag, "style") else {
+        return viewport;
+    };
+    let style = &tag[s..e];
+    let mut limit = viewport;
+    for declaration in style.split(';') {
+        let Some((property, value)) = declaration.split_once(':') else {
+            continue;
+        };
+        let property = property.trim();
+        if property.eq_ignore_ascii_case("max-width") || property.eq_ignore_ascii_case("width") {
+            if let Some(width) = parse_px_decl(value) {
+                limit = limit.min(width);
+            }
+        }
+    }
+    limit.max(1.0)
+}
+
+fn clamp_attribute_width(tag: &str, max_width: f32) -> String {
+    let Some((s, e)) = find_attr_value(tag, "width") else {
+        return tag.to_string();
+    };
+    let value = &tag[s..e];
+    let lower = value.trim().to_ascii_lowercase();
+    let number = lower.strip_suffix("px").unwrap_or(&lower).trim();
+    let Some(width) = number.parse::<f32>().ok().filter(|n| n.is_finite()) else {
+        return tag.to_string();
+    };
+    if width <= max_width {
+        return tag.to_string();
+    }
+    let mut out = String::with_capacity(tag.len() + 2);
+    out.push_str(&tag[..s]);
+    out.push_str("100%");
+    out.push_str(&tag[e..]);
+    out
+}
+
+fn normalize_table_widths(html: &str, viewport: f32) -> String {
+    let max_width = body_max_width(html, viewport);
+    let normalize = |tag: &str| {
+        let clamped = clamp_attribute_width(tag, max_width);
+        normalize_table_tag(&clamped, max_width)
+    };
+    let html = map_start_tags(html, "table", normalize);
+    let html = map_start_tags(&html, "td", normalize);
+    map_start_tags(&html, "th", normalize)
 }
 
 fn scale_text_css(html: &str, scale: f32) -> String {
@@ -1653,6 +2020,73 @@ mod tests {
             assert_eq!(image.bytes.as_ref(), png.as_slice(), "{image:?}");
         }
         assert!(text_of(&layout).contains("Inline"));
+    }
+
+    const WIDE_PNG_B64: &str = "iVBORw0KGgoAAAANSUhEUgAAAZAAAADICAIAAABJdyC1AAACA0lEQVR42u3UMQ0AAAjAMEAS/gUgCxUcJK2EHcvpDoAPSgLAsAAMCzAsAMMCMCzAsAAMC8CwAMMCMCwAwwIMC8CwAAwLMCwAwwIwLMCwAAwLwLAAwwIwLADDAgwLwLAADAswLADDAgwLwLAADAswLADDAjAswLAADAvAsADDAjAsAMMCDAvAsAAMCzAsAMMCMCzAsAAMC8CwAMMCMCwAwwIMC8CwAAwLMCwAwwIMC8CwAAwLMCwAwwIwLMCwAAwLwLAAwwIwLADDAgwLwLAADAswLADDAjAswLAADAvAsADDAjAsAMMCDAvAsAAMCzAsAMMCDAvAsAAMCzAsAMMCMCzAsAAMC8CwAMMCMCwAwwIMC8CwAAwLMCwAwwIwLMCwAAwLwLAAwwIwLADDAgwLwLAADAswLADDAgwLwLAADAswLADDAjAswLAADAvAsADDAjAsAMMCDAvAsAAMCzAsAMMCMCzAsAAMC8CwAMMCMCwAwwIMC8CwAAwLMCwAwwIMC8CwAAwLMCwAwwIwLMCwAAwLwLAAwwIwLADDAgwLwLAADAswLADDAjAswLAADAvAsADDAjAsAMMCDAvAsAAMCzAsAMMCDAvAsAAMCzAsAMMCMCzAsAAMC8CwAMMCMCwAwwIMC8CwAAwLMCwAwwIwLMCwAAwLwLAAwwIwLADDAgwL4M4CqLoCvG9U14EAAAAASUVORK5CYII=";
+
+    #[test]
+    fn image_height_attribute_scales_with_aspect_ratio() {
+        let data_uri = format!("data:image/png;base64,{WIDE_PNG_B64}");
+        let html = format!(
+            r##"<table width="300"><tr><td><img src="{data_uri}" height="30" alt="Logo"></td></tr></table><p style="font-size:14px;line-height:20px">We noticed a new login.</p>"##
+        );
+        let layout = layout_mail_html(input(&html, theme(false)));
+        let image = layout.images.first().expect("image");
+        assert!((image.rect.height - 30.0).abs() < 0.5, "{:?}", image.rect);
+        assert!((image.rect.width - 60.0).abs() < 0.5, "{:?}", image.rect);
+        let run = layout
+            .texts
+            .iter()
+            .find(|run| run.text.contains("We noticed"))
+            .expect("text");
+        assert!(run.rect.y >= image.rect.bottom() - 0.5, "text {:?} image {:?}", run.rect, image.rect);
+    }
+
+    #[test]
+    fn table_max_width_wraps_text_inside_centered_body() {
+        let html = r#"<body style="max-width:300px;margin:0 auto;"><table style="border-collapse:collapse;max-width:300px;margin:0 auto;"><tr><td><span style="font-size:15px;line-height:20px">Someone just logged into your Meta Account near Grünbach, Germany on Chrome on Linux. If this wasn't you, we're here to help you take some simple steps to secure your account.</span></td></tr></table></body>"#;
+        let mut req = input(html, theme(false));
+        req.viewport_width = 600.0;
+        let layout = layout_mail_html(req);
+        assert!(layout.texts.len() >= 2, "{:?}", layout.texts);
+        let max_right = layout
+            .texts
+            .iter()
+            .map(|text| text.rect.right())
+            .fold(0.0f32, f32::max);
+        assert!(max_right <= 452.5, "max_right={max_right} {:?}", layout.texts);
+        for text in &layout.texts {
+            assert!(text.rect.x >= -0.5, "text x outside body: {:?}", text.rect);
+        }
+    }
+
+    #[test]
+    fn table_max_width_gets_a_definite_width_without_replacing_explicit_width() {
+        let html = r#"<table style="max-width:480px"><tr><td>x</td></tr></table><table style="width:200px;max-width:480px"><tr><td>y</td></tr></table>"#;
+        let normalized = normalize_table_widths(html, 850.0);
+        assert!(normalized.contains("max-width:480px;width:480px"), "{normalized}");
+        assert_eq!(normalized.matches("width:200px").count(), 1, "{normalized}");
+        assert_eq!(normalized.matches(";width:480px").count(), 1, "{normalized}");
+    }
+
+    #[test]
+    fn oversized_fixed_table_cell_width_is_clamped() {
+        let html = r#"<table width="100%"><tr><td><table><tr><td width="960"><body style="max-width:480px;margin:0 auto;"><table id="email_table" style="max-width:480px;margin:0 auto;"><tr><td><span style="font-size:15px;line-height:20px">Someone just logged into your Meta Account near Grünbach, Germany on Chrome on Linux. More words wrap this paragraph inside the body.</span></td></tr></table></body></td></tr></table></td></tr></table>"#;
+        let mut request = input(html, theme(false));
+        request.viewport_width = 600.0;
+        let layout = layout_mail_html(request);
+        assert!(layout.width <= 600.5, "layout width {}", layout.width);
+        assert!(layout.texts.len() >= 3, "{:?}", layout.texts);
+        let max_right = layout
+            .texts
+            .iter()
+            .map(|text| text.rect.right())
+            .fold(0.0f32, f32::max);
+        assert!(
+            max_right <= 540.5,
+            "max_right={max_right} {:?}",
+            layout.texts
+        );
     }
 
     #[test]

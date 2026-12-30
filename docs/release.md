@@ -40,7 +40,7 @@ a check does not occupy all CPU cores.
 `scripts/package-local.sh` builds the Rune app (`mailbox-rune`) with the workspace Rust toolchain and
 packs `dist/mailbox-<version>-x86_64.tar.gz` with only the `mailbox` binary, plus
 `dist/SHA256SUMS`. The version starts at `0.4.0` for the Rune cutover series. The patch number counts commits after
-that base commit (`git rev-list --count f1d734ef..HEAD~1`), unless `MAILBOX_VERSION` is set. The
+that base commit (`git rev-list --count 4a0d25ad..HEAD~1`), unless `MAILBOX_VERSION` is set. The
 tag is `v<version>`.
 
 `scripts/install-local.sh` installs the built binary as `~/.local/bin/mailbox`, with the desktop

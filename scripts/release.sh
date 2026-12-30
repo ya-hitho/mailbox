@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=${MAILBOX_VERSION:-0.4.$(git rev-list --count f1d734ef..HEAD~1)}
+version=${MAILBOX_VERSION:-0.4.$(git rev-list --count 4a0d25ad..HEAD~1)}
 arch=$(uname -m)
 out=${OUT:-dist}
 repo=${MAILBOX_RELEASE_REPO:-ya-hitho/mailbox}

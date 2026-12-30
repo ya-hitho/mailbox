@@ -861,15 +861,18 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
                             .color(p.fg_subtle()),
                     ),
             )
-            .child(primitives::button(
-                p,
-                "Save sender name",
-                ButtonVariant::Secondary,
-                ButtonSize::Sm,
-                move |state: &mut S| {
-                    state.accounts_mut().apply_sender_name_edit(id);
-                },
-            )),
+            .child(
+                primitives::button(
+                    p,
+                    "Save sender name",
+                    ButtonVariant::Secondary,
+                    ButtonSize::Sm,
+                    move |state: &mut S| {
+                        state.accounts_mut().apply_sender_name_edit(id);
+                    },
+                )
+                .key("account-save-sender"),
+            ),
     );
     for alias in state.aliases(id).to_vec() {
         let address = alias.address.clone();
@@ -973,15 +976,18 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
                     )
                     .child(primitives::field_shell(p, alias_name_input, false).w_full()),
             )
-            .child(primitives::button(
-                p,
-                "Add address",
-                ButtonVariant::Secondary,
-                ButtonSize::Sm,
-                move |state: &mut S| {
-                    state.accounts_mut().add_alias_from_edits(id);
-                },
-            )),
+            .child(
+                primitives::button(
+                    p,
+                    "Add address",
+                    ButtonVariant::Secondary,
+                    ButtonSize::Sm,
+                    move |state: &mut S| {
+                        state.accounts_mut().add_alias_from_edits(id);
+                    },
+                )
+                .key("account-add-alias"),
+            ),
     );
 
     // Signature.
@@ -1095,15 +1101,18 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
                     )
                     .child(primitives::field_shell(p, signature_input, false).w_full()),
             )
-            .child(primitives::button(
-                p,
-                "Save signature",
-                ButtonVariant::Secondary,
-                ButtonSize::Sm,
-                move |state: &mut S| {
-                    state.accounts_mut().apply_signature_edit(id);
-                },
-            )),
+            .child(
+                primitives::button(
+                    p,
+                    "Save signature",
+                    ButtonVariant::Secondary,
+                    ButtonSize::Sm,
+                    move |state: &mut S| {
+                        state.accounts_mut().apply_signature_edit(id);
+                    },
+                )
+                .key("account-save-signature"),
+            ),
     );
     if let Some(signature) = &signature {
         if !signature.text.trim().is_empty() {

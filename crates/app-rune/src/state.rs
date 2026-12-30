@@ -149,6 +149,7 @@ pub struct State {
     pub signature_editor: signature_editor::SignatureEditorState,
     pub signature_window: Option<rune::WindowHandle>,
     pub account_filter: Option<i64>,
+    pub open_account_groups: std::collections::BTreeSet<i64>,
     pub unread_only: bool,
     pub show_only: ShowOnly,
     pub group_by: GroupBy,
@@ -383,6 +384,7 @@ impl State {
             signature_editor: signature_editor::SignatureEditorState::default(),
             signature_window: None,
             account_filter: None,
+            open_account_groups: std::collections::BTreeSet::new(),
             unread_only: false,
             show_only: ShowOnly::All,
             group_by: GroupBy::None,
@@ -1234,6 +1236,7 @@ impl State {
     pub fn select_account(&mut self, account: i64) {
         self.screen = Screen::Mail;
         self.account_filter = Some(account);
+        self.pending_server_search = None;
         self.folder = "inbox".to_string();
         self.selected_thread = None;
         self.list_status = ListStatus::Ready;
@@ -1244,11 +1247,22 @@ impl State {
     pub fn show_all_accounts(&mut self) {
         self.screen = Screen::Mail;
         self.account_filter = None;
+        self.pending_server_search = None;
         self.folder = "inbox".to_string();
         self.selected_thread = None;
         self.list_status = ListStatus::Ready;
         self.refresh_threads();
         self.sync_folder_commands();
+    }
+
+    pub fn toggle_account_group(&mut self, account: i64) {
+        if !self.open_account_groups.remove(&account) {
+            self.open_account_groups.insert(account);
+        }
+    }
+
+    pub fn account_group_open(&self, account: i64) -> bool {
+        self.open_account_groups.contains(&account)
     }
 
     pub fn open_folder(&mut self, id: &str) {
@@ -1494,7 +1508,8 @@ impl State {
     pub fn refresh_threads(&mut self) {
         if self.list_status == ListStatus::Ready {
             self.threads = if self.folder == "outbox" || self.folder == "scheduled" {
-                self.adapter.outbox_rows(self.folder == "scheduled")
+                self.adapter
+                    .outbox_rows_for(self.account_filter, self.folder == "scheduled")
             } else {
                 self.adapter.threads_for(self.account_filter, &self.folder)
             };
@@ -1525,6 +1540,12 @@ impl State {
 
     pub fn apply_filter(&mut self) {
         let needle = self.query.text.trim().to_lowercase();
+        let account = self.account_filter;
+        let owners: Vec<Option<i64>> = self
+            .threads
+            .iter()
+            .map(|thread| self.adapter.thread_account_id(thread))
+            .collect();
         let unread_only = self.unread_only;
         let show_only = self.show_only;
         let server = self.server_query;
@@ -1532,8 +1553,9 @@ impl State {
             .threads
             .iter()
             .enumerate()
-            .filter(|(_, thread)| {
-                (!unread_only || thread.unread)
+            .filter(|(index, thread)| {
+                account.is_none_or(|id| owners[*index].is_none_or(|owner| owner == id))
+                    && (!unread_only || thread.unread)
                     && match show_only {
                         ShowOnly::All => true,
                         ShowOnly::Unread => thread.unread,
@@ -1562,10 +1584,10 @@ impl State {
                     return;
                 }
             } else {
-                self.threads = self.adapter.search(&needle);
+                self.threads = self.adapter.search_for(self.account_filter, &needle);
                 self.server_query = true;
                 if self.search_on_server {
-                    crate::service_adapter::request_server_search(&needle);
+                    crate::service_adapter::request_server_search(&needle, self.account_filter);
                     self.pending_server_search = Some(needle);
                 } else {
                     self.pending_server_search = None;
@@ -3364,6 +3386,7 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     if s.pending_server_search.is_some()
         && let Some(result) = crate::service_adapter::poll_server_search()
         && s.pending_server_search.as_deref() == Some(result.query.as_str())
+        && result.account == s.account_filter
     {
         s.pending_server_search = None;
         if result.failed {
@@ -3575,7 +3598,7 @@ mod tests {
     use crate::adapter::{
         AccountSummary, FolderItem, MailAdapter, ThreadDetail, ThreadSummary,
     };
-    use rune::TextEdit;
+    use rune::{Key, KeyEvent, Mods, TextEdit};
     use super::*;
     use mailbox_migrate::file::Part;
 
@@ -3689,6 +3712,7 @@ mod tests {
                 Some(1) => vec![
                     folder("inbox", "Inbox", Some(1)),
                     folder("folder:1:Alpha", "Alpha", Some(1)),
+                    folder("folder:1:Alpha/Child", "Alpha/Child", None),
                 ],
                 Some(2) => vec![
                     folder("inbox", "Inbox", Some(1)),
@@ -3702,13 +3726,51 @@ mod tests {
             vec![thread("a", 1), thread("b", 1)]
         }
 
-        fn threads_for(&self, account: Option<i64>, _folder: &str) -> Vec<ThreadSummary> {
+        fn threads_for(&self, account: Option<i64>, folder: &str) -> Vec<ThreadSummary> {
+            match (account, folder) {
+                (None, "drafts") => vec![thread("a-draft", 1), thread("b-draft", 1)],
+                (None, _) => self.threads("inbox"),
+                (Some(1), "drafts") => vec![thread("a-draft", 1)],
+                (Some(2), "drafts") => vec![thread("b-draft", 1)],
+                (Some(1), _) => vec![thread("a", 1)],
+                (Some(2), _) => vec![thread("b", 1)],
+                (Some(_), _) => Vec::new(),
+            }
+        }
+
+        fn search_for(&self, account: Option<i64>, _query: &str) -> Vec<ThreadSummary> {
             match account {
-                None => self.threads("inbox"),
-                Some(1) => vec![thread("a", 1)],
-                Some(2) => vec![thread("b", 1)],
+                None => vec![thread("a-search", 1), thread("b-search", 1)],
+                Some(1) => vec![thread("a-search", 1)],
+                Some(2) => vec![thread("b-search", 1)],
                 Some(_) => Vec::new(),
             }
+        }
+
+        fn outbox_rows_for(&self, account: Option<i64>, scheduled: bool) -> Vec<ThreadSummary> {
+            match (account, scheduled) {
+                (None, false) => vec![thread("a-outbox", 1), thread("b-outbox", 1)],
+                (None, true) => vec![thread("a-sched", 1), thread("b-sched", 1)],
+                (Some(1), false) => vec![thread("a-outbox", 1)],
+                (Some(2), false) => vec![thread("b-outbox", 1)],
+                (Some(1), true) => vec![thread("a-sched", 1)],
+                (Some(2), true) => vec![thread("b-sched", 1)],
+                _ => Vec::new(),
+            }
+        }
+
+        fn thread_account_id(&self, thread: &ThreadSummary) -> Option<i64> {
+            if thread.id.starts_with('a') {
+                Some(1)
+            } else if thread.id.starts_with('b') {
+                Some(2)
+            } else {
+                None
+            }
+        }
+
+        fn is_real(&self) -> bool {
+            true
         }
 
         fn thread(&self, _id: &str) -> Option<ThreadDetail> {
@@ -3733,7 +3795,7 @@ mod tests {
         assert_eq!(state.account_filter, Some(1));
         assert_eq!(
             state.folder_list().iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
-            vec!["inbox", "folder:1:Alpha"]
+            vec!["inbox", "folder:1:Alpha", "folder:1:Alpha/Child"]
         );
         assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a"]);
         assert_eq!(state.visible.len(), 1);
@@ -3758,7 +3820,7 @@ mod tests {
         let mut rt = rune::Runtime::new(
             state,
             crate::shell::view,
-            (1440.0, 1000.0),
+            (1440.0, 2200.0),
             rune::Env::new(true, 1.0),
         );
         rt.frame(0.0);
@@ -3769,7 +3831,7 @@ mod tests {
     fn element(rt: &rune::Runtime<State>, key: &str) -> rune::ElementInfo {
         rt.elements()
             .into_iter()
-            .find(|element| element.key.as_deref() == Some(key))
+            .find(|element| !element.exiting && element.key.as_deref() == Some(key))
             .unwrap_or_else(|| panic!("missing element {key}"))
     }
 
@@ -3806,6 +3868,140 @@ mod tests {
         rt.frame(0.0);
         let unified = element(&rt, "folder-inbox");
         assert!(unified.label.as_deref().is_some_and(|l| l.starts_with("Unified Inbox")));
+
+        let group = element(&rt, "sidebar-account-1");
+        assert_eq!(group.role, "button");
+        assert!(!rt.state.account_group_open(1));
+        rt.click("sidebar-account-1");
+        rt.frame(0.0);
+        assert!(rt.state.account_group_open(1));
+        let parent = element(&rt, "folder-label-folder:1:Alpha");
+        let child = element(&rt, "folder-label-folder:1:Alpha/Child");
+        assert!(
+            child.rect[0] >= parent.rect[0] + 20.0,
+            "grouped child folder must indent: parent {} child {}",
+            parent.rect[0],
+            child.rect[0]
+        );
+        assert!(element(&rt, "folder-folder:1:Alpha/Child").label.as_deref().is_some_and(|l| l.starts_with("Child")));
+        rt.click("sidebar-account-1");
+        rt.frame(0.0);
+        assert!(!rt.state.account_group_open(1));
+        assert!(!rt.elements().iter().any(|el| {
+            !el.exiting && el.key.as_deref() == Some("folder-folder:1:Alpha")
+        }));
+
+        rt.click("rail-account-1");
+        rt.frame(0.0);
+        let parent = element(&rt, "folder-label-folder:1:Alpha");
+        let child = element(&rt, "folder-label-folder:1:Alpha/Child");
+        assert!(
+            child.rect[0] >= parent.rect[0] + 16.0,
+            "selected account child folder must indent"
+        );
+        let inbox = element(&rt, "folder-inbox");
+        assert!(
+            inbox.label.as_deref().is_some_and(|l| l.contains("1 unread")),
+            "inbox count must announce unread: {:?}",
+            inbox.label
+        );
+        rt.update(|state, _tx| {
+            state.sidebar_counts = crate::settings::SidebarCounts::Unread;
+        });
+        rt.frame(0.0);
+        let alpha = element(&rt, "folder-folder:1:Alpha");
+        assert!(
+            alpha.label.as_deref().is_some_and(|l| l.contains("1 unread")),
+            "custom folder count must announce unread: {:?}",
+            alpha.label
+        );
+    }
+
+    #[test]
+    fn selected_account_scopes_drafts_search_outbox_and_scheduled() {
+        let mut state = test_state(Box::new(TwoAccountAdapter));
+        state.search_on_server = false;
+
+        state.select_account(1);
+        state.open_folder("drafts");
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a-draft"]);
+
+        state.query = TextEdit::new("needle");
+        state.filter_changed();
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a-search"]);
+        assert_eq!(state.visible.len(), 1);
+
+        state.query = TextEdit::new("");
+        state.open_folder("outbox");
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a-outbox"]);
+        state.open_folder("scheduled");
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a-sched"]);
+
+        state.select_account(1);
+        state.threads = vec![thread("a", 1), thread("b", 1)];
+        state.apply_filter();
+        assert_eq!(state.visible.len(), 1, "foreign account thread must be filtered");
+        assert_eq!(state.threads[state.visible[0]].id, "a");
+
+        state.select_account(2);
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["b"]);
+        assert_eq!(state.visible.len(), 1);
+        state.open_folder("drafts");
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["b-draft"]);
+    }
+
+    #[test]
+    fn account_fields_accept_typed_text_and_save_controls_apply() {
+        let mut state = State::test_demo();
+        state.screen = Screen::Accounts;
+        state.accounts.open_account(1);
+        let mut rt = runtime(state);
+        let type_key = |rt: &mut rune::Runtime<State>, key: rune::Key| {
+            rt.key(KeyEvent {
+                key,
+                mods: Mods::default(),
+            });
+            rt.frame(0.0);
+        };
+
+        rt.click("account-sender-name");
+        rt.frame(0.0);
+        type_key(&mut rt, Key::End);
+        type_key(&mut rt, Key::Text(" Jr".into()));
+        let edited_sender = rt
+            .state
+            .accounts
+            .settings(1)
+            .unwrap()
+            .sender_name_edit
+            .text
+            .clone();
+        assert!(edited_sender.ends_with(" Jr"), "typed sender name: {edited_sender:?}");
+        rt.click("account-save-sender");
+        rt.frame(0.0);
+        assert_eq!(
+            rt.state.accounts.settings(1).unwrap().sender_name,
+            edited_sender.trim()
+        );
+
+        rt.click("account-alias-address");
+        rt.frame(0.0);
+        type_key(&mut rt, Key::Text("alias@example.com".into()));
+        rt.click("account-alias-name");
+        rt.frame(0.0);
+        type_key(&mut rt, Key::Text("Alias".into()));
+        rt.click("account-add-alias");
+        rt.frame(0.0);
+        assert!(rt.state.accounts.aliases(1).iter().any(|alias| {
+            alias.address == "alias@example.com" && alias.name == "Alias"
+        }));
+
+        rt.click("account-signature-text");
+        rt.frame(0.0);
+        type_key(&mut rt, Key::Text("Thanks".into()));
+        rt.click("account-save-signature");
+        rt.frame(0.0);
+        assert_eq!(rt.state.accounts.signature(1).unwrap().text, "Thanks");
     }
 
     #[test]

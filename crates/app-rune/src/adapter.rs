@@ -98,6 +98,20 @@ pub trait MailAdapter {
         let _ = account;
         self.threads(folder)
     }
+    /// Search threads for one account, or all accounts for `None`.
+    fn search_for(&self, account: Option<i64>, query: &str) -> Vec<ThreadSummary> {
+        let _ = account;
+        self.search(query)
+    }
+    /// Outbox or Scheduled rows for one account, or all accounts for `None`.
+    fn outbox_rows_for(&self, account: Option<i64>, scheduled: bool) -> Vec<ThreadSummary> {
+        let _ = account;
+        self.outbox_rows(scheduled)
+    }
+    /// The owning account id when the adapter can tell it from the summary.
+    fn thread_account_id(&self, _thread: &ThreadSummary) -> Option<i64> {
+        None
+    }
     fn accounts(&self) -> Vec<AccountSummary> {
         Vec::new()
     }
@@ -405,12 +419,20 @@ impl MailAdapter for DemoAdapter {
     }
 
     fn folders(&self) -> Vec<FolderItem> {
+        let unread = |folder: &str| {
+            let count = self
+                .threads
+                .iter()
+                .filter(|thread| self.matches_any(folder, thread) && thread.summary.unread)
+                .count();
+            (count > 0).then_some(count)
+        };
         vec![
-            FolderItem { id: "inbox".into(), name: "Unified Inbox".into(), icon: "inbox".into(), count: None },
-            FolderItem { id: "starred".into(), name: "Starred".into(), icon: "star".into(), count: None },
-            FolderItem { id: "sent".into(), name: "Sent".into(), icon: "send".into(), count: None },
-            FolderItem { id: "drafts".into(), name: "Drafts".into(), icon: "file".into(), count: None },
-            FolderItem { id: "archive".into(), name: "Archive".into(), icon: "archive".into(), count: None },
+            FolderItem { id: "inbox".into(), name: "Unified Inbox".into(), icon: "inbox".into(), count: unread("inbox") },
+            FolderItem { id: "starred".into(), name: "Starred".into(), icon: "star".into(), count: unread("starred") },
+            FolderItem { id: "sent".into(), name: "Sent".into(), icon: "send".into(), count: unread("sent") },
+            FolderItem { id: "drafts".into(), name: "Drafts".into(), icon: "file".into(), count: unread("drafts") },
+            FolderItem { id: "archive".into(), name: "Archive".into(), icon: "archive".into(), count: unread("archive") },
         ]
     }
 
@@ -429,7 +451,11 @@ impl MailAdapter for DemoAdapter {
         let count = |folder: &str| {
             self.threads
                 .iter()
-                .filter(|thread| thread.account_id == account_id && self.matches_any(folder, thread))
+                .filter(|thread| {
+                    thread.account_id == account_id
+                        && self.matches_any(folder, thread)
+                        && thread.summary.unread
+                })
                 .count()
         };
         let inbox = count("inbox");
@@ -441,7 +467,7 @@ impl MailAdapter for DemoAdapter {
                 id: "inbox".into(),
                 name: "Inbox".into(),
                 icon: "inbox".into(),
-                count: Some(inbox),
+                count: (inbox > 0).then_some(inbox),
             },
             FolderItem {
                 id: "starred".into(),
@@ -462,21 +488,43 @@ impl MailAdapter for DemoAdapter {
                 count: (drafts > 0).then_some(drafts),
             },
         ];
-        let custom = match account_id {
-            1 => ("Receipts", 2usize),
-            2 => ("Travel", 1usize),
-            3 => ("Projects", 0usize),
-            _ => ("", 0),
+        let custom: &[&str] = match account_id {
+            1 => &["Receipts", "Receipts/Tax"],
+            2 => &["Travel"],
+            3 => &["Projects"],
+            _ => &[],
         };
-        if !custom.0.is_empty() {
+        for name in custom {
             folders.push(FolderItem {
-                id: format!("folder:{account_id}:{}", custom.0),
-                name: custom.0.to_string(),
+                id: format!("folder:{account_id}:{name}"),
+                name: (*name).to_string(),
                 icon: "folder".into(),
-                count: (custom.1 > 0).then_some(custom.1),
+                count: None,
             });
         }
         folders
+    }
+
+    fn search_for(&self, account: Option<i64>, query: &str) -> Vec<ThreadSummary> {
+        let needle = query.trim().to_lowercase();
+        self.threads
+            .iter()
+            .filter(|thread| account.is_none_or(|id| thread.account_id == id))
+            .filter(|thread| {
+                needle.is_empty()
+                    || thread.summary.sender.to_lowercase().contains(&needle)
+                    || thread.summary.subject.to_lowercase().contains(&needle)
+                    || thread.summary.snippet.to_lowercase().contains(&needle)
+            })
+            .map(|thread| thread.summary.clone())
+            .collect()
+    }
+
+    fn thread_account_id(&self, thread: &ThreadSummary) -> Option<i64> {
+        self.threads
+            .iter()
+            .find(|entry| entry.summary.id == thread.id)
+            .map(|entry| entry.account_id)
     }
 
     fn threads_for(&self, account: Option<i64>, folder: &str) -> Vec<ThreadSummary> {

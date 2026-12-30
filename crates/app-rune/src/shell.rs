@@ -732,53 +732,100 @@ fn sidebar(s: &State, p: &Palette, width: f32) -> El {
     );
 
     let mut body = col().w_full().gap(1.0).py(metrics::space::S1);
-    let folders: Vec<FolderItem> = s.folder_list();
-    for item in folders {
-        body = body.child(folder_row(s, p, &item));
-    }
-    if selected_account.is_none() && !accounts.is_empty() {
-        body = body.child(
-            row()
-                .key("sidebar-folders-label")
-                .w_full()
-                .px(10.0)
-                .pt(14.0)
-                .pb(4.0)
-                .child(
-                    text("Folders".to_string())
-                        .font(typography::style("text-label-sm", s.text_scale))
-                        .color(p.fg_subtle()),
-                ),
-        );
+    if let Some(_selected) = selected_account {
+        let folders = s.folder_list();
+        for item in folders.iter().filter(|item| !is_custom_folder(item)) {
+            body = body.child(folder_row(s, p, item, 10.0));
+        }
+        let custom: Vec<&FolderItem> = folders.iter().filter(|item| is_custom_folder(item)).collect();
+        if !custom.is_empty() {
+            body = body.child(folder_section_label(p, s.text_scale));
+            for item in custom {
+                let depth = folder_depth(item).min(2);
+                let padding = [10.0, 30.0, 50.0][depth];
+                body = body.child(folder_row(s, p, item, padding));
+            }
+        }
+    } else {
+        let folders = s.folder_list();
+        for item in folders.iter().filter(|item| {
+            matches!(
+                item.id.as_str(),
+                "inbox" | "starred" | "sent" | "drafts" | "outbox" | "scheduled"
+            )
+        }) {
+            body = body.child(folder_row(s, p, item, 10.0));
+        }
+
+        let mut groups: Vec<(AccountSummary, Vec<FolderItem>)> = Vec::new();
         for account in &accounts {
-            let id = account.id;
-            let name = account.name.clone();
-            let address = account.address.clone();
-            let account_row = row()
-                .key(format!("sidebar-account-{id}"))
-                .w_full()
-                .h(28.0)
-                .px(10.0)
-                .gap(10.0)
-                .radius(metrics::radius::MD)
-                .center_y()
-                .role(a11y::BUTTON)
-                .label(format!("{name}, {address}"))
-                .focusable(true)
-                .focus_ring(2.0, 2.0, p.accent_solid())
-                .hover_fill(p.nav_hover())
-                .press_fill(p.nav_pressed())
-                .on_press(move |state: &mut State| state.select_account(id))
-                .child(account_mark::for_summary(p, account, 18.0))
-                .child(
-                    text(name.to_string())
-                        .font(typography::style("text-label-sm", s.text_scale))
-                        .color(p.fg_muted())
-                        .truncate()
-                        .grow(1.0),
-                )
-                .child(icons::icon("chevron-right", 14.0, p.fg_subtle()));
-            body = body.child(account_row);
+            let custom: Vec<FolderItem> = s
+                .adapter
+                .folders_for(Some(account.id))
+                .into_iter()
+                .filter(is_custom_folder)
+                .collect();
+            if !custom.is_empty() {
+                groups.push((account.clone(), custom));
+            }
+        }
+        if !groups.is_empty() {
+            body = body.child(folder_section_label(p, s.text_scale));
+            for (account, custom) in groups {
+                let id = account.id;
+                let open = s.account_group_open(id);
+                let count: usize = custom.iter().filter_map(|item| item.count).sum();
+                let label = if !open && count > 0 {
+                    format!("{}, {count} unread", account.name)
+                } else {
+                    account.name.clone()
+                };
+                let mut head = row()
+                    .key(format!("sidebar-account-{id}"))
+                    .w_full()
+                    .h(28.0)
+                    .pl(10.0)
+                    .pr(10.0)
+                    .gap(10.0)
+                    .radius(metrics::radius::MD)
+                    .center_y()
+                    .role(a11y::BUTTON)
+                    .label(label)
+                    .checked(open)
+                    .focusable(true)
+                    .focus_ring(2.0, 2.0, p.accent_solid())
+                    .hover_fill(p.nav_hover())
+                    .press_fill(p.nav_pressed())
+                    .on_press(move |state: &mut State| state.toggle_account_group(id))
+                    .child(account_mark::for_summary(p, &account, 15.0))
+                    .child(
+                        text(account.name.clone())
+                            .font(typography::style("text-label", s.text_scale))
+                            .color(p.fg_muted())
+                            .truncate()
+                            .grow(1.0),
+                    )
+                    .child(icons::icon(
+                        if open { "chevron-down" } else { "chevron-right" },
+                        12.0,
+                        p.fg_subtle(),
+                    ));
+                if !open && count > 0 {
+                    head = head.child(
+                        text(count.to_string())
+                            .font(typography::style("text-caption", s.text_scale))
+                            .color(p.fg_subtle()),
+                    );
+                }
+                body = body.child(head);
+                if open {
+                    for item in &custom {
+                        let depth = folder_depth(item).min(2);
+                        let padding = 22.0 + 24.0 * depth as f32;
+                        body = body.child(folder_row(s, p, item, padding));
+                    }
+                }
+            }
         }
     }
     bar = bar.child(
@@ -792,21 +839,76 @@ fn sidebar(s: &State, p: &Palette, width: f32) -> El {
     bar
 }
 
-fn folder_row(s: &State, p: &Palette, item: &FolderItem) -> El {
-    let active = s.folder == item.id;
-    let fg = if active { p.fg() } else { p.fg_muted() };
-    let display_name = if item.id == "inbox" && s.account_filter.is_some() {
+fn is_custom_folder(item: &FolderItem) -> bool {
+    item.id.starts_with("folder:")
+}
+
+fn folder_depth(item: &FolderItem) -> usize {
+    if is_custom_folder(item) {
+        item.name.matches('/').count()
+    } else {
+        0
+    }
+}
+
+fn folder_section_label(p: &Palette, scale: f32) -> El {
+    row()
+        .key("sidebar-folders-label")
+        .w_full()
+        .px(10.0)
+        .pt(14.0)
+        .pb(4.0)
+        .child(
+            text("Folders".to_string())
+                .font(typography::style("text-label-sm", scale))
+                .color(p.fg_subtle()),
+        )
+}
+
+fn folder_display_name(s: &State, item: &FolderItem) -> String {
+    if item.id == "inbox" && s.account_filter.is_some() {
         "Inbox".to_string()
+    } else if is_custom_folder(item) {
+        item.name
+            .rsplit('/')
+            .next()
+            .unwrap_or(item.name.as_str())
+            .to_string()
     } else {
         item.name.clone()
-    };
+    }
+}
+
+fn folder_display_count(s: &State, item: &FolderItem) -> Option<usize> {
+    let count = item.count.filter(|count| *count > 0)?;
+    if matches!(item.id.as_str(), "inbox" | "outbox" | "scheduled")
+        || (is_custom_folder(item) && s.sidebar_counts == settings::SidebarCounts::Unread)
+    {
+        Some(count)
+    } else {
+        None
+    }
+}
+
+fn folder_count_phrase(item: &FolderItem, count: usize) -> String {
+    match item.id.as_str() {
+        "outbox" => format!("{count} waiting"),
+        "scheduled" => format!("{count} scheduled"),
+        _ => format!("{count} unread"),
+    }
+}
+
+fn folder_row(s: &State, p: &Palette, item: &FolderItem, padding: f32) -> El {
+    let active = s.folder == item.id;
+    let fg = if active { p.fg() } else { p.fg_muted() };
+    let display_name = folder_display_name(s, item);
     let id = item.id.clone();
-    let count = item.count.filter(|count| *count > 0);
+    let count = folder_display_count(s, item);
     let label = format!(
         "{}{}{}",
         display_name,
         match count {
-            Some(count) => format!(", {count} unread"),
+            Some(count) => format!(", {}", folder_count_phrase(item, count)),
             None => String::new(),
         },
         if active { ", current" } else { "" }
@@ -815,7 +917,8 @@ fn folder_row(s: &State, p: &Palette, item: &FolderItem) -> El {
         .key(format!("folder-{}", item.id))
         .w_full()
         .h(30.0)
-        .px(10.0)
+        .pl(padding)
+        .pr(10.0)
         .gap(10.0)
         .radius(metrics::radius::MD)
         .center_y()
@@ -834,6 +937,7 @@ fn folder_row(s: &State, p: &Palette, item: &FolderItem) -> El {
         .child(icons::icon(&item.icon, 15.0, fg))
         .child(
             text(display_name.to_string())
+                .key(format!("folder-label-{}", item.id))
                 .font(typography::style("text-control", s.text_scale))
                 .color(fg)
                 .truncate()

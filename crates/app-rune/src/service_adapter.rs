@@ -107,11 +107,7 @@ impl ServiceAdapter {
     }
 
     fn count_for(&self, folder: &str) -> Option<usize> {
-        let query = Self::query_for(folder);
-        self.service
-            .block_on(self.service.list_read(move |store| store.count(&query)))
-            .ok()
-            .map(|count| count.threads as usize)
+        self.count_unread_query(Self::query_for(folder))
     }
 
     fn query_for_account(folder: &str, account: i64) -> Query {
@@ -129,7 +125,11 @@ impl ServiceAdapter {
         query
     }
 
-    fn count_query(&self, query: Query) -> Option<usize> {
+    fn count_unread_query(&self, mut query: Query) -> Option<usize> {
+        query.clauses.push(Clause {
+            negated: false,
+            term: Term::Is(mailbox_core::contract::query::State::Unread),
+        });
         self.service
             .block_on(self.service.list_read(move |store| store.count(&query)))
             .ok()
@@ -446,8 +446,8 @@ pub fn raw_source_json(message_id: &str) -> Option<serde_json::Value> {
 
 /// Requests an asynchronous server search and returns a ticket. Poll with
 /// [`poll_server_search`] on the UI thread.
-pub fn request_server_search(query: &str) -> u64 {
-    server_search::request(query)
+pub fn request_server_search(query: &str, account: Option<i64>) -> u64 {
+    server_search::request(query, account)
 }
 
 /// The result of a finished server search without a waiter, or `None` while it runs.
@@ -458,6 +458,7 @@ pub fn poll_server_search() -> Option<ServerSearchResult> {
 #[derive(Clone, Debug)]
 pub struct ServerSearchResult {
     pub query: String,
+    pub account: Option<i64>,
     pub threads: Vec<ThreadSummary>,
     pub failed: bool,
     pub more: bool,
@@ -482,7 +483,7 @@ mod server_search {
         })
     }
 
-    pub fn request(query: &str) -> u64 {
+    pub fn request(query: &str, account: Option<i64>) -> u64 {
         let query = query.trim().to_string();
         let generation = match state().lock() {
             Ok(mut guard) => {
@@ -496,6 +497,7 @@ mod server_search {
             if let Ok(mut guard) = state().lock() {
                 guard.result = Some(ServerSearchResult {
                     query,
+                    account,
                     threads: Vec::new(),
                     failed: false,
                     more: false,
@@ -508,6 +510,7 @@ mod server_search {
                 if guard.generation == generation {
                     guard.result = Some(ServerSearchResult {
                         query,
+                        account,
                         threads: Vec::new(),
                         failed: true,
                         more: false,
@@ -522,7 +525,12 @@ mod server_search {
             let mut more = false;
             let mut failed = parsed.is_err();
             if let Ok(base) = parsed {
-                let accounts: Vec<_> = service.accounts().into_iter().map(|a| a.id).collect();
+                let accounts: Vec<_> = service
+                    .accounts()
+                    .into_iter()
+                    .map(|a| a.id)
+                    .filter(|id| account.is_none_or(|selected| selected == id.0))
+                    .collect();
                 for account in accounts {
                     let mut clauses = base.clauses.clone();
                     clauses.push(Clause {
@@ -567,6 +575,7 @@ mod server_search {
                 if guard.generation == generation {
                     guard.result = Some(ServerSearchResult {
                         query,
+                        account,
                         threads: summaries,
                         failed,
                         more,
@@ -580,6 +589,90 @@ mod server_search {
     pub fn poll() -> Option<ServerSearchResult> {
         let mut guard = state().lock().ok()?;
         guard.result.take()
+    }
+}
+
+impl ServiceAdapter {
+    fn draft_rows_scoped(&self, account_filter: Option<i64>) -> Vec<ThreadSummary> {
+        let rows = self
+            .service
+            .block_on(async { self.service.engine.editor_summaries().await })
+            .unwrap_or_default();
+        let accounts = self.account_map();
+        rows.into_iter()
+            .filter_map(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .filter_map(|value| {
+                let account = value["account"].as_i64().unwrap_or(0);
+                if account_filter.is_some_and(|id| id != account) {
+                    return None;
+                }
+                let id = value["id"].as_str().unwrap_or("").to_string();
+                let tone = accounts.get(&AccountId(account)).map_or(1, |a| a.tone);
+                let subject = value["subject"].as_str().unwrap_or("(No subject)").to_string();
+                let snippet = value["snippet"].as_str().unwrap_or("").to_string();
+                let updated = value["updated"].as_i64().unwrap_or(0);
+                let attachment = value["attachments"].as_u64().unwrap_or(0) > 0;
+                Some(ThreadSummary {
+                    id: format!("draft:{id}"),
+                    sender: "Draft".to_string(),
+                    subject,
+                    snippet,
+                    time: format_list_time(updated),
+                    account_tone: tone,
+                    unread: false,
+                    starred: false,
+                    attachment,
+                    message_count: 1,
+                    automated: false,
+                })
+            })
+            .collect()
+    }
+
+    fn outbox_rows_scoped(&self, account_filter: Option<i64>, scheduled: bool) -> Vec<ThreadSummary> {
+        let accounts = self.account_map();
+        let items = self
+            .service
+            .block_on(async { self.service.engine.outbox().await })
+            .unwrap_or_default();
+        items
+            .into_iter()
+            .filter(|item| account_filter.is_none_or(|id| item.account.0 == id))
+            .filter(|item| item.scheduled == scheduled)
+            .map(|item| {
+                let sender = match item.to.first() {
+                    Some(address) => format!(
+                        "To {}",
+                        address
+                            .name
+                            .clone()
+                            .filter(|name| !name.trim().is_empty())
+                            .unwrap_or_else(|| address.email.clone())
+                    ),
+                    None => "No recipients".to_string(),
+                };
+                let snippet = match &item.state {
+                    mailbox_sync::OutboxState::Failed(reason) => format!("Failed: {reason}"),
+                    mailbox_sync::OutboxState::Sending => "Sending".to_string(),
+                    _ if item.scheduled => format!("Scheduled for {}", format_list_time(item.send_at)),
+                    _ => "Waiting to send".to_string(),
+                };
+                let tone = accounts.get(&item.account).map_or(1, |account| account.tone);
+                ThreadSummary {
+                    id: format!("outbox-{}", item.id.0),
+                    sender,
+                    subject: item.subject.clone(),
+                    snippet,
+                    time: format_list_time(item.send_at),
+                    account_tone: tone,
+                    unread: false,
+                    starred: false,
+                    attachment: false,
+                    message_count: 1,
+                    automated: false,
+                }
+            })
+            .collect()
     }
 }
 
@@ -600,18 +693,13 @@ impl MailAdapter for ServiceAdapter {
             ("spam", "Spam", "spam"),
             ("trash", "Trash", "trash"),
         ];
-        let drafts_count = self.draft_rows().len();
         let mut folders: Vec<FolderItem> = rows
             .into_iter()
             .map(|(id, name, icon)| FolderItem {
                 id: id.to_string(),
                 name: name.to_string(),
                 icon: icon.to_string(),
-                count: if id == "drafts" {
-                    Some(drafts_count)
-                } else {
-                    self.count_for(id)
-                },
+                count: self.count_for(id),
             })
             .collect();
         let outbox_count = self.outbox_rows(false).len();
@@ -622,7 +710,7 @@ impl MailAdapter for ServiceAdapter {
                 FolderItem {
                     id: "outbox".into(),
                     name: "Outbox".into(),
-                    icon: "send".into(),
+                    icon: "clock".into(),
                     count: Some(outbox_count),
                 },
             );
@@ -633,7 +721,7 @@ impl MailAdapter for ServiceAdapter {
                 FolderItem {
                     id: "scheduled".into(),
                     name: "Scheduled".into(),
-                    icon: "clock".into(),
+                    icon: "calendar".into(),
                     count: Some(scheduled_count),
                 },
             );
@@ -689,9 +777,27 @@ impl MailAdapter for ServiceAdapter {
                 id: id.to_string(),
                 name: name.to_string(),
                 icon: icon.to_string(),
-                count: self.count_query(Self::query_for_account(id, account_id)),
+                count: self.count_unread_query(Self::query_for_account(id, account_id)),
             })
             .collect();
+        let outbox_count = self.outbox_rows_for(Some(account_id), false).len();
+        if outbox_count > 0 {
+            folders.push(FolderItem {
+                id: "outbox".into(),
+                name: "Outbox".into(),
+                icon: "clock".into(),
+                count: Some(outbox_count),
+            });
+        }
+        let scheduled_count = self.outbox_rows_for(Some(account_id), true).len();
+        if scheduled_count > 0 {
+            folders.push(FolderItem {
+                id: "scheduled".into(),
+                name: "Scheduled".into(),
+                icon: "calendar".into(),
+                count: Some(scheduled_count),
+            });
+        }
         let custom: Vec<String> = self.service.block_on(async {
             self.service
                 .list_read(move |store| {
@@ -724,7 +830,7 @@ impl MailAdapter for ServiceAdapter {
             return self.threads(folder);
         };
         if folder == "drafts" {
-            return self.draft_rows();
+            return self.draft_rows_scoped(Some(account_id));
         }
         let query = Self::query_for_account(folder, account_id);
         let accounts = self.account_map();
@@ -941,48 +1047,24 @@ impl MailAdapter for ServiceAdapter {
     }
 
     fn outbox_rows(&self, scheduled: bool) -> Vec<ThreadSummary> {
+        self.outbox_rows_scoped(None, scheduled)
+    }
+
+    fn outbox_rows_for(&self, account: Option<i64>, scheduled: bool) -> Vec<ThreadSummary> {
+        self.outbox_rows_scoped(account, scheduled)
+    }
+
+    fn thread_account_id(&self, thread: &ThreadSummary) -> Option<i64> {
         let accounts = self.account_map();
-        let items = self
-            .service
-            .block_on(async { self.service.engine.outbox().await })
-            .unwrap_or_default();
-        items
-            .into_iter()
-            .filter(|item| !scheduled || item.scheduled)
-            .map(|item| {
-                let sender = match item.to.first() {
-                    Some(address) => format!(
-                        "To {}",
-                        address
-                            .name
-                            .clone()
-                            .filter(|name| !name.trim().is_empty())
-                            .unwrap_or_else(|| address.email.clone())
-                    ),
-                    None => "No recipients".to_string(),
-                };
-                let snippet = match &item.state {
-                    mailbox_sync::OutboxState::Failed(reason) => format!("Failed: {reason}"),
-                    mailbox_sync::OutboxState::Sending => "Sending".to_string(),
-                    _ if item.scheduled => format!("Scheduled for {}", format_list_time(item.send_at)),
-                    _ => "Waiting to send".to_string(),
-                };
-                let tone = accounts.get(&item.account).map_or(1, |account| account.tone);
-                ThreadSummary {
-                    id: format!("outbox-{}", item.id.0),
-                    sender,
-                    subject: item.subject.clone(),
-                    snippet,
-                    time: format_list_time(item.send_at),
-                    account_tone: tone,
-                    unread: false,
-                    starred: false,
-                    attachment: false,
-                    message_count: 1,
-                    automated: false,
-                }
-            })
-            .collect()
+        let mut matching = accounts
+            .values()
+            .filter(|account| account.tone == thread.account_tone);
+        let first = matching.next()?;
+        if matching.next().is_some() {
+            None
+        } else {
+            Some(first.id)
+        }
     }
 
     fn outbox_detail(&self, id: &str) -> Option<ThreadDetail> {
@@ -1319,36 +1401,7 @@ impl MailAdapter for ServiceAdapter {
     }
 
     fn draft_rows(&self) -> Vec<ThreadSummary> {
-        let rows = self
-            .service
-            .block_on(async { self.service.engine.editor_summaries().await })
-            .unwrap_or_default();
-        let accounts = self.account_map();
-        rows.into_iter()
-            .filter_map(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-            .map(|value| {
-                let id = value["id"].as_str().unwrap_or("").to_string();
-                let account = value["account"].as_i64().unwrap_or(0);
-                let tone = accounts.get(&AccountId(account)).map_or(1, |a| a.tone);
-                let subject = value["subject"].as_str().unwrap_or("(No subject)").to_string();
-                let snippet = value["snippet"].as_str().unwrap_or("").to_string();
-                let updated = value["updated"].as_i64().unwrap_or(0);
-                let attachment = value["attachments"].as_u64().unwrap_or(0) > 0;
-                ThreadSummary {
-                    id: format!("draft:{id}"),
-                    sender: "Draft".to_string(),
-                    subject,
-                    snippet,
-                    time: format_list_time(updated),
-                    account_tone: tone,
-                    unread: false,
-                    starred: false,
-                    attachment,
-                    message_count: 1,
-                    automated: false,
-                }
-            })
-            .collect()
+        self.draft_rows_scoped(None)
     }
 
     fn load_draft(&self, id: &str) -> Option<DraftInput> {
@@ -1484,10 +1537,20 @@ impl MailAdapter for ServiceAdapter {
     }
 
     fn search(&self, input: &str) -> Vec<ThreadSummary> {
-        let query = match mailbox_core::contract::query::parse(input) {
+        self.search_for(None, input)
+    }
+
+    fn search_for(&self, account: Option<i64>, input: &str) -> Vec<ThreadSummary> {
+        let mut query = match mailbox_core::contract::query::parse(input) {
             Ok(query) => query,
             Err(_) => return Vec::new(),
         };
+        if let Some(account) = account {
+            query.clauses.push(Clause {
+                negated: false,
+                term: Term::Account(AccountId(account)),
+            });
+        }
         let accounts = self.account_map();
         let page = Page { before: None, limit: PAGE_LIMIT };
         self.service
@@ -2068,6 +2131,258 @@ mod tests {
         assert_eq!(format_time(-5), "");
         assert_eq!(format_list_time(0), "");
         assert_eq!(format_time(86_460).len(), 5);
+    }
+
+    fn draft_input(account: i64, subject: &str) -> crate::adapter::DraftInput {
+        crate::adapter::DraftInput {
+            key: None,
+            account,
+            to: "dest@example.com".into(),
+            cc: String::new(),
+            bcc: String::new(),
+            subject: subject.into(),
+            body: "Draft body".into(),
+            plain: true,
+            kind: "new".into(),
+            original: -1,
+            html: None,
+            from: None,
+            signature: None,
+            signature_auto: false,
+            quote_in_text: false,
+            inline_files: Vec::new(),
+            attachments: Vec::new(),
+            attachment_positions: Vec::new(),
+            at: None,
+            revision: 0,
+            updated: 0,
+            thread_id: None,
+        }
+    }
+
+    fn send_request(
+        account: i64,
+        subject: &str,
+        at: Option<i64>,
+        undo_seconds: u64,
+    ) -> crate::adapter::SendRequest {
+        crate::adapter::SendRequest {
+            account,
+            to: "dest@example.com".into(),
+            cc: String::new(),
+            bcc: String::new(),
+            subject: subject.into(),
+            body: "Body".into(),
+            draft_key: None,
+            reply: None,
+            at,
+            from: None,
+            undo_seconds,
+            kind: Kind::New,
+            html: None,
+            plain: true,
+            recipients: Vec::new(),
+            signature: None,
+            signature_auto: false,
+            quote_in_text: false,
+            inline_files: Vec::new(),
+            attachments: Vec::new(),
+            attachment_positions: Vec::new(),
+            send_and_archive: false,
+            archive_thread: None,
+            thread_id: None,
+        }
+    }
+
+    #[test]
+    fn service_adapter_scopes_drafts_search_outbox_scheduled_and_counts() {
+        use crate::adapter::MailAdapter;
+        use mailbox_core::contract::model::{
+            Account, Address, Flags, MessageBody, MessageId, MessageMeta,
+        };
+        use mailbox_core::contract::source::RemoteFolder;
+        use mailbox_core::contract::store::Store;
+
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        let db = data.join("mail.sqlite");
+        {
+            std::fs::create_dir_all(&data).unwrap();
+            let mut store = mailbox_store::SqliteStore::open(&db).unwrap();
+            let base = mailbox_app_core::service::test_support::imap_account();
+            let account_a = Account {
+                name: "One".into(),
+                address: "one@example.com".into(),
+                tone: 1,
+                ..base.clone()
+            };
+            let account_b = Account {
+                name: "Two".into(),
+                address: "two@example.com".into(),
+                tone: 2,
+                ..base
+            };
+            let id_a = store.add_account(&account_a).unwrap();
+            let id_b = store.add_account(&account_b).unwrap();
+            let inbox = RemoteFolder {
+                remote_id: "INBOX".into(),
+                name: "Inbox".into(),
+                role: Some(mailbox_core::contract::model::FolderRole::Inbox),
+            };
+            let folder_a = store.set_folders(id_a, std::slice::from_ref(&inbox)).unwrap()[0].id;
+            let folder_b = store.set_folders(id_b, std::slice::from_ref(&inbox)).unwrap()[0].id;
+            for (id, folder, remote, subject, date, seen) in [
+                (id_a, folder_a, "a-1", "Alpha inbox", 1_794_304_800, false),
+                (id_a, folder_a, "a-2", "Alpha read", 1_794_304_801, true),
+                (id_b, folder_b, "b-1", "Beta inbox", 1_794_304_802, false),
+            ] {
+                let meta = MessageMeta {
+                    id: MessageId(0),
+                    account: id,
+                    remote_id: remote.into(),
+                    message_id: Some(format!("{remote}@example.com")),
+                    in_reply_to: None,
+                    references: Vec::new(),
+                    provider_thread: Some(format!("{remote}-thread")),
+                    subject: subject.into(),
+                    from: Address {
+                        name: Some("Sender".into()),
+                        email: "sender@example.com".into(),
+                    },
+                    reply_to: Vec::new(),
+                    to: Vec::new(),
+                    cc: Vec::new(),
+                    bcc: Vec::new(),
+                    date,
+                    snippet: subject.into(),
+                    flags: Flags {
+                        seen,
+                        ..Flags::default()
+                    },
+                    folders: vec![folder],
+                    attachments: Vec::new(),
+                    automated: false,
+                    list_post: None,
+                    size: 10,
+                };
+                let mut body = MessageBody::default();
+                body.text = Some(subject.into());
+                store.upsert_message(&meta, &body).unwrap();
+            }
+        }
+        let service: &'static mailbox_app_core::service::Service = Box::leak(Box::new(
+            mailbox_app_core::service::test_support::real_service(
+                &data,
+                std::sync::Arc::new(mailbox_app_core::keyring::Keyring::default()),
+            ),
+        ));
+        let adapter = ServiceAdapter {
+            service,
+            undo: Mutex::new(Vec::new()),
+            dirty: Arc::new(AtomicBool::new(false)),
+        };
+        let accounts = adapter.accounts();
+        assert_eq!(accounts.len(), 2, "seeded accounts load");
+        let (a, b) = (accounts[0].clone(), accounts[1].clone());
+
+        let all_inbox = adapter.threads_for(None, "inbox");
+        let inbox_a = adapter.threads_for(Some(a.id), "inbox");
+        let inbox_b = adapter.threads_for(Some(b.id), "inbox");
+        assert!(!all_inbox.is_empty());
+        assert_eq!(inbox_a.len(), 2);
+        assert_eq!(inbox_b.len(), 1);
+        assert_eq!(inbox_a.iter().filter(|thread| thread.unread).count(), 1);
+        assert!(inbox_a.iter().all(|thread| thread.account_tone == a.tone));
+        assert!(inbox_b.iter().all(|thread| thread.account_tone == b.tone));
+
+        let folders_a = adapter.folders_for(Some(a.id));
+        let inbox_folder = folders_a.iter().find(|folder| folder.id == "inbox").unwrap();
+        assert_eq!(
+            inbox_folder.count,
+            Some(1),
+            "inbox count is unread threads (one of two inbox threads)"
+        );
+        let prefix = format!("folder:{}:", a.id);
+        for folder in folders_a.iter().filter(|folder| folder.id.starts_with("folder:")) {
+            assert!(folder.id.starts_with(&prefix), "foreign folder {}", folder.id);
+        }
+
+        let key_a = adapter.save_draft(&draft_input(a.id, "A draft")).expect("draft a");
+        let key_b = adapter.save_draft(&draft_input(b.id, "B draft")).expect("draft b");
+        let drafts_a = adapter.threads_for(Some(a.id), "drafts");
+        assert!(drafts_a.iter().any(|thread| thread.id == format!("draft:{key_a}")));
+        assert!(!drafts_a.iter().any(|thread| thread.id == format!("draft:{key_b}")));
+        let drafts_b = adapter.threads_for(Some(b.id), "drafts");
+        assert!(drafts_b.iter().any(|thread| thread.id == format!("draft:{key_b}")));
+        assert!(!drafts_b.iter().any(|thread| thread.id == format!("draft:{key_a}")));
+        let all_drafts = adapter.threads_for(None, "drafts");
+        assert!(all_drafts.iter().any(|thread| thread.id == format!("draft:{key_a}")));
+        assert!(all_drafts.iter().any(|thread| thread.id == format!("draft:{key_b}")));
+
+        let search_a = adapter.search_for(Some(a.id), "in:inbox");
+        let search_b = adapter.search_for(Some(b.id), "in:inbox");
+        assert!(!search_a.is_empty() && !search_b.is_empty());
+        assert!(search_a.iter().all(|thread| thread.account_tone == a.tone));
+        assert!(search_b.iter().all(|thread| thread.account_tone == b.tone));
+        let search_all = adapter.search_for(None, "in:inbox");
+        assert!(search_all.iter().any(|thread| thread.account_tone == a.tone));
+        assert!(search_all.iter().any(|thread| thread.account_tone == b.tone));
+
+        let scheduled_at = jiff::Timestamp::now().as_second() + 3600;
+        adapter
+            .send_message(&send_request(a.id, "A outbox", None, 3600))
+            .expect("queue A outbox");
+        adapter
+            .send_message(&send_request(b.id, "B outbox", None, 3600))
+            .expect("queue B outbox");
+        adapter
+            .send_message(&send_request(a.id, "A scheduled", Some(scheduled_at), 0))
+            .expect("queue A scheduled");
+        adapter
+            .send_message(&send_request(b.id, "B scheduled", Some(scheduled_at), 0))
+            .expect("queue B scheduled");
+
+        let outbox_a = adapter.outbox_rows_for(Some(a.id), false);
+        let outbox_b = adapter.outbox_rows_for(Some(b.id), false);
+        assert!(outbox_a.iter().any(|thread| thread.subject == "A outbox"));
+        assert!(!outbox_a.iter().any(|thread| thread.subject == "B outbox"));
+        assert!(outbox_b.iter().any(|thread| thread.subject == "B outbox"));
+        assert!(!outbox_b.iter().any(|thread| thread.subject == "A outbox"));
+        let scheduled_a = adapter.outbox_rows_for(Some(a.id), true);
+        let scheduled_b = adapter.outbox_rows_for(Some(b.id), true);
+        assert!(scheduled_a.iter().any(|thread| thread.subject == "A scheduled"));
+        assert!(!scheduled_a.iter().any(|thread| thread.subject == "B scheduled"));
+        assert!(scheduled_b.iter().any(|thread| thread.subject == "B scheduled"));
+        assert!(!scheduled_b.iter().any(|thread| thread.subject == "A scheduled"));
+        let all_outbox = adapter.outbox_rows_for(None, false);
+        assert!(all_outbox.iter().any(|thread| thread.subject == "A outbox"));
+        assert!(all_outbox.iter().any(|thread| thread.subject == "B outbox"));
+        let all_scheduled = adapter.outbox_rows_for(None, true);
+        assert!(all_scheduled.iter().any(|thread| thread.subject == "A scheduled"));
+        assert!(all_scheduled.iter().any(|thread| thread.subject == "B scheduled"));
+
+        let folders_a = adapter.folders_for(Some(a.id));
+        let folders_b = adapter.folders_for(Some(b.id));
+        assert!(
+            folders_a.iter().any(|folder| folder.id == "outbox" && folder.count == Some(1)),
+            "folders_a {folders_a:?}"
+        );
+        assert!(
+            folders_a.iter().any(|folder| folder.id == "scheduled" && folder.count == Some(1)),
+            "folders_a {folders_a:?}"
+        );
+        assert!(
+            folders_b.iter().any(|folder| folder.id == "outbox" && folder.count == Some(1)),
+            "folders_b {folders_b:?}"
+        );
+        assert!(
+            folders_b.iter().any(|folder| folder.id == "scheduled" && folder.count == Some(1)),
+            "folders_b {folders_b:?}"
+        );
+
+        let _ = request_server_search("", Some(a.id));
+        let result = poll_server_search().expect("empty server search finishes at once");
+        assert_eq!(result.account, Some(a.id));
     }
 }
 

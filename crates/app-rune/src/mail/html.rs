@@ -15,7 +15,7 @@ use crate::adapter::Message;
 use crate::state::State;
 
 use super::blitz_layout::{
-    layout_mail_html, MailBorderSide, MailFold, MailImage, MailLayout, MailLayoutInput, MailLayoutTheme,
+    layout_mail_html, MailBorderSide, MailBox, MailFold, MailImage, MailLayout, MailLayoutInput, MailLayoutTheme,
     MailRect, MailTextRun,
 };
 
@@ -752,6 +752,25 @@ fn finish_remote_fetch(url: &str, bytes: Option<Vec<u8>>) {
     }
 }
 
+fn color_close(a: Color, b: Color) -> bool {
+    (a.r - b.r).abs() <= 0.01
+        && (a.g - b.g).abs() <= 0.01
+        && (a.b - b.b).abs() <= 0.01
+        && (a.a - b.a).abs() <= 0.01
+}
+
+fn is_page_surface_box(mail_box: &MailBox, layout: &MailLayout, surface: Color) -> bool {
+    let rect = mail_box.rect;
+    let Some(background) = mail_box.background else {
+        return false;
+    };
+    color_close(oklch_color(background), surface)
+        && rect.x <= 0.5
+        && rect.y <= 0.5
+        && rect.width >= layout.width - 1.0
+        && rect.height >= layout.height - 1.0
+}
+
 fn convert_layout(
     layout: &MailLayout,
     p: &Palette,
@@ -780,19 +799,24 @@ fn convert_layout(
         }
     }
 
+    let card_surface = oklch_color(theme_for(p).surface);
     for (box_index, mail_box) in layout.boxes.iter().enumerate() {
         let rect = mail_box.rect;
         if rect.is_empty() {
             continue;
         }
         if let Some(background) = mail_box.background {
-            let element = el()
-                .key(format!("mail-box-{index}-{box_index}"))
-                .absolute(rect.x, rect.y)
-                .w(rect.width)
-                .h(rect.height)
-                .fill(oklch_color(background));
-            root = root.child(element);
+            if is_page_surface_box(mail_box, layout, card_surface) {
+                // Let the message card's rounded background and hover fill show through.
+            } else {
+                let element = el()
+                    .key(format!("mail-box-{index}-{box_index}"))
+                    .absolute(rect.x, rect.y)
+                    .w(rect.width)
+                    .h(rect.height)
+                    .fill(oklch_color(background));
+                root = root.child(element);
+            }
         }
         let borders = mail_box.borders;
         if let Some(side) = borders.top {
@@ -1022,6 +1046,38 @@ mod tests {
         TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner())
     }
     use super::*;
+
+    #[test]
+    fn page_surface_background_yields_to_rounded_card_surface() {
+        let base = mailbox_tokens::color::Oklch::new(0.8, 0.02, 250.0);
+        let surface = oklch_color(base);
+        let layout = MailLayout {
+            width: 700.0,
+            height: 200.0,
+            ..MailLayout::default()
+        };
+        let full = MailBox {
+            rect: MailRect {
+                x: 0.0,
+                y: 0.0,
+                width: 700.0,
+                height: 200.0,
+            },
+            background: Some(base),
+            borders: Default::default(),
+        };
+        assert!(is_page_surface_box(&full, &layout, surface));
+        let inner = MailBox {
+            rect: MailRect {
+                x: 40.0,
+                y: 20.0,
+                width: 300.0,
+                height: 100.0,
+            },
+            ..full.clone()
+        };
+        assert!(!is_page_surface_box(&inner, &layout, surface));
+    }
 
     #[test]
     fn store_remembers_and_evicts() {

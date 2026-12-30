@@ -28,7 +28,8 @@ tarball="$out/mailbox-$version-$arch.tar.gz"
 tmp="$out/.mailbox-$version-$arch.tar.gz.tmp"
 stage=$(mktemp -d "$out/.stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-cp target/release/mailbox-rune "$stage/mailbox"
+target_dir=${CARGO_TARGET_DIR:-target}
+cp "$target_dir/release/mailbox-rune" "$stage/mailbox"
 # Debug line tables make the binary about 1 GB; the release tarball ships the stripped binary.
 strip --strip-debug "$stage/mailbox" 2>/dev/null || true
 tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "$tmp" mailbox

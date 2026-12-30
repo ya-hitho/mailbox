@@ -1,25 +1,33 @@
-//! Save as PDF: a thread, or one message, as the reader shows it, on white. Each message is its
-//! reader page (`html::message_document`, long quotes open) under a header, its images fetched
-//! under the reader's rules, and the file written through `mailbox_render::write_pdf`.
+//! Save as PDF: a thread, or one message, as a white A4 document. Each message has a header
+//! (subject, from, to, date), its body as readable text with links, and its images fetched
+//! under the reader's rules. A pure-Rust PDF 1.4 writer (`pdf_export_pure`) writes the file.
 //!
 //! This is the toolkit-free half of the Qt `pdf_export` bridge: the Rune state calls
 //! [`save`] (via `Service::block_on` or `Service::spawn`) with the same request shape.
 
 use std::path::{Path, PathBuf};
 
-use mailbox_core::contract::model::{MessageBody, MessageMeta, ThreadId};
-use mailbox_render::Keep;
+use mailbox_core::contract::model::{Address, MessageMeta, ThreadId};
 use serde::Deserialize;
+
+#[path = "pdf_export_pure.rs"]
+mod pdf_export_pure;
+
+use pdf_export_pure::{Content, Header, PartSource};
 
 const FILENAME_FALLBACK: &str = "message";
 const FILENAME_MAX_LEN: usize = 80;
 const MAX_IMAGES: usize = 64;
 const MAX_FILE_BYTES: usize = 64 * 1024 * 1024;
 
-/// The reader's look with the colors of a white page (`html::head` reads them).
-const PRINT_COLORS: &str = "--hb-surface:#fff;--hb-fg:#18181b;--hb-muted:#52525b;\
-    --hb-subtle:#71717a;--hb-link:#4338ca;--hb-quote:#d4d4d8;--hb-hover:#f4f4f5;\
-    --hb-pressed:#e4e4e7;--hb-scheme:light";
+/// Where a page part may end. Kept for callers of [`write_pages`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keep {
+    /// The next part may start on a new page.
+    Alone,
+    /// The part stays with the next part's start (a header).
+    WithNext,
+}
 
 /// What Save as PDF asks for (JSON on the QML side, a Rust struct from Rune).
 #[derive(Debug, Clone, Deserialize)]
@@ -83,13 +91,6 @@ impl Failure {
     }
 }
 
-struct Page {
-    html: String,
-    remote: bool,
-    images: Vec<(String, Vec<u8>)>,
-    keep: Keep,
-}
-
 /// Saves the PDF the request asks for and returns the file's URL.
 pub async fn save(
     service: &'static crate::service::Service,
@@ -110,30 +111,28 @@ pub async fn save(
     if chosen.iter().any(|(_, body)| body.missing) {
         return Err(Failure::NotDownloaded);
     }
-    let look = format!("{};{PRINT_COLORS}", request.look);
-    let mut pages = Vec::with_capacity(chosen.len() * 2);
+    let mut sources = Vec::with_capacity(chosen.len());
     let mut budget = MAX_FILE_BYTES;
-    for (index, (meta, body)) in chosen.iter().enumerate() {
-        pages.push(Page {
-            html: crate::html::document(&header(meta, index == 0), false, &look, true),
-            remote: false,
-            images: Vec::new(),
-            keep: Keep::WithNext,
-        });
-        let remote = request.remote_images(meta);
-        let html = open_quotes(&crate::html::message_document(body, remote, &look, false));
-        let images = page_images(service, meta, body, &html, remote, &mut budget).await;
-        pages.push(Page {
-            html,
-            remote,
+    for (meta, body) in chosen {
+        let header = header_for(&meta);
+        let (content, images) = if crate::html::shows_html(&body) {
+            let html = body.html.unwrap_or_default();
+            let remote = request.remote_images(&meta);
+            let images = page_images(service, &meta, &html, remote, &mut budget).await;
+            (Content::Html(html), images)
+        } else {
+            (Content::Text(body.text.unwrap_or_default()), Vec::new())
+        };
+        sources.push(PartSource {
+            header: Some(header),
+            content,
             images,
-            keep: Keep::Alone,
         });
     }
     let path = local_path(&request.file);
     let (font, size) = (request.font, request.size);
     let written = path.clone();
-    tokio::task::spawn_blocking(move || write(&pages, &font, size, &written))
+    tokio::task::spawn_blocking(move || write_sources(&sources, &font, size, &written))
         .await
         .map_err(|_| Failure::Failed)??;
     Ok(url::Url::from_file_path(&path).map_or(request.file, |url| url.to_string()))
@@ -146,16 +145,15 @@ pub fn write_pages(
     size: i32,
     path: &Path,
 ) -> Result<(), Failure> {
-    let pages: Vec<Page> = pages
+    let sources: Vec<PartSource> = pages
         .iter()
-        .map(|(html, remote, images, keep)| Page {
-            html: html.clone(),
-            remote: *remote,
+        .map(|(html, _remote, images, _keep)| PartSource {
+            header: None,
+            content: Content::Html(html.clone()),
             images: images.clone(),
-            keep: *keep,
         })
         .collect();
-    write(&pages, font, size, path)
+    write_sources(&sources, font, size, path)
 }
 
 fn local_path(file: &str) -> PathBuf {
@@ -169,16 +167,14 @@ fn local_path(file: &str) -> PathBuf {
 async fn page_images(
     service: &'static crate::service::Service,
     meta: &MessageMeta,
-    _body: &MessageBody,
     html: &str,
     remote: bool,
     budget: &mut usize,
 ) -> Vec<(String, Vec<u8>)> {
-    let page = html.to_owned();
-    let keys = tokio::task::spawn_blocking(move || mailbox_render::pdf_images(&page, remote))
-        .await
-        .unwrap_or_default();
-    let cid_needed = keys.iter().any(|key| key.starts_with("cid:"));
+    let keys = pdf_export_pure::image_sources(html, remote);
+    let cid_needed = keys
+        .iter()
+        .any(|key| key.to_ascii_lowercase().starts_with("cid:"));
     let parts = if cid_needed {
         let account = meta.account;
         let remote_id = meta.remote_id.clone();
@@ -187,9 +183,7 @@ async fn page_images(
             .raw_message(account, &remote_id)
             .await
             .ok()
-            .and_then(|raw| {
-                std::panic::catch_unwind(|| mailbox_mime::content_parts(&raw)).ok()
-            })
+            .and_then(|raw| std::panic::catch_unwind(|| mailbox_mime::content_parts(&raw)).ok())
             .unwrap_or_default()
     } else {
         Vec::new()
@@ -223,6 +217,9 @@ async fn page_images(
                     named.next().is_none().then_some(first)
                 })
                 .map(|part| part.data.clone())
+        } else if lower.starts_with("data:") {
+            fetched += 1;
+            pdf_export_pure::decode_data_uri(&key)
         } else if remote && (lower.starts_with("http:") || lower.starts_with("https:")) {
             fetched += 1;
             crate::public_host::fetch_image(&key).await
@@ -240,19 +237,16 @@ async fn page_images(
     out
 }
 
-fn write(pages: &[Page], font: &str, size: i32, path: &Path) -> Result<(), Failure> {
-    let parts: Vec<_> = pages
-        .iter()
-        .map(|page| mailbox_render::PdfPart {
-            html: &page.html,
-            remote: page.remote,
-            images: &page.images,
-            keep: page.keep,
-        })
-        .collect();
+fn write_sources(
+    sources: &[PartSource],
+    font: &str,
+    size: i32,
+    path: &Path,
+) -> Result<(), Failure> {
+    let bytes = pdf_export_pure::render(sources, font, size);
     let partial = partial_path(path).ok_or(Failure::Failed)?;
-    let written = mailbox_render::write_pdf(&parts, font, size, &partial)
-        .map_err(|e| log::warn!("the PDF was not written: {e:?}"))
+    let written = std::fs::write(&partial, &bytes)
+        .map_err(|e| log::warn!("the PDF was not written: {}", e.kind()))
         .and_then(|()| {
             std::fs::rename(&partial, path)
                 .map_err(|e| log::warn!("the PDF was not moved in place: {}", e.kind()))
@@ -269,55 +263,50 @@ fn partial_path(path: &Path) -> Option<PathBuf> {
     Some(path.with_file_name(format!(".{name}.{}.part", std::process::id())))
 }
 
-fn open_quotes(page: &str) -> String {
-    page.replace(
-        "<details class=\"hb-quote\" id=",
-        "<details class=\"hb-quote\" open id=",
-    )
-}
-
-fn header(meta: &MessageMeta, first: bool) -> String {
-    let escape = |text: &str| {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&quot;")
+fn header_for(meta: &MessageMeta) -> Header {
+    let subject = if meta.subject.trim().is_empty() {
+        "(No subject)".to_string()
+    } else {
+        meta.subject.clone()
     };
-    let from = meta
-        .from
-        .name
-        .as_deref()
-        .filter(|name| !name.trim().is_empty())
-        .map_or_else(|| meta.from.email.clone(), |name| format!("{name} <{}>", meta.from.email));
-    let to: Vec<String> = meta
+    let to = meta
         .to
         .iter()
         .chain(&meta.cc)
-        .map(|a| {
-            a.name
-                .as_deref()
-                .filter(|name| !name.trim().is_empty())
-                .map_or_else(|| a.email.clone(), |name| format!("{name} <{}>", a.email))
+        .map(address_text)
+        .collect::<Vec<_>>()
+        .join(", ");
+    Header {
+        subject,
+        from: address_text(&meta.from),
+        to,
+        date: date_text(meta.date),
+    }
+}
+
+fn address_text(address: &Address) -> String {
+    address
+        .name
+        .as_deref()
+        .filter(|name| !name.trim().is_empty())
+        .map_or_else(
+            || address.email.clone(),
+            |name| format!("{name} <{}>", address.email),
+        )
+}
+
+fn date_text(date: i64) -> String {
+    if date <= 0 {
+        return String::new();
+    }
+    jiff::Timestamp::from_second(date)
+        .ok()
+        .map(|ts| {
+            ts.to_zoned(jiff::tz::TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M")
+                .to_string()
         })
-        .collect();
-    let subject = if meta.subject.trim().is_empty() {
-        "(No subject)"
-    } else {
-        meta.subject.as_str()
-    };
-    let border = if first { "" } else { ";border-top:1px solid #d4d4d8;margin-top:24px;padding-top:18px" };
-    format!(
-        "<div style=\"font:14px/1.45 Geist,sans-serif;color:#18181b;padding:0 0 14px{margin}\">\
-         <div style=\"font-size:18px;font-weight:600;margin-bottom:6px\">{subject}</div>\
-         <div><b>From:</b> {from}</div>\
-         <div><b>To:</b> {to}</div>\
-         <div style=\"color:#52525b;margin-top:4px\">{date}</div></div>",
-        margin = border,
-        subject = escape(subject),
-        from = escape(&from),
-        to = escape(&to.join(", ")),
-        date = meta.date
-    )
+        .unwrap_or_default()
 }
 
 fn decode_percent(input: &str) -> String {
@@ -424,5 +413,30 @@ mod tests {
         request.allowed.clear();
         request.once = vec![7];
         assert!(request.remote_images(&meta));
+    }
+
+    #[test]
+    fn write_pages_writes_a_pure_rust_pdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.pdf");
+        let pages = vec![(
+            "<!DOCTYPE html><html><head><style>p{color:red}</style></head>\
+             <body><p>Hello <b>world</b> <a href=\"https://example.com\">link</a></p>\
+             <p>Second paragraph with <img src=\"cid:missing\">.</p></body></html>"
+                .to_string(),
+            false,
+            Vec::new(),
+            Keep::Alone,
+        )];
+        write_pages(&pages, "Geist", 14, &path).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(bytes.starts_with(b"%PDF-1.4"));
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(text.contains("%%EOF"));
+        assert!(text.contains("startxref"));
+        assert!(text.contains("/Type /Page "));
+        assert!(text.contains("/Count 1"));
+        // The hex-encoded placeholder "[image]" in the page content stream.
+        assert!(text.contains("5B696D6167655D"));
     }
 }

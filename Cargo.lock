@@ -2920,7 +2920,6 @@ dependencies = [
  "mailbox-migrate",
  "mailbox-mime",
  "mailbox-providers",
- "mailbox-render",
  "mailbox-signature",
  "mailbox-store",
  "mailbox-sync",

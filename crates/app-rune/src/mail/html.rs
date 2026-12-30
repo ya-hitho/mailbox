@@ -72,6 +72,9 @@ pub fn clear() {
         cache.map.clear();
         cache.order.clear();
     }
+    if let Ok(mut failures) = remote_failures().lock() {
+        failures.clear();
+    }
 }
 
 /// Quote folds expanded natively in the reader, by message id.
@@ -180,10 +183,55 @@ fn layout_build_count() -> usize {
     LAYOUT_BUILDS.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-/// URLs a fetch is already running for.
-fn pending_remote() -> &'static Mutex<HashSet<String>> {
-    static PENDING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    PENDING.get_or_init(|| Mutex::new(HashSet::new()))
+/// Callbacks waiting for one in-flight remote image fetch.
+struct PendingFetch {
+    callbacks: Vec<Repaint>,
+}
+
+/// URLs a fetch is already running for, with every reader waiting to repaint.
+fn pending_remote() -> &'static Mutex<HashMap<String, PendingFetch>> {
+    static PENDING: OnceLock<Mutex<HashMap<String, PendingFetch>>> = OnceLock::new();
+    PENDING.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+const REMOTE_MAX_ATTEMPTS: u8 = 3;
+
+/// Failed attempts per URL, bounded so a dead host does not retry forever.
+fn remote_failures() -> &'static Mutex<HashMap<String, u8>> {
+    static FAILURES: OnceLock<Mutex<HashMap<String, u8>>> = OnceLock::new();
+    FAILURES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn remote_failure_count(url: &str) -> u8 {
+    remote_failures()
+        .lock()
+        .ok()
+        .and_then(|failures| failures.get(url).copied())
+        .unwrap_or(0)
+}
+
+fn note_remote_failure(url: &str) -> u8 {
+    let Ok(mut failures) = remote_failures().lock() else {
+        return REMOTE_MAX_ATTEMPTS;
+    };
+    let attempts = failures.entry(url.to_owned()).or_insert(0);
+    *attempts = attempts.saturating_add(1);
+    *attempts
+}
+
+fn clear_remote_failure(url: &str) {
+    if let Ok(mut failures) = remote_failures().lock() {
+        failures.remove(url);
+    }
+}
+
+#[cfg(test)]
+static TEST_HOLD_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+fn hold_pending_for_test(hold: bool) {
+    TEST_HOLD_PENDING.store(hold, std::sync::atomic::Ordering::SeqCst);
 }
 
 fn image_cache() -> &'static ImageCache {
@@ -547,6 +595,11 @@ fn render_html_at_width_with_repaint(
         cid_hash: cid_hash(&cid),
     };
     if let Some(layout) = layout_cache().lock().ok().and_then(|cache| cache.get(&key)) {
+        if images_allowed {
+            for url in &layout.missing_remote_images {
+                queue_remote_fetch(url, repaint);
+            }
+        }
         return convert_layout(&layout, p, scale, html, index, message_id);
     }
     let mut layout = MailLayout::default();
@@ -589,40 +642,78 @@ fn render_html_at_width_with_repaint(
 #[cfg(test)]
 static FETCH_REQUESTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn queue_remote_fetch(url: &str, repaint: Option<&Repaint>) {
-    let Ok(mut pending) = pending_remote().lock() else {
+fn add_repaint(callbacks: &mut Vec<Repaint>, repaint: Option<&Repaint>) {
+    let Some(repaint) = repaint else {
         return;
     };
-    if !pending.insert(url.to_owned()) {
+    if !callbacks
+        .iter()
+        .any(|known| std::sync::Arc::ptr_eq(known, repaint))
+    {
+        callbacks.push(repaint.clone());
+    }
+}
+
+fn queue_remote_fetch(url: &str, repaint: Option<&Repaint>) {
+    let service = mailbox_app_core::service::started();
+    let start = {
+        let Ok(mut pending) = pending_remote().lock() else {
+            return;
+        };
+        if let Some(entry) = pending.get_mut(url) {
+            add_repaint(&mut entry.callbacks, repaint);
+            false
+        } else if remote_failure_count(url) >= REMOTE_MAX_ATTEMPTS {
+            false
+        } else {
+            let mut callbacks = Vec::new();
+            add_repaint(&mut callbacks, repaint);
+            pending.insert(url.to_owned(), PendingFetch { callbacks });
+            true
+        }
+    };
+    if !start {
         return;
     }
     #[cfg(test)]
     FETCH_REQUESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let service = mailbox_app_core::service::started();
-    let repaint = repaint.cloned();
-    drop(pending);
     if let Some(service) = service {
         let fetch_url = url.to_owned();
         service.spawn(async move {
             let bytes = mailbox_app_core::public_host::fetch_image(&fetch_url).await;
-            finish_remote_fetch(&fetch_url, bytes, repaint.as_ref());
+            finish_remote_fetch(&fetch_url, bytes);
         });
-    } else if let Ok(mut pending) = pending_remote().lock() {
-        pending.remove(url);
+    } else {
+        #[cfg(test)]
+        let hold = TEST_HOLD_PENDING.load(std::sync::atomic::Ordering::SeqCst);
+        #[cfg(not(test))]
+        let hold = false;
+        if !hold {
+            if let Ok(mut pending) = pending_remote().lock() {
+                pending.remove(url);
+            }
+            let _ = note_remote_failure(url);
+        }
     }
 }
 
-fn finish_remote_fetch(url: &str, bytes: Option<Vec<u8>>, repaint: Option<&Repaint>) {
+fn finish_remote_fetch(url: &str, bytes: Option<Vec<u8>>) {
+    let callbacks = pending_remote()
+        .lock()
+        .ok()
+        .and_then(|mut pending| pending.remove(url))
+        .map(|entry| entry.callbacks)
+        .unwrap_or_default();
     let stored = bytes.is_some_and(|bytes| store_remote_bytes(url, bytes));
-    if let Ok(mut pending) = pending_remote().lock() {
-        pending.remove(url);
-    }
     if stored {
+        clear_remote_failure(url);
         REMOTE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         invalidate_layouts_for_url(url);
-        if let Some(repaint) = repaint {
+        for repaint in callbacks {
             repaint();
         }
+    } else {
+        let _ = note_remote_failure(url);
     }
 }
 
@@ -989,6 +1080,7 @@ mod tests {
         if let Ok(mut pending) = pending_remote().lock() {
             pending.remove(url);
         }
+        clear_remote_failure(url);
     }
 
     fn count_image_keys(element: &El) -> usize {
@@ -1075,6 +1167,135 @@ mod tests {
     }
 
     #[test]
+    fn pending_fetch_keeps_repaint_from_later_reader_render() {
+        let _guard = test_lock();
+        clear();
+        hold_pending_for_test(true);
+        let p = Palette::load("light");
+        let url = "https://example.test/pending-callback.png";
+        remove_remote(url);
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let html = format!(r#"<img src="{url}" alt="Remote badge" width="20" height="20">"#);
+        let _ = render_html_at_width(&p, "signature-preview", &html, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1,
+            "first caller starts one fetch"
+        );
+        let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let flag = woke.clone();
+        let repaint: Repaint = std::sync::Arc::new(move || {
+            flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let _ = render_html_at_width_with_repaint(
+            &p,
+            "reader-message",
+            &html,
+            1.0,
+            true,
+            0,
+            600.0,
+            Some(&repaint),
+        );
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1,
+            "a later caller shares the pending fetch"
+        );
+        finish_remote_fetch(url, Some(test_png()));
+        assert_eq!(
+            woke.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "completion wakes the later reader caller"
+        );
+        hold_pending_for_test(false);
+        remove_remote(url);
+        clear();
+    }
+
+    #[test]
+    fn pending_fetch_keeps_repaint_across_cache_hit() {
+        let _guard = test_lock();
+        clear();
+        hold_pending_for_test(true);
+        let p = Palette::load("light");
+        let url = "https://example.test/cache-hit-callback.png";
+        remove_remote(url);
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let html = format!(r#"<img src="{url}" alt="Cache badge" width="20" height="20">"#);
+        let _ = render_html_at_width(&p, "same-callback", &html, 1.0, true, 0, 600.0);
+        let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let flag = woke.clone();
+        let repaint: Repaint = std::sync::Arc::new(move || {
+            flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        let _ = render_html_at_width_with_repaint(
+            &p,
+            "same-callback",
+            &html,
+            1.0,
+            true,
+            0,
+            600.0,
+            Some(&repaint),
+        );
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1,
+            "cache hit must not start another fetch"
+        );
+        finish_remote_fetch(url, Some(test_png()));
+        assert_eq!(
+            woke.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "cache hit registers reader interest in the pending fetch"
+        );
+        hold_pending_for_test(false);
+        remove_remote(url);
+        clear();
+    }
+
+    #[test]
+    fn failed_remote_fetch_retries_bounded_on_redraw() {
+        let _guard = test_lock();
+        clear();
+        hold_pending_for_test(true);
+        let p = Palette::load("light");
+        let url = "https://example.test/retry.png";
+        remove_remote(url);
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let html = format!(r#"<img src="{url}" alt="Retry badge" width="20" height="20">"#);
+        let _ = render_html_at_width(&p, "retry-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed), 1);
+        finish_remote_fetch(url, None);
+        let placeholder = render_html_at_width(&p, "retry-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(count_image_keys(&placeholder), 0);
+        assert!(text_of_element(&placeholder).contains("Retry badge"));
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            2,
+            "a redraw retries a failed fetch"
+        );
+        finish_remote_fetch(url, None);
+        let _ = render_html_at_width(&p, "retry-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            3,
+            "retry is bounded to three attempts"
+        );
+        finish_remote_fetch(url, None);
+        let _ = render_html_at_width(&p, "retry-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            3,
+            "no retry after the attempt limit"
+        );
+        hold_pending_for_test(false);
+        remove_remote(url);
+        clear();
+    }
+
+    #[test]
     fn arriving_remote_bytes_invalidate_affected_layout_and_repaint() {
         let _guard = test_lock();
         clear();
@@ -1085,18 +1306,23 @@ mod tests {
         remove_remote(url_b);
         let html_a = format!(r#"<img src="{url_a}" alt="A badge" width="20" height="20">"#);
         let html_b = format!(r#"<img src="{url_b}" alt="B badge" width="20" height="20">"#);
-        let _ = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
-        let _ = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
-        let builds = layout_build_count();
-        let _ = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
-        let _ = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
-        assert_eq!(layout_build_count(), builds, "pre-arrival redraws are cached");
+        hold_pending_for_test(true);
         let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let flag = woke.clone();
         let repaint: Repaint = std::sync::Arc::new(move || {
             flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         });
-        finish_remote_fetch(url_a, Some(test_png()), Some(&repaint));
+        let _ = render_html_at_width_with_repaint(
+            &p, "arrive-a", &html_a, 1.0, true, 0, 600.0, Some(&repaint),
+        );
+        let _ = render_html_at_width_with_repaint(
+            &p, "arrive-b", &html_b, 1.0, true, 0, 600.0, Some(&repaint),
+        );
+        let builds = layout_build_count();
+        let _ = render_html_at_width(&p, "arrive-a", &html_a, 1.0, true, 0, 600.0);
+        let _ = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
+        assert_eq!(layout_build_count(), builds, "pre-arrival redraws are cached");
+        finish_remote_fetch(url_a, Some(test_png()));
         assert_eq!(
             woke.load(std::sync::atomic::Ordering::SeqCst),
             1,
@@ -1114,7 +1340,7 @@ mod tests {
         let b = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
         assert_eq!(layout_build_count(), builds + 1, "unaffected layout stays cached");
         assert_eq!(count_image_keys(&b), 0);
-        finish_remote_fetch(url_b, None, Some(&repaint));
+        finish_remote_fetch(url_b, None);
         let failed = render_html_at_width(&p, "arrive-b", &html_b, 1.0, true, 0, 600.0);
         assert_eq!(count_image_keys(&failed), 0);
         assert!(text_of_element(&failed).contains("B badge"));
@@ -1123,6 +1349,7 @@ mod tests {
             1,
             "a failed fetch leaves the placeholder without a redraw"
         );
+        hold_pending_for_test(false);
         remove_remote(url_a);
         remove_remote(url_b);
         clear();

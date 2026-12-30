@@ -1525,15 +1525,75 @@ fn clamp_attribute_width(tag: &str, max_width: f32) -> String {
     out
 }
 
+fn append_style_declarations(tag: &str, declarations: &str) -> String {
+    if let Some((s, e)) = find_attr_value(tag, "style") {
+        let style = &tag[s..e];
+        let mut updated = style.trim().trim_end_matches(';').to_string();
+        if !updated.is_empty() {
+            updated.push(';');
+        }
+        updated.push_str(declarations);
+        let mut out = String::with_capacity(tag.len() + declarations.len() + 1);
+        out.push_str(&tag[..s]);
+        out.push_str(&updated);
+        out.push_str(&tag[e..]);
+        out
+    } else if let Some(gt) = tag.rfind('>') {
+        let insert = if gt > 0 && tag.as_bytes()[gt - 1] == b'/' {
+            gt - 1
+        } else {
+            gt
+        };
+        let mut out = String::with_capacity(tag.len() + declarations.len() + 10);
+        out.push_str(&tag[..insert]);
+        out.push_str(&format!(" style=\"{declarations}\""));
+        out.push_str(&tag[insert..]);
+        out
+    } else {
+        tag.to_string()
+    }
+}
+
+fn table_align_style(tag: &str) -> String {
+    let Some((s, e)) = find_attr_value(tag, "align") else {
+        return tag.to_string();
+    };
+    let align = tag[s..e].trim();
+    if align.eq_ignore_ascii_case("center") {
+        return append_style_declarations(tag, "margin-left:auto;margin-right:auto");
+    }
+    if align.eq_ignore_ascii_case("right") {
+        return append_style_declarations(tag, "margin-left:auto");
+    }
+    tag.to_string()
+}
+
+fn cell_align_style(tag: &str) -> String {
+    let Some((s, e)) = find_attr_value(tag, "align") else {
+        return tag.to_string();
+    };
+    let align = tag[s..e].trim().to_ascii_lowercase();
+    if !matches!(align.as_str(), "left" | "center" | "right") {
+        return tag.to_string();
+    }
+    let style = find_attr_value(tag, "style")
+        .map(|(s, e)| &tag[s..e])
+        .unwrap_or("");
+    if style_has_property(style, "text-align") {
+        return tag.to_string();
+    }
+    append_style_declarations(tag, &format!("text-align:{align}"))
+}
+
 fn normalize_table_widths(html: &str, viewport: f32) -> String {
     let max_width = body_max_width(html, viewport);
     let normalize = |tag: &str| {
         let clamped = clamp_attribute_width(tag, max_width);
         normalize_table_tag(&clamped, max_width)
     };
-    let html = map_start_tags(html, "table", normalize);
-    let html = map_start_tags(&html, "td", normalize);
-    map_start_tags(&html, "th", normalize)
+    let html = map_start_tags(html, "table", |tag| table_align_style(&normalize(tag)));
+    let html = map_start_tags(&html, "td", |tag| cell_align_style(&normalize(tag)));
+    map_start_tags(&html, "th", |tag| cell_align_style(&normalize(tag)))
 }
 
 fn scale_text_css(html: &str, scale: f32) -> String {
@@ -2086,6 +2146,25 @@ mod tests {
             max_right <= 540.5,
             "max_right={max_right} {:?}",
             layout.texts
+        );
+    }
+
+    #[test]
+    fn centered_table_align_attribute_centers_content() {
+        let html = r#"<body style="margin:0"><table align="center" style="width:400px"><tr><td><p>Centered text</p></td></tr></table></body>"#;
+        let mut request = input(html, theme(false));
+        request.viewport_width = 756.0;
+        let layout = layout_mail_html(request);
+        let text = layout
+            .texts
+            .iter()
+            .find(|text| text.text.contains("Centered text"));
+        let text = text.expect("centered text run");
+        assert!(
+            text.rect.x > 150.0 && text.rect.right() < 600.0,
+            "x={} right={}",
+            text.rect.x,
+            text.rect.right()
         );
     }
 

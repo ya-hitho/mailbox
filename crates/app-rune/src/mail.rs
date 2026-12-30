@@ -1039,6 +1039,11 @@ fn always_show_sender(allowed_image_senders: &mut Vec<String>, email: &str) {
     }
 }
 
+/// Width available to HTML inside the message card, after its horizontal padding.
+fn html_content_width(reader_width: f32) -> f32 {
+    (reader_width - 2.0 * metrics::space::S4).max(120.0)
+}
+
 fn message_card(
     s: &State,
     p: &Palette,
@@ -1167,7 +1172,7 @@ fn message_card(
                 message,
                 index,
                 images_allowed,
-                reader_width,
+                html_content_width(reader_width),
             ));
     } else {
         body = body.child(
@@ -1291,6 +1296,12 @@ mod tests {
             list_post: None,
             date: 0,
         }
+    }
+
+    #[test]
+    fn html_width_leaves_room_for_message_card_padding() {
+        assert_eq!(html_content_width(756.0), 724.0);
+        assert_eq!(html_content_width(600.0), 568.0);
     }
 
     #[test]

@@ -2913,7 +2913,7 @@ fn signature_window_poll(s: &mut State, _now: f64, _tx: &mut rune::Tx) -> bool {
 pub fn signature_window_on_key(
     s: &mut State,
     ev: &rune::KeyEvent,
-    _tx: &mut rune::Tx,
+    tx: &mut rune::Tx,
 ) -> bool {
     use rune::Key;
     if !s.signature_editor.open {
@@ -2935,6 +2935,7 @@ pub fn signature_window_on_key(
             mailbox_keymap::Scope::App,
             mailbox_keymap::Scope::Signature,
         ],
+        tx,
     ) {
         return handled;
     }
@@ -2981,7 +2982,7 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
             s.close_compose();
             return true;
         }
-        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Compose]) {
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Compose], tx) {
             return handled;
         }
         return false;
@@ -2996,21 +2997,21 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     }
     if s.screen == Screen::Calendar {
         s.keymap.clear_steps();
-        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Calendar]) {
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Calendar], tx) {
             return handled;
         }
         return false;
     }
     if s.screen != Screen::Mail {
         s.keymap.clear_steps();
-        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App]) {
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App], tx) {
             return handled;
         }
         return false;
     }
     if s.dialog.is_some() {
         s.keymap.clear_steps();
-        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App]) {
+        if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App], tx) {
             return handled;
         }
         return false;
@@ -3019,10 +3020,9 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
         s.clear_selection();
         return true;
     }
-    if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Mail]) {
+    if let Some(handled) = s.dispatch_keymap(ev, &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Mail], tx) {
         return handled;
     }
-    let _ = tx;
     if ev.mods.is_empty() && s.dialog.is_none() {
         match ev.key {
             Key::Down => {
@@ -3040,11 +3040,16 @@ pub fn on_key(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
 }
 
 impl State {
-    fn dispatch_keymap(&mut self, ev: &rune::KeyEvent, scopes: &[mailbox_keymap::Scope]) -> Option<bool> {
+    fn dispatch_keymap(
+        &mut self,
+        ev: &rune::KeyEvent,
+        scopes: &[mailbox_keymap::Scope],
+        tx: &mut rune::Tx,
+    ) -> Option<bool> {
         let chord = crate::keys::chord_from_event(ev)?;
         match self.keymap.press(chord, scopes) {
             crate::keys::Dispatch::Action(action) => {
-                self.run_key_action(&action);
+                self.run_key_action_with_tx(&action, Some(tx));
                 Some(true)
             }
             crate::keys::Dispatch::Pending => Some(true),
@@ -3053,6 +3058,10 @@ impl State {
     }
 
     pub fn run_key_action(&mut self, action: &str) -> bool {
+        self.run_key_action_with_tx(action, None)
+    }
+
+    fn run_key_action_with_tx(&mut self, action: &str, tx: Option<&mut rune::Tx>) -> bool {
         match action {
             "app.quit" => self.quit_requested = true,
             "app.settings" => {
@@ -3144,18 +3153,13 @@ impl State {
             "mail.replyAll" => self.open_reply_all_to_current(),
             "mail.replyList" => self.open_reply_list_to_current(),
             "mail.forward" => self.open_forward_from_current(),
-            "calendar.newEvent" => {
-                let day = self.calendar.selected_day;
-                self.calendar.open_quick_create(day);
-            }
-            "calendar.today" => self.calendar.go_today(),
-            "calendar.dayView" => self.calendar.set_mode(calendar::CalendarMode::Day),
-            "calendar.weekView" => self.calendar.set_mode(calendar::CalendarMode::Week),
-            "calendar.monthView" => self.calendar.set_mode(calendar::CalendarMode::Month),
-            "calendar.editEvent" => {
-                if let Some(id) = self.calendar.selected_event.clone() {
-                    self.calendar.open_editor(&id);
-                }
+            "calendar.newEvent"
+            | "calendar.today"
+            | "calendar.dayView"
+            | "calendar.weekView"
+            | "calendar.monthView"
+            | "calendar.editEvent" => {
+                calendar::apply_action(&mut self.calendar, action, tx);
             }
             "compose.send" => {
                 let _ = self.compose.send();

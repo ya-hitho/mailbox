@@ -26,8 +26,14 @@ pub const WEEK_HEADER_HEIGHT: f32 = 40.0;
 pub const WEEK_START_HOUR: i32 = 0;
 pub const WEEK_END_HOUR: i32 = 24;
 pub const WEEK_HOUR_HEIGHT: f32 = 52.0;
-/// Today puts the now line a third from the top of the week/day grid.
-pub const NOW_LINE_SCROLL_TOP: f32 = 200.0;
+/// Today puts the now line a third from the top of the week/day grid viewport.
+pub fn now_line_scroll_top(viewport_height: f32) -> f32 {
+    if viewport_height.is_finite() {
+        (viewport_height / 3.0).max(0.0)
+    } else {
+        0.0
+    }
+}
 
 /// Event slots in one month cell, matching `Math.floor((height - 30) / 21)` in
 /// CalendarMonth.qml.
@@ -378,6 +384,8 @@ pub struct CalendarState {
     pub now_minute_override: Option<i32>,
     /// Set by Today; the view consumes it and scrolls the week/day grid to the now line.
     pub scroll_to_now: bool,
+    /// Laid-out height of the week/day scroll viewport, updated by its layout handler.
+    pub scroll_viewport_height: f32,
     pub meeting_link_copied: bool,
     pub draft: Option<EventDraft>,
     pub draft_error: Option<String>,

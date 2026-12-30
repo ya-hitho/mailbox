@@ -5,10 +5,10 @@ use super::util::{
     drag_minute_delta, drag_preview, parse_guests, repeat_rule_json, validate_draft,
 };
 use super::{
-    local_today, month_chip_slots, view, BookingAction, BookingStatus, BookingView,
-    CalendarContext, CalendarMode, CalendarState, DataStatus, DragMode, EventDraft, RepeatChoice,
-    FIRST_DAY, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT,
-    MONTH_LINE_WIDTH, MONTH_ROW_HEIGHT, NOW_LINE_SCROLL_TOP, WEEK_HOUR_HEIGHT,
+    apply_action, local_today, month_chip_slots, now_line_scroll_top, view, BookingAction,
+    BookingStatus, BookingView, CalendarContext, CalendarMode, CalendarState, DataStatus,
+    DragMode, EventDraft, RepeatChoice, FIRST_DAY, MONTH_CELL_PADDING, MONTH_CHIP_GAP,
+    MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_LINE_WIDTH, MONTH_ROW_HEIGHT, WEEK_HOUR_HEIGHT,
 };
 
 fn key(key: Key) -> KeyEvent {
@@ -858,27 +858,86 @@ fn month_week_and_day_views_have_vertical_scroll_containers() {
 }
 
 #[test]
-fn today_requests_now_line_scroll_for_week_and_day_only() {
+fn now_line_scroll_top_is_relative_to_the_grid_viewport() {
+    assert_eq!(now_line_scroll_top(720.0), 240.0);
+    assert_eq!(now_line_scroll_top(600.0), 200.0);
+    assert_eq!(now_line_scroll_top(300.0), 100.0);
+    assert_eq!(now_line_scroll_top(0.0), 0.0);
+    assert_eq!(now_line_scroll_top(-30.0), 0.0);
+    assert_eq!(now_line_scroll_top(f32::NAN), 0.0);
+}
+
+#[test]
+fn dispatched_today_action_requests_viewport_relative_scroll_through_tx() {
+    let mut dispatcher = crate::keys::Dispatcher::load("", "");
+    let event = KeyEvent {
+        key: Key::Text("t".into()),
+        mods: Mods::NONE,
+    };
+    let chord = crate::keys::chord_from_event(&event).expect("T chord");
+    let action = match dispatcher.press(
+        chord,
+        &[mailbox_keymap::Scope::App, mailbox_keymap::Scope::Calendar],
+    ) {
+        crate::keys::Dispatch::Action(action) => action,
+        other => panic!("T should dispatch calendar.today, got {other:?}"),
+    };
+    assert_eq!(action, "calendar.today");
+
     let mut state = demo();
     state.set_mode(CalendarMode::Week);
+    state.set_scroll_viewport_height(720.0);
     state.view_day = day_number(2026, 11, 1);
-    state.go_today();
+    let mut tx = rune::Tx::default();
+    assert!(apply_action(&mut state, &action, Some(&mut tx)));
     assert_eq!(state.view_day, state.today);
-    assert_eq!(
-        state.take_scroll_to_now(),
-        Some(("week-now-line", NOW_LINE_SCROLL_TOP))
-    );
+    {
+        let requests = tx.cold().map(|cold| &cold.scroll_offsets[..]).unwrap_or(&[]);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].key, "week-now-line");
+        assert_eq!(requests[0].y, Some(240.0));
+    }
     assert_eq!(state.take_scroll_to_now(), None);
 
     state.set_mode(CalendarMode::Day);
+    state.set_scroll_viewport_height(600.0);
     state.view_day = day_number(2026, 11, 1);
-    state.go_today();
-    assert_eq!(
-        state.take_scroll_to_now(),
-        Some(("day-now-line", NOW_LINE_SCROLL_TOP))
-    );
+    let mut tx = rune::Tx::default();
+    assert!(apply_action(&mut state, "calendar.today", Some(&mut tx)));
+    {
+        let requests = tx.cold().map(|cold| &cold.scroll_offsets[..]).unwrap_or(&[]);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].key, "day-now-line");
+        assert_eq!(requests[0].y, Some(200.0));
+    }
 
     state.set_mode(CalendarMode::Month);
     state.go_today();
     assert_eq!(state.take_scroll_to_now(), None);
+    let mut tx = rune::Tx::default();
+    assert!(apply_action(&mut state, "calendar.today", Some(&mut tx)));
+    assert!(tx.cold().map(|cold| cold.scroll_offsets.is_empty()).unwrap_or(true));
+}
+
+#[test]
+fn month_keyboard_selection_has_a_subtle_token_outline() {
+    let palette = Palette::load("dark");
+    let mut state = demo();
+    state.set_mode(CalendarMode::Month);
+    let first = view(&state, CalendarContext::new(palette.clone(), 1.0));
+    let selected = find_key(&first, &format!("day-{}", state.selected_day)).expect("selected day");
+    assert_eq!(selected.vis.border_width(), 1.0);
+    assert_eq!(selected.vis.border(), palette.accent_solid());
+    let other = find_key(&first, &format!("day-{}", state.selected_day + 1)).expect("next day");
+    assert_eq!(other.vis.border_width(), 0.0);
+
+    assert!(state.handle_key(&key(Key::Right)));
+    let moved = state.selected_day;
+    let light = Palette::load("light");
+    let second = view(&state, CalendarContext::new(light.clone(), 1.0));
+    let now_selected = find_key(&second, &format!("day-{moved}")).expect("moved day");
+    assert_eq!(now_selected.vis.border_width(), 1.0);
+    assert_eq!(now_selected.vis.border(), light.accent_solid());
+    let previous = find_key(&second, &format!("day-{}", moved - 1)).expect("old day");
+    assert_eq!(previous.vis.border_width(), 0.0);
 }

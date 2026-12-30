@@ -69,9 +69,7 @@ pub fn view<S: CalendarHost + 'static>(s: &S, ctx: CalendarContext) -> El {
 /// Consumes a Today scroll request and asks the week/day scroll viewport to put the now line a
 /// third from the top.
 fn request_pending_scroll<S: CalendarHost + 'static>(s: &mut S, tx: &mut Tx) {
-    if let Some((key, at)) = s.calendar_mut().take_scroll_to_now() {
-        tx.scroll_key_to(key, at);
-    }
+    crate::calendar::apply_pending_scroll(s.calendar_mut(), tx);
 }
 
 fn toolbar<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El {
@@ -573,6 +571,9 @@ fn day_cell<S: CalendarHost + 'static>(
         .on_press(move |s: &mut S| s.calendar_mut().open_quick_create(day_copy));
     if today {
         cell = cell.current(Current::Date);
+    }
+    if selected {
+        cell = cell.border(1.0, p.accent_solid());
     }
     let number_color = if today {
         p.fg_on_primary()
@@ -1261,6 +1262,10 @@ fn range_screen<S: CalendarHost + 'static>(
         .child(
             lists::vertical_scroll()
                 .key(format!("{kind}-scroll"))
+                .on_layout_tx(|s: &mut S, rect: [f32; 4], tx: &mut Tx| {
+                    s.calendar_mut().set_scroll_viewport_height(rect[3]);
+                    tx.live_only();
+                })
                 .child(hour_row),
         );
     col()

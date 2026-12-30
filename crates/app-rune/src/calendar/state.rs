@@ -227,6 +227,7 @@ impl CalendarState {
             overflow_day: None,
             now_minute_override: None,
             scroll_to_now: false,
+            scroll_viewport_height: 0.0,
             meeting_link_copied: false,
             draft: None,
             draft_error: None,
@@ -448,16 +449,24 @@ impl CalendarState {
         self.scroll_to_now = matches!(self.mode, CalendarMode::Week | CalendarMode::Day);
     }
 
+    /// The week/day scroll viewport reports its laid-out height for viewport-relative scrolling.
+    pub fn set_scroll_viewport_height(&mut self, height: f32) {
+        if height.is_finite() {
+            self.scroll_viewport_height = height.max(0.0);
+        }
+    }
+
     /// Consumes a pending Today scroll for the week or day view: the now line key and the
-    /// distance from the viewport's top (a third of the grid in CalendarWeekPage.qml).
+    /// distance from the viewport's top (a third of the grid height, as in CalendarWeekPage.qml).
     pub fn take_scroll_to_now(&mut self) -> Option<(&'static str, f32)> {
         if !self.scroll_to_now {
             return None;
         }
         self.scroll_to_now = false;
+        let at = now_line_scroll_top(self.scroll_viewport_height);
         match self.mode {
-            CalendarMode::Week => Some(("week-now-line", NOW_LINE_SCROLL_TOP)),
-            CalendarMode::Day => Some(("day-now-line", NOW_LINE_SCROLL_TOP)),
+            CalendarMode::Week => Some(("week-now-line", at)),
+            CalendarMode::Day => Some(("day-now-line", at)),
             _ => None,
         }
     }

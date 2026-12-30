@@ -229,6 +229,12 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     let cleaned = strip_hidden_markup(&input.html);
     let document = mailbox_app_core::html::document(&cleaned, input.images_allowed, &look, true);
     let document = scale_text_css(&document, scale);
+    let table_fix = "<style>td,th{display:table-cell!important}tr{display:table-row!important}tbody{display:table-row-group!important}thead{display:table-header-group!important}tfoot{display:table-footer-group!important}td[style*=\"display:none\"],td[style*=\"display: none\"],th[style*=\"display:none\"],th[style*=\"display: none\"],tr[style*=\"display:none\"],tr[style*=\"display: none\"]{display:none!important}</style>";
+    let document = if let Some(at) = document.rfind("</head>") {
+        format!("{}{}{}", &document[..at], table_fix, &document[at..])
+    } else {
+        format!("{table_fix}{document}")
+    };
 
     let resources = Arc::new(Mutex::new(HashMap::new()));
     let provider = Arc::new(LocalResources {
@@ -1860,5 +1866,22 @@ mod tests {
             Arc::ptr_eq(&layout.images[0].bytes, &shared),
             "layout must share the cached remote image buffer"
         );
+    }
+
+    #[test]
+    fn table_cells_with_inline_block_display_still_lay_out() {
+        let html = r#"<table width="100%" cellpadding="0" cellspacing="0">
+            <tbody><tr><td style="display: block; padding: 24px;">
+                <h1 style="font-size: 32px; line-height: 38px">Visible heading</h1>
+                <p style="font-size: 16px; line-height: 22px">Readable paragraph text</p>
+            </td></tr>
+            <tr><td style="display:none">Hidden cell</td></tr></tbody>
+        </table>"#;
+        let layout = layout_mail_html(input(html, theme(true)));
+        let text = text_of(&layout);
+        assert!(layout.height > 60.0, "height {}", layout.height);
+        assert!(text.contains("Visible heading"), "{text}");
+        assert!(text.contains("Readable paragraph text"), "{text}");
+        assert!(!text.contains("Hidden cell"), "{text}");
     }
 }

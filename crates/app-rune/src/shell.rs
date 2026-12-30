@@ -551,16 +551,6 @@ fn rail(s: &State, p: &Palette) -> El {
             ),
         );
     let accounts = s.adapter.accounts();
-    if !accounts.is_empty() {
-        rail = rail.child(
-            el()
-                .w(24.0)
-                .h(1.0)
-                .pt(2.0)
-                .pb(2.0)
-                .fill(if p.is_islands() { p.nav_selected() } else { p.line() }),
-        );
-    }
     rail = rail.child(rail_all_accounts_button(
         p,
         s.account_filter.is_none() && s.screen == Screen::Mail,

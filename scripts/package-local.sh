@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds Mailbox (the Rune app) release for this Arch Linux machine and packs the single
-# mailbox binary as dist/mailbox-<version>-<arch>.tar.gz. The version is derived from the
-# commit count unless MAILBOX_VERSION is set.
+# mailbox binary as dist/mailbox-<version>-<arch>.tar.gz. The 0.4 series starts at the Rune
+# cutover commit (f1d734ef); the patch number counts commits since then unless MAILBOX_VERSION is set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 sha=$(git rev-parse HEAD)
 short=${sha:0:12}
-version=${MAILBOX_VERSION:-0.2.$(git rev-list --count HEAD~1)}
+version=${MAILBOX_VERSION:-0.4.$(git rev-list --count f1d734ef..HEAD~1)}
 arch=$(uname -m)
 out=${OUT:-dist}
 

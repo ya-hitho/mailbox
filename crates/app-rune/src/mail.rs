@@ -9,6 +9,7 @@ use crate::adapter::{Message, ThreadSummary};
 use crate::attachments;
 use crate::state::{Density, DialogKind, GroupBy, ListStatus, ShowOnly, State};
 
+pub mod blitz_layout;
 pub mod html;
 pub mod invitation;
 pub mod links;

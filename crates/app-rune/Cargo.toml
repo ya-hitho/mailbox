@@ -16,6 +16,11 @@ devtools = ["rune/devtools"]
 tooling = ["rune/tooling"]
 
 [dependencies]
+blitz-dom = { version = "=0.3.0-beta.8", default-features = false, features = ["system-fonts", "floats"] }
+blitz-html = { version = "=0.3.0-beta.8", default-features = false }
+blitz-traits = { version = "=0.3.0-beta.8", default-features = false }
+parley = { version = "0.14", default-features = false, features = ["std"] }
+style = { package = "stylo", version = "0.26.0" }
 rune = { workspace = true }
 mailbox-ui-rune = { path = "../ui-rune" }
 mailbox-tokens = { workspace = true }

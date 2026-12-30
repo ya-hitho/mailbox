@@ -1,10 +1,12 @@
 # Mail pages, reader, PDF and composer
 
 ## Mail pages
-- HTML mail is parsed in `mailbox-app-core::html` and rendered by the Rune reader in
-  `crates/app-rune/src/mail/html.rs`. No browser engine is embedded.
-- Keep the parser tolerant of real-world mail HTML and keep scripts, styles and blocked remote
-  content out of the layout path.
+- HTML mail is themed and parsed in `mailbox-app-core::html`, laid out by headless Blitz in
+  `crates/app-rune/src/mail/blitz_layout.rs`, and drawn by the Rune reader in
+  `crates/app-rune/src/mail/html.rs`. No browser engine is embedded and Blitz never fetches
+  network resources.
+- Keep the parser tolerant of real-world mail HTML and keep scripts, forms, meta refresh, styles
+  outside Blitz and blocked remote content out of the layout path.
 - Remote images are fetched through the service only under the reader policy: blocked by default,
   then allowed for one message or for a sender.
 - The reader shows plain text, HTML body, original source and an outbox reader through the shared

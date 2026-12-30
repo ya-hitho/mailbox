@@ -1587,6 +1587,7 @@ impl SettingsState {
 
     /// Load values from an open profile store. The caller holds the profile lock.
     pub fn from_store(store: SettingsStore) -> Self {
+        crate::diagnostics::startup_trace("settings.from_store.start");
         let appearance = AppearanceSettings::new(store.clone());
         let enabled = store.get(AI_ENABLED);
         let font = font_display_label(&store.get(APPEARANCE_FONT));
@@ -1610,7 +1611,7 @@ impl SettingsState {
         let booking_notify_email = read_bool(&store, "booking", "notifyEmail", true);
         let editor_command = store.get(ADVANCED_EDITOR_COMMAND);
         let editor_command_input = TextEdit::new(editor_command.clone());
-        Self {
+        let state = Self {
             store: Some(store.clone()),
             profile_ready: true,
             demo: false,
@@ -1675,7 +1676,9 @@ impl SettingsState {
             sync_window: SyncWindow::Days14,
             about: AboutInfo::default(),
             status: WriteStatus::idle(),
-        }
+        };
+        crate::diagnostics::startup_trace("settings.from_store.done");
+        state
     }
 
     /// Use the store when one is open, otherwise make session-only state.

@@ -32,7 +32,9 @@ mod tests;
 pub use view::{panel_view, view};
 
 use std::collections::BTreeMap;
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use mailbox_tokens::audit::{self, AAA, GROUNDS};
 use mailbox_tokens::color::{contrast, Oklch};
@@ -640,8 +642,8 @@ pub fn effective_text_scale(scale: f32) -> f32 {
 
 /// All state held by the Theme Editor screen.
 pub struct ThemeEditorState {
-    tokens: Tokens,
-    pub entries: Vec<ThemeEntry>,
+    tokens: &'static Tokens,
+    pub entries: ThemeEntries,
     pub selected_id: String,
     pub active_id: String,
     /// An optional other theme for light mode; empty means the active theme serves both.
@@ -670,6 +672,327 @@ pub struct ThemeEditorState {
     next_custom: u32,
 }
 
+/// One theme entry before its palettes and contrast audit are built.
+#[derive(Clone, Debug)]
+pub(crate) struct ThemeEntrySpec {
+    id: String,
+    name: String,
+    kind: ThemeKind,
+    origin: String,
+    dark_seed: SeedState,
+    light_seed: SeedState,
+    builtin: bool,
+}
+
+impl ThemeEntrySpec {
+    fn new(
+        id: &str,
+        name: &str,
+        kind: ThemeKind,
+        origin: &str,
+        dark_seed: SeedState,
+        light_seed: SeedState,
+    ) -> Self {
+        Self {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            kind,
+            origin: origin.to_owned(),
+            dark_seed,
+            light_seed,
+            builtin: false,
+        }
+    }
+
+    fn builtin(id: &str, name: &str, origin: &str) -> Self {
+        Self {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            kind: ThemeKind::Builtin,
+            origin: origin.to_owned(),
+            dark_seed: SeedState::for_version(ThemeVersion::Dark),
+            light_seed: SeedState::for_version(ThemeVersion::Light),
+            builtin: true,
+        }
+    }
+
+    fn eval_scheme(&self, tokens: &Tokens, scheme: Scheme) -> ThemeEvaluation {
+        if self.builtin {
+            let theme = match scheme {
+                Scheme::Dark => "dark",
+                Scheme::Light => "light",
+            };
+            ThemeEvaluation {
+                colors: tokens.colors(theme).unwrap_or_default(),
+                fails: Vec::new(),
+            }
+        } else {
+            let seed = match scheme {
+                Scheme::Dark => &self.dark_seed,
+                Scheme::Light => &self.light_seed,
+            };
+            evaluate(tokens, scheme, seed)
+        }
+    }
+
+    fn evaluate(&self, tokens: &Tokens) -> ThemeEntry {
+        let dark_eval = self.eval_scheme(tokens, Scheme::Dark);
+        let light_eval = self.eval_scheme(tokens, Scheme::Light);
+        ThemeEntry {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            kind: self.kind,
+            origin: self.origin.clone(),
+            dark_seed: self.dark_seed.clone(),
+            light_seed: self.light_seed.clone(),
+            dark_eval,
+            light_eval,
+        }
+    }
+}
+
+/// The theme list: loaded seeds stay cheap until the theme screen or an active palette needs
+/// the evaluated colors and contrast audit.
+pub struct ThemeEntries {
+    tokens: &'static Tokens,
+    specs: Vec<ThemeEntrySpec>,
+    evaluated: OnceLock<Vec<ThemeEntry>>,
+}
+
+impl ThemeEntries {
+    fn new(tokens: &'static Tokens, specs: Vec<ThemeEntrySpec>) -> Self {
+        Self {
+            tokens,
+            specs,
+            evaluated: OnceLock::new(),
+        }
+    }
+
+    fn spec(&self, id: &str) -> Option<&ThemeEntrySpec> {
+        self.specs.iter().find(|spec| spec.id == id)
+    }
+
+    #[cfg(test)]
+    fn is_materialized(&self) -> bool {
+        self.evaluated.get().is_some()
+    }
+
+    fn evaluation(&self, id: &str, scheme: Scheme) -> Option<ThemeEvaluation> {
+        if let Some(entries) = self.evaluated.get() {
+            let entry = entries.iter().find(|entry| entry.id == id)?;
+            let version = match scheme {
+                Scheme::Dark => ThemeVersion::Dark,
+                Scheme::Light => ThemeVersion::Light,
+            };
+            return Some(entry.eval(version).clone());
+        }
+        self.spec(id)
+            .map(|spec| spec.eval_scheme(self.tokens, scheme))
+    }
+
+    fn materialize(&self) -> &Vec<ThemeEntry> {
+        self.evaluated.get_or_init(|| {
+            self.specs
+                .iter()
+                .map(|spec| spec.evaluate(self.tokens))
+                .collect()
+        })
+    }
+
+    fn materialize_mut(&mut self) -> &mut Vec<ThemeEntry> {
+        if self.evaluated.get().is_none() {
+            let entries = self
+                .specs
+                .iter()
+                .map(|spec| spec.evaluate(self.tokens))
+                .collect();
+            let _ = self.evaluated.set(entries);
+        }
+        self.evaluated.get_mut().expect("theme entries initialized")
+    }
+
+    pub fn is_empty(&self) -> bool {
+        match self.evaluated.get() {
+            Some(entries) => entries.is_empty(),
+            None => self.specs.is_empty(),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        match self.evaluated.get() {
+            Some(entries) => entries.len(),
+            None => self.specs.len(),
+        }
+    }
+}
+
+impl Deref for ThemeEntries {
+    type Target = Vec<ThemeEntry>;
+
+    fn deref(&self) -> &Self::Target {
+        self.materialize()
+    }
+}
+
+impl DerefMut for ThemeEntries {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.materialize_mut()
+    }
+}
+
+/// The seeds evaluated on the background thread once the first frame is on its way.
+pub(crate) struct ThemePreload {
+    tokens: &'static Tokens,
+    specs: Vec<ThemeEntrySpec>,
+}
+
+impl ThemePreload {
+    pub(crate) fn evaluate(self) -> Vec<ThemeEntry> {
+        self.specs
+            .iter()
+            .map(|spec| spec.evaluate(self.tokens))
+            .collect()
+    }
+}
+
+impl ThemeEntries {
+    /// Work for the background preload, or `None` when the entries are already evaluated.
+    pub(crate) fn take_preload(&self) -> Option<ThemePreload> {
+        if self.evaluated.get().is_some() || self.specs.is_empty() {
+            return None;
+        }
+        Some(ThemePreload {
+            tokens: self.tokens,
+            specs: self.specs.clone(),
+        })
+    }
+
+    /// Installs background-evaluated entries unless the UI already materialized them.
+    pub(crate) fn install_preloaded(&mut self, entries: Vec<ThemeEntry>) {
+        if self.evaluated.get().is_none() {
+            let _ = self.evaluated.set(entries);
+        }
+    }
+}
+
+fn bundled_tokens() -> &'static Tokens {
+    static TOKENS: OnceLock<Tokens> = OnceLock::new();
+    TOKENS.get_or_init(mailbox_tokens::bundled)
+}
+
+/// Version of the disk cache of evaluated active palettes. Bump it when the theme engine or
+/// the bundled tokens change what one seed produces.
+const THEME_PALETTE_CACHE_VERSION: u64 = 1;
+
+fn palette_cache_path(home: &Path) -> PathBuf {
+    home.join("cache").join("theme-palette.json")
+}
+
+fn palette_cache_key(spec: &ThemeEntrySpec, scheme: Scheme) -> String {
+    let (version, state) = match scheme {
+        Scheme::Dark => ("dark", &spec.dark_seed),
+        Scheme::Light => ("light", &spec.light_seed),
+    };
+    let neutral = state
+        .neutral_ground
+        .map_or_else(|| "none".to_owned(), |l| format!("{l:.7}"));
+    let mut key = format!(
+        "v{}|{}|{}|{:.7}|{:.7}|{:.7}|{}|{:.7}|{:.7}|{}|",
+        THEME_PALETTE_CACHE_VERSION,
+        spec.id,
+        version,
+        state.accent_l,
+        state.accent_c,
+        state.accent_h,
+        neutral,
+        state.tint,
+        state.tint_hue,
+        state.same_hue,
+    );
+    for (name, value) in &state.tokens {
+        key.push_str(name);
+        key.push('=');
+        key.push_str(value);
+        key.push(';');
+    }
+    key
+}
+
+fn read_palette_cache(home: &Path, key: &str) -> Option<ThemeEvaluation> {
+    let text = std::fs::read_to_string(palette_cache_path(home)).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+    if value.get("version").and_then(serde_json::Value::as_u64)
+        != Some(THEME_PALETTE_CACHE_VERSION)
+    {
+        return None;
+    }
+    let entry = value.get("entries")?.get(key)?;
+    let mut colors = BTreeMap::new();
+    for (name, color) in entry.get("colors")?.as_object()? {
+        colors.insert(name.clone(), color.as_str()?.to_owned());
+    }
+    let fails = entry
+        .get("fails")?
+        .as_array()?
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    Some(ThemeEvaluation { colors, fails })
+}
+
+fn write_palette_cache(home: &Path, key: &str, eval: &ThemeEvaluation) {
+    let path = palette_cache_path(home);
+    let Some(dir) = path.parent() else { return };
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    let mut entries = serde_json::Map::new();
+    if let Ok(text) = std::fs::read_to_string(&path)
+        && let Ok(value) = serde_json::from_str::<serde_json::Value>(&text)
+        && value.get("version").and_then(serde_json::Value::as_u64)
+            == Some(THEME_PALETTE_CACHE_VERSION)
+        && let Some(existing) = value.get("entries").and_then(serde_json::Value::as_object)
+    {
+        entries = existing.clone();
+    }
+    if entries.len() >= 8 {
+        entries.clear();
+    }
+    let colors: serde_json::Map<String, serde_json::Value> = eval
+        .colors
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.clone(),
+                serde_json::Value::String(value.clone()),
+            )
+        })
+        .collect();
+    let fails: Vec<serde_json::Value> = eval
+        .fails
+        .iter()
+        .map(|line| serde_json::Value::String(line.clone()))
+        .collect();
+    entries.insert(
+        key.to_owned(),
+        serde_json::json!({
+            "colors": serde_json::Value::Object(colors),
+            "fails": serde_json::Value::Array(fails),
+        }),
+    );
+    let out = serde_json::json!({
+        "version": THEME_PALETTE_CACHE_VERSION,
+        "entries": serde_json::Value::Object(entries),
+    });
+    let tmp = dir.join(format!("theme-palette.json.tmp-{}", std::process::id()));
+    if std::fs::write(&tmp, out.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 fn evaluate(tokens: &Tokens, scheme: Scheme, seed: &SeedState) -> ThemeEvaluation {
     match theme::make(tokens, scheme, &seed.to_seed()) {
         Ok(made) => ThemeEvaluation {
@@ -692,29 +1015,6 @@ fn failing_versions(dark: &ThemeEvaluation, light: &ThemeEvaluation) -> Vec<Them
         out.push(ThemeVersion::Light);
     }
     out
-}
-
-fn entry_with_eval(
-    tokens: &Tokens,
-    id: &str,
-    name: &str,
-    kind: ThemeKind,
-    origin: &str,
-    dark_seed: SeedState,
-    light_seed: SeedState,
-) -> ThemeEntry {
-    let dark_eval = evaluate(tokens, Scheme::Dark, &dark_seed);
-    let light_eval = evaluate(tokens, Scheme::Light, &light_seed);
-    ThemeEntry {
-        id: id.to_owned(),
-        name: name.to_owned(),
-        kind,
-        origin: origin.to_owned(),
-        dark_seed,
-        light_seed,
-        dark_eval,
-        light_eval,
-    }
 }
 
 fn builtin_entry(tokens: &Tokens, id: &str, name: &str, origin: &str) -> ThemeEntry {
@@ -1011,81 +1311,72 @@ fn free_custom_name(entries: &[ThemeEntry], base: &str) -> String {
 impl ThemeEditorState {
     /// Deterministic demo state with built-in, personal and stock themes.
     pub fn demo() -> Self {
-        let tokens = mailbox_tokens::bundled();
-        let mut entries = Vec::new();
-        entries.push(builtin_entry(
-            &tokens,
+        crate::diagnostics::startup_trace("theme_editor.demo.start");
+        let tokens = bundled_tokens();
+        let mut specs = Vec::new();
+        specs.push(ThemeEntrySpec::builtin(
             THEME_ID_MAILBOX,
             "Mailbox",
             "Built-in",
         ));
-        entries.push(builtin_entry(
-            &tokens,
+        specs.push(ThemeEntrySpec::builtin(
             THEME_ID_DESKTOP,
             "Desktop",
             "Desktop theme",
         ));
-
-        let moss_dark = SeedState {
-            accent_l: 0.72,
-            accent_c: 0.13,
-            accent_h: 152.0,
-            neutral_ground: Some(0.22),
-            tint: 0.016,
-            tint_hue: 152.0,
-            same_hue: true,
-            tokens: BTreeMap::new(),
-        };
-        let moss_light = SeedState {
-            accent_l: 0.46,
-            accent_c: 0.14,
-            accent_h: 152.0,
-            neutral_ground: Some(0.96),
-            tint: 0.010,
-            tint_hue: 152.0,
-            same_hue: true,
-            tokens: BTreeMap::new(),
-        };
-        entries.push(entry_with_eval(
-            &tokens,
+        specs.push(ThemeEntrySpec::new(
             "custom-moss",
             "Moss",
             ThemeKind::Custom,
             "Personal",
-            moss_dark,
-            moss_light,
+            SeedState {
+                accent_l: 0.72,
+                accent_c: 0.13,
+                accent_h: 152.0,
+                neutral_ground: Some(0.22),
+                tint: 0.016,
+                tint_hue: 152.0,
+                same_hue: true,
+                tokens: BTreeMap::new(),
+            },
+            SeedState {
+                accent_l: 0.46,
+                accent_c: 0.14,
+                accent_h: 152.0,
+                neutral_ground: Some(0.96),
+                tint: 0.010,
+                tint_hue: 152.0,
+                same_hue: true,
+                tokens: BTreeMap::new(),
+            },
         ));
-
-        let paper_dark = SeedState {
-            accent_l: 0.78,
-            accent_c: 0.11,
-            accent_h: 78.0,
-            neutral_ground: Some(0.24),
-            tint: 0.014,
-            tint_hue: 78.0,
-            same_hue: true,
-            tokens: BTreeMap::new(),
-        };
-        let paper_light = SeedState {
-            accent_l: 0.50,
-            accent_c: 0.12,
-            accent_h: 78.0,
-            neutral_ground: Some(0.96),
-            tint: 0.010,
-            tint_hue: 78.0,
-            same_hue: true,
-            tokens: BTreeMap::new(),
-        };
-        entries.push(entry_with_eval(
-            &tokens,
+        specs.push(ThemeEntrySpec::new(
             "custom-paper",
             "Paper",
             ThemeKind::Custom,
             "Personal",
-            paper_dark,
-            paper_light,
+            SeedState {
+                accent_l: 0.78,
+                accent_c: 0.11,
+                accent_h: 78.0,
+                neutral_ground: Some(0.24),
+                tint: 0.014,
+                tint_hue: 78.0,
+                same_hue: true,
+                tokens: BTreeMap::new(),
+            },
+            SeedState {
+                accent_l: 0.50,
+                accent_c: 0.12,
+                accent_h: 78.0,
+                neutral_ground: Some(0.96),
+                tint: 0.010,
+                tint_hue: 78.0,
+                same_hue: true,
+                tokens: BTreeMap::new(),
+            },
         ));
-
+        crate::diagnostics::startup_trace("theme_editor.demo.builtins");
         for stock_theme in stock::ALL.iter() {
             if let Ok(parsed) = stock_theme.theme() {
                 let dark = SeedState::from_seed(&parsed.seed(Scheme::Dark));
@@ -1093,8 +1384,7 @@ impl ThemeEditorState {
                 let id = format!("stock:{}", stock_theme.id);
                 let name = parsed.name.clone();
                 let origin = format!("Stock theme, {}", stock_theme.flavors);
-                entries.push(entry_with_eval(
-                    &tokens,
+                specs.push(ThemeEntrySpec::new(
                     &id,
                     &name,
                     ThemeKind::Stock,
@@ -1104,15 +1394,17 @@ impl ThemeEditorState {
                 ));
             }
         }
+        crate::diagnostics::startup_trace("theme_editor.demo.stock_done");
 
-        let draft = ThemeDraft::from_entry(&entries[0]);
-        let draft_dark = entries[0].dark_eval.clone();
-        let draft_light = entries[0].light_eval.clone();
+        let base = builtin_entry(tokens, THEME_ID_MAILBOX, "Mailbox", "Built-in");
+        let draft = ThemeDraft::from_entry(&base);
+        let draft_dark = base.dark_eval.clone();
+        let draft_light = base.light_eval.clone();
         let name_input = TextEdit::new(draft.name.clone());
         let accent_input = TextEdit::new(format_accent(draft.seed(ThemeVersion::Dark)));
         Self {
             tokens,
-            entries,
+            entries: ThemeEntries::new(tokens, specs),
             selected_id: THEME_ID_MAILBOX.to_owned(),
             active_id: THEME_ID_MAILBOX.to_owned(),
             active_id_light: String::new(),
@@ -1154,16 +1446,20 @@ impl ThemeEditorState {
         active_light: &str,
         desktop_seed: Option<&Seed>,
     ) -> Self {
-        let tokens = mailbox_tokens::bundled();
+        crate::diagnostics::startup_trace("theme_editor.load_real.start");
+        let tokens = bundled_tokens();
         let desktop_found = desktop_seed.is_some();
-        let mut entries = Vec::new();
-        entries.push(builtin_entry(&tokens, THEME_ID_MAILBOX, "Mailbox", "Built-in"));
+        let mut specs = Vec::new();
+        specs.push(ThemeEntrySpec::builtin(
+            THEME_ID_MAILBOX,
+            "Mailbox",
+            "Built-in",
+        ));
         match desktop_seed {
             Some(seed) => {
                 let dark = SeedState::from_seed(seed);
                 let light = SeedState::from_seed(seed);
-                entries.push(entry_with_eval(
-                    &tokens,
+                specs.push(ThemeEntrySpec::new(
                     THEME_ID_DESKTOP,
                     "Desktop",
                     ThemeKind::Builtin,
@@ -1172,13 +1468,13 @@ impl ThemeEditorState {
                     light,
                 ));
             }
-            None => entries.push(builtin_entry(
-                &tokens,
+            None => specs.push(ThemeEntrySpec::builtin(
                 THEME_ID_DESKTOP,
                 "Desktop",
                 "Desktop theme",
             )),
         }
+        crate::diagnostics::startup_trace("theme_editor.load_real.builtins");
         for stock_theme in stock::ALL.iter() {
             if let Ok(parsed) = stock_theme.theme() {
                 let dark = SeedState::from_seed(&parsed.seed(Scheme::Dark));
@@ -1186,17 +1482,22 @@ impl ThemeEditorState {
                 let id = format!("stock:{}", stock_theme.id);
                 let name = parsed.name.clone();
                 let origin = format!("Stock theme, {}", stock_theme.flavors);
-                entries.push(entry_with_eval(
-                    &tokens, &id, &name, ThemeKind::Stock, &origin, dark, light,
+                specs.push(ThemeEntrySpec::new(
+                    &id,
+                    &name,
+                    ThemeKind::Stock,
+                    &origin,
+                    dark,
+                    light,
                 ));
             }
         }
-        let names = theme_store::color_names(&tokens);
+        crate::diagnostics::startup_trace("theme_editor.load_real.stock_done");
+        let names = theme_store::color_names(tokens);
         for custom in theme_store::list_custom(home, &names) {
             let dark = SeedState::from_seed(&custom.theme.seed(Scheme::Dark));
             let light = SeedState::from_seed(&custom.theme.seed(Scheme::Light));
-            entries.push(entry_with_eval(
-                &tokens,
+            specs.push(ThemeEntrySpec::new(
                 &custom.id,
                 &custom.name,
                 ThemeKind::Custom,
@@ -1205,35 +1506,34 @@ impl ThemeEditorState {
                 light,
             ));
         }
+        crate::diagnostics::startup_trace("theme_editor.load_real.custom_done");
         let wanted = if active_id.is_empty() { THEME_ID_MAILBOX } else { active_id };
         let active = if wanted == THEME_ID_DESKTOP && !desktop_found {
             THEME_ID_MAILBOX.to_owned()
-        } else if entries.iter().any(|entry| entry.id == wanted) {
+        } else if specs.iter().any(|entry| entry.id == wanted) {
             wanted.to_owned()
         } else {
-            entries[0].id.clone()
+            specs[0].id.clone()
         };
         let active_light = if active_light.is_empty()
             || active_light == active
-            || !entries.iter().any(|entry| entry.id == active_light)
+            || !specs.iter().any(|entry| entry.id == active_light)
         {
             String::new()
         } else {
             active_light.to_owned()
         };
         let selected = THEME_ID_MAILBOX.to_owned();
-        let base = entries
-            .iter()
-            .find(|entry| entry.id == selected)
-            .unwrap_or(&entries[0]);
-        let draft = ThemeDraft::from_entry(base);
+        let base = builtin_entry(tokens, THEME_ID_MAILBOX, "Mailbox", "Built-in");
+        let draft = ThemeDraft::from_entry(&base);
         let draft_dark = base.dark_eval.clone();
         let draft_light = base.light_eval.clone();
         let name_input = TextEdit::new(draft.name.clone());
         let accent_input = TextEdit::new(format_accent(draft.seed(ThemeVersion::Dark)));
+        crate::diagnostics::startup_trace("theme_editor.load_real.done");
         Self {
             tokens,
-            entries,
+            entries: ThemeEntries::new(tokens, specs),
             selected_id: selected,
             active_id: active,
             active_id_light: active_light,
@@ -1280,13 +1580,13 @@ impl ThemeEditorState {
 
     /// Empty state for the empty-screen path.
     pub fn empty() -> Self {
-        let tokens = mailbox_tokens::bundled();
+        let tokens = bundled_tokens();
         let draft = ThemeDraft::blank();
         let name_input = TextEdit::new(draft.name.clone());
         let accent_input = TextEdit::new(format_accent(draft.seed(ThemeVersion::Dark)));
         Self {
             tokens,
-            entries: Vec::new(),
+            entries: ThemeEntries::new(tokens, Vec::new()),
             selected_id: String::new(),
             active_id: String::new(),
             active_id_light: String::new(),
@@ -1466,6 +1766,23 @@ impl ThemeEditorState {
         }
     }
 
+    fn active_evaluation(&self, id: &str, scheme: Scheme) -> Option<ThemeEvaluation> {
+        if self.entries.evaluated.get().is_none()
+            && let Some(spec) = self.entries.spec(id)
+            && !spec.builtin
+            && let Some(home) = self.home.as_deref().filter(|home| home.is_dir())
+        {
+            let key = palette_cache_key(spec, scheme);
+            if let Some(eval) = read_palette_cache(home, &key) {
+                return Some(eval);
+            }
+            let eval = spec.eval_scheme(self.tokens, scheme);
+            write_palette_cache(home, &key, &eval);
+            return Some(eval);
+        }
+        self.entries.evaluation(id, scheme)
+    }
+
     /// Palette made from the current draft for the preview surface.
     /// Palette of the active dark or light theme, for the live application window.
     pub fn active_palette(&self, layout: Layout, dark: bool) -> Palette {
@@ -1474,18 +1791,17 @@ impl ThemeEditorState {
         } else {
             self.active_light_id()
         };
-        let Some(entry) = self.entry(id) else {
-            return Palette::load_for(if dark { "dark" } else { "light" }, layout);
-        };
-        let eval = if dark {
-            &entry.dark_eval
-        } else {
-            &entry.light_eval
+        let fallback = if dark { "dark" } else { "light" };
+        let Some(eval) = self.active_evaluation(
+            id,
+            if dark { Scheme::Dark } else { Scheme::Light },
+        ) else {
+            return Palette::from_tokens(self.tokens, fallback, layout);
         };
         let colors = rune_palette_colors(&eval.colors);
-        let base = Palette::load_for(if dark { "dark" } else { "light" }, layout);
+        let base = Palette::from_tokens(self.tokens, fallback, layout);
         Palette::from_colors(
-            entry.id.clone(),
+            id.to_owned(),
             dark,
             layout,
             colors,
@@ -1503,7 +1819,7 @@ impl ThemeEditorState {
             ThemeVersion::Light => &self.draft_light,
         };
         let colors = rune_palette_colors(&eval.colors);
-        let base = Palette::load_for(if dark { "dark" } else { "light" }, layout);
+        let base = Palette::from_tokens(self.tokens, if dark { "dark" } else { "light" }, layout);
         Palette::from_colors(
             "theme-preview",
             dark,
@@ -2460,5 +2776,84 @@ impl ThemeEditorState {
                 ThemeEditorOutcome::Dismissed
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod startup_evaluation_tests {
+    use super::*;
+
+    #[test]
+    fn demo_theme_entries_stay_lazy_and_active_builtin_palette_does_not_evaluate_them() {
+        let state = ThemeEditorState::demo();
+        assert!(!state.entries.is_materialized());
+        assert_eq!(state.entries.len(), 2 + 2 + stock::ALL.len());
+        assert!(!state.entries.is_materialized());
+
+        let palette = state.active_palette(Layout::Classic, true);
+        assert_eq!(palette.theme_id(), THEME_ID_MAILBOX);
+        assert!(!state.entries.is_materialized());
+    }
+
+    #[test]
+    fn theme_list_materializes_on_first_entry_read() {
+        let state = ThemeEditorState::demo();
+        assert!(!state.entries.is_materialized());
+        let first = state.entries[0].id.clone();
+        assert_eq!(first, THEME_ID_MAILBOX);
+        assert!(state.entries.is_materialized());
+        assert!(state.entries.iter().all(|entry| !entry.dark_eval.colors.is_empty()));
+        assert!(state.entries.iter().all(|entry| !entry.light_eval.colors.is_empty()));
+    }
+
+    #[test]
+    fn active_desktop_palette_evaluates_only_the_requested_scheme() {
+        let state = ThemeEditorState::load_real(
+            Path::new("/tmp/opencode/mailbox-no-profile"),
+            THEME_ID_DESKTOP,
+            "",
+            Some(&Seed::default()),
+        );
+        assert!(!state.entries.is_materialized());
+        let palette = state.active_palette(Layout::Classic, true);
+        assert_eq!(palette.theme_id(), THEME_ID_DESKTOP);
+        assert!(!state.entries.is_materialized());
+    }
+
+    #[test]
+    fn background_preload_is_offered_only_until_entries_are_evaluated() {
+        let state = ThemeEditorState::demo();
+        assert!(state.entries.take_preload().is_some());
+        let _ = state.entries[0].id.clone();
+        assert!(state.entries.take_preload().is_none());
+    }
+
+    #[test]
+    fn palette_cache_round_trips_and_separates_seeds() {
+        let home = tempfile::tempdir().unwrap();
+        let eval = ThemeEvaluation {
+            colors: BTreeMap::from([(
+                "accent".to_owned(),
+                "oklch(0.6653 0.1809 280.0)".to_owned(),
+            )]),
+            fails: vec![],
+        };
+        let spec = ThemeEntrySpec::new(
+            "stock:test",
+            "Test",
+            ThemeKind::Stock,
+            "Stock theme",
+            SeedState::for_version(ThemeVersion::Dark),
+            SeedState::for_version(ThemeVersion::Light),
+        );
+        let key = palette_cache_key(&spec, Scheme::Dark);
+        assert!(read_palette_cache(home.path(), &key).is_none());
+        write_palette_cache(home.path(), &key, &eval);
+        assert_eq!(read_palette_cache(home.path(), &key), Some(eval));
+
+        let mut changed = spec.clone();
+        changed.dark_seed.accent_l += 0.01;
+        assert_ne!(key, palette_cache_key(&changed, Scheme::Dark));
+        assert_ne!(key, palette_cache_key(&spec, Scheme::Light));
     }
 }

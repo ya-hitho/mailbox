@@ -26,6 +26,15 @@ pub fn start() {
     stacks::note_earlier(&dir);
 }
 
+/// Prints one line with the process age when `MAILBOX_LAUNCH_TRACE` is set.
+pub fn startup_trace(stage: &str) {
+    if std::env::var_os("MAILBOX_LAUNCH_TRACE").is_none() {
+        return;
+    }
+    let ms = rune::process_age().map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+    eprintln!("mailbox startup {ms:8.2} ms: {stage}");
+}
+
 /// The clean end of a run.
 pub fn ended() {
     stacks::ended(&profile::logs());

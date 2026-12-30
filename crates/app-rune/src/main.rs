@@ -64,7 +64,9 @@ fn main() {
         }
     }
 
+    diagnostics::startup_trace("diagnostics.start");
     diagnostics::start();
+    diagnostics::startup_trace("diagnostics.done");
     let headless = rune::is_headless();
     let demo = cli.demo || headless;
     let mode = if demo {
@@ -98,6 +100,7 @@ fn main() {
         }
     }
 
+    diagnostics::startup_trace("instance.acquired");
     let profile_lock = instance.as_mut().and_then(|owner| owner.take_lock());
     let options = state::RuntimeOptions {
         handle: None,
@@ -128,6 +131,7 @@ fn main() {
     let mut app = App::new(spec)
         .titlebar(Titlebar::new(0.0).own_frame(true))
         .keep_running();
+    diagnostics::startup_trace("app.new");
     let handle = app.handle();
     if let Some(owner) = instance.as_ref() {
         let wake = handle.clone();
@@ -148,6 +152,7 @@ fn main() {
             }
         }
     }
+    diagnostics::startup_trace("tray.started");
     let options = state::RuntimeOptions {
         tray,
         tray_actions,
@@ -204,7 +209,60 @@ fn main() {
             s.show_main_window("");
             true
         });
+    diagnostics::startup_trace("dbus.spawned");
+    // Evaluate the rest of the theme list on a worker after the first frame is on its way, so
+    // the theme screen opens with evaluated entries without delaying launch.
+    let preload_handle = handle.clone();
+    let preload_started = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    app = app.on_ready(move |_| {
+        if preload_started.swap(true, std::sync::atomic::Ordering::AcqRel) {
+            return;
+        }
+        let handle = preload_handle.clone();
+        let spawn_handle = handle.clone();
+        handle.update_if(move |state: &mut state::State, _| {
+            let Some(preload) = state.theme_editor.entries.take_preload() else {
+                return false;
+            };
+            let install = spawn_handle.clone();
+            let _ = std::thread::Builder::new()
+                .name("mailbox-themes".into())
+                .spawn(move || {
+                    let entries = preload.evaluate();
+                    install.update_if(move |state, _| {
+                        state.theme_editor.entries.install_preloaded(entries);
+                        state.screen == state::Screen::Themes
+                    });
+                });
+            false
+        });
+    });
+    if std::env::var_os("MAILBOX_LAUNCH_TRACE").is_some() {
+        let printed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        app = app.on_frame_encoded(move |frame| {
+            if printed.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
+            let now = std::time::Instant::now();
+            let age_now = rune::process_age().map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+            eprintln!(
+                "mailbox startup first_frame seq={} update={:?} encode={:?} outcome={:?}",
+                frame.seq(),
+                frame.update_ms(),
+                frame.encode_ms(),
+                frame.outcome()
+            );
+            let mut marks = rune::marks::marks();
+            marks.sort_by_key(|(_, at)| *at);
+            for (name, at) in marks {
+                let at_ms = age_now - now.duration_since(at).as_secs_f64() * 1000.0;
+                eprintln!("mailbox startup mark {name:32} {at_ms:8.2} ms");
+            }
+        });
+    }
+    diagnostics::startup_trace("run.enter");
     app.run();
+    diagnostics::startup_trace("run.exit");
     if let Some(owner) = instance.as_ref() {
         owner.stop_accepting();
     }

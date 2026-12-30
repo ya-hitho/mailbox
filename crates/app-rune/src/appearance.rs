@@ -80,6 +80,7 @@ pub fn load(demo: bool) -> StartupAppearance {
 }
 
 pub fn load_with(demo: bool, lock: Option<ProfileLock>) -> StartupAppearance {
+    crate::diagnostics::startup_trace("appearance.begin");
     if demo || rune::is_headless() {
         return StartupAppearance::default();
     }
@@ -91,14 +92,17 @@ pub fn load_with(demo: bool, lock: Option<ProfileLock>) -> StartupAppearance {
             Err(_) => return StartupAppearance::default(),
         },
     };
+    crate::diagnostics::startup_trace("appearance.lock");
     let path = mailbox_core::profile::settings_file();
     let store = match SettingsStore::open(&path, &lock) {
         Ok(store) => store,
         Err(_) => return StartupAppearance::default(),
     };
+    crate::diagnostics::startup_trace("appearance.store_open");
     let appearance = AppearanceSettings::new(store);
     let mode = appearance.mode();
     let desktop = mailbox_desktop::read();
+    crate::diagnostics::startup_trace("appearance.desktop_read");
     let dark = match mode {
         ThemeMode::Dark => true,
         ThemeMode::Light => false,
@@ -111,6 +115,7 @@ pub fn load_with(demo: bool, lock: Option<ProfileLock>) -> StartupAppearance {
         _ => Density::Compact,
     };
     let _ = &home;
+    crate::diagnostics::startup_trace("appearance.done");
     StartupAppearance {
         dark,
         layout,

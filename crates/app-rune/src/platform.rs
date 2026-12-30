@@ -97,6 +97,8 @@ impl TrayControl {
 }
 
 /// Starts the StatusNotifierItem tray icon on a background thread.
+///
+/// Returns before the D-Bus handshake so window startup never waits for the desktop tray host.
 pub fn start_tray(
     actions: Sender<TrayAction>,
     wake: Arc<dyn Fn() + Send + Sync>,
@@ -107,7 +109,7 @@ pub fn start_tray(
         compose: "New message".into(),
         quit: "Quit Mailbox".into(),
     };
-    let (ready, answer) = std::sync::mpsc::channel::<Result<TrayControl, String>>();
+    let (icons, mut incoming) = tokio::sync::mpsc::unbounded_channel();
     std::thread::Builder::new()
         .name("mailbox-tray".into())
         .spawn(move || {
@@ -115,7 +117,7 @@ pub fn start_tray(
                 .enable_all()
                 .build()
             else {
-                let _ = ready.send(Err("Mailbox could not start its tray thread.".into()));
+                log::warn!("Mailbox could not start its tray thread.");
                 return;
             };
             runtime.block_on(async move {
@@ -126,23 +128,19 @@ pub fn start_tray(
                 let started = tray::start(text, TrayIcon::default(), on_action, |_| {}).await;
                 match started {
                     Ok(tray) => {
-                        let (icons, mut incoming) = tokio::sync::mpsc::unbounded_channel();
-                        let _ = ready.send(Ok(TrayControl { icons }));
                         while let Some(icon) = incoming.recv().await {
                             tray.show(icon).await;
                         }
                         drop(tray);
                     }
                     Err(error) => {
-                        let _ = ready.send(Err(format!("no tray icon: {error}")));
+                        log::warn!("no tray icon: {error}");
                     }
                 }
             });
         })
         .map_err(|error| error.to_string())?;
-    answer
-        .recv()
-        .map_err(|_| "Mailbox could not start its tray.".to_owned())?
+    Ok(TrayControl { icons })
 }
 
 /// Keeps the tray type visible to the compiler in this module.

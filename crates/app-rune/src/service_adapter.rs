@@ -136,6 +136,25 @@ impl ServiceAdapter {
             .map(|count| count.threads as usize)
     }
 
+    fn count_new_query(&self, mut query: Query) -> Option<usize> {
+        query.clauses.push(Clause {
+            negated: false,
+            term: Term::Is(mailbox_core::contract::query::State::Unread),
+        });
+        query.clauses.push(Clause {
+            negated: true,
+            term: Term::Is(mailbox_core::contract::query::State::Automated),
+        });
+        self.service
+            .block_on(self.service.list_read(move |store| store.count(&query)))
+            .ok()
+            .map(|count| count.threads as usize)
+    }
+
+    fn count_new_for(&self, folder: &str) -> Option<usize> {
+        self.count_new_query(Self::query_for(folder))
+    }
+
     fn summary(&self, row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummary>) -> ThreadSummary {
         let sender = row
             .senders
@@ -155,6 +174,7 @@ impl ServiceAdapter {
             subject: row.subject.clone(),
             snippet: row.snippet.clone(),
             time: format_list_time(row.date),
+            account_id: row.account.0,
             account_tone: tone,
             unread: row.unread,
             starred: row.starred,
@@ -238,6 +258,7 @@ fn summary_from_row(row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummar
         subject: row.subject.clone(),
         snippet: row.snippet.clone(),
         time: format_list_time(row.date),
+        account_id: row.account.0,
         account_tone: tone,
         unread: row.unread,
         starred: row.starred,
@@ -618,6 +639,7 @@ impl ServiceAdapter {
                     subject,
                     snippet,
                     time: format_list_time(updated),
+                    account_id: account,
                     account_tone: tone,
                     unread: false,
                     starred: false,
@@ -664,6 +686,7 @@ impl ServiceAdapter {
                     subject: item.subject.clone(),
                     snippet,
                     time: format_list_time(item.send_at),
+                    account_id: item.account.0,
                     account_tone: tone,
                     unread: false,
                     starred: false,
@@ -700,6 +723,7 @@ impl MailAdapter for ServiceAdapter {
                 name: name.to_string(),
                 icon: icon.to_string(),
                 count: self.count_for(id),
+                new: self.count_new_for(id),
             })
             .collect();
         let outbox_count = self.outbox_rows(false).len();
@@ -712,6 +736,7 @@ impl MailAdapter for ServiceAdapter {
                     name: "Outbox".into(),
                     icon: "clock".into(),
                     count: Some(outbox_count),
+                    new: None,
                 },
             );
         }
@@ -723,6 +748,7 @@ impl MailAdapter for ServiceAdapter {
                     name: "Scheduled".into(),
                     icon: "calendar".into(),
                     count: Some(scheduled_count),
+                    new: None,
                 },
             );
         }
@@ -749,6 +775,7 @@ impl MailAdapter for ServiceAdapter {
             if seen.insert(id.clone()) {
                 folders.push(FolderItem {
                     count: self.count_for(&id),
+                    new: self.count_new_for(&id),
                     id,
                     name,
                     icon: "file".to_string(),
@@ -778,6 +805,7 @@ impl MailAdapter for ServiceAdapter {
                 name: name.to_string(),
                 icon: icon.to_string(),
                 count: self.count_unread_query(Self::query_for_account(id, account_id)),
+                new: self.count_new_query(Self::query_for_account(id, account_id)),
             })
             .collect();
         let outbox_count = self.outbox_rows_for(Some(account_id), false).len();
@@ -787,6 +815,7 @@ impl MailAdapter for ServiceAdapter {
                 name: "Outbox".into(),
                 icon: "clock".into(),
                 count: Some(outbox_count),
+                new: None,
             });
         }
         let scheduled_count = self.outbox_rows_for(Some(account_id), true).len();
@@ -796,6 +825,7 @@ impl MailAdapter for ServiceAdapter {
                 name: "Scheduled".into(),
                 icon: "calendar".into(),
                 count: Some(scheduled_count),
+                new: None,
             });
         }
         let custom: Vec<String> = self.service.block_on(async {
@@ -815,11 +845,13 @@ impl MailAdapter for ServiceAdapter {
         for name in custom {
             let id = format!("folder:{account_id}:{name}");
             let count = self.count_for(&id);
+            let new = self.count_new_for(&id);
             folders.push(FolderItem {
                 id,
                 name,
                 icon: "file".to_string(),
                 count,
+                new,
             });
         }
         folders
@@ -1052,19 +1084,6 @@ impl MailAdapter for ServiceAdapter {
 
     fn outbox_rows_for(&self, account: Option<i64>, scheduled: bool) -> Vec<ThreadSummary> {
         self.outbox_rows_scoped(account, scheduled)
-    }
-
-    fn thread_account_id(&self, thread: &ThreadSummary) -> Option<i64> {
-        let accounts = self.account_map();
-        let mut matching = accounts
-            .values()
-            .filter(|account| account.tone == thread.account_tone);
-        let first = matching.next()?;
-        if matching.next().is_some() {
-            None
-        } else {
-            Some(first.id)
-        }
     }
 
     fn outbox_detail(&self, id: &str) -> Option<ThreadDetail> {
@@ -2219,7 +2238,7 @@ mod tests {
             let account_b = Account {
                 name: "Two".into(),
                 address: "two@example.com".into(),
-                tone: 2,
+                tone: 1,
                 ..base
             };
             let id_a = store.add_account(&account_a).unwrap();
@@ -2231,10 +2250,11 @@ mod tests {
             };
             let folder_a = store.set_folders(id_a, std::slice::from_ref(&inbox)).unwrap()[0].id;
             let folder_b = store.set_folders(id_b, std::slice::from_ref(&inbox)).unwrap()[0].id;
-            for (id, folder, remote, subject, date, seen) in [
-                (id_a, folder_a, "a-1", "Alpha inbox", 1_794_304_800, false),
-                (id_a, folder_a, "a-2", "Alpha read", 1_794_304_801, true),
-                (id_b, folder_b, "b-1", "Beta inbox", 1_794_304_802, false),
+            for (id, folder, remote, subject, date, seen, automated) in [
+                (id_a, folder_a, "a-1", "Alpha inbox", 1_794_304_800, false, false),
+                (id_a, folder_a, "a-2", "Alpha read", 1_794_304_801, true, false),
+                (id_a, folder_a, "a-3", "Alpha machine", 1_794_304_802, false, true),
+                (id_b, folder_b, "b-1", "Beta inbox", 1_794_304_803, false, false),
             ] {
                 let meta = MessageMeta {
                     id: MessageId(0),
@@ -2261,7 +2281,7 @@ mod tests {
                     },
                     folders: vec![folder],
                     attachments: Vec::new(),
-                    automated: false,
+                    automated,
                     list_post: None,
                     size: 10,
                 };
@@ -2283,25 +2303,46 @@ mod tests {
         };
         let accounts = adapter.accounts();
         assert_eq!(accounts.len(), 2, "seeded accounts load");
-        let (a, b) = (accounts[0].clone(), accounts[1].clone());
+        let a = accounts
+            .iter()
+            .find(|account| account.address == "one@example.com")
+            .unwrap()
+            .clone();
+        let b = accounts
+            .iter()
+            .find(|account| account.address == "two@example.com")
+            .unwrap()
+            .clone();
+        assert_eq!(a.tone, b.tone, "the two accounts share one tone");
 
         let all_inbox = adapter.threads_for(None, "inbox");
         let inbox_a = adapter.threads_for(Some(a.id), "inbox");
         let inbox_b = adapter.threads_for(Some(b.id), "inbox");
         assert!(!all_inbox.is_empty());
-        assert_eq!(inbox_a.len(), 2);
+        assert_eq!(inbox_a.len(), 3);
         assert_eq!(inbox_b.len(), 1);
-        assert_eq!(inbox_a.iter().filter(|thread| thread.unread).count(), 1);
-        assert!(inbox_a.iter().all(|thread| thread.account_tone == a.tone));
-        assert!(inbox_b.iter().all(|thread| thread.account_tone == b.tone));
+        assert_eq!(inbox_a.iter().filter(|thread| thread.unread).count(), 2);
+        assert!(inbox_a.iter().all(|thread| thread.account_id == a.id));
+        assert!(inbox_b.iter().all(|thread| thread.account_id == b.id));
+        assert!(inbox_a.iter().all(|thread| thread.subject.starts_with("Alpha")));
+        assert!(inbox_b.iter().all(|thread| thread.subject.starts_with("Beta")));
 
         let folders_a = adapter.folders_for(Some(a.id));
         let inbox_folder = folders_a.iter().find(|folder| folder.id == "inbox").unwrap();
         assert_eq!(
             inbox_folder.count,
-            Some(1),
-            "inbox count is unread threads (one of two inbox threads)"
+            Some(2),
+            "inbox count is unread threads (two of three inbox threads)"
         );
+        assert_eq!(
+            inbox_folder.new,
+            Some(1),
+            "new count excludes automated mail"
+        );
+        let folders_b_early = adapter.folders_for(Some(b.id));
+        let inbox_b_folder = folders_b_early.iter().find(|folder| folder.id == "inbox").unwrap();
+        assert_eq!(inbox_b_folder.count, Some(1));
+        assert_eq!(inbox_b_folder.new, Some(1));
         let prefix = format!("folder:{}:", a.id);
         for folder in folders_a.iter().filter(|folder| folder.id.starts_with("folder:")) {
             assert!(folder.id.starts_with(&prefix), "foreign folder {}", folder.id);
@@ -2312,21 +2353,26 @@ mod tests {
         let drafts_a = adapter.threads_for(Some(a.id), "drafts");
         assert!(drafts_a.iter().any(|thread| thread.id == format!("draft:{key_a}")));
         assert!(!drafts_a.iter().any(|thread| thread.id == format!("draft:{key_b}")));
+        assert!(drafts_a.iter().all(|thread| thread.account_id == a.id));
         let drafts_b = adapter.threads_for(Some(b.id), "drafts");
         assert!(drafts_b.iter().any(|thread| thread.id == format!("draft:{key_b}")));
         assert!(!drafts_b.iter().any(|thread| thread.id == format!("draft:{key_a}")));
+        assert!(drafts_b.iter().all(|thread| thread.account_id == b.id));
         let all_drafts = adapter.threads_for(None, "drafts");
         assert!(all_drafts.iter().any(|thread| thread.id == format!("draft:{key_a}")));
         assert!(all_drafts.iter().any(|thread| thread.id == format!("draft:{key_b}")));
 
         let search_a = adapter.search_for(Some(a.id), "in:inbox");
         let search_b = adapter.search_for(Some(b.id), "in:inbox");
-        assert!(!search_a.is_empty() && !search_b.is_empty());
-        assert!(search_a.iter().all(|thread| thread.account_tone == a.tone));
-        assert!(search_b.iter().all(|thread| thread.account_tone == b.tone));
+        assert_eq!(search_a.len(), 3);
+        assert_eq!(search_b.len(), 1);
+        assert!(search_a.iter().all(|thread| thread.account_id == a.id));
+        assert!(search_b.iter().all(|thread| thread.account_id == b.id));
+        assert!(search_a.iter().all(|thread| thread.subject.starts_with("Alpha")));
+        assert!(search_b.iter().all(|thread| thread.subject.starts_with("Beta")));
         let search_all = adapter.search_for(None, "in:inbox");
-        assert!(search_all.iter().any(|thread| thread.account_tone == a.tone));
-        assert!(search_all.iter().any(|thread| thread.account_tone == b.tone));
+        assert!(search_all.iter().any(|thread| thread.account_id == a.id));
+        assert!(search_all.iter().any(|thread| thread.account_id == b.id));
 
         let scheduled_at = jiff::Timestamp::now().as_second() + 3600;
         adapter
@@ -2345,6 +2391,7 @@ mod tests {
         let outbox_a = adapter.outbox_rows_for(Some(a.id), false);
         let outbox_b = adapter.outbox_rows_for(Some(b.id), false);
         assert!(outbox_a.iter().any(|thread| thread.subject == "A outbox"));
+        assert!(outbox_a.iter().all(|thread| thread.account_id == a.id));
         assert!(!outbox_a.iter().any(|thread| thread.subject == "B outbox"));
         assert!(outbox_b.iter().any(|thread| thread.subject == "B outbox"));
         assert!(!outbox_b.iter().any(|thread| thread.subject == "A outbox"));

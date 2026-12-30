@@ -880,21 +880,29 @@ fn folder_display_name(s: &State, item: &FolderItem) -> String {
 }
 
 fn folder_display_count(s: &State, item: &FolderItem) -> Option<usize> {
-    let count = item.count.filter(|count| *count > 0)?;
-    if matches!(item.id.as_str(), "inbox" | "outbox" | "scheduled")
-        || (is_custom_folder(item) && s.sidebar_counts == settings::SidebarCounts::Unread)
-    {
-        Some(count)
-    } else {
-        None
-    }
+    let count = match item.id.as_str() {
+        "outbox" | "scheduled" => item.count,
+        "inbox" => match s.sidebar_counts {
+            settings::SidebarCounts::New => item.new,
+            settings::SidebarCounts::Unread => item.count,
+        },
+        id if is_custom_folder(item) && s.sidebar_counts == settings::SidebarCounts::Unread => {
+            let _ = id;
+            item.count
+        }
+        _ => None,
+    };
+    count.filter(|count| *count > 0)
 }
 
-fn folder_count_phrase(item: &FolderItem, count: usize) -> String {
+fn folder_count_phrase(s: &State, item: &FolderItem, count: usize) -> String {
     match item.id.as_str() {
         "outbox" => format!("{count} waiting"),
         "scheduled" => format!("{count} scheduled"),
-        _ => format!("{count} unread"),
+        _ => match s.sidebar_counts {
+            settings::SidebarCounts::New => format!("{count} new"),
+            settings::SidebarCounts::Unread => format!("{count} unread"),
+        },
     }
 }
 
@@ -908,7 +916,7 @@ fn folder_row(s: &State, p: &Palette, item: &FolderItem, padding: f32) -> El {
         "{}{}{}",
         display_name,
         match count {
-            Some(count) => format!(", {}", folder_count_phrase(item, count)),
+            Some(count) => format!(", {}", folder_count_phrase(s, item, count)),
             None => String::new(),
         },
         if active { ", current" } else { "" }

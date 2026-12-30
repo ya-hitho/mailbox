@@ -13,6 +13,7 @@ pub struct FolderItem {
     pub name: String,
     pub icon: String,
     pub count: Option<usize>,
+    pub new: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -31,6 +32,7 @@ pub struct ThreadSummary {
     pub subject: String,
     pub snippet: String,
     pub time: String,
+    pub account_id: i64,
     pub account_tone: u8,
     pub unread: bool,
     pub starred: bool,
@@ -107,10 +109,6 @@ pub trait MailAdapter {
     fn outbox_rows_for(&self, account: Option<i64>, scheduled: bool) -> Vec<ThreadSummary> {
         let _ = account;
         self.outbox_rows(scheduled)
-    }
-    /// The owning account id when the adapter can tell it from the summary.
-    fn thread_account_id(&self, _thread: &ThreadSummary) -> Option<i64> {
-        None
     }
     fn accounts(&self) -> Vec<AccountSummary> {
         Vec::new()
@@ -348,6 +346,7 @@ impl DemoAdapter {
                     subject: subject.to_string(),
                     snippet: snippet.to_string(),
                     time: time.to_string(),
+                    account_id: tone as i64,
                     account_tone: tone,
                     unread,
                     starred,
@@ -368,6 +367,7 @@ impl DemoAdapter {
                     subject: SUBJECTS[(i + 5) % SUBJECTS.len()].to_string(),
                     snippet: SNIPPETS[(i + 3) % SNIPPETS.len()].to_string(),
                     time: if i == 0 { "09:20" } else { "Mon" }.to_string(),
+                    account_id: 1,
                     account_tone: 1,
                     unread: false,
                     starred: i % 4 == 0,
@@ -387,6 +387,7 @@ impl DemoAdapter {
                     subject: SUBJECTS[(i + 7) % SUBJECTS.len()].to_string(),
                     snippet: SNIPPETS[(i + 1) % SNIPPETS.len()].to_string(),
                     time: "Saved 09:04".to_string(),
+                    account_id: 1,
                     account_tone: 1,
                     unread: false,
                     starred: false,
@@ -427,12 +428,24 @@ impl MailAdapter for DemoAdapter {
                 .count();
             (count > 0).then_some(count)
         };
+        let new = |folder: &str| {
+            let count = self
+                .threads
+                .iter()
+                .filter(|thread| {
+                    self.matches_any(folder, thread)
+                        && thread.summary.unread
+                        && !thread.summary.automated
+                })
+                .count();
+            (count > 0).then_some(count)
+        };
         vec![
-            FolderItem { id: "inbox".into(), name: "Unified Inbox".into(), icon: "inbox".into(), count: unread("inbox") },
-            FolderItem { id: "starred".into(), name: "Starred".into(), icon: "star".into(), count: unread("starred") },
-            FolderItem { id: "sent".into(), name: "Sent".into(), icon: "send".into(), count: unread("sent") },
-            FolderItem { id: "drafts".into(), name: "Drafts".into(), icon: "file".into(), count: unread("drafts") },
-            FolderItem { id: "archive".into(), name: "Archive".into(), icon: "archive".into(), count: unread("archive") },
+            FolderItem { id: "inbox".into(), name: "Unified Inbox".into(), icon: "inbox".into(), count: unread("inbox"), new: new("inbox") },
+            FolderItem { id: "starred".into(), name: "Starred".into(), icon: "star".into(), count: unread("starred"), new: new("starred") },
+            FolderItem { id: "sent".into(), name: "Sent".into(), icon: "send".into(), count: unread("sent"), new: new("sent") },
+            FolderItem { id: "drafts".into(), name: "Drafts".into(), icon: "file".into(), count: unread("drafts"), new: new("drafts") },
+            FolderItem { id: "archive".into(), name: "Archive".into(), icon: "archive".into(), count: unread("archive"), new: new("archive") },
         ]
     }
 
@@ -458,7 +471,19 @@ impl MailAdapter for DemoAdapter {
                 })
                 .count()
         };
+        let new = |folder: &str| {
+            self.threads
+                .iter()
+                .filter(|thread| {
+                    thread.account_id == account_id
+                        && self.matches_any(folder, thread)
+                        && thread.summary.unread
+                        && !thread.summary.automated
+                })
+                .count()
+        };
         let inbox = count("inbox");
+        let new_inbox = new("inbox");
         let starred = count("starred");
         let sent = count("sent");
         let drafts = count("drafts");
@@ -468,24 +493,28 @@ impl MailAdapter for DemoAdapter {
                 name: "Inbox".into(),
                 icon: "inbox".into(),
                 count: (inbox > 0).then_some(inbox),
+                new: (new_inbox > 0).then_some(new_inbox),
             },
             FolderItem {
                 id: "starred".into(),
                 name: "Starred".into(),
                 icon: "star".into(),
                 count: (starred > 0).then_some(starred),
+                new: (new("starred") > 0).then_some(new("starred")),
             },
             FolderItem {
                 id: "sent".into(),
                 name: "Sent".into(),
                 icon: "send".into(),
                 count: (sent > 0).then_some(sent),
+                new: (new("sent") > 0).then_some(new("sent")),
             },
             FolderItem {
                 id: "drafts".into(),
                 name: "Drafts".into(),
                 icon: "file".into(),
                 count: (drafts > 0).then_some(drafts),
+                new: (new("drafts") > 0).then_some(new("drafts")),
             },
         ];
         let custom: &[&str] = match account_id {
@@ -500,6 +529,7 @@ impl MailAdapter for DemoAdapter {
                 name: (*name).to_string(),
                 icon: "folder".into(),
                 count: None,
+                new: None,
             });
         }
         folders
@@ -518,13 +548,6 @@ impl MailAdapter for DemoAdapter {
             })
             .map(|thread| thread.summary.clone())
             .collect()
-    }
-
-    fn thread_account_id(&self, thread: &ThreadSummary) -> Option<i64> {
-        self.threads
-            .iter()
-            .find(|entry| entry.summary.id == thread.id)
-            .map(|entry| entry.account_id)
     }
 
     fn threads_for(&self, account: Option<i64>, folder: &str) -> Vec<ThreadSummary> {

@@ -83,6 +83,22 @@ impl ProfileAdapter {
             .map(|count| count.threads as usize)
     }
 
+    fn new_count_for(&self, folder: &str) -> Option<usize> {
+        let mut query = Self::query_for(folder);
+        query.clauses.push(Clause {
+            negated: false,
+            term: Term::Is(mailbox_core::contract::query::State::Unread),
+        });
+        query.clauses.push(Clause {
+            negated: true,
+            term: Term::Is(mailbox_core::contract::query::State::Automated),
+        });
+        self.store
+            .count(&query)
+            .ok()
+            .map(|count| count.threads as usize)
+    }
+
     fn summary(&self, row: &ThreadRow) -> ThreadSummary {
         let sender = row
             .senders
@@ -102,6 +118,7 @@ impl ProfileAdapter {
             subject: row.subject.clone(),
             snippet: row.snippet.clone(),
             time: format_time(row.date),
+            account_id: row.account.0,
             account_tone: account.map_or(1, |a| a.tone.max(1)),
             unread: row.unread,
             starred: row.starred,
@@ -119,30 +136,35 @@ impl MailAdapter for ProfileAdapter {
                 name: "Unified Inbox",
                 icon: "inbox",
                 count: self.count_for("inbox"),
+                new: self.new_count_for("inbox"),
             },
             FolderItem {
                 id: "starred",
                 name: "Starred",
                 icon: "star",
                 count: self.count_for("starred"),
+                new: self.new_count_for("starred"),
             },
             FolderItem {
                 id: "sent",
                 name: "Sent",
                 icon: "send",
                 count: self.count_for("sent"),
+                new: self.new_count_for("sent"),
             },
             FolderItem {
                 id: "drafts",
                 name: "Drafts",
                 icon: "file",
                 count: self.count_for("drafts"),
+                new: self.new_count_for("drafts"),
             },
             FolderItem {
                 id: "archive",
                 name: "Archive",
                 icon: "archive",
                 count: self.count_for("archive"),
+                new: self.new_count_for("archive"),
             },
         ]
     }

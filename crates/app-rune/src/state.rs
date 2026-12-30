@@ -1541,11 +1541,6 @@ impl State {
     pub fn apply_filter(&mut self) {
         let needle = self.query.text.trim().to_lowercase();
         let account = self.account_filter;
-        let owners: Vec<Option<i64>> = self
-            .threads
-            .iter()
-            .map(|thread| self.adapter.thread_account_id(thread))
-            .collect();
         let unread_only = self.unread_only;
         let show_only = self.show_only;
         let server = self.server_query;
@@ -1553,8 +1548,8 @@ impl State {
             .threads
             .iter()
             .enumerate()
-            .filter(|(index, thread)| {
-                account.is_none_or(|id| owners[*index].is_none_or(|owner| owner == id))
+            .filter(|(_, thread)| {
+                account.is_none_or(|id| thread.account_id == id)
                     && (!unread_only || thread.unread)
                     && match show_only {
                         ShowOnly::All => true,
@@ -3655,12 +3650,20 @@ mod tests {
     struct TwoAccountAdapter;
 
     fn thread(id: &str, tone: u8) -> ThreadSummary {
+        let account_id = if id.starts_with('a') {
+            1
+        } else if id.starts_with('b') {
+            2
+        } else {
+            1
+        };
         ThreadSummary {
             id: id.to_string(),
             sender: "Sender".to_string(),
             subject: "Subject".to_string(),
             snippet: "Snippet".to_string(),
             time: "Now".to_string(),
+            account_id,
             account_tone: tone,
             unread: true,
             starred: false,
@@ -3670,12 +3673,13 @@ mod tests {
         }
     }
 
-    fn folder(id: &str, name: &str, count: Option<usize>) -> FolderItem {
+    fn folder(id: &str, name: &str, count: Option<usize>, new: Option<usize>) -> FolderItem {
         FolderItem {
             id: id.to_string(),
             name: name.to_string(),
             icon: "inbox".to_string(),
             count,
+            new,
         }
     }
 
@@ -3701,8 +3705,8 @@ mod tests {
 
         fn folders(&self) -> Vec<FolderItem> {
             vec![
-                folder("inbox", "Unified Inbox", Some(2)),
-                folder("starred", "Starred", None),
+                folder("inbox", "Unified Inbox", Some(2), Some(1)),
+                folder("starred", "Starred", None, None),
             ]
         }
 
@@ -3710,13 +3714,13 @@ mod tests {
             match account {
                 None => self.folders(),
                 Some(1) => vec![
-                    folder("inbox", "Inbox", Some(1)),
-                    folder("folder:1:Alpha", "Alpha", Some(1)),
-                    folder("folder:1:Alpha/Child", "Alpha/Child", None),
+                    folder("inbox", "Inbox", Some(2), Some(1)),
+                    folder("folder:1:Alpha", "Alpha", Some(1), Some(1)),
+                    folder("folder:1:Alpha/Child", "Alpha/Child", None, None),
                 ],
                 Some(2) => vec![
-                    folder("inbox", "Inbox", Some(1)),
-                    folder("folder:2:Beta", "Beta", None),
+                    folder("inbox", "Inbox", Some(1), Some(1)),
+                    folder("folder:2:Beta", "Beta", None, None),
                 ],
                 Some(_) => Vec::new(),
             }
@@ -3756,16 +3760,6 @@ mod tests {
                 (Some(1), true) => vec![thread("a-sched", 1)],
                 (Some(2), true) => vec![thread("b-sched", 1)],
                 _ => Vec::new(),
-            }
-        }
-
-        fn thread_account_id(&self, thread: &ThreadSummary) -> Option<i64> {
-            if thread.id.starts_with('a') {
-                Some(1)
-            } else if thread.id.starts_with('b') {
-                Some(2)
-            } else {
-                None
             }
         }
 
@@ -3868,6 +3862,11 @@ mod tests {
         rt.frame(0.0);
         let unified = element(&rt, "folder-inbox");
         assert!(unified.label.as_deref().is_some_and(|l| l.starts_with("Unified Inbox")));
+        assert!(
+            unified.label.as_deref().is_some_and(|l| l.contains("1 new") && !l.contains("unread")),
+            "default New mode unified inbox announces new: {:?}",
+            unified.label
+        );
 
         let group = element(&rt, "sidebar-account-1");
         assert_eq!(group.role, "button");
@@ -3901,19 +3900,39 @@ mod tests {
         );
         let inbox = element(&rt, "folder-inbox");
         assert!(
-            inbox.label.as_deref().is_some_and(|l| l.contains("1 unread")),
-            "inbox count must announce unread: {:?}",
+            inbox.label.as_deref().is_some_and(|l| l.contains("1 new") && !l.contains("unread")),
+            "default New mode inbox announces new: {:?}",
             inbox.label
+        );
+        let alpha = element(&rt, "folder-folder:1:Alpha");
+        assert_eq!(
+            alpha.label.as_deref(),
+            Some("Alpha"),
+            "New mode hides custom folder counts"
         );
         rt.update(|state, _tx| {
             state.sidebar_counts = crate::settings::SidebarCounts::Unread;
         });
         rt.frame(0.0);
+        let inbox = element(&rt, "folder-inbox");
+        assert!(
+            inbox.label.as_deref().is_some_and(|l| l.contains("2 unread") && !l.contains("new")),
+            "Unread mode inbox announces unread: {:?}",
+            inbox.label
+        );
         let alpha = element(&rt, "folder-folder:1:Alpha");
         assert!(
             alpha.label.as_deref().is_some_and(|l| l.contains("1 unread")),
             "custom folder count must announce unread: {:?}",
             alpha.label
+        );
+        rt.click("rail-all-accounts");
+        rt.frame(0.0);
+        let unified = element(&rt, "folder-inbox");
+        assert!(
+            unified.label.as_deref().is_some_and(|l| l.contains("2 unread")),
+            "Unread mode unified inbox announces unread: {:?}",
+            unified.label
         );
     }
 

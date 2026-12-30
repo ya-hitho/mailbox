@@ -148,7 +148,7 @@ pub struct State {
     pub list_width: f32,
     pub signature_editor: signature_editor::SignatureEditorState,
     pub signature_window: Option<rune::WindowHandle>,
-    pub account_filter: Option<u8>,
+    pub account_filter: Option<i64>,
     pub unread_only: bool,
     pub show_only: ShowOnly,
     pub group_by: GroupBy,
@@ -319,8 +319,17 @@ impl State {
         Self::init_with(RuntimeOptions::default())
     }
 
-    pub fn init_with(mut options: RuntimeOptions) -> Self {
-        let demo = std::env::args().any(|arg| arg == "--demo") || rune::is_headless();
+    pub fn init_with(options: RuntimeOptions) -> Self {
+        Self::init_with_mode(options, false)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_demo() -> Self {
+        Self::init_with_mode(RuntimeOptions::default(), true)
+    }
+
+    fn init_with_mode(mut options: RuntimeOptions, force_demo: bool) -> Self {
+        let demo = force_demo || std::env::args().any(|arg| arg == "--demo") || rune::is_headless();
         let startup = appearance::load_with(demo, options.profile_lock.take());
         let theme_id = if startup.dark { "dark" } else { "light" };
         let palette = Palette::load_for(theme_id, startup.layout);
@@ -857,10 +866,13 @@ impl State {
         self.commands.set_keymap(&table, &problems);
     }
 
+    pub fn folder_list(&self) -> Vec<crate::adapter::FolderItem> {
+        self.adapter.folders_for(self.account_filter)
+    }
+
     pub fn sync_folder_commands(&mut self) {
         let folders = self
-            .adapter
-            .folders()
+            .folder_list()
             .into_iter()
             .map(|folder| commands::Command {
                 id: format!("folder-{}", folder.id),
@@ -1219,13 +1231,14 @@ impl State {
         }
     }
 
-    pub fn select_account(&mut self, tone: u8) {
+    pub fn select_account(&mut self, account: i64) {
         self.screen = Screen::Mail;
-        self.account_filter = Some(tone);
+        self.account_filter = Some(account);
         self.folder = "inbox".to_string();
         self.selected_thread = None;
         self.list_status = ListStatus::Ready;
         self.refresh_threads();
+        self.sync_folder_commands();
     }
 
     pub fn show_all_accounts(&mut self) {
@@ -1235,6 +1248,7 @@ impl State {
         self.selected_thread = None;
         self.list_status = ListStatus::Ready;
         self.refresh_threads();
+        self.sync_folder_commands();
     }
 
     pub fn open_folder(&mut self, id: &str) {
@@ -1482,7 +1496,7 @@ impl State {
             self.threads = if self.folder == "outbox" || self.folder == "scheduled" {
                 self.adapter.outbox_rows(self.folder == "scheduled")
             } else {
-                self.adapter.threads(&self.folder)
+                self.adapter.threads_for(self.account_filter, &self.folder)
             };
         } else {
             self.threads.clear();
@@ -1511,7 +1525,6 @@ impl State {
 
     pub fn apply_filter(&mut self) {
         let needle = self.query.text.trim().to_lowercase();
-        let account = self.account_filter;
         let unread_only = self.unread_only;
         let show_only = self.show_only;
         let server = self.server_query;
@@ -1520,8 +1533,7 @@ impl State {
             .iter()
             .enumerate()
             .filter(|(_, thread)| {
-                account.is_none_or(|tone| thread.account_tone == tone)
-                    && (!unread_only || thread.unread)
+                (!unread_only || thread.unread)
                     && match show_only {
                         ShowOnly::All => true,
                         ShowOnly::Unread => thread.unread,
@@ -2060,7 +2072,7 @@ impl State {
             .find(|account| account.id == self.compose.account)
             .or_else(|| {
                 self.account_filter
-                    .and_then(|tone| accounts.iter().find(|account| account.tone == tone))
+                    .and_then(|id| accounts.iter().find(|account| account.id == id))
             })
             .or_else(|| accounts.first())
             .cloned()
@@ -2076,7 +2088,7 @@ impl State {
     fn default_account_id(&self) -> i64 {
         let accounts = self.adapter.accounts();
         self.account_filter
-            .and_then(|tone| accounts.iter().find(|account| account.tone == tone))
+            .and_then(|id| accounts.iter().find(|account| account.id == id))
             .or_else(|| accounts.first())
             .map(|account| account.id)
             .unwrap_or(1)
@@ -3116,7 +3128,7 @@ impl State {
                     .and_then(|(_, number)| number.parse::<usize>().ok())
                     .unwrap_or(0);
                 if let Some(account) = self.adapter.accounts().get(index.saturating_sub(1)).cloned() {
-                    self.select_account(account.tone);
+                    self.select_account(account.id);
                 }
             }
             "view.zoomIn" | "view.zoomOut" | "view.zoomReset" => {}
@@ -3559,6 +3571,11 @@ fn log_failure(failure: &OpenFailure) {
 
 #[cfg(test)]
 mod tests {
+    use crate::accounts::{AccountsState, Alias};
+    use crate::adapter::{
+        AccountSummary, FolderItem, MailAdapter, ThreadDetail, ThreadSummary,
+    };
+    use rune::TextEdit;
     use super::*;
     use mailbox_migrate::file::Part;
 
@@ -3610,5 +3627,230 @@ mod tests {
             backup_export_password(" example pass "),
             Some(" example pass ".to_string())
         );
+    }
+
+    struct TwoAccountAdapter;
+
+    fn thread(id: &str, tone: u8) -> ThreadSummary {
+        ThreadSummary {
+            id: id.to_string(),
+            sender: "Sender".to_string(),
+            subject: "Subject".to_string(),
+            snippet: "Snippet".to_string(),
+            time: "Now".to_string(),
+            account_tone: tone,
+            unread: true,
+            starred: false,
+            attachment: false,
+            message_count: 1,
+            automated: false,
+        }
+    }
+
+    fn folder(id: &str, name: &str, count: Option<usize>) -> FolderItem {
+        FolderItem {
+            id: id.to_string(),
+            name: name.to_string(),
+            icon: "inbox".to_string(),
+            count,
+        }
+    }
+
+    impl MailAdapter for TwoAccountAdapter {
+        fn accounts(&self) -> Vec<AccountSummary> {
+            vec![
+                AccountSummary {
+                    id: 1,
+                    name: "Gmail".into(),
+                    address: "one@example.com".into(),
+                    tone: 1,
+                    icon: String::new(),
+                },
+                AccountSummary {
+                    id: 2,
+                    name: "Work".into(),
+                    address: "two@example.com".into(),
+                    tone: 1,
+                    icon: String::new(),
+                },
+            ]
+        }
+
+        fn folders(&self) -> Vec<FolderItem> {
+            vec![
+                folder("inbox", "Unified Inbox", Some(2)),
+                folder("starred", "Starred", None),
+            ]
+        }
+
+        fn folders_for(&self, account: Option<i64>) -> Vec<FolderItem> {
+            match account {
+                None => self.folders(),
+                Some(1) => vec![
+                    folder("inbox", "Inbox", Some(1)),
+                    folder("folder:1:Alpha", "Alpha", Some(1)),
+                ],
+                Some(2) => vec![
+                    folder("inbox", "Inbox", Some(1)),
+                    folder("folder:2:Beta", "Beta", None),
+                ],
+                Some(_) => Vec::new(),
+            }
+        }
+
+        fn threads(&self, _folder: &str) -> Vec<ThreadSummary> {
+            vec![thread("a", 1), thread("b", 1)]
+        }
+
+        fn threads_for(&self, account: Option<i64>, _folder: &str) -> Vec<ThreadSummary> {
+            match account {
+                None => self.threads("inbox"),
+                Some(1) => vec![thread("a", 1)],
+                Some(2) => vec![thread("b", 1)],
+                Some(_) => Vec::new(),
+            }
+        }
+
+        fn thread(&self, _id: &str) -> Option<ThreadDetail> {
+            None
+        }
+    }
+
+    fn test_state(adapter: Box<dyn MailAdapter>) -> State {
+        let mut state = State::test_demo();
+        state.adapter = adapter;
+        state.show_all_accounts();
+        state
+    }
+
+    #[test]
+    fn selecting_accounts_uses_unique_ids_for_folders_and_threads() {
+        let mut state = test_state(Box::new(TwoAccountAdapter));
+        assert_eq!(state.folder_list()[0].name, "Unified Inbox");
+        assert_eq!(state.threads.len(), 2);
+
+        state.select_account(1);
+        assert_eq!(state.account_filter, Some(1));
+        assert_eq!(
+            state.folder_list().iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
+            vec!["inbox", "folder:1:Alpha"]
+        );
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a"]);
+        assert_eq!(state.visible.len(), 1);
+
+        state.select_account(2);
+        assert_eq!(state.account_filter, Some(2));
+        assert_eq!(
+            state.folder_list().iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
+            vec!["inbox", "folder:2:Beta"]
+        );
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["b"]);
+        assert_eq!(state.visible.len(), 1);
+
+        state.show_all_accounts();
+        assert_eq!(state.account_filter, None);
+        assert_eq!(state.folder_list()[0].name, "Unified Inbox");
+        assert_eq!(state.threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
+        assert_eq!(state.folder_title(), "Unified Inbox");
+    }
+
+    fn runtime(state: State) -> rune::Runtime<State> {
+        let mut rt = rune::Runtime::new(
+            state,
+            crate::shell::view,
+            (1440.0, 1000.0),
+            rune::Env::new(true, 1.0),
+        );
+        rt.frame(0.0);
+        rt.frame(0.0);
+        rt
+    }
+
+    fn element(rt: &rune::Runtime<State>, key: &str) -> rune::ElementInfo {
+        rt.elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing element {key}"))
+    }
+
+    #[test]
+    fn shell_rail_selects_by_id_and_restores_unified_folders() {
+        let mut state = State::test_demo();
+        state.adapter = Box::new(TwoAccountAdapter);
+        state.show_all_accounts();
+        state.sync_keymap();
+        let mut rt = runtime(state);
+
+        let _ = element(&rt, "rail-account-1");
+        let _ = element(&rt, "rail-account-2");
+        let scroll = element(&rt, "sidebar-scroll");
+        assert!(scroll.rect[3] > 100.0, "sidebar scroll must keep its height");
+
+        rt.click("rail-account-2");
+        assert_eq!(rt.state.account_filter, Some(2));
+        rt.frame(0.0);
+        assert_eq!(
+            rt.state.folder_list().iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
+            vec!["inbox", "folder:2:Beta"]
+        );
+        let folders: Vec<_> = rt
+            .elements()
+            .into_iter()
+            .filter(|el| el.key.as_deref().is_some_and(|key| key.starts_with("folder-")))
+            .collect();
+        assert!(folders.iter().any(|el| el.label.as_deref().is_some_and(|l| l.contains("Beta"))));
+        assert!(!folders.iter().any(|el| el.label.as_deref().is_some_and(|l| l.contains("Alpha"))));
+
+        rt.click("rail-all-accounts");
+        assert_eq!(rt.state.account_filter, None);
+        rt.frame(0.0);
+        let unified = element(&rt, "folder-inbox");
+        assert!(unified.label.as_deref().is_some_and(|l| l.starts_with("Unified Inbox")));
+    }
+
+    #[test]
+    fn account_sending_and_signature_fields_have_usable_width() {
+        let mut state = State::test_demo();
+        state.screen = Screen::Accounts;
+        state.accounts.open_account(1);
+        let rt = runtime(state);
+        for key in [
+            "account-sender-name",
+            "account-alias-address",
+            "account-alias-name",
+            "account-signature-text",
+        ] {
+            let el = element(&rt, key);
+            assert!(
+                el.rect[2] >= 120.0,
+                "{key} is too narrow: {}",
+                el.rect[2]
+            );
+            assert!(el.focusable, "{key} must be focusable");
+            assert_eq!(el.role, "textbox");
+        }
+    }
+
+    #[test]
+    fn sender_alias_and_signature_edits_apply_from_field_state() {
+        let mut state = AccountsState::demo();
+        state.settings_mut(1).unwrap().sender_name_edit = TextEdit::new("Alex Rivera");
+        assert!(state.apply_sender_name_edit(1));
+        assert_eq!(state.settings(1).unwrap().sender_name, "Alex Rivera");
+
+        state.settings_mut(1).unwrap().alias_address_edit = TextEdit::new("alex@example.com");
+        state.settings_mut(1).unwrap().alias_name_edit = TextEdit::new("Alex");
+        assert!(state.add_alias_from_edits(1));
+        assert_eq!(
+            state.aliases(1).last(),
+            Some(&Alias {
+                address: "alex@example.com".into(),
+                name: "Alex".into(),
+            })
+        );
+
+        state.settings_mut(1).unwrap().signature_edit = TextEdit::new("Alex\nMailbox");
+        assert!(state.apply_signature_edit(1));
+        assert_eq!(state.signature(1).unwrap().text, "Alex\nMailbox");
     }
 }

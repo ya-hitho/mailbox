@@ -702,7 +702,7 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
             .w_full()
             .gap(metrics::space::S2)
             .center_y()
-            .child(primitives::field_shell(p, name_input, false))
+            .child(primitives::field_shell(p, name_input, false).grow(1.0).min_w(0.0))
             .child(primitives::button(
                 p,
                 "Save name",
@@ -811,6 +811,14 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
         text("Sending")
             .font(typography::style("text-subtitle", scale))
             .color(p.fg()),
+    ).child(
+        text(format!(
+            "Other addresses work only when {} lets this account send from them.",
+            account.provider.name()
+        ))
+        .font(typography::style("text-caption", scale))
+        .color(p.fg_subtle())
+        .wrap(),
     );
     let sender_edit = settings
         .as_ref()
@@ -836,7 +844,23 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
             .w_full()
             .gap(metrics::space::S2)
             .center_y()
-            .child(primitives::field_shell(p, sender_input, false))
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .gap(metrics::space::S1)
+                    .child(
+                        text("Your name".to_string())
+                            .font(typography::style("text-label-sm", scale))
+                            .color(p.fg_subtle()),
+                    )
+                    .child(primitives::field_shell(p, sender_input, false).w_full())
+                    .child(
+                        text("Shown to the people you write to.".to_string())
+                            .font(typography::style("text-caption", scale))
+                            .color(p.fg_subtle()),
+                    ),
+            )
             .child(primitives::button(
                 p,
                 "Save sender name",
@@ -925,8 +949,30 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
             .w_full()
             .gap(metrics::space::S2)
             .center_y()
-            .child(primitives::field_shell(p, alias_address_input, false))
-            .child(primitives::field_shell(p, alias_name_input, false))
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .gap(metrics::space::S1)
+                    .child(
+                        text("Address".to_string())
+                            .font(typography::style("text-label-sm", scale))
+                            .color(p.fg_subtle()),
+                    )
+                    .child(primitives::field_shell(p, alias_address_input, false).w_full()),
+            )
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .gap(metrics::space::S1)
+                    .child(
+                        text("Name".to_string())
+                            .font(typography::style("text-label-sm", scale))
+                            .color(p.fg_subtle()),
+                    )
+                    .child(primitives::field_shell(p, alias_name_input, false).w_full()),
+            )
             .child(primitives::button(
                 p,
                 "Add address",
@@ -943,6 +989,11 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
         text("Signature")
             .font(typography::style("text-subtitle", scale))
             .color(p.fg()),
+    ).child(
+        text("Mailbox adds it to new mail, replies and forwards from this address.".to_string())
+            .font(typography::style("text-caption", scale))
+            .color(p.fg_subtle())
+            .wrap(),
     );
     let signature = state.signature(id).cloned();
     let has_signature = signature.is_some();
@@ -1032,7 +1083,18 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
             .w_full()
             .gap(metrics::space::S2)
             .center_y()
-            .child(primitives::field_shell(p, signature_input, false))
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .gap(metrics::space::S1)
+                    .child(
+                        text("Signature text".to_string())
+                            .font(typography::style("text-label-sm", scale))
+                            .color(p.fg_subtle()),
+                    )
+                    .child(primitives::field_shell(p, signature_input, false).w_full()),
+            )
             .child(primitives::button(
                 p,
                 "Save signature",

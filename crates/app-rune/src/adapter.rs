@@ -88,6 +88,16 @@ pub trait MailAdapter {
     fn folders(&self) -> Vec<FolderItem>;
     fn threads(&self, folder: &str) -> Vec<ThreadSummary>;
     fn thread(&self, id: &str) -> Option<ThreadDetail>;
+    /// Folders for one account, or the all-account list for `None`.
+    fn folders_for(&self, account: Option<i64>) -> Vec<FolderItem> {
+        let _ = account;
+        self.folders()
+    }
+    /// Threads for one account and folder, or the all-account list for `None`.
+    fn threads_for(&self, account: Option<i64>, folder: &str) -> Vec<ThreadSummary> {
+        let _ = account;
+        self.threads(folder)
+    }
     fn accounts(&self) -> Vec<AccountSummary> {
         Vec::new()
     }
@@ -246,6 +256,7 @@ impl MailAdapter for EmptyAdapter {
 
 struct DemoThread {
     folder: &'static str,
+    account_id: i64,
     summary: ThreadSummary,
 }
 
@@ -316,6 +327,7 @@ impl DemoAdapter {
         for (i, (sender, subject, time, snippet, tone, unread, starred)) in inbox.into_iter().enumerate() {
             threads.push(DemoThread {
                 folder: "inbox",
+                account_id: tone as i64,
                 summary: ThreadSummary {
                     id: format!("inbox-{i}"),
                     sender: sender.to_string(),
@@ -335,6 +347,7 @@ impl DemoAdapter {
             let sender = SENDERS[(i + 2) % SENDERS.len()];
             threads.push(DemoThread {
                 folder: "sent",
+                account_id: 1,
                 summary: ThreadSummary {
                     id: format!("sent-{i}"),
                     sender: format!("To {}", sender.0),
@@ -353,6 +366,7 @@ impl DemoAdapter {
         for i in 0..1usize {
             threads.push(DemoThread {
                 folder: "drafts",
+                account_id: 1,
                 summary: ThreadSummary {
                     id: format!("draft-{i}"),
                     sender: "Draft".to_string(),
@@ -404,6 +418,81 @@ impl MailAdapter for DemoAdapter {
         self.threads
             .iter()
             .filter(|thread| self.matches_any(folder, thread))
+            .map(|thread| thread.summary.clone())
+            .collect()
+    }
+
+    fn folders_for(&self, account: Option<i64>) -> Vec<FolderItem> {
+        let Some(account_id) = account else {
+            return self.folders();
+        };
+        let count = |folder: &str| {
+            self.threads
+                .iter()
+                .filter(|thread| thread.account_id == account_id && self.matches_any(folder, thread))
+                .count()
+        };
+        let inbox = count("inbox");
+        let starred = count("starred");
+        let sent = count("sent");
+        let drafts = count("drafts");
+        let mut folders = vec![
+            FolderItem {
+                id: "inbox".into(),
+                name: "Inbox".into(),
+                icon: "inbox".into(),
+                count: Some(inbox),
+            },
+            FolderItem {
+                id: "starred".into(),
+                name: "Starred".into(),
+                icon: "star".into(),
+                count: (starred > 0).then_some(starred),
+            },
+            FolderItem {
+                id: "sent".into(),
+                name: "Sent".into(),
+                icon: "send".into(),
+                count: (sent > 0).then_some(sent),
+            },
+            FolderItem {
+                id: "drafts".into(),
+                name: "Drafts".into(),
+                icon: "file".into(),
+                count: (drafts > 0).then_some(drafts),
+            },
+        ];
+        let custom = match account_id {
+            1 => ("Receipts", 2usize),
+            2 => ("Travel", 1usize),
+            3 => ("Projects", 0usize),
+            _ => ("", 0),
+        };
+        if !custom.0.is_empty() {
+            folders.push(FolderItem {
+                id: format!("folder:{account_id}:{}", custom.0),
+                name: custom.0.to_string(),
+                icon: "folder".into(),
+                count: (custom.1 > 0).then_some(custom.1),
+            });
+        }
+        folders
+    }
+
+    fn threads_for(&self, account: Option<i64>, folder: &str) -> Vec<ThreadSummary> {
+        let Some(account_id) = account else {
+            return self.threads(folder);
+        };
+        if folder.starts_with("folder:") {
+            let mut parts = folder.trim_start_matches("folder:").splitn(2, ':');
+            let owner = parts.next().and_then(|id| id.parse::<i64>().ok());
+            if owner != Some(account_id) {
+                return Vec::new();
+            }
+        }
+        self.threads
+            .iter()
+            .filter(|thread| thread.account_id == account_id && self.matches_any(folder, thread))
             .map(|thread| thread.summary.clone())
             .collect()
     }

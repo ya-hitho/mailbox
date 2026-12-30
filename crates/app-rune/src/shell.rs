@@ -491,23 +491,27 @@ fn rail_all_accounts_button(p: &Palette, active: bool) -> El {
 }
 
 fn rail_account_button(p: &Palette, account: &AccountSummary, active: bool) -> El {
-    let tone = account.tone;
+    let id = account.id;
     let mut button = el()
-        .key(format!("rail-account-{tone}"))
+        .key(format!("rail-account-{id}"))
         .size(40.0, 40.0)
         .radius(20.0)
         .center()
         .role(a11y::BUTTON)
-        .label(format!("{} account", account.name))
+        .label(if active {
+            format!("{}, current", account.name)
+        } else {
+            format!("{} account", account.name)
+        })
         .description(account.address.clone())
         .focusable(true)
         .focus_ring(2.0, 2.0, p.accent_solid())
         .hover_fill(p.nav_hover())
         .press_fill(p.nav_pressed())
-        .on_press(move |state: &mut State| state.select_account(tone))
+        .on_press(move |state: &mut State| state.select_account(id))
         .child(account_mark::for_summary(p, account, 28.0));
     if active {
-        button = button.border(2.0, p.fg_subtle());
+        button = button.border(2.0, p.fg());
     }
     button
 }
@@ -545,13 +549,27 @@ fn rail(s: &State, p: &Palette) -> El {
                 s.screen == Screen::Calendar,
                 |state: &mut State| state.screen = Screen::Calendar,
             ),
-        )
-        .child(rail_all_accounts_button(p, s.account_filter.is_none() && s.screen == Screen::Mail));
-    for account in s.adapter.accounts() {
+        );
+    let accounts = s.adapter.accounts();
+    if !accounts.is_empty() {
+        rail = rail.child(
+            el()
+                .w(24.0)
+                .h(1.0)
+                .pt(2.0)
+                .pb(2.0)
+                .fill(if p.is_islands() { p.nav_selected() } else { p.line() }),
+        );
+    }
+    rail = rail.child(rail_all_accounts_button(
+        p,
+        s.account_filter.is_none() && s.screen == Screen::Mail,
+    ));
+    for account in accounts {
         rail = rail.child(rail_account_button(
             p,
             &account,
-            s.account_filter == Some(account.tone) && s.screen == Screen::Mail,
+            s.account_filter == Some(account.id) && s.screen == Screen::Mail,
         ));
     }
     rail = rail
@@ -640,7 +658,7 @@ fn sidebar(s: &State, p: &Palette, width: f32) -> El {
         .gap(metrics::space::S1)
         .fill(p.nav_ground())
         .role(a11y::NAVIGATION)
-        .label("All accounts");
+        .label("Mailboxes");
     if !p.is_islands() {
         bar = bar.border_sides([0.0, 1.0, 0.0, 0.0], p.line());
     }
@@ -648,7 +666,7 @@ fn sidebar(s: &State, p: &Palette, width: f32) -> El {
     let accounts = s.adapter.accounts();
     let selected_account = s
         .account_filter
-        .and_then(|tone| accounts.iter().find(|account| account.tone == tone));
+        .and_then(|id| accounts.iter().find(|account| account.id == id));
     let header_title = match selected_account {
         Some(account) => account.name.clone(),
         None => "All accounts".to_string(),
@@ -661,29 +679,33 @@ fn sidebar(s: &State, p: &Palette, width: f32) -> El {
             .collect::<Vec<_>>()
             .join(", "),
     };
-    let header = row()
+    let header_text = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(2.0)
+        .child(
+            text(header_title)
+                .font(typography::style("text-subtitle", s.text_scale))
+                .color(p.fg())
+                .truncate(),
+        )
+        .child(
+            text(header_detail)
+                .font(typography::style("text-caption", s.text_scale))
+                .color(p.fg_subtle())
+                .truncate(),
+        );
+    let mut header = row()
         .w_full()
         .px(metrics::space::S2)
         .pb(metrics::space::S2)
         .gap(metrics::space::S2)
-        .center_y()
-        .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(2.0)
-                .child(
-                    text(header_title)
-                        .font(typography::style("text-label", s.text_scale))
-                        .color(p.fg()),
-                )
-                .child(
-                    text(header_detail)
-                        .font(typography::style("text-caption", s.text_scale))
-                        .color(p.fg_subtle())
-                        .truncate(),
-                ),
-        )
+        .center_y();
+    if let Some(account) = selected_account {
+        header = header.child(account_mark::for_summary(p, account, 20.0).key("sidebar-header-mark"));
+    }
+    header = header
+        .child(header_text.key("sidebar-header-text"))
         .child(
             primitives::icon_button(
                 p,
@@ -709,70 +731,55 @@ fn sidebar(s: &State, p: &Palette, width: f32) -> El {
         .h(32.0),
     );
 
-    let mut body = col().w_full().gap(metrics::space::S1);
-    let folders: Vec<FolderItem> = s.adapter.folders();
+    let mut body = col().w_full().gap(1.0).py(metrics::space::S1);
+    let folders: Vec<FolderItem> = s.folder_list();
     for item in folders {
         body = body.child(folder_row(s, p, &item));
     }
-
-    body = body.child(
-        row()
-            .w_full()
-            .px(metrics::space::S2)
-            .pt(metrics::space::S3)
-            .pb(metrics::space::S1)
-            .child(
-                text("Folders".to_string())
-                    .font(typography::style("text-label-sm", s.text_scale))
-                    .color(p.fg_subtle()),
-            ),
-    );
-    for account in &accounts {
-        let name = account.name.clone();
-        let tone = account.tone as usize;
-        let tone_u8 = account.tone;
-        let mut account_row = row()
-                .key(format!("sidebar-account-{}", name.to_lowercase()))
+    if selected_account.is_none() && !accounts.is_empty() {
+        body = body.child(
+            row()
+                .key("sidebar-folders-label")
                 .w_full()
-                .h(30.0)
-                .px(metrics::space::S2)
-                .gap(metrics::space::S2)
+                .px(10.0)
+                .pt(14.0)
+                .pb(4.0)
+                .child(
+                    text("Folders".to_string())
+                        .font(typography::style("text-label-sm", s.text_scale))
+                        .color(p.fg_subtle()),
+                ),
+        );
+        for account in &accounts {
+            let id = account.id;
+            let name = account.name.clone();
+            let address = account.address.clone();
+            let account_row = row()
+                .key(format!("sidebar-account-{id}"))
+                .w_full()
+                .h(28.0)
+                .px(10.0)
+                .gap(10.0)
                 .radius(metrics::radius::MD)
                 .center_y()
                 .role(a11y::BUTTON)
-                .label(name.to_string())
+                .label(format!("{name}, {address}"))
                 .focusable(true)
                 .focus_ring(2.0, 2.0, p.accent_solid())
-                .fill(if s.account_filter == Some(tone as u8) {
-                    p.nav_selected()
-                } else {
-                    Color::TRANSPARENT
-                })
                 .hover_fill(p.nav_hover())
                 .press_fill(p.nav_pressed())
-                .on_press(move |state: &mut State| state.select_account(tone_u8))
+                .on_press(move |state: &mut State| state.select_account(id))
                 .child(account_mark::for_summary(p, account, 18.0))
                 .child(
                     text(name.to_string())
-                        .font(typography::style("text-control", s.text_scale))
+                        .font(typography::style("text-label-sm", s.text_scale))
                         .color(p.fg_muted())
+                        .truncate()
                         .grow(1.0),
-                );
-        let unread_count = s
-            .adapter
-            .threads("inbox")
-            .iter()
-            .filter(|thread| thread.unread && thread.account_tone == tone_u8)
-            .count();
-        if unread_count > 0 {
-            account_row = account_row.child(
-                text(unread_count.to_string())
-                    .font(typography::style("text-caption", s.text_scale))
-                    .color(p.fg_subtle()),
-            );
+                )
+                .child(icons::icon("chevron-right", 14.0, p.fg_subtle()));
+            body = body.child(account_row);
         }
-        account_row = account_row.child(icons::icon("chevron-right", 14.0, p.fg_subtle()));
-        body = body.child(account_row);
     }
     bar = bar.child(
         mailbox_ui_rune::lists::vertical_scroll()
@@ -794,19 +801,26 @@ fn folder_row(s: &State, p: &Palette, item: &FolderItem) -> El {
         item.name.clone()
     };
     let id = item.id.clone();
+    let count = item.count.filter(|count| *count > 0);
+    let label = format!(
+        "{}{}{}",
+        display_name,
+        match count {
+            Some(count) => format!(", {count} unread"),
+            None => String::new(),
+        },
+        if active { ", current" } else { "" }
+    );
     let mut row_el = row()
         .key(format!("folder-{}", item.id))
         .w_full()
         .h(30.0)
-        .px(metrics::space::S2)
-        .gap(metrics::space::S2)
+        .px(10.0)
+        .gap(10.0)
         .radius(metrics::radius::MD)
         .center_y()
         .role(a11y::BUTTON)
-        .label(match item.count {
-            Some(count) => format!("{}, {count}", display_name),
-            None => display_name.clone(),
-        })
+        .label(label)
         .focusable(true)
         .focus_ring(2.0, 2.0, p.accent_solid())
         .fill(if active {
@@ -817,7 +831,7 @@ fn folder_row(s: &State, p: &Palette, item: &FolderItem) -> El {
         .hover_fill(p.nav_hover())
         .press_fill(p.nav_pressed())
         .on_press(move |state: &mut State| state.open_folder(&id))
-        .child(icons::icon(&item.icon, 16.0, fg))
+        .child(icons::icon(&item.icon, 15.0, fg))
         .child(
             text(display_name.to_string())
                 .font(typography::style("text-control", s.text_scale))
@@ -825,7 +839,7 @@ fn folder_row(s: &State, p: &Palette, item: &FolderItem) -> El {
                 .truncate()
                 .grow(1.0),
         );
-    if let Some(count) = item.count {
+    if let Some(count) = count {
         row_el = row_el.child(
             text(count.to_string())
                 .font(typography::style("text-caption", s.text_scale))

@@ -114,6 +114,28 @@ impl ServiceAdapter {
             .map(|count| count.threads as usize)
     }
 
+    fn query_for_account(folder: &str, account: i64) -> Query {
+        let mut query = Self::query_for(folder);
+        if !query
+            .clauses
+            .iter()
+            .any(|clause| matches!(clause.term, Term::Account(_)))
+        {
+            query.clauses.push(Clause {
+                negated: false,
+                term: Term::Account(AccountId(account)),
+            });
+        }
+        query
+    }
+
+    fn count_query(&self, query: Query) -> Option<usize> {
+        self.service
+            .block_on(self.service.list_read(move |store| store.count(&query)))
+            .ok()
+            .map(|count| count.threads as usize)
+    }
+
     fn summary(&self, row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummary>) -> ThreadSummary {
         let sender = row
             .senders
@@ -646,6 +668,74 @@ impl MailAdapter for ServiceAdapter {
             }
         }
         folders
+    }
+
+    fn folders_for(&self, account: Option<i64>) -> Vec<FolderItem> {
+        let Some(account_id) = account else {
+            return self.folders();
+        };
+        let rows = [
+            ("inbox", "Inbox", "inbox"),
+            ("starred", "Starred", "star"),
+            ("sent", "Sent", "send"),
+            ("drafts", "Drafts", "file"),
+            ("archive", "Archive", "archive"),
+            ("spam", "Spam", "spam"),
+            ("trash", "Trash", "trash"),
+        ];
+        let mut folders: Vec<FolderItem> = rows
+            .into_iter()
+            .map(|(id, name, icon)| FolderItem {
+                id: id.to_string(),
+                name: name.to_string(),
+                icon: icon.to_string(),
+                count: self.count_query(Self::query_for_account(id, account_id)),
+            })
+            .collect();
+        let custom: Vec<String> = self.service.block_on(async {
+            self.service
+                .list_read(move |store| {
+                    let mut found = Vec::new();
+                    for folder in store.folders(AccountId(account_id))? {
+                        if folder.role.is_none() {
+                            found.push(folder.name);
+                        }
+                    }
+                    Ok(found)
+                })
+                .await
+                .unwrap_or_default()
+        });
+        for name in custom {
+            let id = format!("folder:{account_id}:{name}");
+            let count = self.count_for(&id);
+            folders.push(FolderItem {
+                id,
+                name,
+                icon: "file".to_string(),
+                count,
+            });
+        }
+        folders
+    }
+
+    fn threads_for(&self, account: Option<i64>, folder: &str) -> Vec<ThreadSummary> {
+        let Some(account_id) = account else {
+            return self.threads(folder);
+        };
+        if folder == "drafts" {
+            return self.draft_rows();
+        }
+        let query = Self::query_for_account(folder, account_id);
+        let accounts = self.account_map();
+        let page = Page {
+            before: None,
+            limit: PAGE_LIMIT,
+        };
+        self.service
+            .block_on(self.service.list_read(move |store| store.threads(&query, page)))
+            .map(|rows| rows.iter().map(|row| self.summary(row, &accounts)).collect())
+            .unwrap_or_default()
     }
 
     fn threads(&self, folder: &str) -> Vec<ThreadSummary> {

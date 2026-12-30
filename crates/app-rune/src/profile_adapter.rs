@@ -100,16 +100,30 @@ impl ProfileAdapter {
     }
 
     fn summary(&self, row: &ThreadRow) -> ThreadSummary {
-        let sender = row
+        let own = self.account(row.account).map(|account| account.address);
+        let display = |address: &Address| {
+            address
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| address.email.clone())
+        };
+        let mut shown: Vec<&Address> = row
             .senders
-            .first()
-            .map(|address| {
-                address
-                    .name
-                    .clone()
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or_else(|| address.email.clone())
-            })
+            .iter()
+            .filter(|address| !display(address).trim().is_empty())
+            .collect();
+        if shown.is_empty() {
+            shown = row.senders.iter().collect();
+        }
+        let sender = shown
+            .iter()
+            .find(|address| own.as_deref().is_none_or(|own| !address.email.eq_ignore_ascii_case(own)))
+            .or_else(|| shown.first())
+            .map(|address| display(address))
+            .filter(|name| !name.is_empty())
             .unwrap_or_else(|| "Unknown sender".to_string());
         let account = self.account(row.account);
         ThreadSummary {

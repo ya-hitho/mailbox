@@ -17,8 +17,7 @@ mod cache;
 mod contacts;
 pub use contacts::{BookAddress, DesktopContacts};
 mod providers;
-
-use cache::{Cache, now};
+pub use cache::{Cache, Entry, now};
 use image::{ImageFormat, ImageReader, Limits};
 use providers::Provider;
 use sha2::{Digest, Sha256};
@@ -173,7 +172,7 @@ impl Resolver {
         contacts: Arc<dyn ContactPhotos>,
         logo_dev_token: Option<String>,
     ) -> io::Result<Self> {
-        let cache = Cache::open(cache_dir)?;
+        let cache = Cache::open(&cache_dir.join("avatars.sqlite3"))?;
         Ok(Self {
             salt: cache.salt()?,
             cache,

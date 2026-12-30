@@ -1270,6 +1270,7 @@ impl State {
         self.folder = id.to_string();
         self.server_query = false;
         self.selected_thread = None;
+        self.selected_threads.clear();
         self.list_status = ListStatus::Ready;
         self.refresh_threads();
     }
@@ -1282,11 +1283,20 @@ impl State {
         });
     }
 
+    /// Multi-select is not offered in folders whose rows are drafts, outbox or scheduled
+    /// messages: bulk actions do not apply there.
+    pub fn selection_allowed(&self) -> bool {
+        !matches!(self.folder.as_str(), "drafts" | "outbox" | "scheduled")
+    }
+
     pub fn is_thread_selected(&self, id: &str) -> bool {
         self.selected_threads.iter().any(|selected| selected == id)
     }
 
     pub fn toggle_thread_selected(&mut self, id: &str) {
+        if !self.selection_allowed() {
+            return;
+        }
         if let Some(index) = self.selected_threads.iter().position(|selected| selected == id) {
             self.selected_threads.remove(index);
         } else {
@@ -1345,6 +1355,10 @@ impl State {
     }
 
     pub fn select_all_visible(&mut self) {
+        if !self.selection_allowed() {
+            self.selected_threads.clear();
+            return;
+        }
         self.selected_threads = self
             .visible
             .iter()
@@ -1358,7 +1372,7 @@ impl State {
 
     pub fn bulk_action(&mut self, action: &str) {
         let ids = self.selected_threads.clone();
-        if ids.is_empty() {
+        if ids.is_empty() || !self.selection_allowed() {
             return;
         }
         let done = if self.adapter.is_real() {
@@ -3244,9 +3258,7 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
             s.window_shown = false;
         }
     }
-    if s.drain_launches() {
-        return true;
-    }
+    let launched = s.drain_launches();
     if s.test_notification {
         s.test_notification = false;
         match crate::platform::send_test_notification() {
@@ -3257,6 +3269,10 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     if s.quit_requested {
         s.quit_requested = false;
         tx.quit();
+        return true;
+    }
+    if launched {
+        return true;
     }
     let mut expired = false;
     if let Some(toast) = s.toast.as_mut() {

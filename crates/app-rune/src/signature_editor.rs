@@ -15,7 +15,7 @@
 //! 4. Call `signature_editor.poll_async()` from the shell poll and route save notices to the
 //!    real service or the demo account settings.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -116,6 +116,14 @@ pub struct SignatureAiRequest {
     pub base: Signature,
     pub suggesting: bool,
     pub tools: bool,
+    /// The images the person's own HTML loads from elsewhere: the ones an AI answer keeps go to
+    /// the image host too.
+    pub remote: Vec<String>,
+}
+
+struct ImagesDone {
+    generation: u64,
+    images: Vec<(String, String)>,
 }
 
 struct SignatureAiResult {
@@ -182,6 +190,8 @@ pub struct SignatureEditorState {
     pub logo_state: String,
     picked_logo: Option<PickedLogo>,
     known_images: HashMap<String, String>,
+    /// The images asked for since the window opened: an edit of the HTML asks once for each.
+    requested_images: HashSet<String>,
     made_images: HashMap<String, Vec<u8>>,
 
     pub preview_light: String,
@@ -212,6 +222,7 @@ pub struct SignatureEditorState {
     ai_stop: Arc<Mutex<Option<mailbox_ai::StopHandle>>>,
     save_slot: Arc<Mutex<Option<SaveDone>>>,
     sent_slot: Arc<Mutex<Option<SentDone>>>,
+    images_slot: Arc<Mutex<Option<ImagesDone>>>,
     save_generation: u64,
     open_generation: u64,
     ai_generation: u64,
@@ -248,6 +259,7 @@ impl Default for SignatureEditorState {
             logo_state: String::new(),
             picked_logo: None,
             known_images: HashMap::new(),
+            requested_images: HashSet::new(),
             made_images: HashMap::new(),
             preview_light: String::new(),
             preview_dark: String::new(),
@@ -274,6 +286,7 @@ impl Default for SignatureEditorState {
             ai_stop: Arc::new(Mutex::new(None)),
             save_slot: Arc::new(Mutex::new(None)),
             sent_slot: Arc::new(Mutex::new(None)),
+            images_slot: Arc::new(Mutex::new(None)),
             save_generation: 0,
             open_generation: 0,
             ai_generation: 0,
@@ -331,7 +344,11 @@ impl SignatureEditorState {
         self.logo_image.clear();
         self.picked_logo = None;
         self.known_images.clear();
+        self.requested_images.clear();
         self.made_images.clear();
+        if let Ok(mut slot) = self.images_slot.lock() {
+            *slot = None;
+        }
         self.ai_prompt = TextEdit::new("");
         self.color_error.clear();
         self.custom_color = TextEdit::new("");
@@ -341,6 +358,7 @@ impl SignatureEditorState {
         }
         self.rebuild_preview();
         self.sync_inputs();
+        self.request_images();
         if let Ok(mut slot) = self.ai_slot.lock() {
             *slot = AiSlot::default();
         }
@@ -377,6 +395,7 @@ impl SignatureEditorState {
         self.custom_color = TextEdit::new("");
         self.ai_prompt = TextEdit::new("");
         self.html_edit = TextEdit::new("");
+        self.requested_images.clear();
         self.preview_light.clear();
         self.preview_dark.clear();
         self.preview_source.clear();
@@ -440,7 +459,7 @@ impl SignatureEditorState {
             })
             .collect();
         let mut cache = preview::IconCache::default();
-        let rendered = preview::render_all(&sig, &mut cache, &local);
+        let rendered = crate::signature_images::render_all(&sig, &mut cache, &local);
         self.preview_light = rendered.light;
         self.preview_dark = rendered.dark;
         self.preview_source = rendered.source;
@@ -841,19 +860,66 @@ impl SignatureEditorState {
 
     pub fn commit_html(&mut self) -> bool {
         let html = self.html_edit.text.clone();
-        self.apply_edit(
+        let changed = self.apply_edit(
             |sig| {
                 sig.design = Design::Custom;
                 sig.html = html;
             },
             Some("html"),
             false,
-        )
+        );
+        if changed {
+            self.request_images();
+        }
+        changed
     }
 
     pub fn set_custom_html(&mut self, html: &str) -> bool {
         self.html_edit = TextEdit::new(html.to_owned());
         self.commit_html()
+    }
+
+    /// Loads the images in the signature's HTML that are not known yet (the profile cache first,
+    /// then their server), through the mail runtime.
+    fn request_images(&mut self) {
+        let Some(sig) = self.edits.as_ref().map(|e| &e.sig) else {
+            return;
+        };
+        let mut urls = Vec::new();
+        for url in image_urls(sig) {
+            if self.known_images.contains_key(&url) {
+                continue;
+            }
+            if self.requested_images.contains(&url) {
+                continue;
+            }
+            urls.push(url);
+        }
+        if urls.is_empty() {
+            return;
+        }
+        for url in &urls {
+            self.requested_images.insert(url.clone());
+        }
+        let Some(service) = mailbox_app_core::service::started() else {
+            return;
+        };
+        let generation = self.open_generation;
+        let slot = self.images_slot.clone();
+        service.spawn(async move {
+            let mut images = Vec::new();
+            for url in urls {
+                if let Some(bytes) = crate::signature_images::load(&url).await {
+                    images.push((url, crate::signature_images::image_data_url(&bytes)));
+                }
+            }
+            if images.is_empty() {
+                return;
+            }
+            if let Ok(mut guard) = slot.lock() {
+                *guard = Some(ImagesDone { generation, images });
+            }
+        });
     }
 
     pub fn use_design_again(&mut self) -> bool {
@@ -948,6 +1014,12 @@ impl SignatureEditorState {
         self.ai_asked = words.clone().unwrap_or_default();
         self.writing_first = false;
         self.backend_name = backend.name().into();
+        // An AI design has its images on the image host: the ones the person's own HTML loads from
+        // elsewhere go there with it.
+        let remote = match current.design {
+            Design::Custom => mailbox_signature::remote_images(&current.html),
+            Design::Builtin(_) | Design::Ai => Vec::new(),
+        };
         Some(SignatureAiRequest {
             generation,
             backend,
@@ -956,6 +1028,7 @@ impl SignatureEditorState {
             base: current,
             suggesting,
             tools: true,
+            remote,
         })
     }
 
@@ -1006,6 +1079,13 @@ impl SignatureEditorState {
                     self.known_images.insert(image.url.clone(), data);
                     self.made_images
                         .insert(image.url.clone(), image.bytes.clone());
+                    if let Some(service) = mailbox_app_core::service::started() {
+                        let url = image.url.clone();
+                        let bytes = image.bytes.clone();
+                        service.spawn(async move {
+                            crate::signature_images::keep(&url, bytes).await;
+                        });
+                    }
                 }
                 {
                     let Some(edits) = self.edits.as_mut() else {
@@ -1317,6 +1397,16 @@ impl SignatureEditorState {
                 changed = true;
             }
         }
+        let images_done = self.images_slot.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(done) = images_done {
+            if done.generation == self.open_generation {
+                for (url, data) in done.images {
+                    self.known_images.insert(url, data);
+                }
+                self.rebuild_preview();
+                changed = true;
+            }
+        }
         changed
     }
 }
@@ -1380,7 +1470,7 @@ pub trait SignatureEditorHost: 'static {
 pub fn stored_with_mail(sig: &Signature) -> Result<(Value, Vec<Vec<u8>>), String> {
     let mut cache = preview::IconCache::default();
     let set = preview::icons(sig, &mut cache);
-    let mail = preview::mail_html(sig, &set)
+    let mail = crate::signature_images::mail_html(sig, &set)
         .ok_or_else(|| "The signature is too large. Mailbox takes at most 64 KB.".to_owned())?;
     let mut stored = sig.to_stored();
     if let Some(object) = stored.as_object_mut() {
@@ -1409,9 +1499,18 @@ fn is_empty_signature(sig: &Signature) -> bool {
         && sig.html.trim().is_empty()
 }
 
+/// The images in a signature's HTML: the person's own HTML can show any `https:` image.
+fn signature_html_images(sig: &Signature) -> Vec<String> {
+    match sig.design {
+        Design::Custom => mailbox_signature::remote_images(&sig.html),
+        Design::Builtin(_) | Design::Ai => html_images(&sig.html),
+    }
+}
+
+/// Every image the signature shows: the logo and the ones in its HTML.
 fn image_urls(sig: &Signature) -> Vec<String> {
     let mut urls: Vec<String> = sig.fields.logo.iter().map(|l| l.url.clone()).collect();
-    for url in html_images(&sig.html) {
+    for url in signature_html_images(sig) {
         if !urls.contains(&url) {
             urls.push(url);
         }
@@ -1622,7 +1721,8 @@ async fn run_ai_request(
     }
     let (result, made) = match finished {
         Ok(mut answer) => {
-            let report = images::resolve(&mut answer.value, folder.as_deref()).await;
+            let report =
+                images::resolve(&mut answer.value, folder.as_deref(), &request.remote).await;
             for note in &report.notes {
                 log = add_log(&log, note);
             }

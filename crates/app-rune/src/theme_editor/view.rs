@@ -321,7 +321,9 @@ pub fn panel_view<S: ThemeEditorHost + 'static>(
                             .child(
                                 text("Unread marks, focus, links and today in the calendar.".to_string())
                                     .font(typography::style("text-caption", scale))
-                                    .color(p.fg_muted()),
+                                    .color(p.fg_muted())
+                                    .min_w(0.0)
+                                    .wrap(),
                             ),
                     )
                     .child(
@@ -469,7 +471,9 @@ pub fn panel_view<S: ThemeEditorHost + 'static>(
                             .child(
                                 text("The tint of backgrounds, lines and text.".to_string())
                                     .font(typography::style("text-caption", scale))
-                                    .color(p.fg_muted()),
+                                    .color(p.fg_muted())
+                                    .min_w(0.0)
+                                    .wrap(),
                             ),
                     )
                     .child(
@@ -531,6 +535,8 @@ pub fn panel_view<S: ThemeEditorHost + 'static>(
                     text("Single colors".to_string())
                         .font(typography::style("text-control", scale))
                         .color(p.fg())
+                        .truncate()
+                        .min_w(0.0)
                         .grow(1.0),
                 )
                 .child(
@@ -542,16 +548,13 @@ pub fn panel_view<S: ThemeEditorHost + 'static>(
                         format!("{custom_count} changed")
                     })
                     .font(typography::style("text-caption", scale))
-                    .color(p.fg_subtle()),
+                    .color(p.fg_subtle())
+                    .truncate(),
                 )
                 .child(icons::icon("chevron-right", 14.0, p.fg_subtle())),
         );
     }
-    root = root.child(
-        lists::page_scroll()
-            .key("theme-panel-scroll")
-            .child(body),
-    );
+    root = root.child(lists::scroll_page(p, "theme-panel-scroll", 4.0, body));
     // Footer with contrast result and actions.
     let failing = state.draft_failing_versions();
     let result_text = state.draft_result_text();
@@ -913,9 +916,7 @@ fn left_pane<S: ThemeEditorHost + 'static>(
     if let Some(undo) = undo_section::<S>(p, state, scale) {
         content = content.child(undo);
     }
-    let scroll = lists::page_scroll()
-        .key("theme-editor-left-scroll")
-        .child(content);
+    let scroll = lists::scroll_page(p, "theme-editor-left-scroll", 4.0, content);
     let mut pane = col()
         .key("theme-editor-left")
         .w(metrics::size::LIST_WIDTH)

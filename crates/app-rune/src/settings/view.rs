@@ -280,7 +280,12 @@ fn content<S: SettingsHost + 'static>(
     for element in section_elements::<S>(host, p, state, ctx, scale) {
         inner = inner.child(element);
     }
-    pane.child(lists::page_scroll().key("settings-scroll").child(inner))
+    pane.child(lists::scroll_page(
+        p,
+        "settings-scroll",
+        metrics::SCROLLBAR_BUTTONS_ROOM,
+        inner,
+    ))
 }
 
 fn section_elements<S: SettingsHost + 'static>(

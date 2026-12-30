@@ -330,6 +330,16 @@ pub trait AttachmentHost: 'static {
     /// Open a local file with the desktop's default app (or the chooser when `ask`). The default
     /// uses the XDG portal on the service runtime; without a service it queues the path.
     fn attachment_open_path(&mut self, path: String, ask: bool) {
+        // The name on disk decides: it is the one the desktop reads the type from.
+        if mailbox_app_core::attachment_rules::runs_code(&path) {
+            log::warn!("a file that can run a program was not opened");
+            self.attachment_state_mut()
+                .requests
+                .push(AttachmentRequest::Toast {
+                    message: "Mailbox does not open files that can run programs.".to_string(),
+                });
+            return;
+        }
         if let Some(service) = mailbox_app_core::service::started() {
             service.spawn(async move {
                 if let Err(error) = mailbox_desktop::linux::open::open_file(

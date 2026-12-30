@@ -337,7 +337,7 @@ fn sender_fixture_rejects_unsafe_images_and_domains() {
 #[tokio::test]
 async fn sender_fixture_cache_evicts_oldest_entries() {
     let dir = tempdir().unwrap();
-    let cache = Cache::open(dir.path()).unwrap();
+    let cache = Cache::open(&dir.path().join("avatars.sqlite3")).unwrap();
     // Fill the cache once to exercise the production write transaction at its cap.
     let db = rusqlite::Connection::open(dir.path().join("avatars.sqlite3")).unwrap();
     db.execute(

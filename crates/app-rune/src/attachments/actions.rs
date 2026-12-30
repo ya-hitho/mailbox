@@ -259,6 +259,10 @@ fn open_index<S: AttachmentHost + ?Sized>(host: &mut S, index: usize, ask: bool)
         }
         return;
     };
+    if mailbox_app_core::attachment_rules::runs_code(&path) {
+        host.attachment_notify("Mailbox does not open files that can run programs.");
+        return;
+    }
     update_attachment(host, index, |slot| {
         slot.cached = true;
         slot.error = None;

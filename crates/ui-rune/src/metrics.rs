@@ -51,6 +51,10 @@ pub mod size {
 /// Component-only value (ADR 0003): the shell's titlebar band height in points.
 pub const TITLEBAR_HEIGHT: f32 = 36.0;
 
+/// The room the frameless window's window buttons occupy at a page's top-right corner: a
+/// scrollbar thumb there starts below them so a press does not close or maximize the window.
+pub const SCROLLBAR_BUTTONS_ROOM: f32 = 48.0;
+
 /// Component-only value: reader pane horizontal padding on a wide window (`--reader-pad`).
 pub const READER_PAD: f32 = 40.0;
 

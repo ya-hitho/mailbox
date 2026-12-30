@@ -156,17 +156,8 @@ impl ServiceAdapter {
     }
 
     fn summary(&self, row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummary>) -> ThreadSummary {
-        let sender = row
-            .senders
-            .first()
-            .map(|address| {
-                address
-                    .name
-                    .clone()
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or_else(|| address.email.clone())
-            })
-            .unwrap_or_else(|| "Unknown sender".to_string());
+        let own = accounts.get(&row.account).map(|account| account.address.as_str());
+        let sender = shown_sender(&row.senders, own, "Unknown sender");
         let tone = accounts.get(&row.account).map_or(1, |a| a.tone);
         ThreadSummary {
             id: row.id.0.to_string(),
@@ -229,6 +220,34 @@ impl ServiceAdapter {
     }
 }
 
+fn display_sender(address: &Address) -> String {
+    address
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| address.email.clone())
+}
+
+/// The newest sender whose display name is not blank; a blank sender never hides the others.
+fn shown_sender(senders: &[Address], own: Option<&str>, fallback: &str) -> String {
+    let mut shown: Vec<&Address> = senders
+        .iter()
+        .filter(|address| !display_sender(address).trim().is_empty())
+        .collect();
+    if shown.is_empty() {
+        shown = senders.iter().collect();
+    }
+    shown
+        .iter()
+        .find(|address| own.is_none_or(|own| !address.email.eq_ignore_ascii_case(own)))
+        .or_else(|| shown.first())
+        .map(|address| display_sender(address))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
 fn account_summary(account: &mailbox_core::contract::model::Account) -> AccountSummary {
     AccountSummary {
         id: account.id.0,
@@ -240,17 +259,8 @@ fn account_summary(account: &mailbox_core::contract::model::Account) -> AccountS
 }
 
 fn summary_from_row(row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummary>) -> ThreadSummary {
-    let sender = row
-        .senders
-        .first()
-        .map(|address| {
-            address
-                .name
-                .clone()
-                .filter(|name| !name.trim().is_empty())
-                .unwrap_or_else(|| address.email.clone())
-        })
-        .unwrap_or_else(|| "Unknown sender".to_string());
+    let own = accounts.get(&row.account).map(|account| account.address.as_str());
+    let sender = shown_sender(&row.senders, own, "Unknown sender");
     let tone = accounts.get(&row.account).map_or(1, |a| a.tone);
     ThreadSummary {
         id: row.id.0.to_string(),
@@ -633,9 +643,18 @@ impl ServiceAdapter {
                 let snippet = value["snippet"].as_str().unwrap_or("").to_string();
                 let updated = value["updated"].as_i64().unwrap_or(0);
                 let attachment = value["attachments"].as_u64().unwrap_or(0) > 0;
+                let recipient = value["to"]
+                    .as_array()
+                    .and_then(|list| list.first())
+                    .and_then(|name| name.as_str())
+                    .filter(|name| !name.trim().is_empty());
+                let sender = match recipient {
+                    Some(name) => format!("To {name}"),
+                    None => "Draft".to_string(),
+                };
                 Some(ThreadSummary {
                     id: format!("draft:{id}"),
-                    sender: "Draft".to_string(),
+                    sender,
                     subject,
                     snippet,
                     time: format_list_time(updated),

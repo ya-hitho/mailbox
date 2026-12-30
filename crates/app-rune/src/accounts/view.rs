@@ -151,9 +151,7 @@ fn accounts_page<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> E
         ))
         .child(sync_window_card::<S>(s, p, scale));
     page = page.pt(metrics::space::S6);
-    lists::page_scroll()
-        .key("accounts-page-scroll")
-        .child(page)
+    lists::scroll_page(p, "accounts-page-scroll", metrics::SCROLLBAR_BUTTONS_ROOM, page)
 }
 
 fn sync_window_card<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> El {
@@ -371,9 +369,7 @@ fn accounts_detail_page<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f3
     );
     page = page.child(account_detail::<S>(s, p, scale));
     page = page.pt(metrics::space::S4);
-    lists::page_scroll()
-        .key("account-detail-scroll")
-        .child(page)
+    lists::scroll_page(p, "account-detail-scroll", metrics::SCROLLBAR_BUTTONS_ROOM, page)
 }
 
 fn header<S: AccountsHost + 'static>(p: &Palette, state: &AccountsState, scale: f32) -> El {

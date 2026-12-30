@@ -231,9 +231,7 @@ fn list_pane_impl(s: &State, p: &Palette, width: Option<f32>, min_width: f32) ->
                             ),
                     );
                 }
-                lists::vertical_scroll()
-                    .key("thread-scroll")
-                    .child(scroll_content)
+                lists::scroll_page(p, "thread-scroll", 4.0, scroll_content)
             }
         }
     };
@@ -286,6 +284,19 @@ fn row_time_account_mark(
         }
     };
     Some(mark.a11y_hidden())
+}
+
+/// Who a list row's avatar stands for: "To Lina Haddad" shows Lina's letters, not T; a draft
+/// without a recipient shows nothing useful.
+fn avatar_source(sender: &str) -> &str {
+    let trimmed = sender.trim();
+    if let Some(recipient) = trimmed.strip_prefix("To ") {
+        recipient.split(',').next().unwrap_or(recipient).trim()
+    } else if trimmed == "Draft" || trimmed == "No recipients" {
+        ""
+    } else {
+        trimmed
+    }
 }
 
 fn initials(name: &str, single: bool) -> String {
@@ -513,12 +524,12 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
             &account_letter,
         )
     };
-    let multiselect = !s.selected_threads.is_empty();
+    let multiselect = s.selection_allowed() && !s.selected_threads.is_empty();
     let mut lead = el()
         .w(18.0)
         .h(18.0)
         .center();
-    if multiselect || checked {
+    if s.selection_allowed() && (multiselect || checked) {
         let mut check = el()
             .key(format!("thread-check-{}", thread.id))
             .size(14.0, 14.0)
@@ -566,7 +577,7 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
             .fill(p.surface_pressed())
             .border(1.0, p.line())
             .child(
-                text(initials(&thread.sender, avatar_size <= 24.0))
+                text(initials(avatar_source(&thread.sender), avatar_size <= 24.0))
                     .font(typography::style(
                         if avatar_size <= 24.0 { "text-micro" } else { "text-initials" },
                         s.text_scale,
@@ -865,7 +876,7 @@ pub fn reader_pane(s: &State, p: &Palette, reader_width: f32) -> El {
 
     if outbox::detail(&thread.id).is_some() {
         if let Some(reader) = outbox::reader_page(s, p, &thread.id) {
-            return pane.child(lists::page_scroll().key("reader-scroll").child(reader));
+            return pane.child(lists::scroll_page(p, "reader-scroll", 4.0, reader));
         }
     }
 
@@ -968,7 +979,7 @@ pub fn reader_pane(s: &State, p: &Palette, reader_width: f32) -> El {
             ),
     );
 
-    pane.child(lists::page_scroll().key("reader-scroll").child(page))
+    pane.child(lists::scroll_page(p, "reader-scroll", 4.0, page))
 }
 
 /// A synthetic source view when the raw MIME bytes are not available (demo or missing source):
@@ -1061,6 +1072,7 @@ fn message_card(
         .key(format!("message-body-{index}"))
         .w_full()
         .gap(metrics::space::S2)
+        .selection_group(true)
         .child(
             row()
                 .w_full()

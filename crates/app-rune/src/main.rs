@@ -22,6 +22,7 @@ mod service_adapter;
 mod settings;
 mod shell;
 mod signature_editor;
+mod signature_images;
 mod state;
 mod theme_editor;
 

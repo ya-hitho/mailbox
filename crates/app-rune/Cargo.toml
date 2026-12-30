@@ -34,6 +34,8 @@ mailbox-mcp = { path = "../mcp" }
 mailbox-migrate = { path = "../migrate" }
 mailbox-ai = { path = "../ai" }
 mailbox-signature = { path = "../signature" }
+mailbox-avatars = { path = "../avatars" }
+sha2 = "0.10"
 log = "0.4"
 env_filter = { version = "2", default-features = false, features = ["std"] }
 mailbox-crash = { path = "../crash" }

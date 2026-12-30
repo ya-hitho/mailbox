@@ -786,7 +786,8 @@ fn convert_layout(
         .radius(metrics::radius::LG)
         .continuous_corners()
         .clip_rounded(metrics::radius::LG)
-        .role("group");
+        .role("group")
+        .selection_group(true);
 
     if layout.boxes.is_empty() && layout.texts.is_empty() && layout.images.is_empty() {
         let plain = mailbox_store::html_to_plain(html);
@@ -797,6 +798,7 @@ fn convert_layout(
                     .w_full()
                     .font(typography::style("text-body", scale))
                     .color(p.fg())
+                    .selectable(true)
                     .wrap(),
             );
         }

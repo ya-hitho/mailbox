@@ -460,11 +460,9 @@ pub fn palette_overlay<S: CommandHost>(s: &S) -> Option<El> {
             }
             list = list.child(group);
         }
-        lists::vertical_scroll()
-            .key("command-palette-scroll")
+        lists::scroll_page(p, "command-palette-scroll", 4.0, list)
             .min_h(420.0)
             .max_h(420.0)
-            .child(list)
     };
 
     let footer = row()
@@ -704,6 +702,7 @@ fn palette_row<S: CommandHost>(
                 .font(typography::style("text-control", scale))
                 .color(fg)
                 .truncate()
+                .min_w(96.0)
                 .grow(1.0),
         );
     if !command.hint.is_empty() {
@@ -712,6 +711,8 @@ fn palette_row<S: CommandHost>(
                 .font(typography::style("text-caption", scale))
                 .color(muted)
                 .truncate()
+                .min_w(0.0)
+                .max_w(180.0)
                 .shrink(),
         );
     }

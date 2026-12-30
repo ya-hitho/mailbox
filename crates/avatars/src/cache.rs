@@ -7,29 +7,32 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub(super) const ENTRY_LIMIT: i64 = 1024;
+pub const ENTRY_LIMIT: i64 = 1024;
 
-pub(super) fn now() -> i64 {
+pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs() as i64
 }
 
-pub(super) struct Entry {
+pub struct Entry {
     pub image: Option<Vec<u8>>,
     pub expires: i64,
 }
 
-pub(super) struct Cache(Arc<Mutex<Connection>>);
+pub struct Cache(Arc<Mutex<Connection>>);
 
 impl Cache {
-    pub fn open(dir: &Path) -> io::Result<Self> {
+    /// Opens the database `file`, and makes its folder. Call it off the GUI thread.
+    pub fn open(file: &Path) -> io::Result<Self> {
         let mut builder = DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-        builder.recursive(true).create(dir)?;
-        let conn = Connection::open(dir.join("avatars.sqlite3")).map_err(io::Error::other)?;
+        builder
+            .recursive(true)
+            .create(file.parent().unwrap_or(Path::new("")))?;
+        let conn = Connection::open(file).map_err(io::Error::other)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS avatar (
                 source_key BLOB NOT NULL UNIQUE,

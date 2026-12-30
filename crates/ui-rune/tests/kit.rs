@@ -6,6 +6,42 @@ use mailbox_ui_rune::palette::{Layout, Palette};
 use mailbox_ui_rune::typography;
 
 #[test]
+fn from_colors_carries_layout_and_layout_colors() {
+    use std::collections::BTreeMap;
+
+    let base = Palette::load("dark");
+    let islands = Palette::from_colors(
+        "custom",
+        true,
+        Layout::Islands,
+        BTreeMap::from([
+            ("chrome".into(), base.raw("chrome")),
+            ("island".into(), base.raw("island")),
+            ("inverted-chrome".into(), base.raw("inverted-chrome")),
+            ("inverted-island".into(), base.raw("inverted-island")),
+        ]),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
+    let inverted = islands.clone().with_layout(Layout::Inverted);
+    assert_eq!(islands.layout(), Layout::Islands);
+    assert_eq!(inverted.layout(), Layout::Inverted);
+    assert!(islands.is_islands() && !islands.is_inverted());
+    assert!(inverted.is_islands() && inverted.is_inverted());
+    assert_eq!(islands.island(), base.raw("island"));
+    assert_eq!(inverted.island(), base.raw("inverted-island"));
+    assert_ne!(
+        format!("{:?}", islands.chrome()),
+        format!("{:?}", inverted.chrome())
+    );
+    assert_ne!(
+        format!("{:?}", islands.island()),
+        format!("{:?}", inverted.island())
+    );
+}
+
+#[test]
 fn dark_and_light_palettes_resolve_their_own_tokens() {
     let dark = Palette::load("dark");
     let light = Palette::load("light");

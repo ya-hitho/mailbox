@@ -1163,14 +1163,15 @@ impl State {
 
     pub fn set_layout(&mut self, layout: Layout) {
         self.layout = layout;
+        self.settings.layout = layout;
         self.rebuild_palette();
     }
 
     pub fn cycle_layout(&mut self) {
-        self.layout = self.layout.next();
-        self.rebuild_palette();
+        let next = self.layout.next();
+        self.set_layout(next);
         if let Some(session) = &self.profile {
-            session.set_layout(self.layout);
+            session.set_layout(next);
         }
     }
 
@@ -4067,5 +4068,83 @@ mod tests {
         state.settings_mut(1).unwrap().signature_edit = TextEdit::new("Alex\nMailbox");
         assert!(state.apply_signature_edit(1));
         assert_eq!(state.signature(1).unwrap().text, "Alex\nMailbox");
+    }
+
+    #[test]
+    fn settings_layout_action_updates_state_palette_layout() {
+        use crate::settings::{ApplyOutcome, SettingsAction, SettingsHost, SettingsChange};
+        use mailbox_ui_rune::Layout;
+
+        let mut state = State::test_demo();
+        assert!(!state.theme_editor.entries.is_empty());
+        assert_eq!(state.palette.layout(), Layout::Classic);
+
+        let outcome = state.settings.apply(SettingsAction::SetLayout(Layout::Islands));
+        assert_eq!(
+            outcome,
+            ApplyOutcome::Applied {
+                change: SettingsChange::Layout(Layout::Islands),
+                persisted: false,
+            }
+        );
+        SettingsHost::settings_applied(&mut state, outcome);
+        assert_eq!(state.layout, Layout::Islands);
+        assert_eq!(state.palette.layout(), Layout::Islands);
+        assert!(state.palette.is_islands());
+        assert!(!state.palette.is_inverted());
+
+        let outcome = state.settings.apply(SettingsAction::SetLayout(Layout::Inverted));
+        assert_eq!(
+            outcome,
+            ApplyOutcome::Applied {
+                change: SettingsChange::Layout(Layout::Inverted),
+                persisted: false,
+            }
+        );
+        SettingsHost::settings_applied(&mut state, outcome);
+        assert_eq!(state.layout, Layout::Inverted);
+        assert_eq!(state.palette.layout(), Layout::Inverted);
+        assert!(state.palette.is_islands());
+        assert!(state.palette.is_inverted());
+        assert_eq!(state.palette.chrome(), state.palette.raw("inverted-chrome"));
+        assert_eq!(state.palette.island(), state.palette.raw("inverted-island"));
+    }
+
+    #[test]
+    fn style_choice_click_updates_state_palette_and_shell() {
+        let mut state = State::test_demo();
+        state.screen = Screen::Settings;
+        state.settings.section = crate::settings::Section::Appearance;
+        state.sync_keymap();
+        let mut rt = runtime(state);
+        rt.click("settings-choice-style-islands");
+        rt.frame(0.0);
+        assert_eq!(rt.state.layout, Layout::Islands);
+        assert_eq!(rt.state.palette.layout(), Layout::Islands);
+        assert_eq!(rt.state.settings.layout, Layout::Islands);
+
+        rt.click("settings-choice-style-inverted");
+        rt.frame(0.0);
+        assert_eq!(rt.state.layout, Layout::Inverted);
+        assert_eq!(rt.state.palette.layout(), Layout::Inverted);
+        assert!(rt.state.palette.is_inverted());
+    }
+
+    #[test]
+    fn cycle_layout_keeps_settings_choice_in_sync() {
+        use crate::settings::{Section, SettingsAction, SettingsHost};
+        use mailbox_ui_rune::Layout;
+
+        let mut state = State::test_demo();
+        state.settings.section = Section::Appearance;
+        state.cycle_layout();
+        assert_eq!(state.layout, Layout::Islands);
+        assert_eq!(state.palette.layout(), Layout::Islands);
+        assert_eq!(state.settings.layout, Layout::Islands);
+
+        let outcome = state.settings.apply(SettingsAction::SetLayout(Layout::Classic));
+        SettingsHost::settings_applied(&mut state, outcome);
+        assert_eq!(state.layout, Layout::Classic);
+        assert_eq!(state.palette.layout(), Layout::Classic);
     }
 }

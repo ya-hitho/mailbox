@@ -782,3 +782,40 @@ fn context_menu_copy_export_and_delete_work_for_a_theme() {
     assert!(state.deleted.is_some());
 }
 
+#[test]
+fn active_palette_carries_layout_and_dark_inverted_colors() {
+    let state = ThemeEditorState::demo();
+    assert!(!state.entries.is_empty());
+
+    let classic = state.active_palette(Layout::Classic, true);
+    let islands = state.active_palette(Layout::Islands, true);
+    let inverted = state.active_palette(Layout::Inverted, true);
+
+    assert_eq!(classic.layout(), Layout::Classic);
+    assert_eq!(islands.layout(), Layout::Islands);
+    assert_eq!(inverted.layout(), Layout::Inverted);
+    assert!(!classic.is_islands());
+    assert!(islands.is_islands() && !islands.is_inverted());
+    assert!(inverted.is_islands() && inverted.is_inverted());
+
+    assert_eq!(islands.chrome(), islands.raw("chrome"));
+    assert_eq!(islands.island(), islands.raw("island"));
+    assert_eq!(inverted.chrome(), inverted.raw("inverted-chrome"));
+    assert_eq!(inverted.island(), inverted.raw("inverted-island"));
+    assert_ne!(
+        format!("{:?}", islands.chrome()),
+        format!("{:?}", inverted.chrome()),
+        "dark inverted chrome must differ from islands chrome"
+    );
+    assert_ne!(
+        format!("{:?}", islands.island()),
+        format!("{:?}", inverted.island()),
+        "dark inverted island must differ from islands island"
+    );
+    assert_ne!(
+        format!("{:?}", islands.surface_card()),
+        format!("{:?}", inverted.surface_card()),
+        "dark inverted island card must differ from islands card"
+    );
+}
+

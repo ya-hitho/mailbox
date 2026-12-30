@@ -1599,3 +1599,31 @@ fn views_render_empty_snippets_and_font_search_filter() {
     collect_keys(&element, &mut keys);
     assert!(!keys.iter().any(|key| key == "settings-section-by-account"));
 }
+
+#[test]
+fn layout_previews_are_distinct_in_both_themes() {
+    use crate::settings::view::preview_spec;
+    for theme in ["dark", "light"] {
+        let p = Palette::load(theme);
+        let classic = preview_spec(&p, Layout::Classic);
+        let islands = preview_spec(&p, Layout::Islands);
+        let inverted = preview_spec(&p, Layout::Inverted);
+        assert_ne!(classic, islands, "{theme}: classic and islands previews must differ");
+        assert_ne!(classic, inverted, "{theme}: classic and inverted previews must differ");
+        assert_ne!(islands, inverted, "{theme}: islands and inverted previews must differ");
+        assert_eq!(classic.radius, 0.0);
+        assert_eq!(classic.gap, 0.0);
+        assert!(islands.radius > 0.0);
+        assert!(islands.gap > 0.0);
+        assert!(inverted.radius > 0.0);
+        assert!(inverted.gap > 0.0);
+        assert_eq!(islands.ground, p.raw("chrome"));
+        assert_eq!(islands.pane, p.raw("island"));
+        assert_eq!(inverted.ground, p.raw("inverted-chrome"));
+        assert_eq!(inverted.pane, p.raw("inverted-island"));
+        assert!(inverted.rail_panel, "{theme}: inverted has a lighter rail plate");
+        assert!(!islands.rail_panel, "{theme}: islands rail sits on the ground");
+        assert!(inverted.pane_border, "{theme}: inverted panes have a border");
+        assert!(!islands.pane_border);
+    }
+}

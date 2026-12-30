@@ -1669,37 +1669,53 @@ fn choice_card<S: SettingsHost + 'static>(
     card
 }
 
-#[derive(Clone, Copy)]
-struct PreviewColors {
-    ground: Color,
-    pane: Color,
-    reader: Color,
-    card: Color,
-    selected: Color,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PreviewSpec {
+    pub ground: Color,
+    pub pane: Color,
+    pub reader: Color,
+    pub card: Color,
+    pub selected: Color,
+    pub radius: f32,
+    pub gap: f32,
+    pub rail_panel: bool,
+    pub pane_border: bool,
 }
 
-fn preview_colors(p: &Palette, look: Layout) -> PreviewColors {
+pub(crate) fn preview_spec(p: &Palette, look: Layout) -> PreviewSpec {
     match look {
-        Layout::Classic => PreviewColors {
+        Layout::Classic => PreviewSpec {
             ground: p.raw("surface"),
             pane: p.raw("surface"),
             reader: p.raw("canvas"),
             card: p.raw("surface-card"),
             selected: p.raw("surface-selected"),
+            radius: 0.0,
+            gap: 0.0,
+            rail_panel: false,
+            pane_border: false,
         },
-        Layout::Islands => PreviewColors {
+        Layout::Islands => PreviewSpec {
             ground: p.raw("chrome"),
             pane: p.raw("island"),
             reader: p.raw("island"),
             card: p.raw("island-card"),
             selected: p.raw("island-selected"),
+            radius: metrics::radius::SM,
+            gap: metrics::space::S1,
+            rail_panel: false,
+            pane_border: false,
         },
-        Layout::Inverted => PreviewColors {
+        Layout::Inverted => PreviewSpec {
             ground: p.raw("inverted-chrome"),
             pane: p.raw("inverted-island"),
             reader: p.raw("inverted-island"),
             card: p.raw("inverted-island-card"),
             selected: p.raw("inverted-island-selected"),
+            radius: metrics::radius::SM,
+            gap: metrics::space::S1,
+            rail_panel: true,
+            pane_border: true,
         },
     }
 }
@@ -1710,10 +1726,9 @@ fn wireframe_preview(
     reading_pane: ReadingPane,
     small: bool,
 ) -> El {
-    let colors = preview_colors(p, look);
-    let rounded = !matches!(look, Layout::Classic);
-    let gap = if rounded { 4.0 } else { 0.0 };
-    let radius = if rounded { 5.0 } else { 0.0 };
+    let colors = preview_spec(p, look);
+    let gap = colors.gap;
+    let radius = colors.radius;
     let height = if small { 128.0 } else { 164.0 };
     let mut frame = row()
         .w_full()
@@ -1725,7 +1740,7 @@ fn wireframe_preview(
         .border(1.0, p.line())
         .a11y_hidden();
     frame = frame
-        .child(preview_rail(p, small))
+        .child(preview_rail(p, &colors, small))
         .child(preview_sidebar(p, &colors, radius, small));
     if reading_pane == ReadingPane::Right {
         frame = frame
@@ -1765,7 +1780,7 @@ fn wireframe_preview(
     frame
 }
 
-fn preview_rail(p: &Palette, small: bool) -> El {
+fn preview_rail(p: &Palette, colors: &PreviewSpec, small: bool) -> El {
     let dot = if small { 4.0 } else { 5.0 };
     let mut rail = col()
         .w(if small { 10.0 } else { 12.0 })
@@ -1773,6 +1788,12 @@ fn preview_rail(p: &Palette, small: bool) -> El {
         .gap(if small { 5.0 } else { 6.0 })
         .items_center()
         .pt(6.0);
+    if colors.rail_panel {
+        rail = rail
+            .fill(p.raw("inverted-chrome-selected"))
+            .radius(metrics::radius::XS)
+            .clip_rounded(metrics::radius::XS);
+    }
     for _ in 0..3 {
         rail = rail.child(
             el().size(dot, dot)
@@ -1783,7 +1804,7 @@ fn preview_rail(p: &Palette, small: bool) -> El {
     rail
 }
 
-fn preview_sidebar(p: &Palette, colors: &PreviewColors, radius: f32, small: bool) -> El {
+fn preview_sidebar(p: &Palette, colors: &PreviewSpec, radius: f32, small: bool) -> El {
     let mut pane = col()
         .w(if small { 36.0 } else { 54.0 })
         .h_full()
@@ -1792,6 +1813,9 @@ fn preview_sidebar(p: &Palette, colors: &PreviewColors, radius: f32, small: bool
         .clip_rounded(radius)
         .padding(if small { 3.0 } else { 4.0 })
         .gap(2.0);
+    if colors.pane_border {
+        pane = pane.border(1.0, p.raw("inverted-island-selected"));
+    }
     pane = pane.child(
         el().w_frac(0.78)
             .h(if small { 6.0 } else { 8.0 })
@@ -1827,7 +1851,7 @@ fn preview_sidebar(p: &Palette, colors: &PreviewColors, radius: f32, small: bool
     pane
 }
 
-fn preview_list(p: &Palette, colors: &PreviewColors, radius: f32, small: bool) -> El {
+fn preview_list(p: &Palette, colors: &PreviewSpec, radius: f32, small: bool) -> El {
     let dot = if small { 4.0 } else { 5.0 };
     let mut pane = col()
         .fill(colors.pane)
@@ -1835,6 +1859,9 @@ fn preview_list(p: &Palette, colors: &PreviewColors, radius: f32, small: bool) -
         .clip_rounded(radius)
         .padding(if small { 4.0 } else { 6.0 })
         .gap(if small { 2.0 } else { 3.0 });
+    if colors.pane_border {
+        pane = pane.border(1.0, p.raw("inverted-island-selected"));
+    }
     pane = pane.child(
         el().w_frac(0.34)
             .h(if small { 4.0 } else { 5.0 })
@@ -1877,7 +1904,7 @@ fn preview_list(p: &Palette, colors: &PreviewColors, radius: f32, small: bool) -
 
 fn preview_reader(
     p: &Palette,
-    colors: &PreviewColors,
+    colors: &PreviewSpec,
     radius: f32,
     small: bool,
 ) -> El {
@@ -1887,6 +1914,9 @@ fn preview_reader(
         .clip_rounded(radius)
         .padding(if small { 6.0 } else { 8.0 })
         .gap(if small { 5.0 } else { 7.0 });
+    if colors.pane_border {
+        pane = pane.border(1.0, p.raw("inverted-island-selected"));
+    }
     pane = pane.child(
         el().w_frac(0.55)
             .h(if small { 5.0 } else { 6.0 })

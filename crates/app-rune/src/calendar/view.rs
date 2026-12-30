@@ -365,6 +365,8 @@ fn month_screen<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El
         .role("grid")
         .label(format!("{}, month", cal.header_title()))
         .w_full()
+        .grow(1.0)
+        .min_h(MONTH_MIN_GRID_HEIGHT)
         .gap(MONTH_LINE_WIDTH)
         .pt(MONTH_LINE_WIDTH)
         .fill(p.line());
@@ -375,7 +377,8 @@ fn month_screen<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El
             .key(format!("month-week-{row_index}"))
             .role("row")
             .w_full()
-            .h(MONTH_ROW_HEIGHT)
+            .grow(1.0)
+            .min_h(MONTH_ROW_HEIGHT)
             .gap(MONTH_LINE_WIDTH)
             .fill(p.line());
         for column in 0..7 {
@@ -389,6 +392,7 @@ fn month_screen<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El
     let mut screen = col()
         .key("month-screen")
         .w_full()
+        .h_full()
         .grow(1.0)
         .min_h(0.0)
         .fill(p.page_ground())
@@ -1271,6 +1275,7 @@ fn range_screen<S: CalendarHost + 'static>(
     col()
         .key(screen_key)
         .w_full()
+        .h_full()
         .grow(1.0)
         .min_h(0.0)
         .child(content)

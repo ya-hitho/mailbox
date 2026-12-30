@@ -8,7 +8,8 @@ use super::{
     apply_action, local_today, month_chip_slots, now_line_scroll_top, view, BookingAction,
     BookingStatus, BookingView, CalendarContext, CalendarMode, CalendarState, DataStatus,
     DragMode, EventDraft, RepeatChoice, FIRST_DAY, MONTH_CELL_PADDING, MONTH_CHIP_GAP,
-    MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_LINE_WIDTH, MONTH_ROW_HEIGHT, WEEK_HOUR_HEIGHT,
+    MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT, MONTH_LINE_WIDTH, MONTH_MIN_GRID_HEIGHT, MONTH_ROWS,
+    MONTH_ROW_HEIGHT, WEEK_END_HOUR, WEEK_HOUR_HEIGHT, WEEK_START_HOUR,
 };
 
 fn key(key: Key) -> KeyEvent {
@@ -940,4 +941,119 @@ fn month_keyboard_selection_has_a_subtle_token_outline() {
     assert_eq!(now_selected.vis.border(), light.accent_solid());
     let previous = find_key(&second, &format!("day-{}", moved - 1)).expect("old day");
     assert_eq!(previous.vis.border_width(), 0.0);
+}
+
+fn calendar_view(s: &CalendarState, _cx: &mut rune::Cx<CalendarState>) -> El {
+    view(s, CalendarContext::new(Palette::load("dark"), 1.0))
+}
+
+fn calendar_runtime(state: CalendarState, size: (f32, f32)) -> rune::Runtime<CalendarState> {
+    let mut rt = rune::Runtime::new(state, calendar_view, size, rune::Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.frame(0.0);
+    rt
+}
+
+fn element_rect(rt: &rune::Runtime<CalendarState>, key: &str) -> [f32; 4] {
+    rt.elements()
+        .into_iter()
+        .find(|element| !element.exiting && element.key.as_deref() == Some(key))
+        .map(|element| element.rect)
+        .unwrap_or_else(|| panic!("missing element {key}"))
+}
+
+fn wheel_scroll(rt: &mut rune::Runtime<CalendarState>, key: &str, dy: f32) -> f64 {
+    let rect = element_rect(rt, key);
+    let x = rect[0] + rect[2] * 0.5;
+    let y = rect[1] + rect[3] * 0.5;
+    rt.core_mut().wheel_xy(x, y, 0.0, dy);
+    for _ in 0..12 {
+        rt.frame(1.0 / 60.0);
+    }
+    rt.scroll_offset_f64(key).expect("scroll offset").1
+}
+
+#[test]
+fn month_grid_fills_the_viewport_and_scrolls_when_rows_cannot_fit() {
+    let mut state = demo();
+    state.set_mode(CalendarMode::Month);
+    let rt = calendar_runtime(state, (1400.0, 900.0));
+    let scroll = element_rect(&rt, "month-scroll");
+    let grid = element_rect(&rt, "month-grid");
+    assert!((grid[3] - scroll[3]).abs() < 0.5, "grid fills viewport: grid={grid:?} scroll={scroll:?}");
+    assert!(
+        (grid[1] + grid[3] - (scroll[1] + scroll[3])).abs() < 0.5,
+        "grid ends at the viewport bottom: grid={grid:?} scroll={scroll:?}"
+    );
+    assert!(grid[3] > MONTH_MIN_GRID_HEIGHT);
+    let first_week = element_rect(&rt, "month-week-0");
+    let last_week = element_rect(&rt, &format!("month-week-{}", MONTH_ROWS - 1));
+    assert!(first_week[3] > MONTH_ROW_HEIGHT, "rows grow beyond the minimum: {first_week:?}");
+    assert!((first_week[3] - last_week[3]).abs() < 0.5, "rows share the viewport evenly");
+    assert!(
+        (last_week[1] + last_week[3] - (scroll[1] + scroll[3])).abs() < 0.5,
+        "last week reaches the bottom edge"
+    );
+    assert_eq!(rt.scroll_max_f64("month-scroll").expect("scroll max").1, 0.0);
+
+    let mut short = demo();
+    short.set_mode(CalendarMode::Month);
+    let mut rt = calendar_runtime(short, (1400.0, 520.0));
+    let scroll = element_rect(&rt, "month-scroll");
+    let grid = element_rect(&rt, "month-grid");
+    assert!(scroll[3] < MONTH_MIN_GRID_HEIGHT);
+    assert!(
+        (grid[3] - MONTH_MIN_GRID_HEIGHT).abs() < 0.5,
+        "short viewport keeps the minimum grid: grid={grid:?}"
+    );
+    let week = element_rect(&rt, "month-week-0");
+    assert!((week[3] - MONTH_ROW_HEIGHT).abs() < 0.5, "minimum row height: {week:?}");
+    let max = rt.scroll_max_f64("month-scroll").expect("scroll max").1;
+    assert!(max > 0.0, "short month grid overflows and can scroll: {grid:?} {scroll:?}");
+    let moved = wheel_scroll(&mut rt, "month-scroll", -160.0);
+    assert!(moved > 0.0, "wheel scrolls the overflowing month grid, got {moved}");
+}
+
+#[test]
+fn week_and_day_views_wheel_scroll_through_all_hours() {
+    let total_height =
+        (WEEK_END_HOUR - WEEK_START_HOUR) as f32 * WEEK_HOUR_HEIGHT;
+    for (mode, screen_key, scroll_key, kind) in [
+        (CalendarMode::Week, "week-screen", "week-scroll", "week"),
+        (CalendarMode::Day, "day-screen", "day-scroll", "day"),
+    ] {
+        let mut state = demo();
+        state.set_mode(mode);
+        state.set_now_minute(14 * 60 + 20);
+        let mut rt = calendar_runtime(state, (1400.0, 900.0));
+        let screen = element_rect(&rt, screen_key);
+        let scroll = element_rect(&rt, scroll_key);
+        let hours = element_rect(&rt, &format!("{kind}-hours"));
+        assert!(
+            (scroll[1] + scroll[3] - (screen[1] + screen[3])).abs() < 0.5,
+            "{kind} scroll fills the screen height: scroll={scroll:?} screen={screen:?}"
+        );
+        assert!((hours[3] - total_height).abs() < 0.5, "{kind} hours content is {total_height}");
+        let max = rt.scroll_max_f64(scroll_key).expect("scroll max").1;
+        assert!(max > 0.0, "{kind} scroll range {max}");
+        let moved = wheel_scroll(&mut rt, scroll_key, -180.0);
+        assert!(moved > 0.0, "{kind} wheel scroll moves the grid, got {moved}");
+    }
+}
+
+#[test]
+fn today_control_scrolls_the_week_view_to_the_now_line() {
+    let mut state = demo();
+    state.set_mode(CalendarMode::Week);
+    state.set_now_minute(14 * 60 + 20);
+    state.view_day = day_number(2026, 11, 1);
+    state.selected_day = state.view_day;
+    let mut rt = calendar_runtime(state, (1400.0, 900.0));
+    assert_eq!(rt.scroll_offset_f64("week-scroll").expect("scroll offset").1, 0.0);
+    rt.click("calendar-today");
+    rt.frame(0.0);
+    rt.frame(0.0);
+    assert_eq!(rt.state.view_day, rt.state.today);
+    let offset = rt.scroll_offset_f64("week-scroll").expect("scroll offset").1;
+    assert!(offset > 0.0, "Today scrolls the week viewport to the now line, got {offset}");
 }

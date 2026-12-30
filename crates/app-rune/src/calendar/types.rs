@@ -16,7 +16,11 @@ pub(crate) const BOOKING_LIST_WIDTH: f32 = 340.0;
 pub const MONTH_HEADER_HEIGHT: f32 = 30.0;
 pub const MONTH_LINE_WIDTH: f32 = 1.0;
 pub const MONTH_CELL_PADDING: f32 = 3.0;
+/// Minimum usable month row height. Rows grow above this to fill the month viewport.
 pub const MONTH_ROW_HEIGHT: f32 = 112.0;
+/// Minimum height of the six-row month grid: six rows plus the five line gaps and top line.
+pub const MONTH_MIN_GRID_HEIGHT: f32 =
+    MONTH_ROWS as f32 * (MONTH_ROW_HEIGHT + MONTH_LINE_WIDTH);
 pub const MONTH_CHIP_HEIGHT: f32 = 20.0;
 pub const MONTH_CHIP_GAP: f32 = 1.0;
 pub const MONTH_CELL_HEADER_HEIGHT: f32 = 30.0;

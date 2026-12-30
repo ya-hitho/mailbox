@@ -614,7 +614,7 @@ fn render_thread_row(s: &State, p: &Palette, thread: &ThreadSummary) -> El {
     row_el
 }
 
-pub fn reader_pane(s: &State, p: &Palette) -> El {
+pub fn reader_pane(s: &State, p: &Palette, reader_width: f32) -> El {
     let mut pane = col()
         .key("reader-pane")
         .grow(1.0)
@@ -854,7 +854,7 @@ pub fn reader_pane(s: &State, p: &Palette) -> El {
 
     for (index, message) in thread.messages.iter().enumerate() {
         let open = s.expanded.get(index).copied().unwrap_or(false);
-        page = page.child(message_card(s, p, index, message, open));
+        page = page.child(message_card(s, p, index, message, open, reader_width));
     }
 
     let sender = thread
@@ -944,7 +944,14 @@ fn source_fallback(thread: &crate::adapter::ThreadDetail, message_id: &str) -> O
     }))
 }
 
-fn message_card(s: &State, p: &Palette, index: usize, message: &Message, open: bool) -> El {
+fn message_card(
+    s: &State,
+    p: &Palette,
+    index: usize,
+    message: &Message,
+    open: bool,
+    reader_width: f32,
+) -> El {
     let body_preview = message
         .body
         .lines()
@@ -1069,7 +1076,14 @@ fn message_card(s: &State, p: &Palette, index: usize, message: &Message, open: b
                     )),
             );
         }
-        body = body.child(html::render_message(s, p, message, index, images_allowed));
+        body = body.child(html::render_message(
+                s,
+                p,
+                message,
+                index,
+                images_allowed,
+                reader_width,
+            ));
     } else {
         body = body.child(
             text(body_preview.to_string())

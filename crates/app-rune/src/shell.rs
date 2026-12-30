@@ -21,9 +21,10 @@ pub fn signature_window_view(s: &State, _cx: &mut Cx<State>) -> El {
 }
 
 /// The content of a detached reader window.
-pub fn reader_window_view(s: &State, _cx: &mut Cx<State>) -> El {
+pub fn reader_window_view(s: &State, cx: &mut Cx<State>) -> El {
     let p = s.palette();
-    mail::reader_pane(s, p)
+    let width = mail::html::reader_window_content_width(cx.window_size().0);
+    mail::reader_pane(s, p, width)
 }
 
 /// The content of a popped-out compose window.
@@ -66,6 +67,15 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let insets = cx.chrome_insets();
 
     let _ = insets;
+    let (window_width, _) = cx.window_size();
+    let reader_width = mail::html::reader_content_width(
+        window_width,
+        islands,
+        s.sidebar_open,
+        s.sidebar_width,
+        s.list_width,
+        s.reader_full,
+    );
     let mut root = col()
         .key("mailbox-root")
         .w_full()
@@ -84,7 +94,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     match s.screen {
         Screen::Mail => {
             if s.reader_full {
-                content = content.child(mail::reader_pane(s, p));
+                content = content.child(mail::reader_pane(s, p, reader_width));
             } else {
                 if s.sidebar_open {
                     content = content
@@ -117,7 +127,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                         372.0,
                         600.0,
                     ))
-                    .child(mail::reader_pane(s, p));
+                    .child(mail::reader_pane(s, p, reader_width));
             }
         }
         Screen::Settings => {
@@ -166,7 +176,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         }
         Screen::Themes => {
             if s.reader_full {
-                content = content.child(mail::reader_pane(s, p));
+                content = content.child(mail::reader_pane(s, p, reader_width));
             } else {
                 if s.sidebar_open {
                     content = content.child(sidebar(s, p, s.sidebar_width));

@@ -15,7 +15,7 @@ use crate::adapter::Message;
 use crate::state::State;
 
 use super::blitz_layout::{
-    layout_mail_html, MailBorderSide, MailImage, MailLayout, MailLayoutInput, MailLayoutTheme,
+    layout_mail_html, MailBorderSide, MailFold, MailImage, MailLayout, MailLayoutInput, MailLayoutTheme,
     MailRect, MailTextRun,
 };
 
@@ -65,6 +65,66 @@ pub fn clear() {
         store.map.clear();
         store.order.clear();
     }
+    if let Ok(mut folds) = expanded_folds().lock() {
+        folds.clear();
+    }
+}
+
+/// Quote folds expanded natively in the reader, by message id.
+fn expanded_folds() -> &'static Mutex<HashMap<String, HashSet<String>>> {
+    static FOLDS: OnceLock<Mutex<HashMap<String, HashSet<String>>>> = OnceLock::new();
+    FOLDS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn expanded_folds_for(message_id: &str) -> HashSet<String> {
+    expanded_folds()
+        .lock()
+        .ok()
+        .and_then(|folds| folds.get(message_id).cloned())
+        .unwrap_or_default()
+}
+
+fn toggle_quote_fold(message_id: &str, fold_id: &str) {
+    if let Ok(mut folds) = expanded_folds().lock() {
+        if folds.len() >= 128 {
+            folds.clear();
+        }
+        folds
+            .entry(message_id.to_owned())
+            .or_default()
+            .insert(fold_id.to_owned());
+    }
+}
+
+/// Inner content width for the reader column in the shell.
+pub const READER_PAGE_PAD: f32 = metrics::space::S8;
+
+pub fn reader_content_width(
+    window_width: f32,
+    islands: bool,
+    sidebar_open: bool,
+    sidebar_width: f32,
+    list_width: f32,
+    reader_full: bool,
+) -> f32 {
+    let gap = if islands { 6.0 } else { 0.0 };
+    let mut avail = window_width - 2.0 * gap - metrics::size::RAIL_WIDTH;
+    let mut children = 2usize;
+    if !reader_full && sidebar_open {
+        avail -= sidebar_width + 6.0;
+        children += 2;
+    }
+    if !reader_full {
+        avail -= list_width + 6.0;
+        children += 2;
+    }
+    avail -= gap * (children.saturating_sub(1) as f32);
+    let page = avail.clamp(0.0, metrics::size::READER_COLUMN_MAX);
+    (page - 2.0 * READER_PAGE_PAD).max(160.0)
+}
+
+pub fn reader_window_content_width(window_width: f32) -> f32 {
+    (window_width.clamp(0.0, metrics::size::READER_COLUMN_MAX) - 2.0 * READER_PAGE_PAD).max(160.0)
 }
 
 /// Fetched remote image bytes, by URL.
@@ -183,6 +243,7 @@ pub fn render_message(
     message: &Message,
     index: usize,
     images_allowed: bool,
+    reader_width: f32,
 ) -> El {
     let html = message
         .html
@@ -193,11 +254,24 @@ pub fn render_message(
     let mut pairs = Vec::new();
     for attachment in &message.attachments {
         if let Some(bytes) = s.adapter.attachment_bytes(&message.id, &attachment.part) {
+            if !attachment.name.trim().is_empty()
+                && !attachment.name.eq_ignore_ascii_case(&attachment.part)
+            {
+                pairs.push((attachment.name.clone(), bytes.clone()));
+            }
             pairs.push((attachment.part.clone(), bytes));
         }
     }
     set_cid_candidates(&message.id, pairs);
-    let result = render_html(p, &message.id, &html, s.text_scale, images_allowed, index);
+    let result = render_html_at_width(
+        p,
+        &message.id,
+        &html,
+        s.text_scale,
+        images_allowed,
+        index,
+        reader_width,
+    );
     clear_cid_candidates();
     result
 }
@@ -211,156 +285,79 @@ pub fn render_html(
     images_allowed: bool,
     index: usize,
 ) -> El {
-    let remote_images = collect_remote_images(html, images_allowed);
+    render_html_at_width(
+        p,
+        message_id,
+        html,
+        scale,
+        images_allowed,
+        index,
+        reader_window_content_width(metrics::size::READER_COLUMN_MAX),
+    )
+}
+
+/// Render an HTML fragment at the actual available reader content width.
+pub fn render_html_at_width(
+    p: &Palette,
+    message_id: &str,
+    html: &str,
+    scale: f32,
+    images_allowed: bool,
+    index: usize,
+    layout_width: f32,
+) -> El {
+    let remote_images = remote_bytes()
+        .lock()
+        .map(|cache| cache.clone())
+        .unwrap_or_default();
     let input = MailLayoutInput {
         html: html.to_owned(),
-        viewport_width: metrics::size::READER_COLUMN_MAX,
+        viewport_width: layout_width.max(1.0),
         text_scale: scale,
         theme: theme_for(p),
         images_allowed,
         cid_images: cid_images(message_id),
         remote_images,
+        open_folds: expanded_folds_for(message_id),
     };
     let layout = layout_mail_html(input);
-    convert_layout(&layout, p, scale, html, index)
+    for url in &layout.missing_remote_images {
+        queue_remote_fetch(url);
+    }
+    convert_layout(&layout, p, scale, html, index, message_id)
 }
 
-fn collect_remote_images(html: &str, images_allowed: bool) -> HashMap<String, Vec<u8>> {
-    let mut out = HashMap::new();
-    if !images_allowed {
-        return out;
+#[cfg(test)]
+static FETCH_REQUESTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn queue_remote_fetch(url: &str) {
+    let Ok(mut pending) = pending_remote().lock() else {
+        return;
+    };
+    if !pending.insert(url.to_owned()) {
+        return;
     }
-    for url in remote_image_urls(html) {
-        let hit = remote_bytes().lock().ok().and_then(|cache| cache.get(&url).cloned());
-        if let Some(bytes) = hit {
-            out.insert(url, bytes);
-        } else if let Ok(mut pending) = pending_remote().lock() {
-            if pending.insert(url.clone()) {
-                if let Some(service) = mailbox_app_core::service::started() {
-                    let fetch_url = url.clone();
-                    service.spawn(async move {
-                        let bytes = mailbox_app_core::public_host::fetch_image(&fetch_url).await;
-                        if let Ok(mut cache) = remote_bytes().lock() {
-                            if let Some(bytes) = bytes {
-                                if cache.len() < 128 {
-                                    cache.insert(fetch_url.clone(), bytes);
-                                }
-                            }
-                        }
-                        if let Ok(mut pending) = pending_remote().lock() {
-                            pending.remove(&fetch_url);
-                        }
-                    });
-                } else if let Ok(mut pending) = pending_remote().lock() {
-                    pending.remove(&url);
+    #[cfg(test)]
+    FETCH_REQUESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let service = mailbox_app_core::service::started();
+    drop(pending);
+    if let Some(service) = service {
+        let fetch_url = url.to_owned();
+        service.spawn(async move {
+            let bytes = mailbox_app_core::public_host::fetch_image(&fetch_url).await;
+            if let Ok(mut cache) = remote_bytes().lock() {
+                if let Some(bytes) = bytes {
+                    if cache.len() < 128 {
+                        cache.insert(fetch_url.clone(), bytes);
+                    }
                 }
             }
-        }
-    }
-    out
-}
-
-fn remote_image_urls(html: &str) -> Vec<String> {
-    let lower = html.to_ascii_lowercase();
-    let bytes = lower.as_bytes();
-    let mut urls = Vec::new();
-    let mut pos = 0;
-    while let Some(rel) = lower[pos..].find("<img") {
-        let start = pos + rel;
-        let after = start + 4;
-        if after < bytes.len() {
-            let next = bytes[after];
-            if !(next.is_ascii_whitespace() || next == b'>' || next == b'/') {
-                pos = after;
-                continue;
+            if let Ok(mut pending) = pending_remote().lock() {
+                pending.remove(&fetch_url);
             }
-        }
-        let Some(end) = find_tag_end(html, start) else {
-            break;
-        };
-        let tag = &html[start..end];
-        if let Some(src) = attribute_value(tag, "src") {
-            if let Some(url) = remote_url(&src) {
-                urls.push(url);
-            }
-        }
-        pos = end.saturating_add(1);
-    }
-    urls
-}
-
-fn find_tag_end(input: &str, start: usize) -> Option<usize> {
-    let mut quote: Option<char> = None;
-    for (offset, ch) in input[start..].char_indices() {
-        match (quote, ch) {
-            (None, '"') | (None, '\'') => quote = Some(ch),
-            (Some(open), c) if open == c => quote = None,
-            (None, '>') => return Some(start + offset),
-            _ => {}
-        }
-    }
-    None
-}
-
-fn attribute_value(tag: &str, wanted: &str) -> Option<String> {
-    let bytes = tag.as_bytes();
-    let mut pos = 0;
-    while pos < bytes.len() {
-        while pos < bytes.len() && !bytes[pos].is_ascii_alphabetic() {
-            pos += 1;
-        }
-        let name_start = pos;
-        while pos < bytes.len()
-            && (bytes[pos].is_ascii_alphanumeric() || bytes[pos] == b'-' || bytes[pos] == b':')
-        {
-            pos += 1;
-        }
-        if name_start == pos {
-            break;
-        }
-        let name = &tag[name_start..pos];
-        while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
-            pos += 1;
-        }
-        let mut value = String::new();
-        if pos < bytes.len() && bytes[pos] == b'=' {
-            pos += 1;
-            while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
-                pos += 1;
-            }
-            if pos < bytes.len() && (bytes[pos] == b'"' || bytes[pos] == b'\'') {
-                let quote = bytes[pos];
-                pos += 1;
-                let value_start = pos;
-                while pos < bytes.len() && bytes[pos] != quote {
-                    pos += 1;
-                }
-                value = tag[value_start..pos].to_owned();
-                pos += usize::from(pos < bytes.len());
-            } else {
-                let value_start = pos;
-                while pos < bytes.len() && !bytes[pos].is_ascii_whitespace() && bytes[pos] != b'>' {
-                    pos += 1;
-                }
-                value = tag[value_start..pos].to_owned();
-            }
-        }
-        if name.eq_ignore_ascii_case(wanted) {
-            return Some(value);
-        }
-    }
-    None
-}
-
-fn remote_url(src: &str) -> Option<String> {
-    let value = src.trim();
-    let lower = value.to_ascii_lowercase();
-    if lower.starts_with("http://") || lower.starts_with("https://") {
-        Some(value.to_owned())
-    } else if lower.starts_with("//") {
-        Some(format!("https:{value}"))
-    } else {
-        None
+        });
+    } else if let Ok(mut pending) = pending_remote().lock() {
+        pending.remove(url);
     }
 }
 
@@ -370,6 +367,7 @@ fn convert_layout(
     scale: f32,
     html: &str,
     index: usize,
+    message_id: &str,
 ) -> El {
     let mut root = el()
         .key(format!("mail-html-{index}"))
@@ -397,17 +395,12 @@ fn convert_layout(
             continue;
         }
         if let Some(background) = mail_box.background {
-            let mut element = el()
+            let element = el()
                 .key(format!("mail-box-{index}-{box_index}"))
                 .absolute(rect.x, rect.y)
                 .w(rect.width)
                 .h(rect.height)
                 .fill(oklch_color(background));
-            if mail_box.radius > 0.0 {
-                element = element
-                    .radius(mail_box.radius)
-                    .clip_rounded(mail_box.radius);
-            }
             root = root.child(element);
         }
         let borders = mail_box.borders;
@@ -473,6 +466,12 @@ fn convert_layout(
         }
     }
 
+    for (fold_index, fold) in layout.folds.iter().enumerate() {
+        if let Some(element) = fold_control(fold, p, message_id, index, fold_index) {
+            root = root.child(element);
+        }
+    }
+
     for (link_index, link) in layout.links.iter().enumerate() {
         if link.rect.is_empty() {
             continue;
@@ -500,6 +499,34 @@ fn convert_layout(
     }
 
     root
+}
+
+fn fold_control(
+    fold: &MailFold,
+    p: &Palette,
+    message_id: &str,
+    index: usize,
+    fold_index: usize,
+) -> Option<El> {
+    if fold.rect.is_empty() {
+        return None;
+    }
+    let message_id = message_id.to_owned();
+    let fold_id = fold.id.clone();
+    Some(
+        el()
+            .key(format!("mail-fold-{index}-{fold_index}"))
+            .absolute(fold.rect.x, fold.rect.y)
+            .w(fold.rect.width)
+            .h(fold.rect.height)
+            .role("button")
+            .label(fold.summary.clone())
+            .focusable(true)
+            .focus_ring(2.0, 2.0, p.accent_solid())
+            .on_press(move |_state: &mut State| {
+                toggle_quote_fold(&message_id, &fold_id);
+            }),
+    )
 }
 
 fn border_strip(key: String, rect: MailRect, side: MailBorderSide) -> El {
@@ -568,7 +595,7 @@ fn image_element(image: &MailImage, index: usize, image_index: usize) -> Option<
     }
     let cache = image_cache();
     let loaded = cache.load(image.bytes.as_slice());
-    if rune::is_headless() {
+    if !loaded.is_ready() {
         let _ = loaded.wait();
     }
     if !loaded.is_ready() {
@@ -606,20 +633,100 @@ mod tests {
         assert!(html_for("a").is_none());
     }
 
+    fn find_key<'a>(element: &'a El, key: &str) -> Option<&'a El> {
+        if element.key_ref() == Some(key) {
+            return Some(element);
+        }
+        element
+            .children
+            .iter()
+            .find_map(|child| find_key(child, key))
+    }
+
+    fn collect_text(element: &El, out: &mut String) {
+        if let Some(spec) = &element.text {
+            out.push_str(spec.content.as_str());
+            out.push(' ');
+        }
+        for child in &element.children {
+            collect_text(child, out);
+        }
+    }
+
+    fn text_of_element(element: &El) -> String {
+        let mut out = String::new();
+        collect_text(element, &mut out);
+        out
+    }
+
+    fn count_text(element: &El) -> usize {
+        usize::from(element.text.is_some())
+            + element.children.iter().map(count_text).sum::<usize>()
+    }
+
     #[test]
-    fn remote_image_scan_reads_img_tags_only() {
-        let html = r#"<a href="https://example.com/a">link</a>
-            <img alt="x" src="https://example.com/pic.png">
-            <script src="https://example.com/bad.js"></script>
-            <img src="//example.org/other.png" width="3">"#;
-        let urls = remote_image_urls(html);
+    fn closed_quote_fold_opens_natively() {
+        clear();
+        let p = Palette::load("light");
+        let quoted = "Quoted body text ".repeat(40);
+        let html = format!("<blockquote>{quoted}</blockquote><p>Visible reply</p>");
+        let closed = render_html_at_width(&p, "fold-msg", &html, 1.0, false, 0, 600.0);
+        assert!(find_key(&closed, "mail-fold-0-0").is_some());
+        let closed_text = text_of_element(&closed);
+        assert!(closed_text.contains("Show quoted text"), "{closed_text}");
+        assert!(!closed_text.contains("Quoted body text"), "{closed_text}");
+
+        toggle_quote_fold("fold-msg", "hb-quote-0");
+        let open = render_html_at_width(&p, "fold-msg", &html, 1.0, false, 0, 600.0);
+        assert!(find_key(&open, "mail-fold-0-0").is_none());
+        let open_text = text_of_element(&open);
+        assert!(open_text.contains("Quoted body text"), "{open_text}");
+        assert!(open_text.contains("Visible reply"), "{open_text}");
+        assert!(!open_text.contains("Show quoted text"), "{open_text}");
+        clear();
+    }
+
+    #[test]
+    fn narrow_reader_width_reflows() {
+        let p = Palette::load("light");
+        let narrow = reader_content_width(920.0, false, false, 240.0, 420.0, false);
+        let wide = reader_content_width(1600.0, false, false, 240.0, 420.0, false);
+        assert!(narrow < wide, "narrow={narrow} wide={wide}");
+        assert!(narrow >= 160.0);
+        assert!(wide <= metrics::size::READER_COLUMN_MAX);
+        let html = "<p>one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</p>";
+        let wide_el = render_html_at_width(&p, "width-wide", html, 1.0, false, 0, wide);
+        let narrow_el = render_html_at_width(&p, "width-narrow", html, 1.0, false, 0, narrow);
+        assert!(count_text(&narrow_el) > count_text(&wide_el));
+    }
+
+    #[test]
+    fn remote_fetch_candidates_follow_sanitized_dom() {
+        clear();
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let p = Palette::load("light");
+        let hidden = r#"<!-- <img src="https://example.com/hidden-comment.png"> -->
+            <script>var img = '<img src="https://example.com/hidden-script.png">';</script>
+            <template><img src="https://example.com/hidden-template.png"></template>
+            <noscript><img src="https://example.com/hidden-noscript.png"></noscript>
+            <p>Visible text</p>"#;
+        let _ = render_html_at_width(&p, "candidate-hidden", hidden, 1.0, true, 0, 600.0);
         assert_eq!(
-            urls,
-            vec![
-                "https://example.com/pic.png".to_string(),
-                "https://example.org/other.png".to_string()
-            ]
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            0
         );
+        let visible = r#"<p><img src="https://example.com/candidate-visible.png" alt="Visible"></p>"#;
+        let _ = render_html_at_width(&p, "candidate-visible", visible, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        let _ = render_html_at_width(&p, "candidate-blocked", visible, 1.0, false, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        clear();
     }
 
     #[test]

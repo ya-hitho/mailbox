@@ -4,7 +4,7 @@
 //! requests: remote images are served only from the provided resource map when the reader policy
 //! allows them. Rune converts the returned `MailLayout` into native elements.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use blitz_dom::node::{NodeData, TextLayout};
@@ -51,6 +51,8 @@ pub struct MailLayoutInput {
     pub cid_images: HashMap<String, Vec<u8>>,
     /// Already fetched remote bytes keyed by absolute `http`/`https` URL.
     pub remote_images: HashMap<String, Vec<u8>>,
+    /// Quote folds the reader expanded; matching app-core `details` ids render open.
+    pub open_folds: HashSet<String>,
 }
 
 /// A rectangle in CSS pixels relative to the message block's top-left corner.
@@ -111,7 +113,6 @@ pub struct MailBox {
     pub rect: MailRect,
     pub background: Option<Oklch>,
     pub borders: MailBorders,
-    pub radius: f32,
 }
 
 /// A positioned line of text, ready for a native Rune text label.
@@ -146,6 +147,14 @@ pub struct MailLink {
     pub url: String,
 }
 
+/// A closed quote fold row the Rune reader expands natively.
+#[derive(Clone, Debug)]
+pub struct MailFold {
+    pub id: String,
+    pub summary: String,
+    pub rect: MailRect,
+}
+
 /// The laid-out HTML mail, in document order and CSS pixels.
 #[derive(Clone, Debug, Default)]
 pub struct MailLayout {
@@ -155,6 +164,9 @@ pub struct MailLayout {
     pub texts: Vec<MailTextRun>,
     pub images: Vec<MailImage>,
     pub links: Vec<MailLink>,
+    pub folds: Vec<MailFold>,
+    /// Sanitized allowed remote images missing from `remote_images`; Rune queues fetches.
+    pub missing_remote_images: Vec<String>,
 }
 
 struct LocalResources {
@@ -179,14 +191,18 @@ impl NetProvider for LocalResources {
 struct Sanitized {
     images: HashMap<NodeId, Vec<u8>>,
     links: HashMap<NodeId, String>,
+    folds: HashMap<NodeId, (String, String)>,
 }
 
 struct Prepare<'a> {
     cid: &'a HashMap<String, Vec<u8>>,
     remote: &'a HashMap<String, Vec<u8>>,
     images_allowed: bool,
+    open_folds: &'a HashSet<String>,
     images: &'a mut HashMap<NodeId, Vec<u8>>,
     links: &'a mut HashMap<NodeId, String>,
+    folds: &'a mut HashMap<NodeId, (String, String)>,
+    missing_remote: &'a mut Vec<String>,
     resources: Arc<Mutex<HashMap<String, Vec<u8>>>>,
     counter: usize,
 }
@@ -210,7 +226,9 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
         (input.theme.body_font_size * scale).max(1.0),
         (input.theme.body_line_height * scale).max(1.0),
     );
-    let document = mailbox_app_core::html::document(&input.html, input.images_allowed, &look, true);
+    let cleaned = strip_hidden_markup(&input.html);
+    let document = mailbox_app_core::html::document(&cleaned, input.images_allowed, &look, true);
+    let document = scale_text_css(&document, scale);
 
     let resources = Arc::new(Mutex::new(HashMap::new()));
     let provider = Arc::new(LocalResources {
@@ -238,14 +256,19 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     let mut doc = HtmlDocument::from_html(&document, config);
     let mut image_map = HashMap::new();
     let mut link_map = HashMap::new();
+    let mut fold_map = HashMap::new();
+    let mut missing_remote = Vec::new();
     {
         let mut mutr = doc.mutate();
         let mut prep = Prepare {
             cid: &input.cid_images,
             remote: &input.remote_images,
             images_allowed: input.images_allowed,
+            open_folds: &input.open_folds,
             images: &mut image_map,
             links: &mut link_map,
+            folds: &mut fold_map,
+            missing_remote: &mut missing_remote,
             resources: resources.clone(),
             counter: 0,
         };
@@ -256,6 +279,7 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     let sanitized = Sanitized {
         images: image_map,
         links: link_map,
+        folds: fold_map,
     };
 
     doc.resolve_at_time_origin();
@@ -291,6 +315,7 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
     }
     layout.width = max_right;
     layout.height = max_bottom.max(1.0);
+    layout.missing_remote_images = missing_remote;
     layout
 }
 
@@ -307,6 +332,11 @@ fn prepare_node(mutr: &mut DocumentMutator<'_>, id: NodeId, prep: &mut Prepare<'
     };
     let tag = element.name.local.to_string();
     let children = node.children.clone();
+    let class = element
+        .attr(local_name!("class"))
+        .unwrap_or_default()
+        .to_string();
+    let element_id = element.attr(local_name!("id")).map(str::to_owned);
     let href = element.attr(local_name!("href")).map(str::to_owned);
     let src = element.attr(local_name!("src")).map(str::to_owned);
     let alt = element
@@ -332,6 +362,21 @@ fn prepare_node(mutr: &mut DocumentMutator<'_>, id: NodeId, prep: &mut Prepare<'
             }
             return;
         }
+        "details"
+            if class
+                .split_whitespace()
+                .any(|name| name.eq_ignore_ascii_case("hb-quote")) =>
+        {
+            if let Some(fold_id) = element_id {
+                if prep.open_folds.contains(&fold_id) {
+                    mutr.set_attribute(id, attr_name("open"), "");
+                } else {
+                    let summary = summary_label(mutr.doc, id)
+                        .unwrap_or_else(|| "Show quoted text".to_string());
+                    prep.folds.insert(id, (fold_id, summary));
+                }
+            }
+        }
         "a" => {
             let normalized = href.as_deref().and_then(normalize_link);
             if let Some(url) = normalized {
@@ -342,6 +387,15 @@ fn prepare_node(mutr: &mut DocumentMutator<'_>, id: NodeId, prep: &mut Prepare<'
             }
         }
         "img" => {
+            if prep.images_allowed {
+                if let Some(url) = src.as_deref().map(str::trim).and_then(remote_image_url) {
+                    if lookup_remote(prep.remote, &url).is_none()
+                        && !prep.missing_remote.iter().any(|known| known == &url)
+                    {
+                        prep.missing_remote.push(url);
+                    }
+                }
+            }
             let bytes = src
                 .as_deref()
                 .map(str::trim)
@@ -373,6 +427,54 @@ fn prepare_node(mutr: &mut DocumentMutator<'_>, id: NodeId, prep: &mut Prepare<'
 
     for child in children {
         prepare_node(mutr, child, prep);
+    }
+}
+
+fn summary_label(doc: &BaseDocument, details_id: NodeId) -> Option<String> {
+    fn find_summary(doc: &BaseDocument, id: NodeId) -> Option<NodeId> {
+        let node = doc.get_node(id)?;
+        for &child in node.children.iter() {
+            let Some(child_node) = doc.get_node(child) else {
+                continue;
+            };
+            if let Some(element) = child_node.element_data() {
+                if element.name.local == local_name!("summary") {
+                    return Some(child);
+                }
+            }
+            if let Some(found) = find_summary(doc, child) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    fn text_of(doc: &BaseDocument, id: NodeId, out: &mut String) {
+        let Some(node) = doc.get_node(id) else {
+            return;
+        };
+        if let NodeData::Text(data) = &node.data {
+            out.push_str(&data.content);
+        }
+        for &child in node.children.iter() {
+            text_of(doc, child, out);
+        }
+    }
+    let summary = find_summary(doc, details_id)?;
+    let mut label = String::new();
+    text_of(doc, summary, &mut label);
+    let label = label.trim().to_string();
+    (!label.is_empty()).then_some(label)
+}
+
+fn remote_image_url(src: &str) -> Option<String> {
+    let value = src.trim();
+    let lower = value.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        Some(value.to_owned())
+    } else if lower.starts_with("//") {
+        Some(format!("https:{value}"))
+    } else {
+        None
     }
 }
 
@@ -431,6 +533,7 @@ fn attr_name(name: &'static str) -> QualName {
         "href" => local_name!("href"),
         "src" => local_name!("src"),
         "srcset" => local_name!("srcset"),
+        "open" => local_name!("open"),
         _ => local_name!("src"),
     };
     QualName::new(None, ns!(), local)
@@ -463,7 +566,11 @@ pub(crate) fn normalize_link(raw: &str) -> Option<String> {
 }
 
 fn decode_data_url(src: &str) -> Option<Vec<u8>> {
-    let rest = src.strip_prefix("data:")?;
+    let prefix = src.get(..5)?;
+    if !prefix.eq_ignore_ascii_case("data:") {
+        return None;
+    }
+    let rest = src.get(5..)?;
     let (meta, data) = rest.split_once(',')?;
     if meta.to_ascii_lowercase().contains(";base64") {
         decode_base64(data)
@@ -619,7 +726,6 @@ fn box_from_node(node: &blitz_dom::Node, styles: &ComputedValues) -> Option<Mail
         rect,
         background,
         borders,
-        radius: 0.0,
     })
 }
 
@@ -693,6 +799,17 @@ fn walk_node(
                 .get(&node_id)
                 .map(String::as_str)
                 .or(current_link);
+
+            if let Some((fold_id, summary)) = sanitized.folds.get(&node_id) {
+                let rect = node_rect(node);
+                if !rect.is_empty() {
+                    layout.folds.push(MailFold {
+                        id: fold_id.clone(),
+                        summary: summary.clone(),
+                        rect,
+                    });
+                }
+            }
 
             let inline_layout = element.inline_layout_data.as_deref();
             if !display.is_contents() {
@@ -827,7 +944,6 @@ fn extract_inline_text(
                         rect,
                         background: Some(bg),
                         borders: MailBorders::default(),
-                        radius: 0.0,
                     });
                 }
             }
@@ -907,10 +1023,366 @@ fn link_for_node(
     None
 }
 
+
+fn strip_hidden_markup(html: &str) -> String {
+    let lower = html.to_ascii_lowercase();
+    let bytes = html.as_bytes();
+    let lower_bytes = lower.as_bytes();
+    let mut out = String::with_capacity(html.len());
+    let mut pos = 0usize;
+    while pos < html.len() {
+        let Some(rel) = html[pos..].find('<') else {
+            out.push_str(&html[pos..]);
+            break;
+        };
+        let start = pos + rel;
+        if start > pos {
+            out.push_str(&html[pos..start]);
+        }
+        if html[start..].starts_with("<!--") {
+            if let Some(end_rel) = html[start + 4..].find("-->") {
+                pos = start + 4 + end_rel + 3;
+            } else {
+                pos = html.len();
+            }
+            continue;
+        }
+        let mut hidden: Option<&str> = None;
+        for tag in ["script", "noscript", "template"] {
+            if lower[start..].starts_with('<')
+                && lower[start + 1..].starts_with(tag)
+            {
+                let after = start + 1 + tag.len();
+                if after < bytes.len() {
+                    let c = bytes[after];
+                    if c.is_ascii_whitespace() || c == b'>' || c == b'/' {
+                        hidden = Some(tag);
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(tag) = hidden {
+            let close_pattern = format!("</{tag}");
+            let after_open = find_tag_end(html, start).map_or(html.len(), |end| end + 1);
+            if let Some(close_rel) = lower[after_open..].find(&close_pattern) {
+                let close = after_open + close_rel;
+                if let Some(close_end) = find_tag_end(html, close) {
+                    pos = close_end + 1;
+                } else {
+                    pos = html.len();
+                }
+            } else {
+                pos = html.len();
+            }
+            continue;
+        }
+        let _ = lower_bytes;
+        out.push('<');
+        pos = start + 1;
+    }
+    out
+}
+
+fn scale_text_css(html: &str, scale: f32) -> String {
+    if !(scale.is_finite() && (scale - 1.0).abs() > 0.0001) {
+        return html.to_owned();
+    }
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len() + 64);
+    let mut pos = 0usize;
+    while pos < html.len() {
+        let Some(rel) = html[pos..].find('<') else {
+            out.push_str(&html[pos..]);
+            break;
+        };
+        let start = pos + rel;
+        if start > pos {
+            out.push_str(&html[pos..start]);
+        }
+        if html[start..].starts_with("<!--") {
+            if let Some(end_rel) = html[start..].find("-->") {
+                let end = start + end_rel + 3;
+                out.push_str(&html[start..end]);
+                pos = end;
+            } else {
+                out.push_str(&html[start..]);
+                break;
+            }
+            continue;
+        }
+        let Some(end) = find_tag_end(html, start) else {
+            out.push_str(&html[start..]);
+            break;
+        };
+        let tag_lower = &lower[start..=end];
+        let is_style = tag_lower.starts_with("<style")
+            && tag_lower
+                .as_bytes()
+                .get(6)
+                .is_none_or(|b| !(b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_'));
+        let is_script = tag_lower.starts_with("<script")
+            && tag_lower
+                .as_bytes()
+                .get(7)
+                .is_none_or(|b| !(b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_'));
+        if is_style {
+            let after_open = end + 1;
+            if let Some(close_rel) = lower[after_open..].find("</style") {
+                let close = after_open + close_rel;
+                out.push_str(&html[start..after_open]);
+                out.push_str(&scale_css(&html[after_open..close], scale));
+                if let Some(close_end) = find_tag_end(html, close) {
+                    out.push_str(&html[close..=close_end]);
+                    pos = close_end + 1;
+                } else {
+                    out.push_str(&html[close..]);
+                    pos = html.len();
+                }
+            } else {
+                out.push_str(&html[start..after_open]);
+                out.push_str(&scale_css(&html[after_open..], scale));
+                pos = html.len();
+            }
+            continue;
+        }
+        if is_script {
+            let after_open = end + 1;
+            if let Some(close_rel) = lower[after_open..].find("</script") {
+                let close = after_open + close_rel;
+                if let Some(close_end) = find_tag_end(html, close) {
+                    out.push_str(&html[start..=close_end]);
+                    pos = close_end + 1;
+                } else {
+                    out.push_str(&html[start..]);
+                    pos = html.len();
+                }
+            } else {
+                out.push_str(&html[start..]);
+                pos = html.len();
+            }
+            continue;
+        }
+        out.push_str(&rewrite_tag_style_attrs(&html[start..=end], scale));
+        pos = end + 1;
+    }
+    out
+}
+
+fn find_tag_end(input: &str, start: usize) -> Option<usize> {
+    let mut quote: Option<char> = None;
+    for (offset, ch) in input[start..].char_indices() {
+        match (quote, ch) {
+            (None, '"') | (None, '\'') => quote = Some(ch),
+            (Some(open), c) if open == c => quote = None,
+            (None, '>') => return Some(start + offset),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn rewrite_tag_style_attrs(tag: &str, scale: f32) -> String {
+    let bytes = tag.as_bytes();
+    let mut out = String::with_capacity(tag.len() + 16);
+    let mut copied = 0usize;
+    let mut i = 0usize;
+    while i + 5 <= tag.len() {
+        let boundary_before = i == 0 || bytes[i - 1].is_ascii_whitespace();
+        let boundary_after = i + 5 == tag.len()
+            || bytes[i + 5].is_ascii_whitespace()
+            || bytes[i + 5] == b'=';
+        if boundary_before && boundary_after && tag[i..i + 5].eq_ignore_ascii_case("style") {
+            let mut k = i + 5;
+            while k < tag.len() && bytes[k].is_ascii_whitespace() {
+                k += 1;
+            }
+            if k < tag.len() && bytes[k] == b'=' {
+                let mut vstart = k + 1;
+                while vstart < tag.len() && bytes[vstart].is_ascii_whitespace() {
+                    vstart += 1;
+                }
+                if vstart < tag.len() && (bytes[vstart] == b'"' || bytes[vstart] == b'\'') {
+                    let quote = bytes[vstart];
+                    let mut vend = vstart + 1;
+                    while vend < tag.len() && bytes[vend] != quote {
+                        vend += 1;
+                    }
+                    if vend < tag.len() {
+                        out.push_str(&tag[copied..=vstart]);
+                        out.push_str(&scale_css(&tag[vstart + 1..vend], scale));
+                        out.push(quote as char);
+                        copied = vend + 1;
+                        i = vend + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    out.push_str(&tag[copied..]);
+    out
+}
+
+fn scale_css(css: &str, scale: f32) -> String {
+    let bytes = css.as_bytes();
+    let mut out = String::with_capacity(css.len() + 32);
+    let mut i = 0usize;
+    while i < css.len() {
+        if css[i..].starts_with("/*") {
+            if let Some(end_rel) = css[i + 2..].find("*/") {
+                let end = i + 2 + end_rel + 2;
+                out.push_str(&css[i..end]);
+                i = end;
+            } else {
+                out.push_str(&css[i..]);
+                break;
+            }
+            continue;
+        }
+        let b = bytes[i];
+        if b.is_ascii_alphabetic() || b == b'-' || b == b'_' {
+            let start = i;
+            let mut j = i + 1;
+            while j < css.len()
+                && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'-' || bytes[j] == b'_')
+            {
+                j += 1;
+            }
+            let prop = &css[start..j];
+            let mut colon = j;
+            while colon < css.len() && bytes[colon].is_ascii_whitespace() {
+                colon += 1;
+            }
+            if colon < css.len()
+                && bytes[colon] == b':'
+                && (prop.eq_ignore_ascii_case("font-size")
+                    || prop.eq_ignore_ascii_case("line-height"))
+            {
+                let mut vstart = colon + 1;
+                while vstart < css.len() && bytes[vstart].is_ascii_whitespace() {
+                    vstart += 1;
+                }
+                let mut vend = vstart;
+                let mut depth = 0i32;
+                let mut quote: Option<u8> = None;
+                while vend < css.len() {
+                    let c = bytes[vend];
+                    if let Some(q) = quote {
+                        if c == b'\\' {
+                            vend += 2;
+                            continue;
+                        }
+                        if c == q {
+                            quote = None;
+                        }
+                        vend += 1;
+                        continue;
+                    }
+                    match c {
+                        b'"' | b'\'' => quote = Some(c),
+                        b'(' => depth += 1,
+                        b')' => depth = (depth - 1).max(0),
+                        b';' | b'}' if depth == 0 => break,
+                        _ => {}
+                    }
+                    vend += 1;
+                }
+                let vend = vend.min(css.len());
+                out.push_str(&css[start..vstart]);
+                out.push_str(&scale_css_value(&css[vstart..vend], scale));
+                i = vend;
+                continue;
+            }
+            out.push_str(prop);
+            i = j;
+            continue;
+        }
+        let Some(ch) = css[i..].chars().next() else {
+            break;
+        };
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn scale_css_value(value: &str, scale: f32) -> String {
+    let trimmed_end = value.trim_end();
+    let trailing = &value[trimmed_end.len()..];
+    let lower = trimmed_end.to_ascii_lowercase();
+    let (body, important) = match lower.rfind("!important") {
+        Some(at) => (&trimmed_end[..at], &trimmed_end[at..]),
+        None => (trimmed_end, ""),
+    };
+    let leading = body.len() - body.trim_start().len();
+    let name = body.trim();
+    let Some((number, unit)) = parse_css_length(name) else {
+        return value.to_owned();
+    };
+    let scaled = number * scale;
+    if !scaled.is_finite() {
+        return value.to_owned();
+    }
+    format!(
+        "{}{}{}{}{}",
+        &body[..leading],
+        format_scaled_number(scaled),
+        unit,
+        important,
+        trailing
+    )
+}
+
+fn parse_css_length(value: &str) -> Option<(f32, &str)> {
+    let bytes = value.as_bytes();
+    let mut i = 0usize;
+    if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
+        i += 1;
+    }
+    let mut digits = false;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        digits = true;
+        i += 1;
+    }
+    if i < bytes.len() && bytes[i] == b'.' {
+        i += 1;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            digits = true;
+            i += 1;
+        }
+    }
+    if !digits || i >= bytes.len() {
+        return None;
+    }
+    let unit = &value[i..];
+    let supported = ["px", "pt", "pc", "in", "cm", "mm"];
+    if !supported.iter().any(|u| unit.eq_ignore_ascii_case(u)) {
+        return None;
+    }
+    let number = value[..i].parse::<f32>().ok()?;
+    if !number.is_finite() {
+        return None;
+    }
+    Some((number, unit))
+}
+
+fn format_scaled_number(value: f32) -> String {
+    let rounded = (value * 100.0).round() / 100.0;
+    let mut text = format!("{rounded:.2}");
+    while text.contains('.') && text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    text
+}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use mailbox_tokens::color::{Oklch, contrast};
 
     const PNG_B64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=";
@@ -981,6 +1453,7 @@ mod tests {
             images_allowed: false,
             cid_images: HashMap::new(),
             remote_images: HashMap::new(),
+            open_folds: HashSet::new(),
         }
     }
 
@@ -1228,5 +1701,133 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn explicit_css_font_sizes_follow_text_scale() {
+        let html = r#"<style>.big{font-size:34px;line-height:40px}</style>
+            <p class="big">Class sized</p>
+            <p style="font-size:24px;line-height:30px">Inline sized</p>"#;
+        let mut base = input(html, theme(true));
+        base.text_scale = 1.0;
+        let layout_base = layout_mail_html(base);
+        let mut scaled = input(html, theme(true));
+        scaled.text_scale = 1.5;
+        let layout_scaled = layout_mail_html(scaled);
+
+        let class_base = layout_base
+            .texts
+            .iter()
+            .find(|run| run.text.contains("Class sized"))
+            .expect("class run");
+        let class_scaled = layout_scaled
+            .texts
+            .iter()
+            .find(|run| run.text.contains("Class sized"))
+            .expect("scaled class run");
+        assert!((class_base.font_size - 34.0).abs() < 0.5, "{class_base:?}");
+        assert!((class_scaled.font_size - 51.0).abs() < 0.5, "{class_scaled:?}");
+        assert!((class_base.line_height - 40.0).abs() < 0.5, "{class_base:?}");
+        assert!((class_scaled.line_height - 60.0).abs() < 0.5, "{class_scaled:?}");
+
+        let inline_base = layout_base
+            .texts
+            .iter()
+            .find(|run| run.text.contains("Inline sized"))
+            .expect("inline run");
+        let inline_scaled = layout_scaled
+            .texts
+            .iter()
+            .find(|run| run.text.contains("Inline sized"))
+            .expect("scaled inline run");
+        assert!((inline_base.font_size - 24.0).abs() < 0.5, "{inline_base:?}");
+        assert!((inline_scaled.font_size - 36.0).abs() < 0.5, "{inline_scaled:?}");
+        assert!((inline_scaled.line_height - 45.0).abs() < 0.5, "{inline_scaled:?}");
+        assert!(layout_scaled.height > layout_base.height);
+    }
+
+    #[test]
+    fn narrow_viewport_reflows_text() {
+        let html = "<p style=\"font-size:16px;line-height:24px\">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty</p>";
+        let mut wide = input(html, theme(true));
+        wide.viewport_width = 800.0;
+        let wide_layout = layout_mail_html(wide);
+        let mut narrow = input(html, theme(true));
+        narrow.viewport_width = 280.0;
+        let narrow_layout = layout_mail_html(narrow);
+        assert!(narrow_layout.width <= 280.0, "{}", narrow_layout.width);
+        assert!(
+            narrow_layout.height > wide_layout.height,
+            "narrow={} wide={}",
+            narrow_layout.height,
+            wide_layout.height
+        );
+        assert!(narrow_layout.texts.len() > wide_layout.texts.len());
+    }
+
+    #[test]
+    fn open_folds_render_quoted_content() {
+        let quoted = "Quoted body text ".repeat(40);
+        let html = format!("<blockquote>{quoted}</blockquote><p>Visible reply</p>");
+        let closed = layout_mail_html(input(&html, theme(true)));
+        let closed_text = text_of(&closed);
+        assert!(closed_text.contains("Show quoted text"), "{closed_text}");
+        assert!(!closed_text.contains("Quoted body text"), "{closed_text}");
+        assert_eq!(closed.folds.len(), 1, "{:?}", closed.folds);
+        assert!(!closed.folds[0].rect.is_empty());
+        assert!(closed.folds[0].id.starts_with("hb-quote-"));
+        assert_eq!(closed.folds[0].summary, "Show quoted text");
+
+        let mut open = input(&html, theme(true));
+        open.open_folds.insert(closed.folds[0].id.clone());
+        let expanded = layout_mail_html(open);
+        let expanded_text = text_of(&expanded);
+        assert!(expanded_text.contains("Quoted body text"), "{expanded_text}");
+        assert!(expanded_text.contains("Visible reply"), "{expanded_text}");
+        assert!(!expanded_text.contains("Show quoted text"), "{expanded_text}");
+        assert!(expanded.folds.is_empty(), "{:?}", expanded.folds);
+        assert!(expanded.height > closed.height);
+    }
+
+    #[test]
+    fn remote_candidates_come_from_sanitized_dom() {
+        let html = r#"<!-- <img src="https://example.com/comment.png"> -->
+            <script>var x = '<img src="https://example.com/script.png">';</script>
+            <template><img src="https://example.com/template.png"></template>
+            <noscript><img src="https://example.com/noscript.png"></noscript>
+            <p title="<img src=https://example.com/attr.png>">text</p>
+            <img src="https://example.com/visible.png" alt="Visible">
+            <img src='https://example.com/single.png' alt="Single">"#;
+        let mut allowed = input(html, theme(true));
+        allowed.images_allowed = true;
+        let layout = layout_mail_html(allowed);
+        assert_eq!(
+            layout.missing_remote_images,
+            vec![
+                "https://example.com/visible.png".to_string(),
+                "https://example.com/single.png".to_string()
+            ]
+        );
+
+        let mut blocked = input(html, theme(true));
+        blocked.images_allowed = false;
+        let layout = layout_mail_html(blocked);
+        assert!(layout.missing_remote_images.is_empty());
+    }
+
+    #[test]
+    fn uppercase_data_and_cid_prefixes_load() {
+        let png = png();
+        let html = format!(
+            r#"<p><img src="DATA:image/png;base64,{PNG_B64}" width="2" height="2" alt="Data">
+            <img src="CID:logo@example.com" width="2" height="2" alt="Logo"></p>"#
+        );
+        let mut request = input(&html, theme(true));
+        request
+            .cid_images
+            .insert("logo@example.com".to_string(), png.clone());
+        let layout = layout_mail_html(request);
+        assert_eq!(layout.images.len(), 2, "{:?}", layout.images);
+        assert!(layout.images.iter().all(|image| image.bytes == png));
     }
 }

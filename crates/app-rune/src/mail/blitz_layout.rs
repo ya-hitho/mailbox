@@ -50,7 +50,7 @@ pub struct MailLayoutInput {
     /// Inline bytes keyed by content id (`logo@example.com`).
     pub cid_images: HashMap<String, Vec<u8>>,
     /// Already fetched remote bytes keyed by absolute `http`/`https` URL.
-    pub remote_images: HashMap<String, Vec<u8>>,
+    pub remote_images: Arc<HashMap<String, Arc<[u8]>>>,
     /// Quote folds the reader expanded; matching app-core `details` ids render open.
     pub open_folds: HashSet<String>,
 }
@@ -136,7 +136,7 @@ pub struct MailTextRun {
 #[derive(Clone, Debug)]
 pub struct MailImage {
     pub rect: MailRect,
-    pub bytes: Vec<u8>,
+    pub bytes: Arc<[u8]>,
     pub alt: String,
 }
 
@@ -170,7 +170,7 @@ pub struct MailLayout {
 }
 
 struct LocalResources {
-    resources: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    resources: Arc<Mutex<HashMap<String, Arc<[u8]>>>>,
 }
 
 impl NetProvider for LocalResources {
@@ -182,28 +182,28 @@ impl NetProvider for LocalResources {
             .ok()
             .and_then(|map| map.get(&key).cloned());
         match bytes {
-            Some(bytes) => handler.bytes(key, Bytes::from(bytes)),
+            Some(bytes) => handler.bytes(key, Bytes::from_owner(bytes)),
             None => handler.error(key, "blocked".to_string()),
         }
     }
 }
 
 struct Sanitized {
-    images: HashMap<NodeId, Vec<u8>>,
+    images: HashMap<NodeId, Arc<[u8]>>,
     links: HashMap<NodeId, String>,
     folds: HashMap<NodeId, (String, String)>,
 }
 
 struct Prepare<'a> {
     cid: &'a HashMap<String, Vec<u8>>,
-    remote: &'a HashMap<String, Vec<u8>>,
+    remote: &'a HashMap<String, Arc<[u8]>>,
     images_allowed: bool,
     open_folds: &'a HashSet<String>,
-    images: &'a mut HashMap<NodeId, Vec<u8>>,
+    images: &'a mut HashMap<NodeId, Arc<[u8]>>,
     links: &'a mut HashMap<NodeId, String>,
     folds: &'a mut HashMap<NodeId, (String, String)>,
     missing_remote: &'a mut Vec<String>,
-    resources: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    resources: Arc<Mutex<HashMap<String, Arc<[u8]>>>>,
     counter: usize,
 }
 
@@ -262,7 +262,7 @@ pub fn layout_mail_html(input: MailLayoutInput) -> MailLayout {
         let mut mutr = doc.mutate();
         let mut prep = Prepare {
             cid: &input.cid_images,
-            remote: &input.remote_images,
+            remote: input.remote_images.as_ref(),
             images_allowed: input.images_allowed,
             open_folds: &input.open_folds,
             images: &mut image_map,
@@ -478,14 +478,16 @@ fn remote_image_url(src: &str) -> Option<String> {
     }
 }
 
-fn local_image_bytes(src: &str, prep: &Prepare<'_>) -> Option<Vec<u8>> {
+fn local_image_bytes(src: &str, prep: &Prepare<'_>) -> Option<Arc<[u8]>> {
     let lower = src.to_ascii_lowercase();
     if lower.starts_with("data:") {
-        return decode_data_url(src).filter(|bytes| !bytes.is_empty());
+        return decode_data_url(src)
+            .filter(|bytes| !bytes.is_empty())
+            .map(Arc::from);
     }
     if lower.starts_with("cid:") {
         let id = percent_decode_str(src["cid:".len()..].trim());
-        return lookup_cid(prep.cid, &id);
+        return lookup_cid(prep.cid, &id).map(Arc::from);
     }
     if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("//") {
         if !prep.images_allowed {
@@ -511,9 +513,9 @@ fn lookup_cid(map: &HashMap<String, Vec<u8>>, id: &str) -> Option<Vec<u8>> {
         .map(|(_, bytes)| bytes.clone())
 }
 
-fn lookup_remote(map: &HashMap<String, Vec<u8>>, url: &str) -> Option<Vec<u8>> {
+fn lookup_remote(map: &HashMap<String, Arc<[u8]>>, url: &str) -> Option<Arc<[u8]>> {
     if let Some(bytes) = map.get(url) {
-        return Some(bytes.clone());
+        return Some(Arc::clone(bytes));
     }
     map.iter()
         .find(|(key, _)| {
@@ -525,7 +527,7 @@ fn lookup_remote(map: &HashMap<String, Vec<u8>>, url: &str) -> Option<Vec<u8>> {
             };
             normalized == url
         })
-        .map(|(_, bytes)| bytes.clone())
+        .map(|(_, bytes)| Arc::clone(bytes))
 }
 
 fn attr_name(name: &'static str) -> QualName {
@@ -1452,7 +1454,7 @@ mod tests {
             theme,
             images_allowed: false,
             cid_images: HashMap::new(),
-            remote_images: HashMap::new(),
+            remote_images: Arc::new(HashMap::new()),
             open_folds: HashSet::new(),
         }
     }
@@ -1565,7 +1567,7 @@ mod tests {
         assert_eq!(layout.images.len(), 2, "{:?}", layout.images);
         for image in &layout.images {
             assert!(!image.rect.is_empty(), "{image:?}");
-            assert_eq!(image.bytes, png, "{image:?}");
+            assert_eq!(image.bytes.as_ref(), png.as_slice(), "{image:?}");
         }
         assert!(text_of(&layout).contains("Inline"));
     }
@@ -1575,7 +1577,11 @@ mod tests {
         let html = r#"<p>Before <img src="https://example.com/tracker.png"
             width="20" height="20" alt="Tracker"> after</p>"#;
         let mut remote_images = HashMap::new();
-        remote_images.insert("https://example.com/tracker.png".to_string(), png());
+        remote_images.insert(
+            "https://example.com/tracker.png".to_string(),
+            Arc::from(png()),
+        );
+        let remote_images = Arc::new(remote_images);
 
         let mut blocked = input(html, theme(true));
         blocked.remote_images = remote_images.clone();
@@ -1593,7 +1599,7 @@ mod tests {
         allowed.images_allowed = true;
         let layout = layout_mail_html(allowed);
         assert_eq!(layout.images.len(), 1, "{:?}", layout.images);
-        assert_eq!(layout.images[0].bytes, png());
+        assert_eq!(layout.images[0].bytes.as_ref(), png().as_slice());
     }
 
     #[test]
@@ -1828,6 +1834,31 @@ mod tests {
             .insert("logo@example.com".to_string(), png.clone());
         let layout = layout_mail_html(request);
         assert_eq!(layout.images.len(), 2, "{:?}", layout.images);
-        assert!(layout.images.iter().all(|image| image.bytes == png));
+        assert!(
+            layout
+                .images
+                .iter()
+                .all(|image| image.bytes.as_ref() == png.as_slice())
+        );
+    }
+
+    #[test]
+    fn remote_image_buffers_are_shared_with_the_cache() {
+        let png = png();
+        let shared: Arc<[u8]> = Arc::from(png.clone());
+        let mut remote_images = HashMap::new();
+        remote_images.insert("https://example.com/shared.png".to_string(), shared.clone());
+        let mut request = input(
+            r#"<img src="https://example.com/shared.png" width="4" height="4" alt="Shared">"#,
+            theme(true),
+        );
+        request.images_allowed = true;
+        request.remote_images = Arc::new(remote_images);
+        let layout = layout_mail_html(request);
+        assert_eq!(layout.images.len(), 1);
+        assert!(
+            Arc::ptr_eq(&layout.images[0].bytes, &shared),
+            "layout must share the cached remote image buffer"
+        );
     }
 }

@@ -6,7 +6,7 @@
 //! links only through `mail::links`.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use rune::{el, text, Color, El, ImageCache, Link, Span, TextStyle};
 use mailbox_ui_rune::{metrics, typography, Palette};
@@ -127,10 +127,42 @@ pub fn reader_window_content_width(window_width: f32) -> f32 {
     (window_width.clamp(0.0, metrics::size::READER_COLUMN_MAX) - 2.0 * READER_PAGE_PAD).max(160.0)
 }
 
-/// Fetched remote image bytes, by URL.
-fn remote_bytes() -> &'static Mutex<HashMap<String, Vec<u8>>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+/// Fetched remote image bytes by URL, shared rather than copied between renders.
+type RemoteImageMap = HashMap<String, Arc<[u8]>>;
+
+fn remote_bytes() -> &'static Mutex<Arc<RemoteImageMap>> {
+    static CACHE: OnceLock<Mutex<Arc<RemoteImageMap>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(Arc::new(RemoteImageMap::new())))
+}
+
+fn remote_snapshot() -> Arc<RemoteImageMap> {
+    remote_bytes()
+        .lock()
+        .map(|cache| Arc::clone(&cache))
+        .unwrap_or_default()
+}
+
+const REMOTE_CACHE_MAX_BYTES: usize = 64 * 1024 * 1024;
+
+fn store_remote_bytes(url: &str, bytes: Vec<u8>) -> bool {
+    if bytes.is_empty() {
+        return false;
+    }
+    let Ok(mut cache) = remote_bytes().lock() else {
+        return false;
+    };
+    let map = Arc::make_mut(&mut *cache);
+    if !map.contains_key(url) {
+        if map.len() >= 128 {
+            return false;
+        }
+        let used: usize = map.values().map(|buffer| buffer.len()).sum();
+        if used.saturating_add(bytes.len()) > REMOTE_CACHE_MAX_BYTES {
+            return false;
+        }
+    }
+    map.insert(url.to_owned(), Arc::from(bytes.into_boxed_slice()));
+    true
 }
 
 /// URLs a fetch is already running for.
@@ -306,10 +338,7 @@ pub fn render_html_at_width(
     index: usize,
     layout_width: f32,
 ) -> El {
-    let remote_images = remote_bytes()
-        .lock()
-        .map(|cache| cache.clone())
-        .unwrap_or_default();
+    let remote_images = remote_snapshot();
     let input = MailLayoutInput {
         html: html.to_owned(),
         viewport_width: layout_width.max(1.0),
@@ -345,12 +374,8 @@ fn queue_remote_fetch(url: &str) {
         let fetch_url = url.to_owned();
         service.spawn(async move {
             let bytes = mailbox_app_core::public_host::fetch_image(&fetch_url).await;
-            if let Ok(mut cache) = remote_bytes().lock() {
-                if let Some(bytes) = bytes {
-                    if cache.len() < 128 {
-                        cache.insert(fetch_url.clone(), bytes);
-                    }
-                }
+            if let Some(bytes) = bytes {
+                store_remote_bytes(&fetch_url, bytes);
             }
             if let Ok(mut pending) = pending_remote().lock() {
                 pending.remove(&fetch_url);
@@ -593,14 +618,10 @@ fn image_element(image: &MailImage, index: usize, image_index: usize) -> Option<
     if rect.is_empty() || image.bytes.is_empty() {
         return None;
     }
-    let cache = image_cache();
-    let loaded = cache.load(image.bytes.as_slice());
-    if !loaded.is_ready() {
-        let _ = loaded.wait();
-    }
-    if !loaded.is_ready() {
-        return None;
-    }
+    // Pending images paint nothing until decode finishes. Keeping the element and its
+    // Pixels retains the shared image state, and its live source wakes the window on
+    // completion, so painting never waits for decoding.
+    let loaded = image_cache().load(Arc::clone(&image.bytes));
     let label = if image.alt.trim().is_empty() {
         "Image".to_string()
     } else {
@@ -759,5 +780,70 @@ mod tests {
         assert!(opaque > 0, "table cells keep their painted grounds");
         assert!(dark > 0, "the black hero section stays dark");
         assert!(texts >= 2, "block text stays in separate text elements");
+    }
+
+    #[test]
+    fn inline_image_render_does_not_wait_for_decode() {
+        clear();
+        let image = MailImage {
+            rect: MailRect {
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 75.0,
+            },
+            bytes: Arc::from(include_bytes!("../../../demo/files/balcony.jpg").to_vec()),
+            alt: "Balcony".to_string(),
+        };
+        let mut element = image_element(&image, 0, 0).expect("pending image element");
+        assert_eq!(element.key_ref(), Some("mail-image-0-0"));
+        let pixels = element
+            .vis
+            .cold_mut()
+            .pixels
+            .clone()
+            .expect("image element carries pixels");
+        assert!(
+            pixels.to_rgba().is_none(),
+            "render must return before background decode completes"
+        );
+        let start = std::time::Instant::now();
+        while pixels.to_rgba().is_none() && start.elapsed() < std::time::Duration::from_secs(5) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(
+            pixels.to_rgba().is_some(),
+            "retained pending image must finish decoding asynchronously"
+        );
+    }
+
+    #[test]
+    fn remote_cache_buffers_are_shared_across_renders() {
+        clear();
+        let p = Palette::load("light");
+        let url = "https://example.test/shared-cache.png";
+        if let Ok(mut cache) = remote_bytes().lock() {
+            Arc::make_mut(&mut *cache).remove(url);
+        }
+        let buffer: Arc<[u8]> = Arc::from(vec![9u8; 1024 * 1024]);
+        if let Ok(mut cache) = remote_bytes().lock() {
+            Arc::make_mut(&mut *cache).insert(url.to_string(), buffer.clone());
+        }
+        let snapshot = remote_snapshot();
+        assert!(
+            Arc::ptr_eq(snapshot.get(url).expect("cached buffer"), &buffer),
+            "snapshot must share the cached buffer"
+        );
+        let before = Arc::strong_count(&buffer);
+        let _ = render_html_at_width(&p, "shared-cache", "<p>Unrelated body</p>", 1.0, true, 0, 600.0);
+        assert_eq!(
+            Arc::strong_count(&buffer),
+            before,
+            "render must not clone cached remote bytes"
+        );
+        if let Ok(mut cache) = remote_bytes().lock() {
+            Arc::make_mut(&mut *cache).remove(url);
+        }
+        clear();
     }
 }

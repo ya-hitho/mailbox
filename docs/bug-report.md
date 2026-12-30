@@ -27,10 +27,10 @@ The folder holds these files:
 - `mailbox.log`: the log of the current and the last starts. At 1 MiB it becomes `mailbox.log.1`, and Mailbox keeps 3 old files (`mailbox.log.1` to `mailbox.log.3`).
 - `crash-<date>-<time>.txt`: one crash report for each panic, with the message, the place in the code, a backtrace, the version and your system. Mailbox keeps the 5 newest reports. When Mailbox stopped suddenly, attach the newest report.
 - `hang-<date>-<time>.txt`: one hang report each time the window did not answer for 5 seconds, with the version, your system, the stack of the window's thread and the state of each thread. When the window answers again, the report says after how long. Mailbox keeps the 5 newest reports. When Mailbox froze, attach the newest report.
-- `native-<number>.txt`: the stack of a crash in the C++ parts (Qt), when Mailbox ended with a signal such as a segmentation fault. The log at the next start shows it frame by frame. When Mailbox stopped suddenly and no `crash-` report is new, attach the newest one.
+- `native-<number>.txt`: the stack of a crash when Mailbox ended with a signal such as a segmentation fault. The log at the next start shows it frame by frame. When Mailbox stopped suddenly and no `crash-` report is new, attach the newest one.
 - The `.stack` and `modules-<number>.txt` files hold the same stacks as addresses and the list of loaded libraries; they hold no mail data.
 
-The log also has the messages of Qt, of the QML user interface and of the mail reader's web engine (their lines show `qt:`).
+The log also has the messages of the Rune UI runtime and the mail renderer.
 
 Mailbox also writes each log line to stderr. On Linux, when your desktop starts Mailbox, these lines go to the journal: `journalctl --user -b | grep -i mailbox`.
 
@@ -49,7 +49,7 @@ The `RUST_LOG` environment variable sets how much Mailbox logs. The default is `
 3. Do the steps that cause the problem again.
 4. Quit Mailbox and attach `mailbox.log`.
 
-To get more detail from one part only, give its crate, for example `RUST_LOG=info,mailbox_sync=debug`. `RUST_LOG=info,qt=debug` adds Qt's debug lines. `MAILBOX_DEBUG_NOTIFY=1` logs each decision about desktop notifications.
+To get more detail from one part only, give its crate, for example `RUST_LOG=info,mailbox_sync=debug`.  `MAILBOX_DEBUG_NOTIFY=1` logs each decision about desktop notifications.
 
 ## Remove personal data first
 

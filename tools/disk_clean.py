@@ -3,26 +3,39 @@
 
 It deletes only what git or cargo can make again:
   1. A worktree that is idle, clean, and has all its commits in origin/main: `git worktree remove`.
+     A build slot stays while a task has it, also before the first commit (tools/slot.py).
   2. The target/ of a worktree that is idle for a day (its work stays).
   3. Old test binaries and incremental data in any other target/.
-It never touches the main checkout, a worktree that a process uses, uncommitted work or unmerged commits.
+  4. In a build slot and the review worktree, the programs and incremental data that newer builds
+     replaced, also while a process uses it, but never while a build runs there.
+It never touches the main checkout, uncommitted work or unmerged commits. In a worktree that a process
+uses it does only 4.
 
     python3 tools/disk_clean.py          # show the plan
     python3 tools/disk_clean.py --apply  # do it
 """
 
 import argparse
+import fcntl
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
+from collections import defaultdict
+from contextlib import suppress
+from itertools import groupby
 from pathlib import Path
 
 HOUR = 3600
 REMOVE_IDLE = 2 * HOUR  # a fresh worktree is clean and "merged" too; give its agent time to start
 TARGET_IDLE = 24 * HOUR
 PRUNE_AGE = 48 * HOUR
+KEEP_PROGRAMS = 2  # of each target: a build with other features makes its own copy
+KEEP_INCREMENTAL = 3  # of each crate
+LOW_DISK = 40e9  # with less free space only the newest program stays, and slot.py warm stops
+BUILD = ("cargo", "rustc", "clippy-driver")
 
 
 def git(*args, cwd=None):
@@ -42,34 +55,62 @@ def worktrees(repo):
     return out
 
 
-def busy_paths():
-    """Each path that a process has as its working directory or names in its command line."""
+def busy_paths(names=""):
+    """Each path that a process has as its working directory or names in its command line; with
+    `names`, only of the programs whose name starts with one of them."""
     if not os.path.isdir("/proc"):
-        return busy_paths_ps()
+        return busy_paths_ps(names)
     paths = []
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
             continue
         try:
-            paths.append(os.readlink(f"/proc/{pid}/cwd"))
             with open(f"/proc/{pid}/cmdline", "rb") as f:
-                paths += f.read().decode(errors="replace").split("\0")
+                command = f.read().decode(errors="replace").split("\0")
+            if os.path.basename(command[0]).startswith(names):
+                paths += [os.readlink(f"/proc/{pid}/cwd"), *command]
         except OSError:
             continue
     return paths
 
 
-def busy_paths_ps():
+def busy_paths_ps(names):
     """macOS has no /proc: the working directories come from lsof, the command lines from ps."""
-    cwd = subprocess.run(["lsof", "-a", "-d", "cwd", "-Fn"], capture_output=True, text=True).stdout
-    paths = [line[1:] for line in cwd.splitlines() if line.startswith("n")]
-    cmd = subprocess.run(["ps", "-axww", "-o", "command="], capture_output=True, text=True).stdout
-    return paths + cmd.split()
+    lsof = subprocess.run(["lsof", "-a", "-d", "cwd", "-Fn"], capture_output=True, text=True).stdout
+    cwd = dict(re.findall(r"^p(\d+)\nfcwd\nn(.*)$", lsof, re.M))
+    paths = []
+    for line in subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
+        pid, *command = line.split()
+        if command and os.path.basename(command[0]).startswith(names):
+            paths += [cwd.get(pid, ""), *command]
+    return paths
 
 
 def is_busy(path, busy):
     root = str(path)
     return any(p == root or (root + "/") in p for p in busy)
+
+
+def lock(repo):
+    """Held from a look at the slots to the change, so two claims at once never get the same slot and the
+    clean-up never removes one that a task just took."""
+    f = open(repo / ".git" / "hb-slots.lock", "w")
+    fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
+def is_merged(path):
+    return git("merge-base", "--is-ancestor", "HEAD", "origin/main", cwd=path).returncode == 0
+
+
+def is_claimed(path):
+    """A build slot whose task has no commit yet. It looks merged too, also after it takes a newer main. Pull
+    requests merge with a merge commit, so only a branch without a commit of its own has its tip on main's
+    first-parent line."""
+    branch = git("branch", "--show-current", cwd=path).stdout.strip()
+    head = git("rev-parse", "HEAD", cwd=path).stdout.strip()
+    on_main = head in git("rev-list", "--first-parent", "origin/main", cwd=path).stdout.split()
+    return path.name.startswith("slot-") and branch != "" and on_main
 
 
 def last_activity(path, gitdir):
@@ -111,6 +152,54 @@ def prune_target(target, now):
     return victims
 
 
+def entries(folder):
+    """Each entry of the folder with its data, without the ones that a build removes meanwhile."""
+    for p in folder.glob("*"):
+        with suppress(FileNotFoundError):
+            yield p, p.lstat()
+
+
+def replaced_copies(target, now, keep):
+    """The programs in deps/ and examples/ and the incremental folders that newer builds replaced: all
+    but the newest `keep` of each target and the newest KEEP_INCREMENTAL of each crate."""
+    victims = []
+    for profile in (d for d in target.iterdir() if d.is_dir()):
+        # cargo's record of each build: .fingerprint/<package>-<hash>/<kind and name of the target>.json
+        built = {r.parent.name[-16:]: (r.parent.name[:-17], r.stem) for r in profile.glob(".fingerprint/*/*.json")}
+        copies = defaultdict(list)
+        for f, st in (*entries(profile / "deps"), *entries(profile / "examples")):
+            if f.name[-16:] in built:  # not a library: its name goes on behind the hash
+                copies[built[f.name[-16:]], keep].append((st.st_mtime, f, st))
+        for d, st in entries(profile / "incremental"):
+            copies[d.name.rpartition("-")[0], KEEP_INCREMENTAL].append((st.st_mtime, d, st))
+        for (_, newest), found in copies.items():
+            for mtime, p, st in sorted(found, reverse=True)[newest:]:
+                # A second link is the finished program in target/<profile>: deleting this one frees nothing.
+                if now - mtime > HOUR and (p.is_dir() or st.st_nlink == 1):
+                    victims.append((p, size(p) if p.is_dir() else st.st_size))
+    return victims
+
+
+def delete_build_files(profile, files):
+    """False, and nothing deleted, while a build runs. It holds cargo's own lock, so a build that starts
+    now waits and then makes again what it needs."""
+    with open(profile / ".cargo-lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        if is_busy(profile.parents[1], busy_paths(BUILD)):  # cargo holds no lock while it runs the tests
+            return False
+        for p in files:
+            if not p.exists() or time.time() - p.lstat().st_mtime < HOUR:
+                continue  # a build made it again since the plan
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink()
+    return True
+
+
 def gb(n):
     return f"{n / 1e9:.1f} GB"
 
@@ -125,23 +214,34 @@ def main():
         sys.exit("git fetch failed: without a current origin/main no worktree counts as merged. Nothing done.")
 
     now, busy = time.time(), busy_paths()
+    keep = 1 if shutil.disk_usage(repo).free < LOW_DISK else KEEP_PROGRAMS
     plan = []  # (action, path, bytes)
     for path, branch in worktrees(repo):
         if path == repo or not path.exists():
             continue
-        if is_busy(path, busy):
+        in_use, target = is_busy(path, busy), path / "target"
+        # tools/slot.py: its warm target/ is the point
+        slot = path.name.startswith("slot-") or path == repo / ".opencode" / "worktrees" / "review"
+        if slot and target.is_dir():
+            if is_busy(path, busy_paths(BUILD)):
+                print(f"keep   {path}  (a build runs)")
+                continue
+            old = dict(replaced_copies(target, now, keep))
+            if not in_use:
+                old |= prune_target(target, now)
+            plan += [("prune", p, n) for p, n in old.items()]
+            continue
+        if in_use:
             print(f"keep   {path}  (in use)")
+            continue
+        if is_claimed(path):
+            print(f"keep   {path}  (claimed, no commits)")
             continue
         gitdir = Path(git("rev-parse", "--path-format=absolute", "--git-dir", cwd=path).stdout.strip())
         idle = now - last_activity(path, gitdir)
         clean = git("status", "--porcelain", cwd=path).stdout == ""
-        merged = git("merge-base", "--is-ancestor", "HEAD", "origin/main", cwd=path).returncode == 0
-        target = path / "target"
-        # tools/slot.py and tools/pr.py: their warm target/ is the point
-        slot = path.name.startswith("slot-") or path == repo / ".opencode" / "worktrees" / "review"
-        if slot and target.is_dir():
-            plan += [("prune", p, n) for p, n in prune_target(target, now)]
-        elif clean and merged and branch != "main" and idle > REMOVE_IDLE:
+        merged = is_merged(path)
+        if clean and merged and branch != "main" and idle > REMOVE_IDLE:
             plan.append(("remove worktree", path, size(path)))
         elif target.is_dir() and idle > TARGET_IDLE:
             plan.append(("delete target", target, size(target)))
@@ -153,9 +253,10 @@ def main():
     for action in ("remove worktree", "delete target"):
         for _, p, n in (x for x in plan if x[0] == action):
             print(f"{action:16} {gb(n):>8}  {p}")
-    pruned = [x for x in plan if x[0] == "prune"]
-    if pruned:
-        print(f"{'prune':16} {gb(sum(n for *_, n in pruned)):>8}  {len(pruned)} old test binaries and incremental dirs")
+    pruned = [(p, n) for action, p, n in plan if action == "prune"]
+    for target, files in groupby(pruned, key=lambda x: x[0].parents[2]):
+        sizes = [n for _, n in files]
+        print(f"{'prune':16} {gb(sum(sizes)):>8}  {target}  ({len(sizes)} old programs and incremental dirs)")
     print(f"total {gb(sum(n for *_, n in plan))}, free now {gb(shutil.disk_usage(repo).free)}")
 
     if not args.apply:
@@ -163,13 +264,18 @@ def main():
         return
     for action, p, _ in plan:
         if action == "remove worktree":
-            r = git("worktree", "remove", str(p), cwd=repo)  # never --force: git refuses if work is left
+            with lock(repo):
+                if is_claimed(p) or not is_merged(p):
+                    print(f"skipped {p}: a task took it after the plan")
+                    continue
+                r = git("worktree", "remove", str(p), cwd=repo)  # never --force: git refuses if work is left
             if r.returncode != 0:
                 print(f"skipped {p}: {r.stderr.strip()}")
-        elif p.is_dir():
+        elif action == "delete target":
             shutil.rmtree(p, ignore_errors=True)
-        else:
-            p.unlink(missing_ok=True)
+    for profile, files in groupby((p for p, _ in pruned), key=lambda p: p.parents[1]):
+        if not delete_build_files(profile, files):
+            print(f"skipped {profile}: a build runs")
     git("worktree", "prune", cwd=repo)
     print(f"done, free now {gb(shutil.disk_usage(repo).free)}")
 

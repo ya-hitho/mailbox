@@ -1001,18 +1001,32 @@ impl ImportExportReadiness {
 /// One row in the Accounts section.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountSummary {
+    pub id: i64,
     pub name: String,
     pub address: String,
     pub tone: usize,
+    pub icon: String,
 }
 
 impl AccountSummary {
     pub fn new(name: impl Into<String>, address: impl Into<String>, tone: usize) -> Self {
         Self {
+            id: 0,
             name: name.into(),
             address: address.into(),
             tone,
+            icon: String::new(),
         }
+    }
+
+    pub fn with_icon(mut self, icon: impl Into<String>) -> Self {
+        self.icon = icon.into();
+        self
+    }
+
+    pub fn with_id(mut self, id: i64) -> Self {
+        self.id = id;
+        self
     }
 }
 
@@ -1171,9 +1185,11 @@ pub enum SettingsAction {
     RequestImport,
     DismissStatus,
     OpenAccounts,
+    OpenAccount(i64),
     AddAccount,
     OpenThemes,
     OpenKeyboard,
+    OpenAiAgents,
 }
 
 /// A value change that the shell can forward to its own state.
@@ -1219,9 +1235,11 @@ pub enum SettingsChange {
     PreparedPages(i64),
     SearchOnServer(bool),
     OpenAccounts,
+    OpenAccount(i64),
     AddAccount,
     OpenThemes,
     OpenKeyboard,
+    OpenAiAgents,
     ExportRequested,
     ImportRequested,
     DefaultMailRequested,
@@ -1389,6 +1407,10 @@ pub trait SettingsHost {
     fn activate_theme(&mut self, _id: &str) {}
     fn set_light_theme(&mut self, _id: &str) {}
     fn open_theme_editor_for(&mut self, _id: Option<&str>) {}
+    /// The live AI backend summary for Settings › AI, when the shell has one.
+    fn ai_backend_summary(&self) -> Option<(String, String, bool)> {
+        None
+    }
 }
 
 impl SettingsHost for SettingsState {
@@ -1820,6 +1842,10 @@ impl SettingsState {
                 change: SettingsChange::OpenAccounts,
                 persisted: false,
             },
+            SettingsAction::OpenAccount(id) => ApplyOutcome::Applied {
+                change: SettingsChange::OpenAccount(id),
+                persisted: false,
+            },
             SettingsAction::AddAccount => ApplyOutcome::Applied {
                 change: SettingsChange::AddAccount,
                 persisted: false,
@@ -1830,6 +1856,10 @@ impl SettingsState {
             },
             SettingsAction::OpenKeyboard => ApplyOutcome::Applied {
                 change: SettingsChange::OpenKeyboard,
+                persisted: false,
+            },
+            SettingsAction::OpenAiAgents => ApplyOutcome::Applied {
+                change: SettingsChange::OpenAiAgents,
                 persisted: false,
             },
             setting => self.apply_setting(setting),
@@ -2250,9 +2280,11 @@ pub fn plan_setting(state: &SettingsState, action: &SettingsAction) -> Result<Pl
         | SettingsAction::ResetKeyboard
         | SettingsAction::DismissStatus
         | SettingsAction::OpenAccounts
+        | SettingsAction::OpenAccount(_)
         | SettingsAction::AddAccount
         | SettingsAction::OpenThemes
-        | SettingsAction::OpenKeyboard => Err(Reject::new(strings::REJECT_UNSUPPORTED)),
+        | SettingsAction::OpenKeyboard
+        | SettingsAction::OpenAiAgents => Err(Reject::new(strings::REJECT_UNSUPPORTED)),
     }
 }
 
@@ -2322,9 +2354,11 @@ fn commit_change(state: &mut SettingsState, change: SettingsChange) {
         SettingsChange::PreparedPages(value) => state.prepared_pages = value,
         SettingsChange::SearchOnServer(value) => state.search_on_server = value,
         SettingsChange::OpenAccounts
+        | SettingsChange::OpenAccount(_)
         | SettingsChange::AddAccount
         | SettingsChange::OpenThemes
         | SettingsChange::OpenKeyboard
+        | SettingsChange::OpenAiAgents
         | SettingsChange::ExportRequested
         | SettingsChange::ImportRequested
         | SettingsChange::DefaultMailRequested

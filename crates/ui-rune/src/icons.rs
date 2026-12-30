@@ -4,9 +4,9 @@
 //! an SVG per frame. Missing names draw a neutral placeholder dot instead of panicking.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
-use rune::{Color, El, OwnedIcon};
+use rune::{el, Color, El, OwnedIcon};
 
 static ICONS: OnceLock<HashMap<String, OwnedIcon>> = OnceLock::new();
 
@@ -66,4 +66,29 @@ pub fn icon(name: &str, size: f32, color: Color) -> El {
             .radius(size * 0.5)
             .fill(color.alpha(0.35)),
     }
+}
+
+
+/// An arbitrary Lucide path from Mailbox's bundled icon library, cached by name.
+/// Used for account icons, where each account can choose any icon in the library.
+pub fn lucide_path(name: &str, path: &str, size: f32, color: Color) -> El {
+    if path.trim().is_empty() {
+        return el().size(size, size).radius(size * 0.5).fill(color.alpha(0.35));
+    }
+    static LUCIDE: OnceLock<Mutex<HashMap<String, OwnedIcon>>> = OnceLock::new();
+    let cache = LUCIDE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = format!("lucide-{name}");
+    let owned = {
+        let mut guard = cache.lock().expect("lucide icon cache");
+        guard
+            .entry(key.clone())
+            .or_insert_with(|| {
+                let body = format!(
+                    "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"{path}\"/></svg>"
+                );
+                OwnedIcon::svg(format!("mailbox-{key}"), body)
+            })
+            .clone()
+    };
+    rune::icon(owned, size).color(color)
 }

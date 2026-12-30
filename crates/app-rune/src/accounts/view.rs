@@ -111,7 +111,11 @@ fn accounts_page<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> E
         if position > 0 {
             card = card.child(primitives::separator(p));
         }
-        card = card.child(account_list_row::<S>(p, account, scale));
+        let icon = state
+            .settings(account.id)
+            .map(|settings| settings.icon.clone())
+            .unwrap_or_default();
+        card = card.child(account_list_row::<S>(p, account, &icon, scale));
     }
     card = card
         .child(primitives::separator(p))
@@ -145,58 +149,102 @@ fn accounts_page<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> E
             p,
             scale,
         ))
-        .child(
-            primitives::apply_shadow(
-                col()
-                .w_full()
-                .padding(metrics::space::S3)
-                .fill(p.surface_card())
-                .radius(metrics::radius::LG)
-                .child(
-                    row()
-                        .w_full()
-                        .gap(metrics::space::S3)
-                        .center_y()
-                        .child(
-                            col()
-                                .grow(1.0)
-                                .min_w(0.0)
-                                .gap(2.0)
-                                .child(
-                                    text("Sync window".to_string())
-                                        .font(typography::style("text-control", scale))
-                                        .color(p.fg()),
-                                )
-                                .child(
-                                    text("Applies to all accounts.".to_string())
-                                        .font(typography::style("text-caption", scale))
-                                        .color(p.fg_subtle()),
-                                ),
-                        )
-                        .child(
-                            row()
-                                .h(30.0)
-                                .px(metrics::space::S3)
-                                .gap(metrics::space::S2)
-                                .center_y()
-                                .radius(metrics::radius::MD)
-                                .fill(p.surface())
-                                .border(1.0, p.line())
-                                .child(
-                                    text("14 days".to_string())
-                                        .font(typography::style("text-control", scale))
-                                        .color(p.fg()),
-                                )
-                                .child(icons::icon("chevron-down", 14.0, p.fg_subtle())),
-                        ),
-                ),
-                p.shadow_card(),
-            ),
-        );
+        .child(sync_window_card::<S>(s, p, scale));
     page = page.pt(metrics::space::S6);
     lists::page_scroll()
         .key("accounts-page-scroll")
         .child(page)
+}
+
+fn sync_window_card<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> El {
+    let state = s.accounts();
+    let current = crate::settings::SyncWindow::parse(&state.sync_window)
+        .unwrap_or(crate::settings::SyncWindow::Days14);
+    let trigger = row()
+        .key("accounts-sync-window-trigger")
+        .h(metrics::size::CONTROL_MD)
+        .px(metrics::space::S3)
+        .gap(metrics::space::S2)
+        .center_y()
+        .radius(metrics::radius::MD)
+        .role(a11y::COMBOBOX)
+        .label("Sync window")
+        .description(current.label().to_string())
+        .focusable(true)
+        .focus_ring(2.0, 2.0, p.accent_solid())
+        .fill(p.surface_raised())
+        .border(1.0, if state.sync_menu_open { p.accent_solid() } else { p.line() })
+        .hover_border(p.control_hover())
+        .hover_fill(p.surface_raised_hover())
+        .press_fill(p.surface_pressed())
+        .on_press(|state: &mut S| state.accounts_mut().toggle_sync_menu())
+        .child(
+            text(current.label().to_string())
+                .font(typography::style("text-control", scale))
+                .color(p.fg()),
+        )
+        .child(icons::icon("chevron-down", 14.0, p.fg_subtle()));
+    let mut card_body = col()
+        .w_full()
+        .gap(metrics::space::S2)
+        .child(
+            row()
+                .w_full()
+                .gap(metrics::space::S3)
+                .center_y()
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(2.0)
+                        .child(
+                            text("Sync window".to_string())
+                                .font(typography::style("text-control", scale))
+                                .color(p.fg()),
+                        )
+                        .child(
+                            text("Applies to all accounts.".to_string())
+                                .font(typography::style("text-caption", scale))
+                                .color(p.fg_subtle()),
+                        ),
+                )
+                .child(trigger),
+        );
+    if state.sync_menu_open {
+        let mut menu = col()
+            .key("accounts-sync-window-menu")
+            .w(220.0)
+            .self_end()
+            .padding(metrics::space::S1)
+            .gap(2.0)
+            .radius(metrics::radius::MD)
+            .fill(p.surface_raised())
+            .border(1.0, p.line());
+        for window in crate::settings::SyncWindow::ALL {
+            let active = window == current;
+            menu = menu.child(menu_option::<S>(
+                p,
+                format!("sync-window-option-{}", window.as_str()),
+                window.label(),
+                active,
+                move |state: &mut S| {
+                    state.accounts_mut().set_sync_window(window.as_str());
+                    state.accounts_mut().sync_menu_open = false;
+                },
+                scale,
+            ));
+        }
+        card_body = card_body.child(menu);
+    }
+    primitives::apply_shadow(
+        col()
+            .w_full()
+            .padding(metrics::space::S3)
+            .fill(p.surface_card())
+            .radius(metrics::radius::LG)
+            .child(card_body),
+        p.shadow_card(),
+    )
 }
 
 fn section_label(
@@ -226,6 +274,7 @@ fn section_label(
 fn account_list_row<S: AccountsHost + 'static>(
     p: &Palette,
     account: &Account,
+    icon: &str,
     scale: f32,
 ) -> El {
     let id = account.id;
@@ -254,12 +303,12 @@ fn account_list_row<S: AccountsHost + 'static>(
         .hover_fill(p.nav_hover())
         .press_fill(p.nav_pressed())
         .on_press(move |state: &mut S| state.accounts_mut().open_account(id))
-        .child(primitives::avatar(
+        .child(crate::account_mark::mark(
             p,
-            &account.name.chars().next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_else(|| "?".into()),
             account.tone,
+            icon,
+            &account.mark(),
             22.0,
-            scale,
         ))
         .child(
             col()
@@ -566,16 +615,21 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
     let id = account.id;
     let settings = state.settings(id).cloned();
     let mut facts = col().w_full().gap(metrics::space::S2);
-    let mut title_row = row()
+    let title_icon = settings
+        .as_ref()
+        .map(|settings| settings.icon.as_str())
+        .unwrap_or("");
+    let title_row = row()
         .w_full()
         .gap(metrics::space::S4)
         .center_y()
-        .child(primitives::avatar(p, account.mark(), account.tone, 44.0, scale));
-    if let Some(settings) = &settings {
-        if !settings.icon.is_empty() {
-            title_row = title_row.child(icons::icon(&settings.icon, 18.0, p.fg_muted()));
-        }
-    }
+        .child(crate::account_mark::mark(
+            p,
+            account.tone,
+            title_icon,
+            &account.mark(),
+            44.0,
+        ));
     facts = facts
         .child(
             title_row
@@ -659,58 +713,8 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
                 },
             )),
     );
-    editor = editor.child(
-        row()
-            .w_full()
-            .gap(metrics::space::S2)
-            .center_y()
-            .child(primitives::account_dot(p, account.tone, 12.0))
-            .child(
-                text(format!("Color {}", account.tone))
-                    .font(typography::style("text-control", scale))
-                    .color(p.fg()),
-            )
-            .child(primitives::button(
-                p,
-                "Change color",
-                ButtonVariant::Secondary,
-                ButtonSize::Sm,
-                move |state: &mut S| {
-                    state.accounts_mut().cycle_account_tone(id);
-                },
-            )),
-    );
-    let icon_label = settings
-        .as_ref()
-        .map(|settings| {
-            if settings.icon.is_empty() {
-                "Letter".to_string()
-            } else {
-                settings.icon.clone()
-            }
-        })
-        .unwrap_or_else(|| "Letter".into());
-    editor = editor.child(
-        row()
-            .w_full()
-            .gap(metrics::space::S2)
-            .center_y()
-            .child(
-                text(format!("Icon: {icon_label}"))
-                    .font(typography::style("text-control", scale))
-                    .color(p.fg())
-                    .grow(1.0),
-            )
-            .child(primitives::button(
-                p,
-                "Change icon",
-                ButtonVariant::Secondary,
-                ButtonSize::Sm,
-                move |state: &mut S| {
-                    state.accounts_mut().cycle_account_icon(id);
-                },
-            )),
-    );
+    editor = editor.child(color_row::<S>(s, p, id, scale));
+    editor = editor.child(icon_row::<S>(s, p, id, scale));
     let avatar_label = state.account_avatar_label(id);
     let has_avatar = settings
         .as_ref()
@@ -776,66 +780,8 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
             )),
     );
 
-    let mut archive_row = row()
-        .w_full()
-        .gap(metrics::space::S2)
-        .center_y()
-        .child(
-            text(format!(
-                "Archive folder: {}",
-                state
-                    .archive_choice(id)
-                    .map(|choice| choice.label())
-                    .unwrap_or_else(|| "Automatic".into())
-            ))
-            .font(typography::style("text-control", scale))
-            .color(p.fg())
-            .grow(1.0),
-        );
-    let automatic = matches!(state.archive_choice(id), Some(ArchiveChoice::Automatic));
-    let current_folder = match state.archive_choice(id) {
-        Some(ArchiveChoice::Folder(folder)) => Some(folder.clone()),
-        _ => None,
-    };
-    archive_row = archive_row.child(
-        primitives::button(
-            p,
-            "Automatic",
-            if automatic {
-                ButtonVariant::Primary
-            } else {
-                ButtonVariant::Ghost
-            },
-            ButtonSize::Sm,
-            move |state: &mut S| {
-                state.accounts_mut().set_archive_folder(id, None);
-            },
-        )
-        .checked(automatic),
-    );
-    for folder in state.archive_folders(id).to_vec() {
-        let active = current_folder.as_deref() == Some(folder.as_str());
-        let chosen = folder.clone();
-        archive_row = archive_row.child(
-            primitives::button(
-                p,
-                folder.clone(),
-                if active {
-                    ButtonVariant::Primary
-                } else {
-                    ButtonVariant::Ghost
-                },
-                ButtonSize::Sm,
-                move |state: &mut S| {
-                    state
-                        .accounts_mut()
-                        .set_archive_folder(id, Some(chosen.as_str()));
-                },
-            )
-            .checked(active),
-        );
-    }
-    editor = editor.child(archive_row);
+    editor = editor.child(archive_row::<S>(s, p, id, scale));
+
 
     editor = editor.child(
         row()
@@ -1251,6 +1197,386 @@ fn account_detail<S: AccountsHost + 'static>(s: &S, p: &Palette, scale: f32) -> 
             .child(editor)
             .child(actions),
     )
+}
+
+const ACCOUNT_COLOR_ORDER: [usize; 12] = [5, 2, 6, 3, 7, 8, 1, 9, 4, 10, 11, 12];
+const ACCOUNT_COLOR_NAMES: [&str; 12] = [
+    "Blue", "Orange", "Yellow", "Magenta", "Red", "Amber", "Green", "Teal", "Violet",
+    "Pink", "Brown", "Graphite",
+];
+
+fn color_row<S: AccountsHost + 'static>(s: &S, p: &Palette, id: u64, scale: f32) -> El {
+    let state = s.accounts();
+    let current = state
+        .accounts
+        .iter()
+        .find(|account| account.id == id)
+        .map(|account| account.tone)
+        .unwrap_or(1);
+    let mut swatches = row().w_full().gap(metrics::space::S1).items_center();
+    for tone in ACCOUNT_COLOR_ORDER {
+        let name = ACCOUNT_COLOR_NAMES[tone - 1];
+        let used = state
+            .accounts
+            .iter()
+            .find(|account| account.id != id && account.tone == tone);
+        let label = match used {
+            Some(other) => format!("{name}, used by {}", other.name),
+            None => name.to_string(),
+        };
+        let dot = match used {
+            Some(other) => {
+                let icon = state
+                    .settings(other.id)
+                    .map(|settings| settings.icon.clone())
+                    .unwrap_or_default();
+                crate::account_mark::mark(p, tone, &icon, &other.mark(), 16.0)
+            }
+            None => el().size(16.0, 16.0).radius(8.0).fill(p.account(tone)),
+        };
+        let selected = tone == current;
+        let tone_value = tone;
+        let mut cell = el()
+            .key(format!("account-color-{tone}"))
+            .size(32.0, 32.0)
+            .radius(metrics::radius::MD)
+            .center()
+            .role(a11y::RADIO)
+            .label(label)
+            .checked(selected)
+            .focusable(true)
+            .focus_ring(2.0, 2.0, p.accent_solid())
+            .hover_fill(p.surface_hover())
+            .press_fill(p.surface_pressed())
+            .on_press(move |state: &mut S| {
+                state.accounts_mut().set_account_tone(id, tone_value);
+            })
+            .child(dot);
+        if selected {
+            cell = cell.border(1.5, p.fg()).fill(p.surface_pressed());
+        }
+        swatches = swatches.child(cell);
+    }
+    col()
+        .w_full()
+        .gap(metrics::space::S2)
+        .child(
+            text("Color")
+                .font(typography::style("text-label", scale))
+                .color(p.fg()),
+        )
+        .child(swatches)
+}
+
+fn icon_row<S: AccountsHost + 'static>(s: &S, p: &Palette, id: u64, scale: f32) -> El {
+    let state = s.accounts();
+    let account = state.accounts.iter().find(|account| account.id == id);
+    let tone = account.map(|account| account.tone).unwrap_or(1);
+    let letter = account.map(|account| account.mark()).unwrap_or_else(|| "?".into());
+    let current = state
+        .settings(id)
+        .map(|settings| settings.icon.clone())
+        .unwrap_or_default();
+    let label = if current.is_empty() {
+        "First letter".to_string()
+    } else {
+        mailbox_app_core::account_icons::label(&current)
+    };
+    let trigger = row()
+        .key("account-icon-trigger")
+        .w(300.0)
+        .h(metrics::size::CONTROL_MD)
+        .px(metrics::space::S3)
+        .gap(metrics::space::S2)
+        .radius(metrics::radius::MD)
+        .center_y()
+        .role(a11y::COMBOBOX)
+        .label("Icon")
+        .description(label.clone())
+        .focusable(true)
+        .focus_ring(2.0, 2.0, p.accent_solid())
+        .fill(p.surface_raised())
+        .border(1.0, if state.icon_picker_open { p.accent_solid() } else { p.line() })
+        .hover_border(p.control_hover())
+        .hover_fill(p.surface_raised_hover())
+        .press_fill(p.surface_pressed())
+        .on_press(|state: &mut S| state.accounts_mut().toggle_icon_picker())
+        .child(crate::account_mark::mark(p, tone, &current, &letter, 18.0))
+        .child(
+            text(label)
+                .font(typography::style("text-control", scale))
+                .color(p.fg())
+                .grow(1.0)
+                .truncate(),
+        )
+        .child(icons::icon("chevron-down", 14.0, p.fg_subtle()));
+    let mut body = col()
+        .w_full()
+        .gap(metrics::space::S2)
+        .child(
+            text("Icon")
+                .font(typography::style("text-label", scale))
+                .color(p.fg()),
+        )
+        .child(trigger);
+    if state.icon_picker_open {
+        let query = state.icon_query.clone();
+        let query_text = query.text.trim().to_string();
+        let input = rune::text_input(&query, typography::style("text-control", scale))
+            .key("account-icon-search")
+            .label("Search icons")
+            .role(a11y::TEXTBOX)
+            .single_line()
+            .grow(1.0)
+            .color(p.fg())
+            .placeholder("Search icons", p.fg_subtle())
+            .on_edit(|state: &mut S| &mut state.accounts_mut().icon_query);
+        let search_shell = row()
+            .grow(1.0)
+            .gap(metrics::space::S2)
+            .center_y()
+            .child(icons::icon("search", 14.0, p.fg_subtle()))
+            .child(input);
+        let mut items: Vec<(String, String, String)> = Vec::new();
+        if query_text.is_empty() {
+            items.push((
+                String::new(),
+                format!("First letter ({letter})"),
+                String::new(),
+            ));
+        }
+        let results = mailbox_app_core::account_icons::search(&query_text);
+        if let Some(rows) = results.as_array() {
+            for item in rows {
+                let name = item["name"].as_str().unwrap_or("").to_string();
+                let label = item["label"].as_str().unwrap_or("").to_string();
+                let path = item["path"].as_str().unwrap_or("").to_string();
+                if !name.is_empty() {
+                    items.push((name, label, path));
+                }
+            }
+        }
+        let caption = if query_text.is_empty() {
+            "Suggested".to_string()
+        } else {
+            format!("{} icon(s)", items.len())
+        };
+        let mut picker = col()
+            .key("account-icon-picker")
+            .w_full()
+            .max_w(396.0)
+            .gap(metrics::space::S2)
+            .padding(metrics::space::S3)
+            .radius(metrics::radius::LG)
+            .fill(p.surface_raised())
+            .border(1.0, p.line())
+            .child(primitives::field_shell(p, search_shell, false))
+            .child(
+                text(caption)
+                    .font(typography::style("text-label-sm", scale))
+                    .color(p.fg_subtle()),
+            );
+        if items.is_empty() {
+            picker = picker.child(
+                text(format!(
+                    "No icon matches “{query_text}”. Try a word such as home or work."
+                ))
+                .font(typography::style("text-caption", scale))
+                .color(p.fg_muted())
+                .wrap(),
+            );
+        } else {
+            for chunk in items.chunks(8) {
+                let mut grid_row = row().w_full().gap(metrics::space::S1);
+                for (name, label, path) in chunk {
+                    let chosen = *name == current;
+                    let picked = name.clone();
+                    let mut cell = el()
+                        .key(format!(
+                            "account-icon-{}",
+                            if name.is_empty() { "letter" } else { name.as_str() }
+                        ))
+                        .size(36.0, 36.0)
+                        .radius(metrics::radius::MD)
+                        .center()
+                        .role(a11y::RADIO)
+                        .label(label.clone())
+                        .checked(chosen)
+                        .focusable(true)
+                        .focus_ring(2.0, 2.0, p.accent_solid())
+                        .hover_fill(p.surface_hover())
+                        .press_fill(p.surface_pressed())
+                        .on_press(move |state: &mut S| {
+                            state.accounts_mut().set_account_icon(id, &picked);
+                            state.accounts_mut().icon_picker_open = false;
+                            state.accounts_mut().icon_query = TextEdit::new("");
+                        });
+                    let glyph = if name.is_empty() {
+                        crate::account_mark::mark(p, tone, "", &letter, 24.0)
+                    } else {
+                        icons::lucide_path(
+                            name,
+                            path,
+                            16.0,
+                            if chosen { p.account(tone) } else { p.fg_muted() },
+                        )
+                    };
+                    if chosen {
+                        cell = cell.border(1.5, p.fg()).fill(p.surface_pressed());
+                    }
+                    grid_row = grid_row.child(cell.child(glyph));
+                }
+                picker = picker.child(grid_row);
+            }
+        }
+        if query_text.is_empty() {
+            picker = picker.child(
+                text("Type to search more than 1,500 icons.")
+                    .font(typography::style("text-caption", scale))
+                    .color(p.fg_subtle()),
+            );
+        }
+        body = body.child(picker);
+    }
+    body
+}
+
+fn archive_row<S: AccountsHost + 'static>(s: &S, p: &Palette, id: u64, scale: f32) -> El {
+    let state = s.accounts();
+    let current_label = state
+        .archive_choice(id)
+        .map(|choice| choice.label())
+        .unwrap_or_else(|| "Automatic".into());
+    let trigger = row()
+        .key("archive-folder-trigger")
+        .w(300.0)
+        .h(metrics::size::CONTROL_MD)
+        .px(metrics::space::S3)
+        .gap(metrics::space::S2)
+        .radius(metrics::radius::MD)
+        .center_y()
+        .role(a11y::COMBOBOX)
+        .label("Archive folder")
+        .description(current_label.clone())
+        .focusable(true)
+        .focus_ring(2.0, 2.0, p.accent_solid())
+        .fill(p.surface_raised())
+        .border(1.0, if state.archive_menu_open { p.accent_solid() } else { p.line() })
+        .hover_border(p.control_hover())
+        .hover_fill(p.surface_raised_hover())
+        .press_fill(p.surface_pressed())
+        .on_press(|state: &mut S| state.accounts_mut().toggle_archive_menu())
+        .child(
+            text(current_label)
+                .font(typography::style("text-control", scale))
+                .color(p.fg())
+                .grow(1.0)
+                .truncate(),
+        )
+        .child(icons::icon("chevron-down", 14.0, p.fg_subtle()));
+    let mut body = col()
+        .w_full()
+        .gap(metrics::space::S2)
+        .child(
+            col()
+                .gap(2.0)
+                .child(
+                    text("Archive folder")
+                        .font(typography::style("text-label", scale))
+                        .color(p.fg()),
+                )
+                .child(
+                    text("Archive moves mail to this folder. Automatic uses the archive folder that Mailbox finds on the server.")
+                        .font(typography::style("text-caption", scale))
+                        .color(p.fg_subtle())
+                        .wrap(),
+                ),
+        )
+        .child(trigger);
+    if state.archive_menu_open {
+        let automatic = matches!(state.archive_choice(id), Some(ArchiveChoice::Automatic));
+        let current_folder = match state.archive_choice(id) {
+            Some(ArchiveChoice::Folder(folder)) => Some(folder.clone()),
+            _ => None,
+        };
+        let mut menu = col()
+            .key("archive-folder-menu")
+            .w(300.0)
+            .padding(metrics::space::S1)
+            .gap(2.0)
+            .radius(metrics::radius::MD)
+            .fill(p.surface_raised())
+            .border(1.0, p.line());
+        menu = menu.child(menu_option::<S>(
+            p,
+            format!("archive-option-automatic"),
+            "Automatic",
+            automatic,
+            move |state: &mut S| {
+                state.accounts_mut().set_archive_folder(id, None);
+                state.accounts_mut().archive_menu_open = false;
+            },
+            scale,
+        ));
+        for folder in state.archive_folders(id).to_vec() {
+            let active = current_folder.as_deref() == Some(folder.as_str());
+            let chosen = folder.clone();
+            menu = menu.child(menu_option::<S>(
+                p,
+                format!("archive-option-{folder}"),
+                &folder,
+                active,
+                move |state: &mut S| {
+                    state
+                        .accounts_mut()
+                        .set_archive_folder(id, Some(chosen.as_str()));
+                    state.accounts_mut().archive_menu_open = false;
+                },
+                scale,
+            ));
+        }
+        body = body.child(menu);
+    }
+    body
+}
+
+fn menu_option<S: AccountsHost + 'static>(
+    p: &Palette,
+    key: String,
+    label: &str,
+    active: bool,
+    on_press: impl Fn(&mut S) + 'static,
+    scale: f32,
+) -> El {
+    row()
+        .key(key)
+        .w_full()
+        .h(30.0)
+        .px(metrics::space::S2)
+        .gap(metrics::space::S2)
+        .radius(metrics::radius::SM)
+        .center_y()
+        .role(a11y::BUTTON)
+        .label(label.to_string())
+        .checked(active)
+        .focusable(true)
+        .focus_ring(2.0, 2.0, p.accent_solid())
+        .fill(if active { p.nav_selected() } else { Color::TRANSPARENT })
+        .hover_fill(p.nav_hover())
+        .press_fill(p.nav_pressed())
+        .on_press(on_press)
+        .child(
+            text(label.to_string())
+                .font(typography::style("text-control", scale))
+                .color(if active { p.fg() } else { p.fg_muted() })
+                .grow(1.0)
+                .truncate(),
+        )
+        .child(if active {
+            icons::icon("check", 14.0, p.fg())
+        } else {
+            el().size(14.0, 14.0)
+        })
 }
 
 fn fact_row(p: &Palette, label: &str, value: &str, scale: f32) -> El {

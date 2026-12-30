@@ -74,17 +74,7 @@ impl ServiceAdapter {
         self.service
             .accounts()
             .into_iter()
-            .map(|account| {
-                (
-                    account.id,
-                    AccountSummary {
-                        id: account.id.0,
-                        name: account.name,
-                        address: account.address,
-                        tone: account.tone.max(1),
-                    },
-                )
-            })
+            .map(|account| (account.id, account_summary(&account)))
             .collect()
     }
 
@@ -197,6 +187,16 @@ impl ServiceAdapter {
     }
 }
 
+fn account_summary(account: &mailbox_core::contract::model::Account) -> AccountSummary {
+    AccountSummary {
+        id: account.id.0,
+        name: account.name.clone(),
+        address: account.address.clone(),
+        tone: account.tone.max(1),
+        icon: mailbox_app_core::account_icons::mark(account).0,
+    }
+}
+
 fn summary_from_row(row: &ThreadRow, accounts: &HashMap<AccountId, AccountSummary>) -> ThreadSummary {
     let sender = row
         .senders
@@ -232,12 +232,7 @@ fn folder_tree_for(service: &'static Service) -> list::FolderTree {
         .map(|account| {
             (
                 account.id,
-                AccountSummary {
-                    id: account.id.0,
-                    name: account.name,
-                    address: account.address,
-                    tone: account.tone.max(1),
-                },
+                account_summary(&account),
             )
         })
         .collect();
@@ -358,12 +353,7 @@ fn threads_page_for(
                 .map(|account| {
                     (
                         account.id,
-                        AccountSummary {
-                            id: account.id.0,
-                            name: account.name,
-                            address: account.address,
-                            tone: account.tone.max(1),
-                        },
+                        account_summary(&account),
                     )
                 })
                 .collect();
@@ -542,12 +532,7 @@ mod server_search {
                 .map(|account| {
                     (
                         account.id,
-                        AccountSummary {
-                            id: account.id.0,
-                            name: account.name,
-                            address: account.address,
-                            tone: account.tone.max(1),
-                        },
+                        account_summary(&account),
                     )
                 })
                 .collect();

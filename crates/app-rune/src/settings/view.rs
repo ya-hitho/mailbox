@@ -300,7 +300,7 @@ fn section_elements<S: SettingsHost + 'static>(
         Section::Notifications => notifications_section::<S>(p, state, ctx.accounts, scale),
         Section::Privacy => privacy_section::<S>(p, state, scale),
         Section::Booking => booking_section::<S>(p, state, scale),
-        Section::AiAgents => ai_section::<S>(p, state, scale),
+        Section::AiAgents => ai_section::<S>(p, state, host.ai_backend_summary(), scale),
         Section::Advanced => advanced_section::<S>(p, state, scale),
         Section::About => about_section(p, state, scale),
     }
@@ -2415,9 +2415,9 @@ fn accounts_section<S: SettingsHost + 'static>(
 
 fn demo_accounts() -> Vec<AccountSummary> {
     vec![
-        AccountSummary::new("Gmail", "sam@example.com", 1),
-        AccountSummary::new("Fastmail", "sam@example.net", 2),
-        AccountSummary::new("Work", "sam@example.org", 3),
+        AccountSummary::new("Gmail", "sam@example.com", 1).with_id(1),
+        AccountSummary::new("Fastmail", "sam@example.net", 2).with_id(2),
+        AccountSummary::new("Work", "sam@example.org", 3).with_id(3),
     ]
 }
 
@@ -2442,17 +2442,28 @@ fn account_row<S: SettingsHost + 'static>(
         .press_fill(p.surface_pressed())
         .role("button")
         .label(format!("{} account", account.name))
-        .on_press(handler::<S>(SettingsAction::OpenAccounts));
+        .on_press({
+            let id = account.id;
+            move |state: &mut S| {
+                let action = if id > 0 {
+                    SettingsAction::OpenAccount(id)
+                } else {
+                    SettingsAction::OpenAccounts
+                };
+                let outcome = state.settings_mut().apply(action);
+                state.settings_applied(outcome);
+            }
+        });
     if show_handle {
         row_el = row_el.child(icons::icon("grip-vertical", 14.0, p.fg_subtle()));
     }
     row_el
-        .child(primitives::avatar(
+        .child(crate::account_mark::mark(
             p,
-            initials(&account.name),
             account.tone,
+            &account.icon,
+            &crate::account_mark::letter_for(&account.name, &account.address),
             32.0,
-            scale,
         ))
         .child(
             col()
@@ -2867,6 +2878,7 @@ fn booking_section<S: SettingsHost + 'static>(
 fn ai_section<S: SettingsHost + 'static>(
     p: &Palette,
     state: &SettingsState,
+    live: Option<(String, String, bool)>,
     scale: f32,
 ) -> Vec<El> {
     let access = segmented::<S>(
@@ -2900,20 +2912,39 @@ fn ai_section<S: SettingsHost + 'static>(
         AgentAccess::ReadOnly => (BadgeTone::Success, strings::AGENT_READ_ONLY),
         AgentAccess::ReadWrite => (BadgeTone::Warning, strings::AGENT_READ_WRITE),
     };
-    let backend = state.agent_backend.trim();
-    let (backend_tone, backend_label, backend_desc) = if backend.is_empty() {
-        (
+    let configured = state.agent_backend.trim();
+    let (backend_tone, backend_label, backend_desc) = match live {
+        Some((name, label, connected)) => (
+            if connected { BadgeTone::Success } else { BadgeTone::Outline },
+            label,
+            name,
+        ),
+        None if configured.is_empty() => (
             BadgeTone::Outline,
-            strings::AI_BACKEND_NOT_CONNECTED,
-            strings::AI_BACKEND_NONE,
-        )
-    } else {
-        (
+            strings::AI_BACKEND_NOT_CONNECTED.to_owned(),
+            strings::AI_BACKEND_NONE.to_owned(),
+        ),
+        None => (
             BadgeTone::Success,
-            strings::AI_BACKEND_CONNECTED,
-            backend,
-        )
+            strings::AI_BACKEND_CONNECTED.to_owned(),
+            configured.to_owned(),
+        ),
     };
+    let backend_control = row()
+        .gap(metrics::space::S2)
+        .center_y()
+        .child(primitives::badge(p, backend_label, backend_tone, scale))
+        .child(
+            primitives::button_with_icon::<S>(
+                p,
+                "chevron-right",
+                "Open AI and Agents",
+                ButtonVariant::Secondary,
+                ButtonSize::Sm,
+                handler::<S>(SettingsAction::OpenAiAgents),
+            )
+            .key("settings-open-ai-agents"),
+        );
     vec![
         group(
             p,
@@ -2949,8 +2980,8 @@ fn ai_section<S: SettingsHost + 'static>(
                 p,
                 "agent-backend",
                 strings::ROW_AI_BACKEND,
-                backend_desc,
-                primitives::badge(p, backend_label, backend_tone, scale),
+                &backend_desc,
+                backend_control,
                 scale,
             )],
             scale,

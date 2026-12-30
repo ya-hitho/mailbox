@@ -11,3 +11,7 @@ pub const TOOLBAR: &str = "toolbar";
 pub const NAVIGATION: &str = "navigation";
 pub const OPTION: &str = "option";
 pub const GROUP: &str = "group";
+
+pub const RADIO: &str = "radio";
+pub const COMBOBOX: &str = "combobox";
+pub const SEPARATOR: &str = "separator";

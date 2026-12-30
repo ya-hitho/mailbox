@@ -21,6 +21,7 @@ pub struct AccountSummary {
     pub name: String,
     pub address: String,
     pub tone: u8,
+    pub icon: String,
 }
 
 #[derive(Clone, Debug)]
@@ -383,9 +384,9 @@ impl DemoAdapter {
 impl MailAdapter for DemoAdapter {
     fn accounts(&self) -> Vec<AccountSummary> {
         vec![
-            AccountSummary { id: 1, name: "Gmail".into(), address: "sam@example.com".into(), tone: 1 },
-            AccountSummary { id: 2, name: "Fastmail".into(), address: "sam@example.net".into(), tone: 2 },
-            AccountSummary { id: 3, name: "Work".into(), address: "sam@example.org".into(), tone: 3 },
+            AccountSummary { id: 1, name: "Gmail".into(), address: "sam@example.com".into(), tone: 1, icon: String::new() },
+            AccountSummary { id: 2, name: "Fastmail".into(), address: "sam@example.net".into(), tone: 2, icon: String::new() },
+            AccountSummary { id: 3, name: "Work".into(), address: "sam@example.org".into(), tone: 3, icon: String::new() },
         ]
     }
 

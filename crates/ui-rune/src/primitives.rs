@@ -38,7 +38,7 @@ pub fn apply_shadow(mut element: El, layers: &[Shadow]) -> El {
 
 pub fn card(p: &crate::Palette) -> El {
     apply_shadow(
-        el()
+        col()
             .fill(p.surface_card())
             .radius(metrics::radius::LG),
         p.shadow_card(),
@@ -47,7 +47,7 @@ pub fn card(p: &crate::Palette) -> El {
 
 pub fn popover(p: &crate::Palette) -> El {
     apply_shadow(
-        el()
+        col()
             .fill(p.surface_raised())
             .radius(metrics::radius::XL),
         p.shadow_popover(),

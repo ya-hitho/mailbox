@@ -1,11 +1,12 @@
 //! Phase 3 mail-reading shell: titlebar band, app rail, sidebar, list and reader.
 
-use rune::{col, el, row, spacer, text, Color, ChromeInsets, Cx, El};
+use rune::{col, el, row, spacer, text, Color, ChromeInsets, Cursor, Cx, Drag, El, Phase};
 
 use mailbox_ui_rune::primitives::{self, ButtonSize, ButtonVariant};
 use mailbox_ui_rune::{a11y, icons, metrics, overlay, typography, Palette};
 
 use crate::adapter::{AccountSummary, FolderItem};
+use crate::account_mark;
 use crate::mail;
 use crate::state::{DialogKind, Screen, StartupStatus, State};
 use crate::{accounts, attachments, booking_flow, calendar, commands, compose, keyboard, settings, signature_editor, theme_editor};
@@ -86,10 +87,36 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 content = content.child(mail::reader_pane(s, p));
             } else {
                 if s.sidebar_open {
-                    content = content.child(sidebar(s, p));
+                    content = content
+                        .child(sidebar(s, p, s.sidebar_width))
+                        .child(resize_handle(
+                            "sidebar-resizer",
+                            "Resize sidebar",
+                            p,
+                            frame_gap,
+                            |state| state.sidebar_width,
+                            |state, width| state.sidebar_width = width,
+                            208.0,
+                            400.0,
+                        ));
                 }
                 content = content
-                    .child(mail::list_pane(s, p))
+                    .child(mail::list_pane_with_width(
+                        s,
+                        p,
+                        s.list_width,
+                        320.0,
+                    ))
+                    .child(resize_handle(
+                        "list-resizer",
+                        "Resize message list",
+                        p,
+                        frame_gap,
+                        |state| state.list_width,
+                        |state, width| state.list_width = width,
+                        372.0,
+                        600.0,
+                    ))
                     .child(mail::reader_pane(s, p));
             }
         }
@@ -104,6 +131,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                         account.address,
                         account.tone as usize,
                     )
+                    .with_icon(account.icon)
+                    .with_id(account.id)
                 })
                 .collect();
             content = content.child(
@@ -140,7 +169,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 content = content.child(mail::reader_pane(s, p));
             } else {
                 if s.sidebar_open {
-                    content = content.child(sidebar(s, p));
+                    content = content.child(sidebar(s, p, s.sidebar_width));
                 }
                 content = content.child(mail::list_pane_flex(s, p, 280.0));
             }
@@ -452,13 +481,6 @@ fn rail_all_accounts_button(p: &Palette, active: bool) -> El {
 }
 
 fn rail_account_button(p: &Palette, account: &AccountSummary, active: bool) -> El {
-    let letter = account
-        .name
-        .chars()
-        .next()
-        .unwrap_or('?')
-        .to_uppercase()
-        .to_string();
     let tone = account.tone;
     let mut button = el()
         .key(format!("rail-account-{tone}"))
@@ -473,18 +495,7 @@ fn rail_account_button(p: &Palette, account: &AccountSummary, active: bool) -> E
         .hover_fill(p.nav_hover())
         .press_fill(p.nav_pressed())
         .on_press(move |state: &mut State| state.select_account(tone))
-        .child(
-            el()
-                .size(28.0, 28.0)
-                .radius(14.0)
-                .center()
-                .fill(p.account(tone as usize))
-                .child(
-                    text(letter)
-                        .font(typography::style("text-label-sm", 1.0))
-                        .color(Color::WHITE),
-                ),
-        );
+        .child(account_mark::for_summary(p, account, 28.0));
     if active {
         button = button.border(2.0, p.fg_subtle());
     }
@@ -565,10 +576,54 @@ fn rail(s: &State, p: &Palette) -> El {
     rail
 }
 
-fn sidebar(s: &State, p: &Palette) -> El {
+fn resize_handle(
+    key: &'static str,
+    label: &'static str,
+    p: &Palette,
+    gap: f32,
+    get: fn(&State) -> f32,
+    set: fn(&mut State, f32),
+    min: f32,
+    max: f32,
+) -> El {
+    let mut handle = el()
+        .key(key)
+        .w(6.0)
+        .h_full();
+    if gap > 0.0 {
+        handle = handle.ml(-gap).mr(-gap);
+    }
+    handle
+        .hit()
+        .cursor(Cursor::ResizeColumn)
+        .role(a11y::SEPARATOR)
+        .label(label)
+        .hover_fill(p.line_strong())
+        .press_fill(p.accent_solid())
+        .on_drag(move |state: &mut State, d: &mut Drag, _tx| match d.phase {
+            Phase::Down => {
+                d.data = get(state);
+            }
+            Phase::Move => {
+                let width = (d.data + d.dx).clamp(min, max);
+                set(state, width);
+            }
+            Phase::Up => {
+                let width = if d.cancelled() {
+                    d.data
+                } else {
+                    (d.data + d.dx).clamp(min, max)
+                };
+                set(state, width);
+                state.persist_window_layout();
+            }
+        })
+}
+
+fn sidebar(s: &State, p: &Palette, width: f32) -> El {
     let mut bar = col()
         .key("sidebar")
-        .w(metrics::size::SIDEBAR_WIDTH)
+        .w(width.clamp(208.0, 400.0))
         .h_full()
         .py(metrics::space::S3)
         .px(metrics::space::S2)
@@ -644,12 +699,13 @@ fn sidebar(s: &State, p: &Palette) -> El {
         .h(32.0),
     );
 
+    let mut body = col().w_full().gap(metrics::space::S1);
     let folders: Vec<FolderItem> = s.adapter.folders();
     for item in folders {
-        bar = bar.child(folder_row(s, p, &item));
+        body = body.child(folder_row(s, p, &item));
     }
 
-    bar = bar.child(
+    body = body.child(
         row()
             .w_full()
             .px(metrics::space::S2)
@@ -662,13 +718,6 @@ fn sidebar(s: &State, p: &Palette) -> El {
             ),
     );
     for account in &accounts {
-        let letter = account
-            .name
-            .chars()
-            .next()
-            .unwrap_or('?')
-            .to_uppercase()
-            .to_string();
         let name = account.name.clone();
         let tone = account.tone as usize;
         let tone_u8 = account.tone;
@@ -692,18 +741,7 @@ fn sidebar(s: &State, p: &Palette) -> El {
                 .hover_fill(p.nav_hover())
                 .press_fill(p.nav_pressed())
                 .on_press(move |state: &mut State| state.select_account(tone_u8))
-                .child(
-                    el()
-                        .size(18.0, 18.0)
-                        .radius(9.0)
-                        .center()
-                        .fill(p.account(tone))
-                        .child(
-                            text(letter.to_string())
-                                .font(typography::style("text-micro", s.text_scale))
-                                .color(Color::WHITE),
-                        ),
-                )
+                .child(account_mark::for_summary(p, account, 18.0))
                 .child(
                     text(name.to_string())
                         .font(typography::style("text-control", s.text_scale))
@@ -724,8 +762,16 @@ fn sidebar(s: &State, p: &Palette) -> El {
             );
         }
         account_row = account_row.child(icons::icon("chevron-right", 14.0, p.fg_subtle()));
-        bar = bar.child(account_row);
+        body = body.child(account_row);
     }
+    bar = bar.child(
+        mailbox_ui_rune::lists::vertical_scroll()
+            .key("sidebar-scroll")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .child(body),
+    );
     bar
 }
 

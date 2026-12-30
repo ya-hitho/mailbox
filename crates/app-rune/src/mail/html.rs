@@ -9,8 +9,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 
-use rune::{col, el, row, text, Color, El, ImageCache, Link, Span};
-use mailbox_ui_rune::{icons, metrics, typography, Palette};
+use rune::{col, el, row, text, Align, Color, El, ImageCache, Link, Span};
+use mailbox_ui_rune::{metrics, typography, Palette};
 
 use crate::adapter::Message;
 use crate::state::State;
@@ -127,21 +127,23 @@ fn theme_for(p: &Palette) -> mailbox_app_core::mail_theme::MailTheme {
     })
 }
 
-fn map_color(
-    theme: &mut mailbox_app_core::mail_theme::MailTheme,
-    raw: &str,
-    background: bool,
-) -> Option<Color> {
-    use mailbox_app_core::mail_theme::{parse_color, Role};
-    let color = parse_color(raw)?;
-    let role = if background {
-        Role::Background
-    } else {
-        Role::Text
-    };
-    let mapped = theme.map(color, role);
-    let [r, g, b] = mapped.srgb();
-    Some(color_from_srgb([r, g, b], mapped.alpha))
+fn oklch_color(color: mailbox_tokens::color::Oklch) -> Color {
+    let [r, g, b] = color.srgb();
+    color_from_srgb([r, g, b], color.alpha)
+}
+
+fn over_color(top: Color, bottom: Color) -> Color {
+    let a = top.a.clamp(0.0, 1.0);
+    Color {
+        r: top.r * a + bottom.r * (1.0 - a),
+        g: top.g * a + bottom.g * (1.0 - a),
+        b: top.b * a + bottom.b * (1.0 - a),
+        a: 1.0,
+    }
+}
+
+fn same_color(a: Color, b: Color) -> bool {
+    (a.r - b.r).abs() < 0.002 && (a.g - b.g).abs() < 0.002 && (a.b - b.b).abs() < 0.002
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -182,6 +184,265 @@ fn is_hidden(tag: &str) -> bool {
     matches!(tag, "script" | "style" | "head" | "title" | "noscript" | "template")
 }
 
+fn named_entity(entity: &str) -> Option<&'static str> {
+    Some(match entity {
+        "AElig" => "Æ",
+        "Aacute" => "Á",
+        "Acirc" => "Â",
+        "Agrave" => "À",
+        "Alpha" => "Α",
+        "Aring" => "Å",
+        "Atilde" => "Ã",
+        "Auml" => "Ä",
+        "Beta" => "Β",
+        "Ccedil" => "Ç",
+        "Chi" => "Χ",
+        "Dagger" => "‡",
+        "Delta" => "Δ",
+        "ETH" => "Ð",
+        "Eacute" => "É",
+        "Ecirc" => "Ê",
+        "Egrave" => "È",
+        "Epsilon" => "Ε",
+        "Eta" => "Η",
+        "Euml" => "Ë",
+        "Gamma" => "Γ",
+        "Iacute" => "Í",
+        "Icirc" => "Î",
+        "Igrave" => "Ì",
+        "Iota" => "Ι",
+        "Iuml" => "Ï",
+        "Kappa" => "Κ",
+        "Lambda" => "Λ",
+        "Mu" => "Μ",
+        "Ntilde" => "Ñ",
+        "Nu" => "Ν",
+        "OElig" => "Œ",
+        "Oacute" => "Ó",
+        "Ocirc" => "Ô",
+        "Ograve" => "Ò",
+        "Omega" => "Ω",
+        "Omicron" => "Ο",
+        "Oslash" => "Ø",
+        "Otilde" => "Õ",
+        "Ouml" => "Ö",
+        "Phi" => "Φ",
+        "Pi" => "Π",
+        "Prime" => "″",
+        "Psi" => "Ψ",
+        "Rho" => "Ρ",
+        "Scaron" => "Š",
+        "Sigma" => "Σ",
+        "THORN" => "Þ",
+        "Tau" => "Τ",
+        "Theta" => "Θ",
+        "Uacute" => "Ú",
+        "Ucirc" => "Û",
+        "Ugrave" => "Ù",
+        "Upsilon" => "Υ",
+        "Uuml" => "Ü",
+        "Xi" => "Ξ",
+        "Yacute" => "Ý",
+        "Yuml" => "Ÿ",
+        "Zeta" => "Ζ",
+        "aacute" => "á",
+        "acirc" => "â",
+        "acute" => "´",
+        "aelig" => "æ",
+        "agrave" => "à",
+        "alefsym" => "ℵ",
+        "alpha" => "α",
+        "amp" => "&",
+        "and" => "∧",
+        "ang" => "∠",
+        "aring" => "å",
+        "asymp" => "≈",
+        "atilde" => "ã",
+        "auml" => "ä",
+        "bdquo" => "„",
+        "beta" => "β",
+        "brvbar" => "¦",
+        "bull" => "•",
+        "cap" => "∩",
+        "ccedil" => "ç",
+        "cedil" => "¸",
+        "cent" => "¢",
+        "chi" => "χ",
+        "circ" => "ˆ",
+        "clubs" => "♣",
+        "cong" => "≅",
+        "copy" => "©",
+        "crarr" => "↵",
+        "cup" => "∪",
+        "curren" => "¤",
+        "dArr" => "⇓",
+        "dagger" => "†",
+        "darr" => "↓",
+        "deg" => "°",
+        "delta" => "δ",
+        "diams" => "♦",
+        "divide" => "÷",
+        "eacute" => "é",
+        "ecirc" => "ê",
+        "egrave" => "è",
+        "empty" => "∅",
+        "emsp" => " ",
+        "ensp" => " ",
+        "epsilon" => "ε",
+        "equiv" => "≡",
+        "eta" => "η",
+        "eth" => "ð",
+        "euml" => "ë",
+        "euro" => "€",
+        "exist" => "∃",
+        "fnof" => "ƒ",
+        "forall" => "∀",
+        "frac12" => "½",
+        "frac14" => "¼",
+        "frac34" => "¾",
+        "frasl" => "⁄",
+        "gamma" => "γ",
+        "ge" => "≥",
+        "gt" => ">",
+        "hArr" => "⇔",
+        "harr" => "↔",
+        "hearts" => "♥",
+        "hellip" => "…",
+        "iacute" => "í",
+        "icirc" => "î",
+        "iexcl" => "¡",
+        "igrave" => "ì",
+        "image" => "ℑ",
+        "infin" => "∞",
+        "int" => "∫",
+        "iota" => "ι",
+        "iquest" => "¿",
+        "isin" => "∈",
+        "iuml" => "ï",
+        "kappa" => "κ",
+        "lArr" => "⇐",
+        "lambda" => "λ",
+        "lang" => "〈",
+        "laquo" => "«",
+        "larr" => "←",
+        "lceil" => "⌈",
+        "ldquo" => "“",
+        "le" => "≤",
+        "lfloor" => "⌊",
+        "lowast" => "∗",
+        "loz" => "◊",
+        "lrm" => "‎",
+        "lsaquo" => "‹",
+        "lsquo" => "‘",
+        "lt" => "<",
+        "macr" => "¯",
+        "mdash" => "—",
+        "micro" => "µ",
+        "middot" => "·",
+        "minus" => "−",
+        "mu" => "μ",
+        "nabla" => "∇",
+        "nbsp" => " ",
+        "ndash" => "–",
+        "ne" => "≠",
+        "ni" => "∋",
+        "not" => "¬",
+        "notin" => "∉",
+        "nsub" => "⊄",
+        "ntilde" => "ñ",
+        "nu" => "ν",
+        "oacute" => "ó",
+        "ocirc" => "ô",
+        "oelig" => "œ",
+        "ograve" => "ò",
+        "oline" => "‾",
+        "omega" => "ω",
+        "omicron" => "ο",
+        "oplus" => "⊕",
+        "or" => "∨",
+        "ordf" => "ª",
+        "ordm" => "º",
+        "oslash" => "ø",
+        "otilde" => "õ",
+        "otimes" => "⊗",
+        "ouml" => "ö",
+        "para" => "¶",
+        "part" => "∂",
+        "permil" => "‰",
+        "perp" => "⊥",
+        "phi" => "φ",
+        "pi" => "π",
+        "piv" => "ϖ",
+        "plusmn" => "±",
+        "pound" => "£",
+        "prime" => "′",
+        "prod" => "∏",
+        "prop" => "∝",
+        "psi" => "ψ",
+        "quot" => "\"",
+        "rArr" => "⇒",
+        "radic" => "√",
+        "rang" => "〉",
+        "raquo" => "»",
+        "rarr" => "→",
+        "rceil" => "⌉",
+        "rdquo" => "”",
+        "real" => "ℜ",
+        "reg" => "®",
+        "rfloor" => "⌋",
+        "rho" => "ρ",
+        "rlm" => "‏",
+        "rsaquo" => "›",
+        "rsquo" => "’",
+        "sbquo" => "‚",
+        "scaron" => "š",
+        "sdot" => "⋅",
+        "sect" => "§",
+        "shy" => "­",
+        "sigma" => "σ",
+        "sigmaf" => "ς",
+        "sim" => "∼",
+        "spades" => "♠",
+        "sub" => "⊂",
+        "sube" => "⊆",
+        "sum" => "∑",
+        "sup" => "⊃",
+        "sup1" => "¹",
+        "sup2" => "²",
+        "sup3" => "³",
+        "supe" => "⊇",
+        "szlig" => "ß",
+        "tau" => "τ",
+        "there4" => "∴",
+        "theta" => "θ",
+        "thetasym" => "ϑ",
+        "thinsp" => " ",
+        "thorn" => "þ",
+        "tilde" => "˜",
+        "times" => "×",
+        "trade" => "™",
+        "uArr" => "⇑",
+        "uacute" => "ú",
+        "uarr" => "↑",
+        "ucirc" => "û",
+        "ugrave" => "ù",
+        "uml" => "¨",
+        "upsih" => "ϒ",
+        "upsilon" => "υ",
+        "uuml" => "ü",
+        "weierp" => "℘",
+        "xi" => "ξ",
+        "yacute" => "ý",
+        "yen" => "¥",
+        "yuml" => "ÿ",
+        "zeta" => "ζ",
+        "zwj" => "‍",
+        "zwnj" => "‌",
+        "apos" => "'",
+        _ => return None,
+    })
+}
+
 fn decode_entities(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut chars = input.char_indices().peekable();
@@ -196,38 +457,17 @@ fn decode_entities(input: &str) -> String {
             continue;
         };
         let entity = &rest[..end];
-        let decoded = if let Some(hex) = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X")) {
+        let decoded = if let Some(hex) = entity
+            .strip_prefix("#x")
+            .or_else(|| entity.strip_prefix("#X"))
+        {
             u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
         } else if let Some(dec) = entity.strip_prefix('#') {
             dec.parse::<u32>().ok().and_then(char::from_u32)
         } else {
-            match entity.to_ascii_lowercase().as_str() {
-                "amp" => Some('&'),
-                "lt" => Some('<'),
-                "gt" => Some('>'),
-                "quot" => Some('"'),
-                "apos" => Some('\''),
-                "nbsp" => Some('\u{a0}'),
-                "copy" => Some('\u{a9}'),
-                "reg" => Some('\u{ae}'),
-                "trade" => Some('\u{2122}'),
-                "mdash" => Some('\u{2014}'),
-                "ndash" => Some('\u{2013}'),
-                "hellip" => Some('\u{2026}'),
-                "rsquo" => Some('\u{2019}'),
-                "lsquo" => Some('\u{2018}'),
-                "ldquo" => Some('\u{201c}'),
-                "rdquo" => Some('\u{201d}'),
-                "bull" => Some('\u{2022}'),
-                "middot" => Some('\u{b7}'),
-                "laquo" => Some('\u{ab}'),
-                "raquo" => Some('\u{bb}'),
-                "euro" => Some('\u{20ac}'),
-                "pound" => Some('\u{a3}'),
-                "yen" => Some('\u{a5}'),
-                "deg" => Some('\u{b0}'),
-                _ => None,
-            }
+            named_entity(entity)
+                .or_else(|| named_entity(&entity.to_ascii_lowercase()))
+                .and_then(|value| value.chars().next())
         };
         if let Some(ch) = decoded {
             out.push(ch);
@@ -454,6 +694,8 @@ struct InlineCtx {
     mono: bool,
     size: Option<f32>,
     color: Option<Color>,
+    ground: Option<Color>,
+    align: Align,
     link: Option<String>,
     pre: bool,
 }
@@ -468,6 +710,8 @@ impl Default for InlineCtx {
             mono: false,
             size: None,
             color: None,
+            ground: None,
+            align: Align::Start,
             link: None,
             pre: false,
         }
@@ -481,12 +725,20 @@ struct Rich {
     style: &'static str,
     weight: f32,
     base: Color,
+    align: Align,
     pre: bool,
     last_space: bool,
 }
 
 impl Rich {
-    fn new(p: &Palette, style: &'static str, weight: f32, base: Color, pre: bool) -> Self {
+    fn new(
+        p: &Palette,
+        style: &'static str,
+        weight: f32,
+        base: Color,
+        align: Align,
+        pre: bool,
+    ) -> Self {
         let _ = p;
         Self {
             content: String::new(),
@@ -495,6 +747,7 @@ impl Rich {
             style,
             weight,
             base,
+            align,
             pre,
             last_space: true,
         }
@@ -597,6 +850,7 @@ impl Rich {
             .w_full()
             .font(typography::style_weight(self.style, self.weight, scale))
             .color(self.base)
+            .align(self.align)
             .wrap();
         if !spans.is_empty() {
             element = element.spans(spans);
@@ -646,6 +900,29 @@ impl<'a> Renderer<'a> {
         format!("{prefix}-{}", self.counter)
     }
 
+    fn base_ground(&self) -> Color {
+        self.p.surface_card()
+    }
+
+    fn map_background(&mut self, raw: &str) -> Option<Color> {
+        use mailbox_app_core::mail_theme::{parse_color, Role};
+        let color = parse_color(raw.trim())?;
+        let mapped = self.theme.map(color, Role::Background);
+        Some(oklch_color(mapped))
+    }
+
+    fn map_text(&mut self, raw: &str, ground: Color) -> Option<Color> {
+        use mailbox_app_core::mail_theme::{parse_color, Role};
+        let color = parse_color(raw.trim())?;
+        let mapped = self.theme.map(color, Role::Text);
+        let fixed = self.theme.readable(mapped, oklch_of(ground));
+        Some(oklch_color(fixed))
+    }
+
+    fn ground_of(&self, ctx: &InlineCtx) -> Color {
+        ctx.ground.unwrap_or_else(|| self.base_ground())
+    }
+
     fn new_rich(&self, ctx: &InlineCtx) -> Rich {
         let base = ctx.color.unwrap_or_else(|| {
             if self.quote_depth > 0 {
@@ -654,18 +931,121 @@ impl<'a> Renderer<'a> {
                 self.p.fg()
             }
         });
-        Rich::new(self.p, "text-body", if ctx.bold { 600.0 } else { 400.0 }, base, ctx.pre)
+        Rich::new(
+            self.p,
+            "text-body",
+            if ctx.bold { 600.0 } else { 400.0 },
+            base,
+            ctx.align,
+            ctx.pre,
+        )
+    }
+
+    fn node_fill(&mut self, node: &Node) -> Option<Color> {
+        if let Some(raw) = node.attr("bgcolor") {
+            if let Some(fill) = self.map_background(raw) {
+                return Some(fill);
+            }
+        }
+        if let Some(raw) = node.attr("background") {
+            if raw.trim().starts_with('#') {
+                if let Some(fill) = self.map_background(raw) {
+                    return Some(fill);
+                }
+            }
+        }
+        let style = node.attr("style")?;
+        let raw = style_decl(style, "background-color")
+            .or_else(|| style_decl(style, "background"))?;
+        if raw.to_ascii_lowercase().contains("url(") {
+            return None;
+        }
+        self.map_background(raw)
+    }
+
+    fn style_ctx(&mut self, style: &str, ctx: &mut InlineCtx) {
+        for decl in style.split(';') {
+            let Some((name, value)) = decl.split_once(':') else { continue };
+            let name = name.trim().to_ascii_lowercase();
+            let value = value.trim();
+            let lower = value.to_ascii_lowercase();
+            match name.as_str() {
+                "color" => {
+                    let ground = self.ground_of(ctx);
+                    if let Some(color) = self.map_text(value, ground) {
+                        ctx.color = Some(color);
+                    }
+                }
+                "background-color" | "background" => {
+                    if !lower.contains("url(") {
+                        if let Some(fill) = self.map_background(value) {
+                            let ground = self.ground_of(ctx);
+                            ctx.ground = Some(over_color(fill, ground));
+                        }
+                    }
+                }
+                "font-weight" => {
+                    if lower == "bold"
+                        || lower == "bolder"
+                        || lower
+                            .parse::<u32>()
+                            .is_ok_and(|weight| weight >= 600)
+                    {
+                        ctx.bold = true;
+                    }
+                }
+                "font-style" => {
+                    if lower == "italic" || lower == "oblique" {
+                        ctx.italic = true;
+                    }
+                }
+                "text-decoration" | "text-decoration-line" => {
+                    if lower.contains("underline") {
+                        ctx.underline = true;
+                    }
+                    if lower.contains("line-through") {
+                        ctx.strike = true;
+                    }
+                }
+                "font-family" => {
+                    if lower.contains("mono")
+                        || lower.contains("courier")
+                        || lower.contains("consolas")
+                    {
+                        ctx.mono = true;
+                    }
+                }
+                "font-size" => {
+                    if let Some(px) = px_value(value) {
+                        if (8.0..=48.0).contains(&px) {
+                            ctx.size = Some(px * self.scale);
+                        }
+                    }
+                }
+                "text-align" => {
+                    ctx.align = match lower.as_str() {
+                        "center" => Align::Center,
+                        "right" | "end" => Align::End,
+                        _ => Align::Start,
+                    };
+                }
+                _ => {}
+            }
+        }
     }
 
     fn render_nodes(&mut self, nodes: &[Node], ctx: &InlineCtx, out: &mut Vec<El>) {
         let mut inline: Option<Rich> = None;
         for node in nodes {
+            if node_hidden(node) {
+                continue;
+            }
             match node {
                 Node::Text(value) => {
                     let rich = inline.get_or_insert_with(|| self.new_rich(ctx));
                     rich.push(value, ctx, self.p.accent_solid(), self.p);
                 }
-                Node::Element { tag, children, .. } => {
+                Node::Element { tag, .. } => {
                     let tag = tag.as_str();
                     if tag == "br" {
                         let rich = inline.get_or_insert_with(|| self.new_rich(ctx));
@@ -695,8 +1075,15 @@ impl<'a> Renderer<'a> {
                             child_ctx.link = Some(target);
                         }
                     }
-                    let rich = inline.get_or_insert_with(|| self.new_rich(ctx));
-                    self.render_inline_children(children, &child_ctx, rich);
+                    let rich = inline.get_or_insert_with(|| self.new_rich(&child_ctx));
+                    if child_ctx.align != rich.align && rich.content.is_empty() {
+                        rich.align = child_ctx.align;
+                    }
+                    if let Some(color) = child_ctx.color {
+                        // Style on an inline wrapper applies to its text; push uses ctx.
+                        let _ = color;
+                    }
+                    self.render_inline_children(node.children(), &child_ctx, rich);
                 }
             }
         }
@@ -707,6 +1094,9 @@ impl<'a> Renderer<'a> {
 
     fn render_inline_children(&mut self, nodes: &[Node], ctx: &InlineCtx, rich: &mut Rich) {
         for node in nodes {
+            if node_hidden(node) {
+                continue;
+            }
             match node {
                 Node::Text(value) => rich.push(value, ctx, self.p.accent_solid(), self.p),
                 Node::Element { tag, children, .. } => {
@@ -716,9 +1106,9 @@ impl<'a> Renderer<'a> {
                         continue;
                     }
                     if tag == "img" {
-                        if let Some(alt) = node.attr("alt").filter(|a| !a.trim().is_empty()) {
-                            let alt = format!("[{alt}]");
-                            rich.push(&alt, ctx, self.p.accent_solid(), self.p);
+                        let alt = node.attr("alt").unwrap_or("").trim();
+                        if !alt.is_empty() {
+                            rich.push(alt, ctx, self.p.accent_solid(), self.p);
                         }
                         continue;
                     }
@@ -747,76 +1137,57 @@ impl<'a> Renderer<'a> {
             "pre" => ctx.pre = true,
             "font" => {
                 if let Some(color) = node.attr("color") {
-                    if let Some(mapped) = map_color(&mut self.theme, color, false) {
+                    let ground = self.ground_of(ctx);
+                    if let Some(mapped) = self.map_text(color, ground) {
                         ctx.color = Some(mapped);
                     }
                 }
             }
             _ => {}
         }
+        if let Some(align) = node.attr("align") {
+            ctx.align = match align.trim().to_ascii_lowercase().as_str() {
+                "center" => Align::Center,
+                "right" | "end" => Align::End,
+                _ => Align::Start,
+            };
+        }
         if let Some(style) = node.attr("style") {
-            self.apply_style(style, ctx);
+            self.style_ctx(style, ctx);
         }
     }
 
-    fn apply_style(&mut self, style: &str, ctx: &mut InlineCtx) {
-        for decl in style.split(';') {
-            let Some((name, value)) = decl.split_once(':') else { continue };
-            let name = name.trim().to_ascii_lowercase();
-            let value = value.trim();
-            let lower = value.to_ascii_lowercase();
-            match name.as_str() {
-                "color" => {
-                    if let Some(color) = map_color(&mut self.theme, value, false) {
-                        ctx.color = Some(color);
-                    }
-                }
-                "font-weight" => {
-                    if lower == "bold"
-                        || lower == "bolder"
-                        || lower.parse::<u32>().is_ok_and(|w| w >= 600)
-                    {
-                        ctx.bold = true;
-                    }
-                }
-                "font-style" => {
-                    if lower == "italic" || lower == "oblique" {
-                        ctx.italic = true;
-                    }
-                }
-                "text-decoration" | "text-decoration-line" => {
-                    if lower.contains("underline") {
-                        ctx.underline = true;
-                    }
-                    if lower.contains("line-through") {
-                        ctx.strike = true;
-                    }
-                }
-                "font-family" => {
-                    if lower.contains("mono")
-                        || lower.contains("courier")
-                        || lower.contains("consolas")
-                    {
-                        ctx.mono = true;
-                    }
-                }
-                "font-size" => {
-                    if let Ok(px) = lower.trim_end_matches("px").parse::<f32>() {
-                        if (8.0..=48.0).contains(&px) {
-                            ctx.size = Some(px * self.scale);
-                        }
-                    }
-                }
-                _ => {}
-            }
+    fn block_ctx(&mut self, node: &Node, ctx: &InlineCtx) -> InlineCtx {
+        let mut c = ctx.clone();
+        let parent_ground = self.ground_of(&c);
+        if let Some(fill) = self.node_fill(node) {
+            c.ground = Some(over_color(fill, parent_ground));
         }
+        if let Some(align) = node.attr("align") {
+            c.align = match align.trim().to_ascii_lowercase().as_str() {
+                "center" => Align::Center,
+                "right" | "end" => Align::End,
+                _ => Align::Start,
+            };
+        }
+        if let Some(style) = node.attr("style") {
+            self.style_ctx(style, &mut c);
+        }
+        c
     }
 
     fn render_block(&mut self, node: &Node, ctx: &InlineCtx, out: &mut Vec<El>) {
         let Node::Element { tag, children, .. } = node else {
             return;
         };
+        if node_hidden(node) {
+            return;
+        }
         let tag = tag.as_str();
+        let parent_ground = self.ground_of(ctx);
+        let c = self.block_ctx(node, ctx);
+        let pad = box_padding(node.attr("style").unwrap_or(""));
+        let align_attr = c.align;
         match tag {
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 let style = match tag {
@@ -825,21 +1196,19 @@ impl<'a> Renderer<'a> {
                     "h3" | "h4" => "text-heading",
                     _ => "text-label",
                 };
-                let mut c = ctx.clone();
-                if let Some(style_attr) = node.attr("style") {
-                    self.apply_style(style_attr, &mut c);
-                }
-                c.bold = true;
                 let base = c.color.unwrap_or(self.p.fg());
-                let mut rich = Rich::new(self.p, style, 600.0, base, false);
-                self.render_inline_children(children, &c, &mut rich);
-                rich.flush(out, self.p, self.next_key("mail-h"), self.scale);
+                let rich_ctx = InlineCtx {
+                    color: Some(base),
+                    align: align_attr,
+                    ..c.clone()
+                };
+                let mut rich = Rich::new(self.p, style, 600.0, base, align_attr, false);
+                self.render_inline_children(children, &rich_ctx, &mut rich);
+                let mut blocks = Vec::new();
+                rich.flush(&mut blocks, self.p, self.next_key("mail-h"), self.scale);
+                out.extend(pad_blocks(pad, blocks));
             }
             "p" => {
-                let mut c = ctx.clone();
-                if let Some(style) = node.attr("style") {
-                    self.apply_style(style, &mut c);
-                }
                 let base = c.color.unwrap_or_else(|| {
                     if self.quote_depth > 0 {
                         self.p.fg_muted()
@@ -847,16 +1216,31 @@ impl<'a> Renderer<'a> {
                         self.p.fg()
                     }
                 });
-                let mut rich = Rich::new(self.p, "text-body", 400.0, base, false);
-                self.render_inline_children(children, &c, &mut rich);
-                rich.flush(out, self.p, self.next_key("mail-p"), self.scale);
+                let rich_ctx = InlineCtx {
+                    color: Some(base),
+                    ..c.clone()
+                };
+                let mut rich = Rich::new(
+                    self.p,
+                    "text-body",
+                    400.0,
+                    base,
+                    align_attr,
+                    c.pre,
+                );
+                self.render_inline_children(children, &rich_ctx, &mut rich);
+                let mut blocks = Vec::new();
+                rich.flush(&mut blocks, self.p, self.next_key("mail-p"), self.scale);
+                out.extend(pad_blocks(pad, blocks));
             }
             "blockquote" => {
                 let mut blocks = Vec::new();
                 self.quote_depth += 1;
-                let mut c = ctx.clone();
-                c.color = Some(self.p.fg_muted());
-                self.render_nodes(children, &c, &mut blocks);
+                let mut q = c.clone();
+                if q.color.is_none() {
+                    q.color = Some(self.p.fg_muted());
+                }
+                self.render_nodes(children, &q, &mut blocks);
                 self.quote_depth -= 1;
                 if !blocks.is_empty() {
                     out.push(
@@ -865,12 +1249,11 @@ impl<'a> Renderer<'a> {
                             .w_full()
                             .gap(metrics::space::S3)
                             .items_start()
-                            .child(
-                                el()
-                                    .w(2.0)
-                                    .h(20.0)
-                                    .fill(self.p.line_strong()),
-                            )
+                            .pt(pad.0)
+                            .pr(pad.1)
+                            .pb(pad.2)
+                            .pl(pad.3)
+                            .child(el().w(2.0).h(20.0).fill(self.p.line_strong()))
                             .child(
                                 col()
                                     .grow(1.0)
@@ -886,9 +1269,16 @@ impl<'a> Renderer<'a> {
                 let mut list = col()
                     .key(self.next_key("mail-list"))
                     .w_full()
+                    .pt(pad.0)
+                    .pr(pad.1)
+                    .pb(pad.2)
+                    .pl(pad.3)
                     .gap(metrics::space::S1);
                 let mut index = 1usize;
                 for child in children {
+                    if node_hidden(child) {
+                        continue;
+                    }
                     match child {
                         Node::Element {
                             tag,
@@ -902,7 +1292,7 @@ impl<'a> Renderer<'a> {
                             };
                             index += 1;
                             let mut item_blocks = Vec::new();
-                            self.render_nodes(items, ctx, &mut item_blocks);
+                            self.render_nodes(items, &c, &mut item_blocks);
                             if !item_blocks.is_empty() {
                                 list = list.child(
                                     row()
@@ -928,7 +1318,7 @@ impl<'a> Renderer<'a> {
                         }
                         other => {
                             let mut blocks = Vec::new();
-                            self.render_nodes(std::slice::from_ref(other), ctx, &mut blocks);
+                            self.render_nodes(std::slice::from_ref(other), &c, &mut blocks);
                             for block in blocks {
                                 list = list.child(block);
                             }
@@ -937,14 +1327,21 @@ impl<'a> Renderer<'a> {
                 }
                 out.push(list);
             }
-            "table" => self.render_table(node, out),
+            "table" => self.render_table(node, ctx, out),
             "pre" => {
-                let mut c = ctx.clone();
-                c.pre = true;
-                c.mono = true;
-                let base = c.color.unwrap_or(self.p.fg());
-                let mut rich = Rich::new(self.p, "text-body", 400.0, base, true);
-                self.render_inline_children(children, &c, &mut rich);
+                let mut pc = c.clone();
+                pc.pre = true;
+                pc.mono = true;
+                let base = pc.color.unwrap_or(self.p.fg());
+                let mut rich = Rich::new(
+                    self.p,
+                    "text-body",
+                    400.0,
+                    base,
+                    align_attr,
+                    true,
+                );
+                self.render_inline_children(children, &pc, &mut rich);
                 let mut blocks = Vec::new();
                 rich.flush(&mut blocks, self.p, self.next_key("mail-pre"), self.scale);
                 for block in blocks {
@@ -963,58 +1360,84 @@ impl<'a> Renderer<'a> {
                     el()
                         .key(self.next_key("mail-hr"))
                         .w_full()
+                        .my(metrics::space::S2)
                         .h(1.0)
                         .fill(self.p.line()),
                 );
             }
-            "div" | "section" | "article" | "header" | "footer" | "main" | "center"
-            | "address" | "figure" | "figcaption" | "details" | "summary" | "dt" | "dd"
-            | "dl" => {
-                let mut c = ctx.clone();
-                if let Some(style) = node.attr("style") {
-                    self.apply_style(style, &mut c);
+            "img" => {
+                if let Some(image) = self.render_image(node) {
+                    out.push(image);
                 }
-                let tile = node
-                    .attr("style")
-                    .and_then(|style| {
-                        style_decl(style, "background-color")
-                            .or_else(|| style_decl(style, "background"))
-                    })
-                    .and_then(|value| map_color(&mut self.theme, value, true));
+            }
+            _ => {
+                let fill = self.node_fill(node);
                 let mut blocks = Vec::new();
                 self.render_nodes(children, &c, &mut blocks);
-                if let Some(fill) = tile.filter(|color| color.a > 0.01) {
-                    if !blocks.is_empty() {
+                let height = node
+                    .attr("height")
+                    .and_then(|v| px_value(v))
+                    .or_else(|| style_decl(node.attr("style").unwrap_or(""), "height").and_then(px_value));
+                if blocks.is_empty() {
+                    if let Some(height) = height.filter(|height| (2.0..=80.0).contains(height)) {
                         out.push(
                             col()
-                                .key(self.next_key("mail-tile"))
+                                .key(self.next_key("mail-space"))
                                 .w_full()
-                                .padding(metrics::space::S3)
-                                .radius(metrics::radius::MD)
-                                .fill(fill)
-                                .gap(metrics::space::S2)
-                                .children(blocks),
+                                .pt(pad.0)
+                                .pb(pad.2)
+                                .child(el().w_full().h(height)),
                         );
                     }
+                    return;
+                }
+                let has_pad = pad.0 > 0.0 || pad.1 > 0.0 || pad.2 > 0.0 || pad.3 > 0.0;
+                let distinct_fill = fill
+                    .filter(|fill| fill.a > 0.01)
+                    .filter(|fill| !same_color(over_color(*fill, parent_ground), parent_ground));
+                if distinct_fill.is_some() || has_pad {
+                    let mut tile = col()
+                        .key(self.next_key("mail-tile"))
+                        .w_full()
+                        .pt(pad.0)
+                        .pr(pad.1)
+                        .pb(pad.2)
+                        .pl(pad.3)
+                        .gap(metrics::space::S2)
+                        .children(blocks);
+                    if let Some(fill) = distinct_fill {
+                        tile = tile.fill(over_color(fill, parent_ground));
+                    }
+                    out.push(tile);
                 } else {
                     out.extend(blocks);
                 }
             }
-            _ => {
-                let mut blocks = Vec::new();
-                self.render_nodes(children, ctx, &mut blocks);
-                out.extend(blocks);
-            }
         }
     }
 
-    fn render_table(&mut self, node: &Node, out: &mut Vec<El>) {
+    fn render_table(&mut self, node: &Node, ctx: &InlineCtx, out: &mut Vec<El>) {
         let Node::Element { children, .. } = node else {
             return;
         };
+        if node_hidden(node) {
+            return;
+        }
+        let table_border = node
+            .attr("border")
+            .and_then(|value| value.trim().parse::<f32>().ok())
+            .filter(|border| *border > 0.0);
+        let cellpadding = node
+            .attr("cellpadding")
+            .and_then(|value| value.trim().parse::<f32>().ok())
+            .unwrap_or(0.0)
+            .clamp(0.0, 24.0);
         let mut rows = Vec::new();
         fn collect_rows<'a>(nodes: &'a [Node], rows: &mut Vec<&'a Node>) {
             for node in nodes {
+                if node_hidden(node) {
+                    continue;
+                }
                 if let Node::Element { tag, children, .. } = node {
                     if tag == "tr" {
                         rows.push(node);
@@ -1027,114 +1450,224 @@ impl<'a> Renderer<'a> {
         collect_rows(children, &mut rows);
         if rows.is_empty() {
             let mut blocks = Vec::new();
-            self.render_nodes(children, &InlineCtx::default(), &mut blocks);
+            self.render_nodes(children, ctx, &mut blocks);
             out.extend(blocks);
             return;
         }
+        let table_parent_ground = self.ground_of(ctx);
+        let mapped_table_fill = self.node_fill(node);
+        let mut table_ctx = ctx.clone();
+        if let Some(fill) = mapped_table_fill {
+            table_ctx.ground = Some(over_color(fill, table_parent_ground));
+        }
+        if let Some(style) = node.attr("style") {
+            self.style_ctx(style, &mut table_ctx);
+        }
+        if let Some(align) = node.attr("align") {
+            table_ctx.align = match align.trim().to_ascii_lowercase().as_str() {
+                "center" => Align::Center,
+                "right" | "end" => Align::End,
+                _ => Align::Start,
+            };
+        }
+        let table_fill = mapped_table_fill
+            .filter(|fill| fill.a > 0.01)
+            .filter(|fill| {
+                !same_color(
+                    over_color(*fill, table_parent_ground),
+                    table_parent_ground,
+                )
+            });
+        let pad = box_padding(node.attr("style").unwrap_or(""));
         let mut table = col()
             .key(self.next_key("mail-table"))
             .w_full()
-            .gap(1.0)
-            .radius(metrics::radius::SM)
-            .border(1.0, self.p.line())
-            .fill(self.p.line())
-            .clip_rounded(metrics::radius::SM);
+            .gap(0.0);
+        if let Some(fill) = table_fill {
+            table = table.fill(over_color(fill, table_parent_ground));
+        }
+        if let Some(border) = table_border {
+            table = table
+                .border(border.min(2.0), self.p.line())
+                .gap(border.min(2.0))
+                .clip_rounded(metrics::radius::SM);
+        }
+        let max_width = node
+            .attr("width")
+            .and_then(width_px)
+            .or_else(|| style_decl(node.attr("style").unwrap_or(""), "max-width").and_then(px_value))
+            .filter(|width| (160.0..=760.0).contains(width));
+        let mut any_row = false;
         for row_node in rows {
             let Node::Element { children: cells, .. } = row_node else {
                 continue;
             };
+            if node_hidden(row_node) {
+                continue;
+            }
+            let mut visible_cells = Vec::new();
+            for cell in cells {
+                if node_hidden(cell) {
+                    continue;
+                }
+                if let Node::Element { tag, .. } = cell {
+                    if matches!(tag.as_str(), "td" | "th") {
+                        visible_cells.push(cell);
+                    }
+                }
+            }
+            if visible_cells.is_empty() {
+                continue;
+            }
+            let single = visible_cells.len() == 1;
             let mut row_el = row()
                 .key(self.next_key("mail-tr"))
                 .w_full()
-                .gap(1.0)
+                .gap(if table_border.is_some() { table_border.unwrap_or(1.0) } else { 0.0 })
                 .items_start();
-            for cell in cells {
+            let mut single_cell: Option<El> = None;
+            for cell in visible_cells {
                 let Node::Element { tag, children, .. } = cell else {
                     continue;
                 };
-                if !matches!(tag.as_str(), "td" | "th") {
+                let mut cell_ctx = table_ctx.clone();
+                if tag == "th" {
+                    cell_ctx.bold = true;
+                }
+                let parent_ground = self.ground_of(&cell_ctx);
+                let mapped_fill = self.node_fill(cell);
+                if let Some(fill) = mapped_fill {
+                    cell_ctx.ground = Some(over_color(fill, parent_ground));
+                }
+                if let Some(align) = cell.attr("align") {
+                    cell_ctx.align = match align.trim().to_ascii_lowercase().as_str() {
+                        "center" => Align::Center,
+                        "right" | "end" => Align::End,
+                        _ => Align::Start,
+                    };
+                }
+                if let Some(style) = cell.attr("style") {
+                    self.style_ctx(style, &mut cell_ctx);
+                }
+                let cell_pad = cell_padding(cell.attr("style").unwrap_or(""), cellpadding);
+                let mut blocks = Vec::new();
+                self.render_nodes(children, &cell_ctx, &mut blocks);
+                let height = cell
+                    .attr("height")
+                    .and_then(|value| px_value(value))
+                    .or_else(|| {
+                        style_decl(cell.attr("style").unwrap_or(""), "height").and_then(px_value)
+                    });
+                if blocks.is_empty() {
+                    if let Some(height) = height.filter(|height| (2.0..=80.0).contains(height)) {
+                        blocks.push(
+                            col()
+                                .key(self.next_key("mail-space"))
+                                .w_full()
+                                .h(height),
+                        );
+                    }
+                }
+                if blocks.is_empty() && cell_pad == (0.0, 0.0, 0.0, 0.0) {
                     continue;
                 }
-                let mut ctx = InlineCtx::default();
-                if tag == "th" {
-                    ctx.bold = true;
-                }
-                if let Some(style) = cell.attr("style") {
-                    self.apply_style(style, &mut ctx);
-                }
-                let mut blocks = Vec::new();
-                self.render_nodes(children, &ctx, &mut blocks);
+                let fill = mapped_fill
+                    .filter(|fill| fill.a > 0.01)
+                    .filter(|fill| !same_color(over_color(*fill, parent_ground), parent_ground));
                 let mut cell_el = col()
-                    .grow(1.0)
+                    .key(self.next_key("mail-td"))
+                    .pt(cell_pad.0)
+                    .pr(cell_pad.1)
+                    .pb(cell_pad.2)
+                    .pl(cell_pad.3)
+                    .gap(0.0)
                     .min_w(0.0)
-                    .padding(metrics::space::S2)
-                    .gap(metrics::space::S1)
-                    .fill(self.p.surface_card())
                     .children(blocks);
-                if let Some(style) = cell.attr("style") {
-                    if let Some(value) = style_decl(style, "background-color")
-                        .or_else(|| style_decl(style, "background"))
-                    {
-                        if let Some(fill) = map_color(&mut self.theme, value, true) {
-                            if fill.a > 0.01 {
-                                cell_el = cell_el.fill(fill);
-                            }
+                if single {
+                    cell_el = cell_el.w_full();
+                } else {
+                    match cell_width(cell) {
+                        Some(CellWidth::Fixed(width)) => {
+                            cell_el = cell_el.w(width).shrink_by(0.0);
+                        }
+                        Some(CellWidth::Flex(weight)) => {
+                            cell_el = cell_el.grow(weight).min_w(0.0);
+                        }
+                        None => {
+                            cell_el = cell_el.grow(1.0).min_w(0.0);
                         }
                     }
                 }
-                if let Some(colspan) = cell
-                    .attr("colspan")
-                    .and_then(|v| v.trim().parse::<u32>().ok())
-                {
-                    if colspan > 1 {
-                        cell_el = cell_el.grow(colspan as f32);
-                    }
+                if let Some(fill) = fill {
+                    cell_el = cell_el.fill(over_color(fill, parent_ground));
+                } else if table_border.is_some() {
+                    cell_el = cell_el.fill(self.p.surface_card());
                 }
-                row_el = row_el.child(cell_el);
+                if single {
+                    single_cell = Some(cell_el);
+                } else {
+                    row_el = row_el.child(cell_el);
+                }
             }
-            table = table.child(row_el);
+            if let Some(cell) = single_cell {
+                table = table.child(cell);
+                any_row = true;
+            } else {
+                table = table.child(row_el);
+                any_row = true;
+            }
         }
-        out.push(table);
+        if !any_row {
+            out.push(table);
+        } else {
+            let mut wrapper = col().w_full().gap(0.0);
+            if let Some(width) = max_width {
+                wrapper = wrapper.max_w(width).self_center();
+            }
+            let table_align = node
+                .attr("align")
+                .map(|value| value.trim().to_ascii_lowercase());
+            if table_align.as_deref() == Some("center") {
+                wrapper = wrapper.self_center();
+            }
+            out.push(wrapper.pt(pad.0).pr(pad.1).pb(pad.2).pl(pad.3).child(table));
+        }
     }
 
     fn render_image(&mut self, node: &Node) -> Option<El> {
         let src = node.attr("src").unwrap_or("").trim();
         let alt = node.attr("alt").unwrap_or("").trim();
+        let width = node
+            .attr("width")
+            .and_then(width_px)
+            .or_else(|| style_decl(node.attr("style").unwrap_or(""), "width").and_then(width_px));
+        let height = node
+            .attr("height")
+            .and_then(width_px)
+            .or_else(|| style_decl(node.attr("style").unwrap_or(""), "height").and_then(width_px));
+        if width.is_some_and(|w| w <= 2.0) && height.is_some_and(|h| h <= 2.0) {
+            return None;
+        }
         if src.is_empty() {
             return None;
         }
         let max_w = node
             .attr("width")
-            .and_then(|v| {
-                v.split(|c: char| !c.is_ascii_digit())
-                    .find(|s| !s.is_empty())
-            })
-            .and_then(|v| v.parse::<f32>().ok())
+            .and_then(width_px)
             .map(|w| w.clamp(16.0, 560.0));
         let (bytes, remote_blocked) = self.image_bytes(src);
         if remote_blocked {
+            // Like litehtml, a blocked remote image keeps its alt text and otherwise leaves no
+            // box. The reader's image control shows and loads images for a message.
+            if alt.is_empty() {
+                return None;
+            }
             return Some(
-                row()
-                    .key(self.next_key("mail-img-blocked"))
-                    .w_full()
-                    .px(metrics::space::S3)
-                    .py(metrics::space::S2)
-                    .gap(metrics::space::S2)
-                    .center_y()
-                    .radius(metrics::radius::MD)
-                    .fill(self.p.surface_raised())
-                    .border(1.0, self.p.line())
-                    .child(icons::icon("image", 14.0, self.p.fg_subtle()))
-                    .child(
-                        text(if alt.is_empty() {
-                            "Remote image blocked".to_string()
-                        } else {
-                            format!("Remote image blocked: {alt}")
-                        })
-                        .font(typography::style("text-caption", self.scale))
-                        .color(self.p.fg_muted())
-                        .wrap(),
-                    ),
+                text(alt.to_string())
+                    .key(self.next_key("mail-img-alt"))
+                    .font(typography::style("text-caption", self.scale))
+                    .color(self.p.fg_muted())
+                    .wrap(),
             );
         }
         if let Some(bytes) = bytes {
@@ -1150,45 +1683,29 @@ impl<'a> Renderer<'a> {
                     alt.to_string()
                 };
                 let pixels = image.pixels();
-                return Some(
-                    el()
-                        .key(self.next_key("mail-img"))
-                        .max_w(max_w.unwrap_or(560.0).max(80.0))
-                        .radius(metrics::radius::SM)
-                        .clip_rounded(metrics::radius::SM)
-                        .role("img")
-                        .label(label)
-                        .pixels(pixels),
-                );
+                let mut image_el = el()
+                    .key(self.next_key("mail-img"))
+                    .max_w(max_w.unwrap_or(560.0).max(16.0))
+                    .radius(metrics::radius::SM)
+                    .clip_rounded(metrics::radius::SM)
+                    .role("img")
+                    .label(label)
+                    .pixels(pixels);
+                if width.is_none() || width.unwrap_or(0.0) > 320.0 {
+                    image_el = image_el.w_full();
+                }
+                return Some(image_el);
             }
         }
-        let label = if alt.is_empty() {
-            if src.starts_with("http") {
-                "Remote image".to_string()
-            } else {
-                "Image".to_string()
-            }
-        } else {
-            format!("Image: {alt}")
-        };
+        if alt.is_empty() {
+            return None;
+        }
         Some(
-            row()
-                .key(self.next_key("mail-img-placeholder"))
-                .w_full()
-                .px(metrics::space::S3)
-                .py(metrics::space::S3)
-                .gap(metrics::space::S2)
-                .center_y()
-                .radius(metrics::radius::MD)
-                .fill(self.p.surface_raised())
-                .border(1.0, self.p.line())
-                .child(icons::icon("image", 16.0, self.p.fg_subtle()))
-                .child(
-                    text(label)
-                        .font(typography::style("text-caption", self.scale))
-                        .color(self.p.fg_muted())
-                        .wrap(),
-                ),
+            text(alt.to_string())
+                .key(self.next_key("mail-img-alt"))
+                .font(typography::style("text-caption", self.scale))
+                .color(self.p.fg_muted())
+                .wrap(),
         )
     }
 
@@ -1219,7 +1736,10 @@ impl<'a> Renderer<'a> {
             return (bytes, false);
         }
         let lower = src.to_ascii_lowercase();
-        if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("//") {
+        if lower.starts_with("http://")
+            || lower.starts_with("https://")
+            || lower.starts_with("//")
+        {
             if !self.images_allowed {
                 return (None, true);
             }
@@ -1262,13 +1782,178 @@ impl<'a> Renderer<'a> {
     }
 }
 
+fn node_hidden(node: &Node) -> bool {
+    let Node::Element { attrs, .. } = node else {
+        return false;
+    };
+    for (key, value) in attrs {
+        if key.eq_ignore_ascii_case("hidden") && !value.eq_ignore_ascii_case("false") {
+            return true;
+        }
+    }
+    let Some(style) = node.attr("style") else {
+        return false;
+    };
+    let compact: String = style
+        .chars()
+        .filter(|ch| !ch.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    compact.contains("display:none")
+        || compact.contains("visibility:hidden")
+        || compact.contains("mso-hide:all")
+}
+
+fn px_value(value: &str) -> Option<f32> {
+    let value = value.trim().trim_end_matches("!important").trim();
+    if value.is_empty() {
+        return None;
+    }
+    let number = value
+        .trim_end_matches("px")
+        .trim_end_matches("pt")
+        .trim();
+    number.parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
+fn width_px(value: &str) -> Option<f32> {
+    let value = value.trim();
+    if value.ends_with('%') {
+        return None;
+    }
+    px_value(value).filter(|v| *v >= 0.0)
+}
+
+fn box_padding(style: &str) -> (f32, f32, f32, f32) {
+    let mut pt = 0.0;
+    let mut pr = 0.0;
+    let mut pb = 0.0;
+    let mut pl = 0.0;
+    if let Some(raw) = style_decl(style, "padding") {
+        let parts: Vec<f32> = raw
+            .split_whitespace()
+            .filter_map(px_value)
+            .collect();
+        match parts.as_slice() {
+            [all] => {
+                pt = *all;
+                pr = *all;
+                pb = *all;
+                pl = *all;
+            }
+            [vertical, horizontal] => {
+                pt = *vertical;
+                pr = *horizontal;
+                pb = *vertical;
+                pl = *horizontal;
+            }
+            [top, horizontal, bottom] => {
+                pt = *top;
+                pr = *horizontal;
+                pb = *bottom;
+                pl = *horizontal;
+            }
+            [top, right, bottom, left] => {
+                pt = *top;
+                pr = *right;
+                pb = *bottom;
+                pl = *left;
+            }
+            _ => {}
+        }
+    }
+    if let Some(v) = style_decl(style, "padding-top").and_then(px_value) {
+        pt = v;
+    }
+    if let Some(v) = style_decl(style, "padding-right").and_then(px_value) {
+        pr = v;
+    }
+    if let Some(v) = style_decl(style, "padding-bottom").and_then(px_value) {
+        pb = v;
+    }
+    if let Some(v) = style_decl(style, "padding-left").and_then(px_value) {
+        pl = v;
+    }
+    (
+        pt.clamp(0.0, 80.0),
+        pr.clamp(0.0, 80.0),
+        pb.clamp(0.0, 80.0),
+        pl.clamp(0.0, 80.0),
+    )
+}
+
+fn cell_padding(style: &str, cellpadding: f32) -> (f32, f32, f32, f32) {
+    let pad = box_padding(style);
+    if pad != (0.0, 0.0, 0.0, 0.0) {
+        return pad;
+    }
+    let base = cellpadding.clamp(0.0, 24.0);
+    (base, base, base, base)
+}
+
+enum CellWidth {
+    Fixed(f32),
+    Flex(f32),
+}
+
+fn cell_width(cell: &Node) -> Option<CellWidth> {
+    let raw = cell
+        .attr("width")
+        .or_else(|| style_decl(cell.attr("style").unwrap_or(""), "width"))?;
+    let raw = raw.trim();
+    if raw.ends_with('%') {
+        return raw
+            .trim_end_matches('%')
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|value| *value > 0.0)
+            .map(CellWidth::Flex);
+    }
+    if raw.eq_ignore_ascii_case("auto") {
+        return None;
+    }
+    px_value(raw)
+        .filter(|value| *value > 0.0)
+        .map(|value| CellWidth::Fixed(value.clamp(8.0, 600.0)))
+}
+
+fn pad_blocks(pad: (f32, f32, f32, f32), blocks: Vec<El>) -> Vec<El> {
+    if blocks.is_empty() {
+        return blocks;
+    }
+    if pad == (0.0, 0.0, 0.0, 0.0) {
+        return blocks;
+    }
+    vec![
+        col()
+            .w_full()
+            .pt(pad.0)
+            .pr(pad.1)
+            .pb(pad.2)
+            .pl(pad.3)
+            .gap(metrics::space::S2)
+            .children(blocks),
+    ]
+}
+
+impl Node {
+    fn children(&self) -> &[Node] {
+        match self {
+            Node::Element { children, .. } => children,
+            Node::Text(_) => &[],
+        }
+    }
+}
+
 fn is_block(tag: &str) -> bool {
     matches!(
         tag,
-        "p" | "div" | "section" | "article" | "header" | "footer" | "main" | "aside" | "nav"
-            | "blockquote" | "ul" | "ol" | "li" | "table" | "thead" | "tbody" | "tfoot" | "tr"
-            | "td" | "th" | "pre" | "hr" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "figure"
-            | "figcaption" | "center" | "address" | "details" | "summary" | "dl" | "dt" | "dd"
+        "html" | "body" | "p" | "div" | "section" | "article" | "header" | "footer" | "main"
+            | "aside" | "nav" | "blockquote" | "ul" | "ol" | "li" | "table" | "thead" | "tbody"
+            | "tfoot" | "tr" | "td" | "th" | "pre" | "hr" | "h1" | "h2" | "h3" | "h4" | "h5"
+            | "h6" | "figure" | "figcaption" | "center" | "address" | "details" | "summary"
+            | "dl" | "dt" | "dd" | "form"
     )
 }
 
@@ -1511,4 +2196,100 @@ mod tests {
         clear();
         assert!(html_for("a").is_none());
     }
+    #[test]
+    fn named_entities_cover_shy_arrows_and_accents() {
+        assert_eq!(
+            decode_entities("A&shy;B &rarr; &Eacute; &nbsp;&amp; &#847;"),
+            "A\u{ad}B → É \u{a0}& \u{34f}"
+        );
+    }
+
+    #[test]
+    fn hidden_preheaders_and_mobile_blocks_are_detected() {
+        let nodes = parse_html(
+            "<span style=\"display: none; max-height: 0px\">hidden</span><div class=\"show414\" style=\"mso-hide:all; display:none\">dup</div><p>shown</p>",
+        );
+        assert!(node_hidden(&nodes[0]));
+        assert!(node_hidden(&nodes[1]));
+        assert!(!node_hidden(&nodes[2]));
+    }
+
+    #[test]
+    fn white_text_on_a_mapped_ground_stays_readable() {
+        let p = Palette::load("light");
+        let mut renderer = Renderer {
+            p: &p,
+            scale: 1.0,
+            message_id: "m",
+            images_allowed: false,
+            theme: theme_for(&p),
+            counter: 0,
+            quote_depth: 0,
+        };
+        let ground = p.surface_card();
+        let ink = renderer.map_text("#ffffff", ground).expect("mapped text");
+        assert!(ink.r < 0.1 && ink.g < 0.1 && ink.b < 0.1, "white text must darken: {ink:?}");
+        let headline = renderer
+            .map_text("#77d5e3", ground)
+            .expect("mapped headline");
+        assert!(headline.r + headline.g + headline.b < 2.4, "cyan headline must gain contrast");
+        let background = renderer
+            .map_background("#000000")
+            .expect("mapped background");
+        assert!(
+            background.r + background.g + background.b < 0.2,
+            "a black ground stays dark: {background:?}"
+        );
+        let on_black = renderer
+            .map_text("#ffffff", background)
+            .expect("mapped text on black");
+        assert!(
+            on_black.r > 0.5 && on_black.g > 0.5 && on_black.b > 0.5,
+            "white text stays light on the dark ground: {on_black:?}"
+        );
+    }
+
+    #[test]
+    fn padding_shorthand_and_table_cell_padding_parse() {
+        assert_eq!(box_padding("padding: 10px 14px 10px 14px"), (10.0, 14.0, 10.0, 14.0));
+        assert_eq!(box_padding("padding: 4px 8px"), (4.0, 8.0, 4.0, 8.0));
+        assert_eq!(
+            box_padding("padding-left: 3px; padding-top: 7px"),
+            (7.0, 0.0, 0.0, 3.0)
+        );
+        assert_eq!(cell_padding("color: #fff", 6.0), (6.0, 6.0, 6.0, 6.0));
+    }
+
+    #[test]
+    fn render_html_handles_the_uber_pattern_without_panicking() {
+        let p = Palette::load("light");
+        let html = "<!doctype html><html><head><style>.x{color:red}</style></head><body>\
+            <table width=\"100%\" cellpadding=\"0\" style=\"background-color:#d6d6d5\">\
+            <tr><td style=\"background-color:#000000; padding: 32px 14px;\">\
+            <h1 style=\"font-size:34px; line-height:40px; color:#77d5e3;\">Yasril A., take 40% off your next 2 rides</h1>\
+            <p style=\"color:#ffffff\">Roboto &amp; friends</p>\
+            </td></tr></table><span style=\"display:none\">preheader &shy;</span>\
+            <a href=\"https://example.com\" style=\"color:#000000\">Request a ride</a></body></html>";
+        let root = render_html(&p, "m", html, 1.0, false, 0);
+        fn inspect(el: &El, opaque: &mut usize, dark: &mut usize, texts: &mut usize) {
+            if el.vis.fill.a > 0.01 {
+                *opaque += 1;
+                if el.vis.fill.r + el.vis.fill.g + el.vis.fill.b < 0.5 {
+                    *dark += 1;
+                }
+            }
+            if el.text.is_some() {
+                *texts += 1;
+            }
+            for child in &el.children {
+                inspect(child, opaque, dark, texts);
+            }
+        }
+        let (mut opaque, mut dark, mut texts) = (0, 0, 0);
+        inspect(&root, &mut opaque, &mut dark, &mut texts);
+        assert!(opaque > 0, "table cells keep their painted grounds");
+        assert!(dark > 0, "the black hero section stays dark");
+        assert!(texts >= 2, "block text stays in separate text elements");
+    }
+
 }

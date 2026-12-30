@@ -3,6 +3,7 @@
 //! Run the shell: `cargo run -p mailbox-rune -- --demo`
 //! Capture a scene: `cargo run -p mailbox-rune -- --demo --scene light --snap target/mailbox-rune.png`
 
+mod account_mark;
 mod accounts;
 mod adapter;
 mod appearance;

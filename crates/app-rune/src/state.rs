@@ -144,6 +144,8 @@ pub struct State {
     pub current: Option<ThreadDetail>,
     pub expanded: Vec<bool>,
     pub sidebar_open: bool,
+    pub sidebar_width: f32,
+    pub list_width: f32,
     pub signature_editor: signature_editor::SignatureEditorState,
     pub signature_window: Option<rune::WindowHandle>,
     pub account_filter: Option<u8>,
@@ -367,6 +369,8 @@ impl State {
             current: None,
             expanded: Vec::new(),
             sidebar_open: true,
+            sidebar_width: mailbox_ui_rune::metrics::size::SIDEBAR_WIDTH,
+            list_width: mailbox_ui_rune::metrics::size::LIST_WIDTH,
             signature_editor: signature_editor::SignatureEditorState::default(),
             signature_window: None,
             account_filter: None,
@@ -481,6 +485,16 @@ impl State {
             state.sync_accounts_from_adapter();
         }
         state.apply_settings_snapshot();
+        if let Some(store) = state.settings.store() {
+            state.sidebar_width = (store.get(
+                mailbox_app_core::settings::WINDOW_SIDEBAR_WIDTH,
+            ) as f32)
+                .clamp(208.0, 400.0);
+            state.list_width =
+                (store.get(mailbox_app_core::settings::WINDOW_LIST_WIDTH) as f32)
+                    .clamp(372.0, 600.0);
+            state.sidebar_open = store.get(mailbox_app_core::settings::WINDOW_SIDEBAR_EXPANDED);
+        }
         state.rebuild_palette();
         state.sync_keymap();
         state.sync_folder_commands();
@@ -654,6 +668,12 @@ impl State {
         let Some((id, change)) = self.accounts.last_account_change.take() else {
             return;
         };
+        if let accounts::AccountChange::SyncWindowChanged(window) = &change {
+            if let Some(window) = settings::SyncWindow::parse(window) {
+                let _ = self.settings.apply(settings::SettingsAction::SetSyncWindow(window));
+            }
+            return;
+        }
         let Some(account) = self.accounts.accounts.iter().find(|a| a.id == id) else {
             return;
         };
@@ -1142,6 +1162,26 @@ impl State {
 
     pub fn toggle_sidebar(&mut self) {
         self.sidebar_open = !self.sidebar_open;
+        if let Some(store) = self.settings.store() {
+            let _ = store.set(
+                mailbox_app_core::settings::WINDOW_SIDEBAR_EXPANDED,
+                self.sidebar_open,
+            );
+        }
+    }
+
+    /// Save the chosen sidebar and list widths in the profile settings (`window` category).
+    pub fn persist_window_layout(&self) {
+        if let Some(store) = self.settings.store() {
+            let _ = store.set(
+                mailbox_app_core::settings::WINDOW_SIDEBAR_WIDTH,
+                self.sidebar_width as f64,
+            );
+            let _ = store.set(
+                mailbox_app_core::settings::WINDOW_LIST_WIDTH,
+                self.list_width as f64,
+            );
+        }
     }
 
     pub fn folder_title(&self) -> String {
@@ -2029,6 +2069,7 @@ impl State {
                 name: "Gmail".into(),
                 address: "sam@example.com".into(),
                 tone: 1,
+                icon: String::new(),
             })
     }
 
@@ -2359,6 +2400,33 @@ impl settings::SettingsHost for State {
         self.screen = Screen::Themes;
     }
 
+    fn ai_backend_summary(&self) -> Option<(String, String, bool)> {
+        let ai = &self.accounts.ai;
+        if !ai.looked {
+            return None;
+        }
+        if !ai.enabled {
+            return Some(("AI is off".to_string(), "Off".to_string(), false));
+        }
+        if let Some(backend) = ai.effective_backend() {
+            return Some(match backend.state {
+                accounts::BackendState::Ready => {
+                    (backend.name.clone(), "Connected".to_string(), true)
+                }
+                accounts::BackendState::SignedOut => {
+                    (format!("{} is not signed in", backend.name), "Not connected".to_string(), false)
+                }
+                accounts::BackendState::Missing => {
+                    ("No AI backend connected".to_string(), "Not connected".to_string(), false)
+                }
+                accounts::BackendState::Unknown | accounts::BackendState::Unavailable => {
+                    (format!("{} needs a check", backend.name), "Not checked".to_string(), false)
+                }
+            });
+        }
+        Some(("No AI backend connected".to_string(), "Not connected".to_string(), false))
+    }
+
     fn settings_applied(&mut self, outcome: settings::ApplyOutcome) {
         if let settings::ApplyOutcome::Section(section) = outcome {
             match section {
@@ -2421,6 +2489,13 @@ impl settings::SettingsHost for State {
                     self.screen = Screen::Accounts;
                     self.settings.section = settings::Section::Accounts;
                 }
+                settings::SettingsChange::OpenAccount(id) => {
+                    self.screen = Screen::Accounts;
+                    self.settings.section = settings::Section::Accounts;
+                    if id > 0 {
+                        self.accounts.open_account(id as u64);
+                    }
+                }
                 settings::SettingsChange::AddAccount => {
                     self.screen = Screen::Accounts;
                     self.settings.section = settings::Section::Accounts;
@@ -2432,6 +2507,12 @@ impl settings::SettingsHost for State {
                 settings::SettingsChange::OpenKeyboard => {
                     self.screen = Screen::Keyboard;
                     self.settings.section = settings::Section::Keyboard;
+                }
+                settings::SettingsChange::OpenAiAgents => {
+                    self.screen = Screen::Accounts;
+                    self.settings.section = settings::Section::AiAgents;
+                    self.accounts.set_screen(accounts::AccountsScreen::Agents);
+                    self.accounts.agents_view = accounts::AgentsView::Overview;
                 }
                 settings::SettingsChange::ReadingPane(pane) => self.reading_pane = pane,
                 settings::SettingsChange::SidebarCounts(counts) => {

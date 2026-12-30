@@ -1526,6 +1526,10 @@ pub struct AccountsState {
     pub pending_changes: Vec<(u64, AccountChange)>,
     pub(crate) import_targets: BTreeMap<String, ImportTarget>,
     pub sync_window: String,
+    pub icon_picker_open: bool,
+    pub icon_query: TextEdit,
+    pub archive_menu_open: bool,
+    pub sync_menu_open: bool,
     pub explicit_order: Vec<u64>,
     pub(crate) service: Option<&'static Service>,
     pub(crate) settings: Option<SettingsStore>,
@@ -1589,6 +1593,10 @@ impl AccountsState {
             pending_changes: Vec::new(),
             import_targets: BTreeMap::new(),
             sync_window: "14".into(),
+            icon_picker_open: false,
+            icon_query: TextEdit::new(""),
+            archive_menu_open: false,
+            sync_menu_open: false,
             explicit_order: Vec::new(),
             service: None,
             settings: None,
@@ -1703,10 +1711,38 @@ impl AccountsState {
         self.select_account(id);
         self.detail_open = true;
         self.screen = AccountsScreen::Accounts;
+        self.close_account_menus();
     }
 
     pub fn back_to_account_list(&mut self) {
         self.detail_open = false;
+        self.close_account_menus();
+    }
+
+    pub fn close_account_menus(&mut self) {
+        self.icon_picker_open = false;
+        self.icon_query = TextEdit::new("");
+        self.archive_menu_open = false;
+        self.sync_menu_open = false;
+    }
+
+    pub fn toggle_icon_picker(&mut self) {
+        self.icon_picker_open = !self.icon_picker_open;
+        self.icon_query = TextEdit::new("");
+        if self.icon_picker_open {
+            self.archive_menu_open = false;
+        }
+    }
+
+    pub fn toggle_archive_menu(&mut self) {
+        self.archive_menu_open = !self.archive_menu_open;
+        if self.archive_menu_open {
+            self.icon_picker_open = false;
+        }
+    }
+
+    pub fn toggle_sync_menu(&mut self) {
+        self.sync_menu_open = !self.sync_menu_open;
     }
 
     pub fn selected_account(&self) -> Option<&Account> {
@@ -1801,7 +1837,7 @@ impl AccountsState {
     }
 
     pub fn set_account_tone(&mut self, id: u64, tone: usize) -> bool {
-        let tone = tone.clamp(1, 8);
+        let tone = tone.clamp(1, 12);
         let Some(index) = self.accounts.iter().position(|account| account.id == id) else {
             return false;
         };
@@ -1809,12 +1845,17 @@ impl AccountsState {
         if old_tone == tone {
             return false;
         }
-        if let Some(other) = self
+        let swapped = self
             .accounts
-            .iter_mut()
+            .iter()
             .find(|account| account.id != id && account.tone == tone)
-        {
-            other.tone = old_tone;
+            .map(|account| account.id);
+        if let Some(other_id) = swapped {
+            if let Some(other) = self.accounts.iter_mut().find(|account| account.id == other_id) {
+                other.tone = old_tone;
+            }
+            self.pending_changes
+                .push((other_id, AccountChange::ToneChosen(old_tone)));
         }
         self.accounts[index].tone = tone;
         self.record_account_change(id, AccountChange::ToneChosen(tone));
@@ -1827,20 +1868,23 @@ impl AccountsState {
             .iter()
             .find(|account| account.id == id)
             .map(|account| account.tone)?;
-        let next = if current >= 8 { 1 } else { current + 1 };
+        let next = if current >= 12 { 1 } else { current + 1 };
         self.set_account_tone(id, next);
         Some(next)
     }
 
     pub fn set_account_icon(&mut self, id: u64, icon: &str) -> bool {
+        let icon = icon.trim();
+        if !icon.is_empty() && mailbox_app_core::account_icons::path(icon).is_none() {
+            return false;
+        }
         let Some(settings) = self.account_settings.get_mut(&id) else {
             return false;
         };
-        let icon = ACCOUNT_ICONS
-            .iter()
-            .find(|known| **known == icon)
-            .map(|known| (*known).to_string())
-            .unwrap_or_default();
+        let icon = icon.to_string();
+        if settings.icon == icon {
+            return false;
+        }
         settings.icon = icon.clone();
         if !icon.is_empty() {
             settings.avatar = None;

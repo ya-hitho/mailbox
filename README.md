@@ -7,7 +7,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-5a49f0?style=flat-square" alt="License: GPL-3.0-or-later"></a>
   <img src="https://img.shields.io/badge/platform-Arch%20Linux-5a49f0?style=flat-square" alt="Platform: Arch Linux">
   <img src="https://img.shields.io/badge/Rust-2024-5a49f0?style=flat-square&logo=rust&logoColor=white" alt="Rust 2024 edition">
-  <img src="https://img.shields.io/badge/Qt-6%20%C2%B7%20QML-5a49f0?style=flat-square&logo=qt&logoColor=white" alt="Qt 6 and QML">
+  <img src="https://img.shields.io/badge/UI-Rune-5a49f0?style=flat-square" alt="Rune UI toolkit">
 </p>
 
 <p align="center">
@@ -37,12 +37,12 @@
 
 ## Install
 
-Mailbox has no bundled runtime on this fork. It is built with the Arch Linux Qt 6 packages and Rust.
+Mailbox has no bundled runtime on this fork. It is built with Rust and the Rune UI toolkit.
 
 ### Arch Linux from source
 
 ```sh
-sudo pacman -S --needed base-devel git rust clang qt6-base qt6-declarative qt6-shadertools qt6-svg qt6-multimedia qt6-webengine
+sudo pacman -S --needed base-devel git rust clang sqlite
 git clone https://tea.brkh.work/centira/mailbox.git && cd mailbox
 bash scripts/package-local.sh
 bash scripts/install-local.sh
@@ -117,11 +117,11 @@ More: [install guide](docs/install.md) · [release and local CI](docs/release.md
 
 ## How Mailbox compares
 
-Most others show mail in a browser engine. Mailbox lays it out with [litehtml](https://github.com/litehtml/litehtml) and draws it on the GPU itself; Flectar Mail also skips the browser, with Blitz.
+Most others show mail in a browser engine. Mailbox parses and draws HTML mail itself on the GPU through Rune, without a browser engine.
 
 | | No browser inside<br><sub>HTML mail without Chromium, WebKit or Gecko</sub> | Native app<br><sub>not Electron or a web page</sub> | Mail | Calendar | Booking links | Your mail stays on your computer<br><sub>works offline</sub> | Linux | macOS | Windows | Free and open source |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Mailbox** | ✅ | ✅ Qt Quick | ✅ | ✅ | ✅ ¹ | ✅ | ✅ | — | — | ✅ GPL |
+| **Mailbox** | ✅ | ✅ Rune | ✅ | ✅ | ✅ ¹ | ✅ | ✅ | — | — | ✅ GPL |
 | Thunderbird | ❌ Gecko | ❌ | ✅ | ✅ | paid web service | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Evolution | ❌ WebKitGTK | ✅ GTK | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | KMail | ❌ Qt WebEngine | ✅ Qt Widgets | ✅ | in Kontact | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
@@ -181,7 +181,7 @@ Press <kbd>?</kbd> in the app to see every shortcut. Settings › Keyboard chang
 | Document | Content |
 | --- | --- |
 | [User guide](docs/guide.md) | Google Calendar, AI agents (MCP), sender photos, notifications, the system theme. |
-| [Install](docs/install.md) | The Arch Linux source build, the release tarball, Qt packages and the system keyring. |
+| [Install](docs/install.md) | The Arch Linux source build, the release tarball, build packages and the system secret store. |
 | [Release](docs/release.md) | How local CI checks each push, builds this machine and posts the release. |
 | [Report a bug](docs/bug-report.md) | What to put in a bug report, where the log and crash files are, and what to remove first. |
 | [Security](SECURITY.md) | How to report a vulnerability in private, and what is in scope. |

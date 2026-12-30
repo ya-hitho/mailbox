@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build slots: a fixed set of worktrees that keep their warm target/ from task to task.
 
-A new worktree compiles every crate and all cxx-qt C++ again (minutes). A slot keeps its path, so
+A new worktree compiles every crate again (minutes). A slot keeps its path, so
 cargo reuses almost everything and a new task builds in about the time of a rebuild.
 
     python3 tools/slot.py claim <task-branch>   # print the path of a free slot, on a new branch from origin/main

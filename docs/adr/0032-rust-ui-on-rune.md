@@ -1,6 +1,6 @@
 # 0032: Rust UI on Rune
 
-Date: 2026-12-28. Status: accepted (owner, 2026-12-28). Replaces 0001, 0002, 0003, 0004 and 0012 at Phase 7 cutover.
+Date: 2026-12-28. Status: accepted (owner, 2026-12-28); cutover applied 2026-12-30.
 
 ## Context
 The UI is 153 app QML files (47,644 lines) and 184 kit QML files (32,754 lines), with 36 cxx-qt bridge files and 51 C++/header files. QML also holds state machines and flow logic in JavaScript. Memory measurements put most of the live heap in QML bindings, Qt Quick items and compiled QML.
@@ -62,3 +62,15 @@ The owner asked for a Rust UI that removes Qt, QML and cxx-qt, keeps full featur
 - `mailbox-rune` is an alpha until its phase gates pass. The installed `mailbox` keeps working.
 - Rune build time, disk use and API churn are project risks tracked in Phase 0 and Phase 1.
 - No fallback framework is kept ready. A failed Rune gate stops work and returns to the owner with measurements and options.
+
+
+## Cutover note (2026-12-30)
+- The Qt/QML crates (`crates/app`, `crates/ui`, `crates/render`) and all cxx-qt/Qt/WebEngine
+  dependencies are removed. Git history keeps the previous implementation and release v0.2.19 is
+  the Qt rollback build.
+- The workspace keeps the crate names `mailbox-app-core`, `mailbox-ui-rune` and `mailbox-rune`.
+  Packaging and installation publish the Rune binary as `mailbox` with the same app ID, profile
+  paths, storage formats, D-Bus service and launcher socket.
+- PDF export uses the pure Rust writer in `mailbox-app-core::pdf_export`. HTML mail is parsed in
+  `mailbox-app-core::html` and drawn by the Rune reader without litehtml C++.
+- The side-by-side `mailbox-rune` alpha install and its desktop entry are removed after cutover.

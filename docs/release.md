@@ -14,13 +14,14 @@ The pre-push hook runs `local-ci check` from the committed tree. A red check sto
 
 ## What runs
 
-`.ci.jsonc` defines five checks:
+`.ci.jsonc` defines these checks:
 
 | Stage | Kind | Command | Purpose |
 | --- | --- | --- | --- |
 | `rust:fmt` | format | `cargo fmt --all -- --check` | Formatting (optional, reports warnings) |
 | `docs:check` | test | `python3 scripts/check-docs.py` | Active docs and UI metadata stay free of upstream community and website redirects |
-| `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp --lib --bins` | Core tests |
+| `rust:test` | test | `cargo test --locked -p mailbox-core -p mailbox-auth -p mailbox-crash -p mailbox-mcp -p mailbox-app-core -p mailbox-rune -p mailbox-ui-rune --lib --bins` | Core and app tests |
+| `rune:integration` | test | `cargo test --locked -p mailbox-app-core --tests` | App-core integration tests |
 | `rust:build` | build | `bash scripts/package-local.sh` | Release build and single-binary tarball |
 | `rust:install` | pipeline | `bash scripts/install-local.sh` | Install the build on this machine under `~/.local` |
 
@@ -36,7 +37,7 @@ a check does not occupy all CPU cores.
 4. `ship` repeats the checks (including the local install), runs `scripts/release.sh` as the raw
    deploy step, then finishes.
 
-`scripts/package-local.sh` builds `mailbox` in release mode with the system Qt 6 packages and
+`scripts/package-local.sh` builds the Rune app (`mailbox-rune`) with the workspace Rust toolchain and
 packs `dist/mailbox-<version>-x86_64.tar.gz` with only the `mailbox` binary, plus
 `dist/SHA256SUMS`. The version is `0.2.<count>`, where `<count>` is `git rev-list --count HEAD~1`, unless
 `MAILBOX_VERSION` is set. The tag is `v<version>`.

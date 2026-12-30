@@ -5,12 +5,12 @@ use std::sync::OnceLock;
 
 use rune::TextStyle;
 
-const GEIST_REGULAR: &[u8] = include_bytes!("../../ui/fonts/Geist-Regular.ttf");
-const GEIST_MEDIUM: &[u8] = include_bytes!("../../ui/fonts/Geist-Medium.ttf");
-const GEIST_SEMIBOLD: &[u8] = include_bytes!("../../ui/fonts/Geist-SemiBold.ttf");
-const GEIST_MONO_REGULAR: &[u8] = include_bytes!("../../ui/fonts/GeistMono-Regular.ttf");
-const GEIST_MONO_MEDIUM: &[u8] = include_bytes!("../../ui/fonts/GeistMono-Medium.ttf");
-const GEIST_MONO_SEMIBOLD: &[u8] = include_bytes!("../../ui/fonts/GeistMono-SemiBold.ttf");
+const GEIST_REGULAR: &[u8] = include_bytes!("../data/fonts/Geist-Regular.ttf");
+const GEIST_MEDIUM: &[u8] = include_bytes!("../data/fonts/Geist-Medium.ttf");
+const GEIST_SEMIBOLD: &[u8] = include_bytes!("../data/fonts/Geist-SemiBold.ttf");
+const GEIST_MONO_REGULAR: &[u8] = include_bytes!("../data/fonts/GeistMono-Regular.ttf");
+const GEIST_MONO_MEDIUM: &[u8] = include_bytes!("../data/fonts/GeistMono-Medium.ttf");
+const GEIST_MONO_SEMIBOLD: &[u8] = include_bytes!("../data/fonts/GeistMono-SemiBold.ttf");
 
 /// Custom font files for `AppSpec::fonts`, in the original design's bundled Geist families.
 pub static FONTS: &'static [&'static [u8]] = &[

@@ -134,8 +134,43 @@ pub fn reader_window_content_width(window_width: f32) -> f32 {
     (window_width.clamp(0.0, metrics::size::READER_COLUMN_MAX) - 2.0 * READER_PAGE_PAD).max(160.0)
 }
 
+/// Identifies one logical repaint waiter. Production reader view rebuilds use `App` so repeated
+/// frames with fresh closures count as one waiter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RepaintId {
+    App,
+    #[cfg(test)]
+    Custom(usize),
+}
+
 /// Asks the UI loop to rebuild and redraw the reader after background work changes what it draws.
-type Repaint = std::sync::Arc<dyn Fn() + Send + Sync>;
+#[derive(Clone)]
+struct Repaint {
+    id: RepaintId,
+    call: std::sync::Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Repaint {
+    fn app(call: std::sync::Arc<dyn Fn() + Send + Sync>) -> Self {
+        Self {
+            id: RepaintId::App,
+            call,
+        }
+    }
+
+    #[cfg(test)]
+    fn custom(call: std::sync::Arc<dyn Fn() + Send + Sync>) -> Self {
+        let id = std::sync::Arc::as_ptr(&call) as *const () as usize;
+        Self {
+            id: RepaintId::Custom(id),
+            call,
+        }
+    }
+
+    fn call(&self) {
+        (self.call)();
+    }
+}
 
 /// Fetched remote image bytes by URL, shared rather than copied between renders.
 type RemoteImageMap = HashMap<String, Arc<[u8]>>;
@@ -502,9 +537,9 @@ pub fn render_message(
     set_cid_candidates(&message.id, pairs);
     let repaint = s.handle.as_ref().map(|handle| {
         let handle = handle.clone();
-        std::sync::Arc::new(move || {
+        Repaint::app(std::sync::Arc::new(move || {
             handle.update_if(|_state, _tx| true);
-        }) as Repaint
+        }))
     });
     let result = render_html_at_width_with_repaint(
         p,
@@ -646,10 +681,7 @@ fn add_repaint(callbacks: &mut Vec<Repaint>, repaint: Option<&Repaint>) {
     let Some(repaint) = repaint else {
         return;
     };
-    if !callbacks
-        .iter()
-        .any(|known| std::sync::Arc::ptr_eq(known, repaint))
-    {
+    if !callbacks.iter().any(|known| known.id == repaint.id) {
         callbacks.push(repaint.clone());
     }
 }
@@ -692,7 +724,6 @@ fn queue_remote_fetch(url: &str, repaint: Option<&Repaint>) {
             if let Ok(mut pending) = pending_remote().lock() {
                 pending.remove(url);
             }
-            let _ = note_remote_failure(url);
         }
     }
 }
@@ -710,7 +741,7 @@ fn finish_remote_fetch(url: &str, bytes: Option<Vec<u8>>) {
         REMOTE_GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         invalidate_layouts_for_url(url);
         for repaint in callbacks {
-            repaint();
+            repaint.call();
         }
     } else {
         let _ = note_remote_failure(url);
@@ -1184,9 +1215,9 @@ mod tests {
         );
         let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let flag = woke.clone();
-        let repaint: Repaint = std::sync::Arc::new(move || {
+        let repaint = Repaint::custom(std::sync::Arc::new(move || {
             flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        });
+        }));
         let _ = render_html_at_width_with_repaint(
             &p,
             "reader-message",
@@ -1226,9 +1257,9 @@ mod tests {
         let _ = render_html_at_width(&p, "same-callback", &html, 1.0, true, 0, 600.0);
         let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let flag = woke.clone();
-        let repaint: Repaint = std::sync::Arc::new(move || {
+        let repaint = Repaint::custom(std::sync::Arc::new(move || {
             flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        });
+        }));
         let _ = render_html_at_width_with_repaint(
             &p,
             "same-callback",
@@ -1309,9 +1340,9 @@ mod tests {
         hold_pending_for_test(true);
         let woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let flag = woke.clone();
-        let repaint: Repaint = std::sync::Arc::new(move || {
+        let repaint = Repaint::custom(std::sync::Arc::new(move || {
             flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        });
+        }));
         let _ = render_html_at_width_with_repaint(
             &p, "arrive-a", &html_a, 1.0, true, 0, 600.0, Some(&repaint),
         );
@@ -1352,6 +1383,97 @@ mod tests {
         hold_pending_for_test(false);
         remove_remote(url_a);
         remove_remote(url_b);
+        clear();
+    }
+
+    #[test]
+    fn service_unavailable_does_not_consume_fetch_attempts() {
+        let _guard = test_lock();
+        clear();
+        hold_pending_for_test(false);
+        let p = Palette::load("light");
+        let url = "https://example.test/service-recovers.png";
+        remove_remote(url);
+        FETCH_REQUESTS.store(0, std::sync::atomic::Ordering::Relaxed);
+        let html = format!(r#"<img src="{url}" alt="Recover badge" width="20" height="20">"#);
+        for _ in 0..4 {
+            let _ = render_html_at_width(&p, "recover-msg", &html, 1.0, true, 0, 600.0);
+        }
+        assert_eq!(
+            remote_failure_count(url),
+            0,
+            "service unavailable is not a completed fetch attempt"
+        );
+        let attempts = FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed);
+        hold_pending_for_test(true);
+        let _ = render_html_at_width(&p, "recover-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(
+            FETCH_REQUESTS.load(std::sync::atomic::Ordering::Relaxed),
+            attempts + 1,
+            "available service starts a request after unavailable redraws"
+        );
+        finish_remote_fetch(url, Some(test_png()));
+        let recovered = render_html_at_width(&p, "recover-msg", &html, 1.0, true, 0, 600.0);
+        assert_eq!(count_image_keys(&recovered), 1, "bytes draw after service recovers");
+        hold_pending_for_test(false);
+        remove_remote(url);
+        clear();
+    }
+
+    #[test]
+    fn repeated_redraws_keep_one_logical_reader_waiter() {
+        let _guard = test_lock();
+        clear();
+        hold_pending_for_test(true);
+        let p = Palette::load("light");
+        let url = "https://example.test/single-waiter.png";
+        remove_remote(url);
+        let html = format!(r#"<img src="{url}" alt="Waiter badge" width="20" height="20">"#);
+        let first_woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let first_flag = first_woke.clone();
+        let first_repaint = Repaint::app(std::sync::Arc::new(move || {
+            first_flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }));
+        let _ = render_html_at_width_with_repaint(
+            &p,
+            "waiter-msg",
+            &html,
+            1.0,
+            true,
+            0,
+            600.0,
+            Some(&first_repaint),
+        );
+        let later_woke = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        for _ in 0..5 {
+            let later_flag = later_woke.clone();
+            let repaint = Repaint::app(std::sync::Arc::new(move || {
+                later_flag.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }));
+            let _ = render_html_at_width_with_repaint(
+                &p,
+                "waiter-msg",
+                &html,
+                1.0,
+                true,
+                0,
+                600.0,
+                Some(&repaint),
+            );
+        }
+        finish_remote_fetch(url, Some(test_png()));
+        assert_eq!(
+            first_woke.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "the first reader waiter repaints once"
+        );
+        assert_eq!(
+            later_woke.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "repeated redraws must not add extra reader waiters"
+        );
+        hold_pending_for_test(false);
+        remove_remote(url);
         clear();
     }
 

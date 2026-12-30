@@ -783,6 +783,8 @@ fn convert_layout(
         .key(format!("mail-html-{index}"))
         .w_full()
         .h(layout.height.max(1.0))
+        .radius(metrics::radius::LG)
+        .clip_rounded(metrics::radius::LG)
         .role("group");
 
     if layout.boxes.is_empty() && layout.texts.is_empty() && layout.images.is_empty() {

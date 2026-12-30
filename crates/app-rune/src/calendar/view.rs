@@ -1,3 +1,4 @@
+use mailbox_app_core::calendar_hijri::hijri_day;
 use mailbox_app_core::calendar_month::{civil_date, weekday, DayNumber};
 use mailbox_ui_rune::primitives::{self, ButtonSize, ButtonVariant};
 use mailbox_ui_rune::{a11y, icons, lists, metrics, states, typography, Palette};
@@ -7,7 +8,7 @@ use super::side::{calendar_sidebar, detail_overlay};
 use super::types::*;
 use super::util::*;
 
-const WEEK_GUTTER: f32 = 56.0;
+const WEEK_GUTTER: f32 = 64.0;
 
 /// Renders the full Calendar + Booking screen.
 pub fn view<S: CalendarHost + 'static>(s: &S, ctx: CalendarContext) -> El {
@@ -54,9 +55,23 @@ pub fn view<S: CalendarHost + 'static>(s: &S, ctx: CalendarContext) -> El {
         .min_h(0.0)
         .fill(p.page_ground())
         .focusable(true)
-        .on_key(|s: &mut S, event: &KeyEvent, _tx: &mut Tx| s.calendar_mut().handle_key(event));
+        .on_key(|s: &mut S, event: &KeyEvent, tx: &mut Tx| {
+            let handled = s.calendar_mut().handle_key(event);
+            if handled {
+                request_pending_scroll(s, tx);
+            }
+            handled
+        });
     root = root.child(calendar_sidebar::<S>(s, p, scale));
     root.child(main.child(main_body))
+}
+
+/// Consumes a Today scroll request and asks the week/day scroll viewport to put the now line a
+/// third from the top.
+fn request_pending_scroll<S: CalendarHost + 'static>(s: &mut S, tx: &mut Tx) {
+    if let Some((key, at)) = s.calendar_mut().take_scroll_to_now() {
+        tx.scroll_key_to(key, at);
+    }
 }
 
 fn toolbar<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El {
@@ -87,7 +102,8 @@ fn toolbar<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El {
                 |s: &mut S| s.calendar_mut().go_today(),
             )
             .key("calendar-today")
-            .description("Go to today"),
+            .description("Go to today")
+            .chain_on_press(|s: &mut S, tx: &mut Tx| request_pending_scroll(s, tx)),
         )
         .child(
             primitives::icon_button(
@@ -323,30 +339,37 @@ fn month_screen<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El
     let cal = s.calendar();
     let days = cal.month_days();
     let focus = civil_date(cal.view_day);
-    let mut header = row().w_full().h(30.0).items_center();
+    let mut header = row()
+        .key("month-header")
+        .w_full()
+        .h(MONTH_HEADER_HEIGHT)
+        .items_center()
+        .fill(p.page_ground());
     for offset in 0..7 {
         let index = ((cal.first_day + offset as i32).rem_euclid(7)) as usize;
         header = header.child(
             row()
+                .key(format!("month-weekday-{index}"))
                 .grow(1.0)
                 .min_w(0.0)
-                .justify_center()
+                .h_full()
+                .pl(8.0)
+                .center_y()
                 .child(
                     text(WEEKDAY_SHORT[index])
-                        .font(typography::style("text-label-sm", scale))
-                        .color(p.fg_subtle()),
+                        .font(typography::style("text-caption", scale))
+                        .color(p.fg_muted()),
                 ),
         );
     }
-    let mut grid = el()
+    let mut grid = col()
         .key("month-grid")
         .role("grid")
         .label(format!("{}, month", cal.header_title()))
         .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .equal_rows(MONTH_ROWS)
-        .gap(metrics::space::S1);
+        .gap(MONTH_LINE_WIDTH)
+        .pt(MONTH_LINE_WIDTH)
+        .fill(p.line());
     for row_index in 0..MONTH_ROWS {
         let row_start = days[row_index * 7];
         let lanes = cal.week_lanes(row_start);
@@ -354,9 +377,9 @@ fn month_screen<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El
             .key(format!("month-week-{row_index}"))
             .role("row")
             .w_full()
-            .h_full()
-            .min_h(0.0)
-            .gap(metrics::space::S1);
+            .h(MONTH_ROW_HEIGHT)
+            .gap(MONTH_LINE_WIDTH)
+            .fill(p.line());
         for column in 0..7 {
             let day = days[row_index * 7 + column];
             let date = civil_date(day);
@@ -365,28 +388,14 @@ fn month_screen<S: CalendarHost + 'static>(s: &S, p: &Palette, scale: f32) -> El
         }
         grid = grid.child(week);
     }
-    let panel = primitives::card(p)
-        .key("month-panel")
-        .grow(1.0)
-        .min_w(0.0)
-        .min_h(0.0)
-        .padding(metrics::space::S2)
-        .child(
-            col()
-                .w_full()
-                .h_full()
-                .min_h(0.0)
-                .gap(metrics::space::S1)
-                .child(header)
-                .child(grid),
-        );
     let mut screen = col()
         .key("month-screen")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .padding(metrics::space::S3)
-        .child(panel);
+        .fill(p.page_ground())
+        .child(header)
+        .child(lists::vertical_scroll().key("month-scroll").child(grid));
     if let Some(day) = cal.overflow_day {
         screen = screen.child(month_overflow_overlay::<S>(s, p, scale, day));
     }
@@ -551,60 +560,67 @@ fn day_cell<S: CalendarHost + 'static>(
         .min_w(0.0)
         .h_full()
         .min_h(0.0)
-        .padding(metrics::space::S1)
-        .gap(2.0)
-        .radius(metrics::radius::MD)
-        .fill(if selected {
-            p.surface_selected()
+        .px(MONTH_CELL_PADDING)
+        .pt(MONTH_CELL_PADDING)
+        .gap(MONTH_CHIP_GAP)
+        .fill(if in_month {
+            p.page_ground()
         } else {
-            Color::TRANSPARENT
+            p.surface()
         })
         .hover_fill(p.surface_hover())
         .press_fill(p.surface_pressed())
-        .border(
-            1.0,
-            if selected { p.accent_solid() } else { p.line() },
-        )
         .on_press(move |s: &mut S| s.calendar_mut().open_quick_create(day_copy));
     if today {
         cell = cell.current(Current::Date);
     }
-    let number_color = if today || selected {
+    let number_color = if today {
         p.fg_on_primary()
     } else if in_month {
         p.fg()
     } else {
         p.fg_subtle()
     };
-    let mut top = row().w_full().items_center().gap(metrics::space::S1).child(
-        el()
-            .size(22.0, 22.0)
-            .radius(11.0)
-            .center()
-            .fill(if today || selected {
-                p.accent_solid()
-            } else {
-                Color::TRANSPARENT
-            })
-            .child(
-                text(date.day.to_string())
-                    .font(typography::style_weight(
-                        "text-label-sm",
-                        if today || selected { 600.0 } else { 400.0 },
-                        scale,
-                    ))
-                    .color(number_color),
-            ),
-    );
-    if today {
-        top = top.child(
-            text("Today")
+    let number_fill = if today {
+        p.accent_solid()
+    } else {
+        Color::TRANSPARENT
+    };
+    let top = row()
+        .w_full()
+        .items_center()
+        .gap(metrics::space::S1)
+        .child(
+            el()
+                .size(22.0, 22.0)
+                .radius(metrics::radius::SM)
+                .center()
+                .fill(number_fill)
+                .child(
+                    text(date.day.to_string())
+                        .font(typography::style_weight(
+                            "text-label-sm",
+                            if today { 600.0 } else { 400.0 },
+                            scale,
+                        ))
+                        .color(number_color),
+                ),
+        )
+        .child(
+            text(hijri_day(day).to_string())
+                .key(format!("monthHijri_{day}"))
                 .font(typography::style("text-micro", scale))
-                .color(p.fg_subtle()),
+                .color(p.fg_muted()),
         );
-    }
-    let mut body = col().w_full().gap(2.0);
-    for &index in visible.iter().take(3) {
+    cell = cell.child(top);
+    let slots = month_chip_slots(MONTH_ROW_HEIGHT);
+    let shown = if count > slots {
+        slots.saturating_sub(1)
+    } else {
+        count
+    };
+    let mut body = col().w_full().gap(MONTH_CHIP_GAP);
+    for &index in visible.iter().take(shown) {
         if let Some(event) = cal.events.get(index) {
             body = body.child(event_chip::<S>(
                 event,
@@ -614,14 +630,14 @@ fn day_cell<S: CalendarHost + 'static>(
             ));
         }
     }
-    if count > 3 {
+    cell = cell.child(body);
+    if count > shown {
         let overflow_day = day;
-        body = body.child(
+        cell = cell.child(
             row()
-                .key(format!("more-{day}"))
+                .key(format!("monthMore_{day}"))
                 .h(18.0)
                 .px(metrics::space::S1)
-                .gap(metrics::space::S1)
                 .center_y()
                 .radius(metrics::radius::XS)
                 .hover_fill(p.surface_hover())
@@ -632,13 +648,13 @@ fn day_cell<S: CalendarHost + 'static>(
                 .focus_ring(2.0, 2.0, p.focus_color())
                 .on_press(move |s: &mut S| s.calendar_mut().open_overflow(overflow_day))
                 .child(
-                    text(format!("+{} more", count - 3))
+                    text(format!("+{} more", count - shown))
                         .font(typography::style("text-micro", scale))
                         .color(p.fg_subtle()),
                 ),
         );
     }
-    cell.child(top).child(body)
+    cell
 }
 
 fn event_chip<S: CalendarHost + 'static>(
@@ -649,15 +665,19 @@ fn event_chip<S: CalendarHost + 'static>(
 ) -> El {
     let id = event.id.clone();
     let tone = p.account(event.color_tone);
+    let label = if event.all_day {
+        event.title.clone()
+    } else {
+        format!("{}  {}", format_minute(event.start_minute), event.title)
+    };
     row()
         .key(format!("chip-{}", event.id))
         .w_full()
-        .h(18.0)
-        .px(metrics::space::S1)
-        .gap(metrics::space::S1)
+        .h(MONTH_CHIP_HEIGHT)
+        .pl(5.0)
+        .pr(3.0)
         .center_y()
         .radius(metrics::radius::XS)
-        .border_sides([0.0, 0.0, 0.0, 3.0], tone)
         .fill(if selected {
             p.accent_soft()
         } else {
@@ -671,7 +691,7 @@ fn event_chip<S: CalendarHost + 'static>(
             s.calendar_mut().select_event(&id);
         })
         .child(
-            text(event.title.clone())
+            text(label)
                 .font(typography::style("text-micro", scale))
                 .color(p.fg())
                 .truncate()
@@ -871,7 +891,7 @@ fn range_screen<S: CalendarHost + 'static>(
         .collect();
     let mut header = row()
         .w_full()
-        .h(36.0)
+        .h(WEEK_HEADER_HEIGHT)
         .items_center()
         .border_sides([0.0, 0.0, 1.0, 0.0], p.line())
         .child(el().w(WEEK_GUTTER));
@@ -905,7 +925,7 @@ fn range_screen<S: CalendarHost + 'static>(
                 .key(head_key)
                 .grow(1.0)
                 .min_w(0.0)
-                .h(34.0)
+                .h(WEEK_HEADER_HEIGHT - 2.0)
                 .justify_center()
                 .center_y()
                 .gap(metrics::space::S1)
@@ -1208,7 +1228,7 @@ fn range_screen<S: CalendarHost + 'static>(
                 column_el = column_el
                     .child(
                         el()
-                            .key("week-now-dot")
+                            .key(format!("{kind}-now-dot"))
                             .pin(Some(-4.0), Some(top - 4.0), None, None)
                             .size(8.0, 8.0)
                             .radius(4.0)
@@ -1216,7 +1236,7 @@ fn range_screen<S: CalendarHost + 'static>(
                     )
                     .child(
                         el()
-                            .key("week-now-line")
+                            .key(format!("{kind}-now-line"))
                             .pin(Some(0.0), Some(top - 1.0), Some(0.0), None)
                             .h(2.0)
                             .fill(p.accent_solid()),

@@ -1,12 +1,14 @@
-use mailbox_app_core::calendar_month::{day_number, weekday};
+use mailbox_app_core::calendar_month::{day_number, start_of_week_day, weekday};
 use mailbox_ui_rune::Palette;
-use rune::{Key, KeyEvent, Mods, TextEdit};
+use rune::{El, Key, KeyEvent, Mods, TextEdit};
 use super::util::{
     drag_minute_delta, drag_preview, parse_guests, repeat_rule_json, validate_draft,
 };
 use super::{
-    view, BookingAction, BookingStatus, BookingView, CalendarContext, CalendarMode, CalendarState,
-    DataStatus, DragMode, EventDraft, RepeatChoice,
+    local_today, month_chip_slots, view, BookingAction, BookingStatus, BookingView,
+    CalendarContext, CalendarMode, CalendarState, DataStatus, DragMode, EventDraft, RepeatChoice,
+    FIRST_DAY, MONTH_CELL_PADDING, MONTH_CHIP_GAP, MONTH_CHIP_HEIGHT, MONTH_HEADER_HEIGHT,
+    MONTH_LINE_WIDTH, MONTH_ROW_HEIGHT, NOW_LINE_SCROLL_TOP, WEEK_HOUR_HEIGHT,
 };
 
 fn key(key: Key) -> KeyEvent {
@@ -21,9 +23,39 @@ fn test_ctx(dark: bool) -> CalendarContext {
     CalendarContext::new(Palette::load(theme), 1.0)
 }
 
+/// Deterministic demo fixture: the shared demo starts on the real local date, then `set_today`
+/// moves the fixture to 2026-11-12 so the existing date assertions stay stable.
+fn demo() -> CalendarState {
+    let mut state = CalendarState::demo();
+    state.set_today(2026, 11, 12);
+    state
+}
+
+fn collect_elements<'a>(element: &'a El, out: &mut Vec<&'a El>) {
+    out.push(element);
+    for child in &element.children {
+        collect_elements(child, out);
+    }
+}
+
+fn find_key<'a>(element: &'a El, key: &str) -> Option<&'a El> {
+    if element.key_ref() == Some(key) {
+        return Some(element);
+    }
+    element.children.iter().find_map(|child| find_key(child, key))
+}
+
+fn text_of(element: &El) -> String {
+    element
+        .text
+        .as_ref()
+        .map(|spec| spec.content.as_str().to_string())
+        .unwrap_or_default()
+}
+
 #[test]
 fn month_grid_starts_on_monday_and_has_42_days() {
-    let state = CalendarState::demo();
+    let state = demo();
     assert_eq!(state.mode, CalendarMode::Week);
     let month = state.month_days();
     assert_eq!(month[0], day_number(2026, 10, 26));
@@ -38,7 +70,7 @@ fn month_grid_starts_on_monday_and_has_42_days() {
 
 #[test]
 fn navigation_steps_clamp_month_and_cross_year() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     state.set_mode(CalendarMode::Month);
     state.view_day = day_number(2026, 1, 31);
     state.selected_day = state.view_day;
@@ -59,7 +91,7 @@ fn navigation_steps_clamp_month_and_cross_year() {
 
 #[test]
 fn keyboard_moves_selection_and_switches_modes() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     assert!(state.handle_key(&key(Key::Right)));
     assert_eq!(state.selected_day, day_number(2026, 11, 13));
     assert!(state.handle_key(&key(Key::Left)));
@@ -93,7 +125,7 @@ fn keyboard_moves_selection_and_switches_modes() {
 
 #[test]
 fn events_sort_and_spans_follow_calendar_month_rules() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let titles: Vec<String> = state
         .events_for_day(day_number(2026, 11, 12))
         .into_iter()
@@ -158,7 +190,7 @@ fn events_sort_and_spans_follow_calendar_month_rules() {
 
 #[test]
 fn quick_create_and_editor_update_the_event() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let day = day_number(2026, 11, 12);
     state.open_quick_create(day);
     let draft = state.draft.as_ref().unwrap();
@@ -207,7 +239,7 @@ fn quick_create_and_editor_update_the_event() {
 
 #[test]
 fn bookings_group_filter_and_search() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let groups = state.group_bookings();
     assert_eq!(groups.len(), 3);
     assert_eq!(groups[0].title, "Tomorrow · Friday, November 13");
@@ -259,7 +291,7 @@ fn bookings_group_filter_and_search() {
 
 #[test]
 fn booking_decisions_update_status_and_selection() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     state.set_mode(CalendarMode::Bookings);
     state.set_booking_view(BookingView::Pending);
     assert_eq!(state.selected_booking.as_deref(), Some("b5"));
@@ -298,7 +330,7 @@ fn booking_decisions_update_status_and_selection() {
 
 #[test]
 fn status_states_and_view_build_in_both_themes() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     for status in [DataStatus::Loading, DataStatus::Empty, DataStatus::Error] {
         state.set_status(status);
         let _ = view(&state, test_ctx(true));
@@ -322,7 +354,7 @@ fn status_states_and_view_build_in_both_themes() {
 
 #[test]
 fn toggling_a_calendar_hides_and_restores_its_events() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let gmail_event = state
         .events
         .iter()
@@ -340,7 +372,7 @@ fn toggling_a_calendar_hides_and_restores_its_events() {
 
 #[test]
 fn quick_create_at_uses_the_clicked_hour_and_booking_link_reports_copied() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     state.open_quick_create_at(state.today, 8 * 60);
     let draft = state.draft.as_ref().expect("draft opened");
     assert_eq!((draft.start_minute, draft.end_minute), (480, 540));
@@ -352,7 +384,7 @@ fn quick_create_at_uses_the_clicked_hour_and_booking_link_reports_copied() {
 
 #[test]
 fn day_mode_shows_one_day_and_steps_by_day() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let start = state.view_day;
     assert!(state.handle_key(&key(Key::Text("d".into()))));
     assert_eq!(state.mode, CalendarMode::Day);
@@ -378,7 +410,7 @@ fn day_mode_shows_one_day_and_steps_by_day() {
 
 #[test]
 fn month_overflow_opens_selects_an_event_and_closes_on_escape() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     state.set_mode(CalendarMode::Month);
     let day = day_number(2026, 11, 12);
     state.open_overflow(day);
@@ -401,8 +433,9 @@ fn timed_layout_packs_overlapping_events_into_columns_and_uses_24_hours() {
     use super::types::{WEEK_END_HOUR, WEEK_START_HOUR};
     use super::util::pack_timed_columns;
 
-    assert_eq!(WEEK_START_HOUR, 8);
+    assert_eq!(WEEK_START_HOUR, 0);
     assert_eq!(WEEK_END_HOUR, 24);
+    assert_eq!(WEEK_HOUR_HEIGHT, 52.0);
     assert_eq!(pack_timed_columns(&[]), Vec::new());
     assert_eq!(
         pack_timed_columns(&[(540, 600), (570, 660), (600, 660)]),
@@ -420,7 +453,7 @@ fn timed_layout_packs_overlapping_events_into_columns_and_uses_24_hours() {
 
 #[test]
 fn sidebar_month_navigation_is_independent_from_the_view_day() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let today = state.today;
     assert_eq!(state.sidebar_month_day, today);
     let header = state.header_title();
@@ -444,7 +477,7 @@ fn sidebar_month_navigation_is_independent_from_the_view_day() {
 
 #[test]
 fn now_clock_override_can_be_set_and_cleared() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     state.set_now_minute(9 * 60 + 15);
     assert_eq!(state.now_minute(), 555);
     state.set_now_minute(-5);
@@ -458,7 +491,7 @@ fn now_clock_override_can_be_set_and_cleared() {
 
 #[test]
 fn event_details_expose_notes_calendar_and_meeting_link_actions() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let linked = state
         .events
         .iter()
@@ -586,7 +619,7 @@ fn draft_validation_covers_title_time_guests_and_repeat() {
 
 #[test]
 fn saving_a_draft_persists_notes_guests_and_repeat() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let day = day_number(2026, 11, 12);
     state.open_quick_create(day);
     state.draft_mut().title = TextEdit::new("Sync with design");
@@ -662,7 +695,7 @@ fn drag_math_snaps_moves_across_days_and_clamps() {
 
 #[test]
 fn dragging_moves_and_resizes_demo_events_but_ignores_click_and_guests() {
-    let mut state = CalendarState::demo();
+    let mut state = demo();
     let days = state.week_days();
     assert!(state.begin_event_drag("lunch-lina", DragMode::Move, 0, &days, 100.0));
     assert!(!state.update_event_drag(1.0, 1.0));
@@ -708,4 +741,144 @@ fn dragging_moves_and_resizes_demo_events_but_ignores_click_and_guests() {
 
     assert!(!state.begin_event_drag("design-review", DragMode::Move, 0, &days, 100.0));
     assert!(!state.finish_event_drag());
+}
+
+
+#[test]
+fn today_uses_the_real_local_date_and_set_today_moves_the_fixture() {
+    let before = local_today();
+    let state = CalendarState::demo();
+    let after = local_today();
+    assert!(
+        state.today == before || state.today == after,
+        "initial today {} should be the local date {}..={}",
+        state.today,
+        before,
+        after
+    );
+    assert_eq!(state.view_day, state.today);
+    assert_eq!(state.selected_day, state.today);
+    let week_start = start_of_week_day(state.today, FIRST_DAY);
+    assert!(
+        state
+            .events
+            .iter()
+            .any(|event| event.day >= week_start && event.day < week_start + 7),
+        "demo events should sit around the current week"
+    );
+
+    let mut fixture = CalendarState::demo();
+    fixture.set_today(2026, 11, 12);
+    assert_eq!(fixture.today, day_number(2026, 11, 12));
+    assert_eq!(fixture.view_day, day_number(2026, 11, 12));
+    assert_eq!(fixture.selected_day, day_number(2026, 11, 12));
+    assert_eq!(fixture.month_start(), day_number(2026, 10, 26));
+    assert_eq!(fixture.week_days()[0], day_number(2026, 11, 9));
+    assert_eq!(fixture.header_title(), "November 2026");
+}
+
+#[test]
+fn month_cells_carry_umm_al_qura_hijri_days() {
+    let mut state = demo();
+    state.set_mode(CalendarMode::Month);
+    let element = view(&state, test_ctx(false));
+    let cases = [
+        (day_number(2026, 10, 26), "15", "26 Oct is 15 Jumada al-Awwal"),
+        (day_number(2026, 11, 10), "30", "10 Nov is 30 Jumada al-Awwal"),
+        (day_number(2026, 11, 11), "1", "11 Nov is 1 Jumada al-Thani"),
+        (day_number(2026, 11, 12), "2", "12 Nov is 2 Jumada al-Thani"),
+    ];
+    for (day, expected, what) in cases {
+        let key = format!("monthHijri_{day}");
+        let node = find_key(&element, &key)
+            .unwrap_or_else(|| panic!("missing {key} for {what}"));
+        assert_eq!(text_of(node), expected, "{what}");
+    }
+}
+
+#[test]
+fn month_grid_uses_thin_qml_metrics_and_shows_overflow() {
+    assert_eq!(MONTH_HEADER_HEIGHT, 30.0);
+    assert_eq!(MONTH_LINE_WIDTH, 1.0);
+    assert_eq!(MONTH_CELL_PADDING, 3.0);
+    assert_eq!(MONTH_ROW_HEIGHT, 112.0);
+    assert_eq!(MONTH_CHIP_HEIGHT, 20.0);
+    assert_eq!(MONTH_CHIP_GAP, 1.0);
+    assert_eq!(month_chip_slots(MONTH_ROW_HEIGHT), 3);
+    assert_eq!(month_chip_slots(0.0), 0);
+
+    let mut state = demo();
+    state.set_mode(CalendarMode::Month);
+    let element = view(&state, test_ctx(true));
+    let day = day_number(2026, 11, 12);
+    let more = find_key(&element, &format!("monthMore_{day}")).expect("+N more control");
+    let mut descendants = Vec::new();
+    collect_elements(more, &mut descendants);
+    let label: String = descendants.iter().map(|node| text_of(node)).collect();
+    assert_eq!(label, "+5 more");
+    assert!(find_key(&element, &format!("day-{day}")).is_some());
+    assert!(find_key(&element, &format!("monthHijri_{day}")).is_some());
+}
+
+#[test]
+fn month_week_and_day_views_have_vertical_scroll_containers() {
+    let mut state = demo();
+    state.set_mode(CalendarMode::Month);
+    let month = view(&state, test_ctx(false));
+    let month_scroll = find_key(&month, "month-scroll").expect("month-scroll");
+    assert!(month_scroll.cold.scroll.is_some(), "month-scroll is a scroll viewport");
+    assert!(find_key(month_scroll, "month-grid").is_some(), "grid inside month scroll");
+
+    for (mode, scroll_key, kind, columns) in [
+        (CalendarMode::Week, "week-scroll", "week", 7),
+        (CalendarMode::Day, "day-scroll", "day", 1),
+    ] {
+        let mut state = demo();
+        state.set_mode(mode);
+        state.set_now_minute(14 * 60 + 20);
+        let element = view(&state, test_ctx(false));
+        let scroll = find_key(&element, scroll_key)
+            .unwrap_or_else(|| panic!("missing {scroll_key}"));
+        assert!(scroll.cold.scroll.is_some(), "{scroll_key} is a scroll viewport");
+        let mut all = Vec::new();
+        collect_elements(&element, &mut all);
+        let prefix = format!("{kind}-slot-");
+        let slots = all
+            .iter()
+            .filter(|node| node.key_ref().is_some_and(|key| key.starts_with(&prefix)))
+            .count();
+        assert_eq!(slots, columns * 24, "{kind} builds all 24 hours");
+        let labels = all
+            .iter()
+            .filter(|node| node.key_ref().is_some_and(|key| key.ends_with("-head") || key.ends_with(&format!("-head-{}", state.today))))
+            .count();
+        assert!(labels >= 1, "{kind} has a fixed day header");
+        assert!(find_key(&element, &format!("{kind}-now-line")).is_some());
+    }
+}
+
+#[test]
+fn today_requests_now_line_scroll_for_week_and_day_only() {
+    let mut state = demo();
+    state.set_mode(CalendarMode::Week);
+    state.view_day = day_number(2026, 11, 1);
+    state.go_today();
+    assert_eq!(state.view_day, state.today);
+    assert_eq!(
+        state.take_scroll_to_now(),
+        Some(("week-now-line", NOW_LINE_SCROLL_TOP))
+    );
+    assert_eq!(state.take_scroll_to_now(), None);
+
+    state.set_mode(CalendarMode::Day);
+    state.view_day = day_number(2026, 11, 1);
+    state.go_today();
+    assert_eq!(
+        state.take_scroll_to_now(),
+        Some(("day-now-line", NOW_LINE_SCROLL_TOP))
+    );
+
+    state.set_mode(CalendarMode::Month);
+    state.go_today();
+    assert_eq!(state.take_scroll_to_now(), None);
 }

@@ -13,9 +13,7 @@ fn demo_event(
     location: &str,
     calendar: &str,
     color_tone: usize,
-    year: i32,
-    month: i32,
-    day: i32,
+    day: DayNumber,
     start_minute: i32,
     end_minute: i32,
     all_day: bool,
@@ -36,7 +34,7 @@ fn demo_event(
         calendar_key: String::new(),
         source_id: 0,
         color_tone,
-        day: day_number(year, month, day),
+        day,
         start_minute,
         end_minute,
         all_day,
@@ -86,6 +84,7 @@ fn demo_booking(
 }
 
 fn demo_week_event(
+    week_start: DayNumber,
     id: &str,
     title: &str,
     location: &str,
@@ -103,9 +102,7 @@ fn demo_week_event(
         location,
         calendar,
         color_tone,
-        2026,
-        11,
-        9 + day_offset,
+        week_start + day_offset,
         start_minute,
         end_minute,
         all_day,
@@ -113,39 +110,54 @@ fn demo_week_event(
     )
 }
 
+/// Today's local civil date from the system clock.
+pub fn local_today() -> DayNumber {
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0);
+    let time = rune::LocalTime::at(millis);
+    day_number(time.year, time.month as i32, time.day as i32)
+}
+
 impl CalendarState {
     pub fn demo() -> Self {
-        let today = day_number(2026, 11, 12);
+        Self::demo_at(local_today())
+    }
+
+    /// Demo data for the week around `today`.
+    pub fn demo_at(today: DayNumber) -> Self {
+        let week_start = today - 3;
         let mut events = vec![
-            demo_week_event("on-call", "On call", "", "On call", 3, 0, 0, 1440, true, 2),
-            demo_week_event("ferrous-days", "Ferrous Days", "", "Projects", 8, 2, 0, 1440, true, 3),
-            demo_week_event("weekly-planning", "Weekly planning", "", "Team", 9, 0, 570, 600, false, 1),
-            demo_week_event("design-review", "Design review: calendar", "Room 4", "Projects", 8, 0, 660, 720, false, 1),
-            demo_week_event("lunch-lina", "Lunch with Lina", "Kazoku", "Personal", 1, 0, 780, 840, false, 1),
-            demo_week_event("gym-legs", "Gym: legs", "", "Personal", 1, 0, 1110, 1170, false, 1),
-            demo_week_event("standup-tue", "Standup", "", "Team", 9, 1, 570, 585, false, 1),
-            demo_week_event("focus-sync", "Focus: sync engine", "", "Projects", 8, 1, 600, 690, false, 1),
-            demo_week_event("interview-rust", "Interview: Rust engineer", "Room 2", "Interviews", 5, 1, 840, 900, false, 1),
-            demo_week_event("dinner-nour", "Dinner at Nour’s", "Zamalek", "Family", 6, 1, 1140, 1260, false, 1),
-            demo_week_event("standup-wed", "Standup", "", "Team", 9, 2, 570, 585, false, 1),
-            demo_week_event("one-on-one-omar", "1:1 with Omar", "", "Team", 9, 2, 660, 705, false, 1),
-            demo_week_event("dentist", "Dentist", "Dr. Aziz clinic", "Personal", 1, 2, 750, 810, false, 1),
-            demo_week_event("release-09", "Release 0.9 go/no-go", "", "Projects", 8, 2, 960, 1020, false, 1),
-            demo_week_event("standup-thu", "Standup", "", "Team", 9, 3, 570, 585, false, 1),
-            demo_week_event("q4-offsite", "Q4 offsite planning", "Garden room", "Team", 9, 3, 600, 660, false, 1),
-            demo_week_event("omar-ali", "Omar Ali · 30 min meeting", "Google Meet", "Personal", 1, 3, 690, 720, false, 1),
-            demo_week_event("product-sync", "Product sync", "Garden room", "Team", 9, 3, 810, 870, false, 1),
-            demo_week_event("call-landlord", "Call with the landlord", "", "Personal", 1, 3, 900, 960, false, 1),
-            demo_week_event("deploy-window", "Deploy window", "", "On call", 3, 3, 1050, 1110, false, 1),
-            demo_week_event("standup-fri", "Standup", "", "Team", 9, 4, 570, 585, false, 1),
-            demo_week_event("offsite-visit", "Offsite venue visit", "The print works", "Team", 9, 4, 600, 720, false, 1),
-            demo_week_event("interview-debrief", "Interview debrief", "", "Interviews", 5, 4, 840, 870, false, 1),
-            demo_week_event("lena-fischer", "Lena Fischer · Intro call", "Google Meet", "Personal", 1, 4, 900, 920, false, 1),
-            demo_week_event("cinema-dalia", "Cinema with Dalia", "", "Personal", 1, 4, 1200, 1320, false, 1),
-            demo_week_event("brunch-family", "Brunch with the family", "Maison Thomas", "Family", 6, 5, 660, 780, false, 1),
-            demo_week_event("balcony-door", "Fix the balcony door", "", "Family", 6, 5, 960, 1020, false, 1),
-            demo_week_event("long-run", "Long run", "Corniche", "Personal", 1, 6, 600, 690, false, 1),
-            demo_week_event("call-mum", "Call Mum", "", "Family", 6, 6, 1080, 1140, false, 1),
+            demo_week_event(week_start, "on-call", "On call", "", "On call", 3, 0, 0, 1440, true, 2),
+            demo_week_event(week_start, "ferrous-days", "Ferrous Days", "", "Projects", 8, 2, 0, 1440, true, 3),
+            demo_week_event(week_start, "weekly-planning", "Weekly planning", "", "Team", 9, 0, 570, 600, false, 1),
+            demo_week_event(week_start, "design-review", "Design review: calendar", "Room 4", "Projects", 8, 0, 660, 720, false, 1),
+            demo_week_event(week_start, "lunch-lina", "Lunch with Lina", "Kazoku", "Personal", 1, 0, 780, 840, false, 1),
+            demo_week_event(week_start, "gym-legs", "Gym: legs", "", "Personal", 1, 0, 1110, 1170, false, 1),
+            demo_week_event(week_start, "standup-tue", "Standup", "", "Team", 9, 1, 570, 585, false, 1),
+            demo_week_event(week_start, "focus-sync", "Focus: sync engine", "", "Projects", 8, 1, 600, 690, false, 1),
+            demo_week_event(week_start, "interview-rust", "Interview: Rust engineer", "Room 2", "Interviews", 5, 1, 840, 900, false, 1),
+            demo_week_event(week_start, "dinner-nour", "Dinner at Nour’s", "Zamalek", "Family", 6, 1, 1140, 1260, false, 1),
+            demo_week_event(week_start, "standup-wed", "Standup", "", "Team", 9, 2, 570, 585, false, 1),
+            demo_week_event(week_start, "one-on-one-omar", "1:1 with Omar", "", "Team", 9, 2, 660, 705, false, 1),
+            demo_week_event(week_start, "dentist", "Dentist", "Dr. Aziz clinic", "Personal", 1, 2, 750, 810, false, 1),
+            demo_week_event(week_start, "release-09", "Release 0.9 go/no-go", "", "Projects", 8, 2, 960, 1020, false, 1),
+            demo_week_event(week_start, "standup-thu", "Standup", "", "Team", 9, 3, 570, 585, false, 1),
+            demo_week_event(week_start, "q4-offsite", "Q4 offsite planning", "Garden room", "Team", 9, 3, 600, 660, false, 1),
+            demo_week_event(week_start, "omar-ali", "Omar Ali · 30 min meeting", "Google Meet", "Personal", 1, 3, 690, 720, false, 1),
+            demo_week_event(week_start, "product-sync", "Product sync", "Garden room", "Team", 9, 3, 810, 870, false, 1),
+            demo_week_event(week_start, "call-landlord", "Call with the landlord", "", "Personal", 1, 3, 900, 960, false, 1),
+            demo_week_event(week_start, "deploy-window", "Deploy window", "", "On call", 3, 3, 1050, 1110, false, 1),
+            demo_week_event(week_start, "standup-fri", "Standup", "", "Team", 9, 4, 570, 585, false, 1),
+            demo_week_event(week_start, "offsite-visit", "Offsite venue visit", "The print works", "Team", 9, 4, 600, 720, false, 1),
+            demo_week_event(week_start, "interview-debrief", "Interview debrief", "", "Interviews", 5, 4, 840, 870, false, 1),
+            demo_week_event(week_start, "lena-fischer", "Lena Fischer · Intro call", "Google Meet", "Personal", 1, 4, 900, 920, false, 1),
+            demo_week_event(week_start, "cinema-dalia", "Cinema with Dalia", "", "Personal", 1, 4, 1200, 1320, false, 1),
+            demo_week_event(week_start, "brunch-family", "Brunch with the family", "Maison Thomas", "Family", 6, 5, 660, 780, false, 1),
+            demo_week_event(week_start, "balcony-door", "Fix the balcony door", "", "Family", 6, 5, 960, 1020, false, 1),
+            demo_week_event(week_start, "long-run", "Long run", "Corniche", "Personal", 1, 6, 600, 690, false, 1),
+            demo_week_event(week_start, "call-mum", "Call Mum", "", "Family", 6, 6, 1080, 1140, false, 1),
         ];
         if let Some(event) = events.iter_mut().find(|event| event.id == "design-review") {
             event.notes = "Bring the calendar review notes and open questions.".into();
@@ -214,6 +226,7 @@ impl CalendarState {
             selected_event: None,
             overflow_day: None,
             now_minute_override: None,
+            scroll_to_now: false,
             meeting_link_copied: false,
             draft: None,
             draft_error: None,
@@ -240,8 +253,23 @@ impl CalendarState {
         }
     }
 
+    /// Sets today. In demo data it moves the fixture by the same number of days so tests can
+    /// pin the whole calendar to a deterministic date with one call.
     pub fn set_today(&mut self, year: i32, month: i32, day: i32) {
-        self.today = day_number(year, month, day);
+        let target = day_number(year, month, day);
+        let delta = target - self.today;
+        self.today = target;
+        if delta != 0 && !self.real {
+            self.view_day += delta;
+            self.selected_day += delta;
+            self.sidebar_month_day += delta;
+            for event in &mut self.events {
+                event.day += delta;
+            }
+            for booking in &mut self.bookings {
+                booking.start_day += delta;
+            }
+        }
     }
 
     pub fn month_start_for(&self, day: DayNumber) -> DayNumber {
@@ -353,6 +381,7 @@ impl CalendarState {
             self.selected_day = day;
             self.sidebar_month_day = day;
             self.overflow_day = None;
+            self.scroll_to_now = false;
         }
     }
 
@@ -387,6 +416,7 @@ impl CalendarState {
     pub fn set_mode(&mut self, mode: CalendarMode) {
         self.mode = mode;
         self.overflow_day = None;
+        self.scroll_to_now = false;
         if mode == CalendarMode::Bookings {
             self.ensure_booking_selection();
         }
@@ -406,6 +436,7 @@ impl CalendarState {
             self.selected_day = day;
             self.sidebar_month_day = day;
             self.overflow_day = None;
+            self.scroll_to_now = false;
         }
     }
 
@@ -414,6 +445,21 @@ impl CalendarState {
         self.selected_day = self.today;
         self.sidebar_month_day = self.today;
         self.overflow_day = None;
+        self.scroll_to_now = matches!(self.mode, CalendarMode::Week | CalendarMode::Day);
+    }
+
+    /// Consumes a pending Today scroll for the week or day view: the now line key and the
+    /// distance from the viewport's top (a third of the grid in CalendarWeekPage.qml).
+    pub fn take_scroll_to_now(&mut self) -> Option<(&'static str, f32)> {
+        if !self.scroll_to_now {
+            return None;
+        }
+        self.scroll_to_now = false;
+        match self.mode {
+            CalendarMode::Week => Some(("week-now-line", NOW_LINE_SCROLL_TOP)),
+            CalendarMode::Day => Some(("day-now-line", NOW_LINE_SCROLL_TOP)),
+            _ => None,
+        }
     }
 
     pub fn select_day(&mut self, day: DayNumber) {
@@ -421,6 +467,7 @@ impl CalendarState {
         self.view_day = day;
         self.sidebar_month_day = day;
         self.overflow_day = None;
+        self.scroll_to_now = false;
     }
 
     /// Event lanes for a week starting at `week_start`: all-day first, then start minute, then

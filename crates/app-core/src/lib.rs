@@ -17,6 +17,7 @@ pub mod booking_ui;
 pub mod caldav_setup;
 pub mod calendar_month;
 pub mod calendar_editors;
+pub mod calendar_hijri;
 pub mod calendar_week;
 pub mod calendar_week_page;
 pub mod commands;

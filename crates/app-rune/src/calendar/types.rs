@@ -11,9 +11,34 @@ pub(crate) const FIRST_DAY: i32 = 1;
 pub(crate) const SIDE_WIDTH: f32 = 240.0;
 pub(crate) const DETAIL_WIDTH: f32 = 340.0;
 pub(crate) const BOOKING_LIST_WIDTH: f32 = 340.0;
-pub(crate) const WEEK_START_HOUR: i32 = 8;
-pub(crate) const WEEK_END_HOUR: i32 = 24;
-pub(crate) const WEEK_HOUR_HEIGHT: f32 = 50.0;
+/// CalendarMonth.qml grid metrics: 30 pt weekday header, 1 pt grid lines, 3 pt cell inset,
+/// 20 pt event chips with 1 pt gap, and cell slots of 21 pt below a 30 pt day header.
+pub const MONTH_HEADER_HEIGHT: f32 = 30.0;
+pub const MONTH_LINE_WIDTH: f32 = 1.0;
+pub const MONTH_CELL_PADDING: f32 = 3.0;
+pub const MONTH_ROW_HEIGHT: f32 = 112.0;
+pub const MONTH_CHIP_HEIGHT: f32 = 20.0;
+pub const MONTH_CHIP_GAP: f32 = 1.0;
+pub const MONTH_CELL_HEADER_HEIGHT: f32 = 30.0;
+pub const MONTH_CHIP_STRIDE: f32 = 21.0;
+/// CalendarRangeView.qml: 40 pt day header, 52 pt hours, and all 24 hours.
+pub const WEEK_HEADER_HEIGHT: f32 = 40.0;
+pub const WEEK_START_HOUR: i32 = 0;
+pub const WEEK_END_HOUR: i32 = 24;
+pub const WEEK_HOUR_HEIGHT: f32 = 52.0;
+/// Today puts the now line a third from the top of the week/day grid.
+pub const NOW_LINE_SCROLL_TOP: f32 = 200.0;
+
+/// Event slots in one month cell, matching `Math.floor((height - 30) / 21)` in
+/// CalendarMonth.qml.
+pub fn month_chip_slots(cell_height: f32) -> usize {
+    if !cell_height.is_finite() {
+        return 0;
+    }
+    ((cell_height - MONTH_CELL_HEADER_HEIGHT) / MONTH_CHIP_STRIDE)
+        .floor()
+        .max(0.0) as usize
+}
 
 /// The palette and text scale the calendar screen renders with.
 #[derive(Clone)]
@@ -351,6 +376,8 @@ pub struct CalendarState {
     pub selected_event: Option<String>,
     pub overflow_day: Option<DayNumber>,
     pub now_minute_override: Option<i32>,
+    /// Set by Today; the view consumes it and scrolls the week/day grid to the now line.
+    pub scroll_to_now: bool,
     pub meeting_link_copied: bool,
     pub draft: Option<EventDraft>,
     pub draft_error: Option<String>,

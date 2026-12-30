@@ -30,5 +30,6 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+pub use state::local_today;
 pub use types::*;
 pub use view::view;

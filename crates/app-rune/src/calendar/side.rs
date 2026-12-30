@@ -1,6 +1,6 @@
 use mailbox_app_core::calendar_month::civil_date;
 use mailbox_ui_rune::primitives::{self, ButtonSize, ButtonVariant};
-use mailbox_ui_rune::{a11y, icons, lists, metrics, typography, Palette};
+use mailbox_ui_rune::{a11y, icons, metrics, typography, Palette};
 use rune::{col, el, row, spacer, text, Color, El};
 use super::types::*;
 use super::util::*;
@@ -441,10 +441,9 @@ pub(crate) fn detail_overlay<S: CalendarHost + 'static>(
             primitives::card(p)
                 .key("calendar-side")
                 .w(DETAIL_WIDTH)
-                .max_h(620.0)
                 .pin(None, None, Some(16.0), Some(16.0))
                 .padding(metrics::space::S4)
-                .child(lists::vertical_scroll().child(inner)),
+                .child(inner),
             p.shadow_popover(),
         ),
     )

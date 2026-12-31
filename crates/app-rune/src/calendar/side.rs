@@ -436,17 +436,22 @@ pub(crate) fn detail_overlay<S: CalendarHost + 'static>(
     } else {
         return None;
     };
-    Some(
-        primitives::apply_shadow(
-            primitives::card(p)
-                .key("calendar-side")
-                .w(DETAIL_WIDTH)
-                .pin(None, None, Some(16.0), Some(16.0))
-                .padding(metrics::space::S4)
-                .child(inner),
-            p.shadow_popover(),
-        ),
-    )
+    let mut card = primitives::card(p)
+        .key("calendar-side")
+        .w(DETAIL_WIDTH)
+        .padding(metrics::space::S4)
+        .on_layout(|s: &mut S, rect: [f32; 4]| s.calendar_mut().set_overlay_height(rect[3]))
+        .child(inner);
+    card = if cal.draft.is_some() {
+        if let Some((x, y)) = cal.draft_overlay_pin() {
+            card.pin(Some(x), Some(y), None, None)
+        } else {
+            card.pin(None, None, Some(16.0), Some(16.0))
+        }
+    } else {
+        card.pin(None, None, Some(16.0), Some(16.0))
+    };
+    Some(primitives::apply_shadow(card, p.shadow_popover()))
 }
 
 fn event_detail<S: CalendarHost + 'static>(

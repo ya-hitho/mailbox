@@ -231,6 +231,9 @@ impl CalendarState {
             meeting_link_copied: false,
             draft: None,
             draft_error: None,
+            draft_anchor: None,
+            calendar_body_rect: [0.0; 4],
+            overlay_height: 0.0,
             drag: None,
             bookings,
             selected_booking: Some("b1".into()),
@@ -577,6 +580,8 @@ impl CalendarState {
         self.meeting_link_copied = false;
         self.draft = None;
         self.draft_error = None;
+        self.draft_anchor = None;
+        self.overlay_height = 0.0;
     }
 
     pub fn draft_mut(&mut self) -> &mut EventDraft {
@@ -589,12 +594,19 @@ impl CalendarState {
     pub fn open_quick_create(&mut self, day: DayNumber) {
         self.draft = Some(EventDraft::quick(day));
         self.draft_error = None;
+        self.draft_anchor = None;
+        self.overlay_height = 0.0;
         self.selected_event = None;
         self.overflow_day = None;
         self.meeting_link_copied = false;
         self.selected_day = day;
         self.view_day = day;
         self.sidebar_month_day = day;
+    }
+
+    pub fn open_quick_create_with_anchor(&mut self, day: DayNumber, anchor: Option<(f32, f32)>) {
+        self.open_quick_create(day);
+        self.draft_anchor = anchor;
     }
 
     pub fn open_quick_create_at(&mut self, day: DayNumber, start_minute: i32) {
@@ -607,12 +619,72 @@ impl CalendarState {
         }
     }
 
+    pub fn open_quick_create_at_with_anchor(
+        &mut self,
+        day: DayNumber,
+        start_minute: i32,
+        anchor: Option<(f32, f32)>,
+    ) {
+        self.open_quick_create_at(day, start_minute);
+        self.draft_anchor = anchor;
+    }
+
+    /// Records the laid-out main calendar body, in window points.
+    pub fn set_calendar_body_rect(&mut self, rect: [f32; 4]) {
+        if rect.iter().all(|v| v.is_finite())
+            && self
+                .calendar_body_rect
+                .iter()
+                .zip(rect)
+                .any(|(old, new)| (old - new).abs() > 0.01)
+        {
+            self.calendar_body_rect = rect;
+        }
+    }
+
+    /// Records the floating card height so placement can keep it inside the body.
+    pub fn set_overlay_height(&mut self, height: f32) {
+        if height.is_finite() && height > 0.0 && (self.overlay_height - height).abs() > 0.5 {
+            self.overlay_height = height;
+        }
+    }
+
+    /// The card's pin offset inside the calendar body. `None` keeps the fallback bottom-right
+    /// placement for non-pointer opens and event details.
+    pub fn draft_overlay_pin(&self) -> Option<(f32, f32)> {
+        let anchor = self.draft_anchor?;
+        let [x, y, w, h] = self.calendar_body_rect;
+        if !(w > 0.0 && h > 0.0) {
+            return None;
+        }
+        let inset = 8.0;
+        let gap = 12.0;
+        let width = crate::calendar::types::DETAIL_WIDTH.min((w - inset * 2.0).max(120.0));
+        let height = if self.overlay_height > 0.0 {
+            self.overlay_height
+        } else {
+            420.0
+        };
+        let anchor_x = anchor.0 - x;
+        let anchor_y = anchor.1 - y;
+        let max_x = (w - width - inset).max(inset);
+        let max_y = (h - height - inset).max(inset);
+        let right = anchor_x + gap;
+        let left = anchor_x - width - gap;
+        let left_of_anchor = right > max_x && (left >= inset || anchor_x > w / 2.0);
+        let card_x = if left_of_anchor { left } else { right }.clamp(inset, max_x);
+        let card_y = anchor_y.clamp(inset, max_y);
+        Some((card_x, card_y))
+    }
+
     pub fn open_editor(&mut self, id: &str) -> bool {
         let Some(event) = self.events.iter().find(|event| event.id == id).cloned() else {
             return false;
         };
         self.draft = Some(EventDraft::from_event(&event));
         self.draft_error = None;
+        self.draft_anchor = None;
+        self.overlay_height = 0.0;
         self.selected_event = Some(id.to_string());
         self.overflow_day = None;
         self.meeting_link_copied = false;
@@ -625,6 +697,8 @@ impl CalendarState {
     pub fn cancel_draft(&mut self) {
         self.draft = None;
         self.draft_error = None;
+        self.draft_anchor = None;
+        self.overlay_height = 0.0;
     }
 
     pub fn toggle_draft_all_day(&mut self) {

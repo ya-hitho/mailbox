@@ -393,6 +393,12 @@ pub struct CalendarState {
     pub meeting_link_copied: bool,
     pub draft: Option<EventDraft>,
     pub draft_error: Option<String>,
+    /// Window point where the pointer opened the draft, in Rune window points.
+    pub draft_anchor: Option<(f32, f32)>,
+    /// Laid-out rect of the calendar main body, `[x, y, w, h]` in window points.
+    pub calendar_body_rect: [f32; 4],
+    /// Laid-out height of the floating detail or draft card, for clamping near the bottom edge.
+    pub overlay_height: f32,
     pub drag: Option<EventDrag>,
     pub bookings: Vec<Booking>,
     pub selected_booking: Option<String>,

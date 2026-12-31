@@ -1057,3 +1057,21 @@ fn today_control_scrolls_the_week_view_to_the_now_line() {
     let offset = rt.scroll_offset_f64("week-scroll").expect("scroll offset").1;
     assert!(offset > 0.0, "Today scrolls the week viewport to the now line, got {offset}");
 }
+
+#[test]
+fn quick_create_overlay_follows_the_pointer_and_clamps_inside_the_body() {
+    let mut state = demo();
+    state.set_calendar_body_rect([100.0, 56.0, 900.0, 700.0]);
+    state.set_overlay_height(420.0);
+    state.open_quick_create_with_anchor(state.today, Some((300.0, 300.0)));
+    assert_eq!(state.draft_overlay_pin(), Some((212.0, 244.0)));
+
+    state.open_quick_create_with_anchor(state.today, Some((750.0, 750.0)));
+    assert_eq!(state.draft_overlay_pin(), Some((298.0, 272.0)));
+
+    state.open_quick_create_with_anchor(state.today, Some((900.0, 120.0)));
+    assert_eq!(state.draft_overlay_pin(), Some((448.0, 64.0)));
+
+    state.open_quick_create(state.today);
+    assert_eq!(state.draft_overlay_pin(), None);
+}

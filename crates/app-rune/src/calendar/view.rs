@@ -30,6 +30,7 @@ pub fn view<S: CalendarHost + 'static>(s: &S, ctx: CalendarContext) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
+        .on_layout(|s: &mut S, rect: [f32; 4]| s.calendar_mut().set_calendar_body_rect(rect))
         .child(body);
     if cal.status == DataStatus::Ready && cal.mode != CalendarMode::Bookings {
         if let Some(overlay) = detail_overlay::<S>(s, p, scale) {
@@ -572,7 +573,10 @@ fn day_cell<S: CalendarHost + 'static>(
         })
         .hover_fill(p.surface_hover())
         .press_fill(p.surface_pressed())
-        .on_press(move |s: &mut S| s.calendar_mut().open_quick_create(day_copy));
+        .on_press(move |s: &mut S, tx: &mut Tx| {
+            let anchor = tx.press_point().map(|point| (point.window_x, point.window_y));
+            s.calendar_mut().open_quick_create_with_anchor(day_copy, anchor);
+        });
     if today {
         cell = cell.current(Current::Date);
     }
@@ -1131,8 +1135,10 @@ fn range_screen<S: CalendarHost + 'static>(
                     ))
                     .focusable(true)
                     .focus_ring(2.0, 2.0, p.focus_color())
-                    .on_press(move |s: &mut S| {
-                        s.calendar_mut().open_quick_create_at(day, hour * 60);
+                    .on_press(move |s: &mut S, tx: &mut Tx| {
+                        let anchor = tx.press_point().map(|point| (point.window_x, point.window_y));
+                        s.calendar_mut()
+                            .open_quick_create_at_with_anchor(day, hour * 60, anchor);
                     }),
             );
         }

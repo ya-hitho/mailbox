@@ -143,7 +143,12 @@ fn main() {
     if !headless {
         let (actions, received) = std::sync::mpsc::channel();
         let wake = handle.clone();
-        match platform::start_tray(actions, Arc::new(move || wake.wake())) {
+        let quit_handle = handle.clone();
+        match platform::start_tray(
+            actions,
+            Arc::new(move || wake.wake()),
+            Arc::new(move || quit_handle.quit()),
+        ) {
             Ok(control) => {
                 tray = Some(control);
                 tray_actions = Some(received);

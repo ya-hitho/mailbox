@@ -102,6 +102,7 @@ impl TrayControl {
 pub fn start_tray(
     actions: Sender<TrayAction>,
     wake: Arc<dyn Fn() + Send + Sync>,
+    quit: Arc<dyn Fn() + Send + Sync>,
 ) -> Result<TrayControl, String> {
     let text = TrayText {
         title: "Mailbox".into(),
@@ -122,6 +123,10 @@ pub fn start_tray(
             };
             runtime.block_on(async move {
                 let on_action = move |action: TrayAction| {
+                    if action == TrayAction::Quit {
+                        quit();
+                        return;
+                    }
                     let _ = actions.send(action);
                     wake();
                 };

@@ -1075,3 +1075,23 @@ fn quick_create_overlay_follows_the_pointer_and_clamps_inside_the_body() {
     state.open_quick_create(state.today);
     assert_eq!(state.draft_overlay_pin(), None);
 }
+
+#[test]
+fn sync_today_updates_the_clock_and_keeps_a_custom_date() {
+    let mut state = demo();
+    state.set_today(2026, 11, 12);
+    let next = day_number(2026, 11, 13);
+    assert!(state.sync_today(next));
+    assert_eq!(state.today, next);
+    assert_eq!(state.view_day, next);
+    assert_eq!(state.selected_day, next);
+    assert_eq!(state.sidebar_month_day, next);
+    assert!(!state.sync_today(next));
+
+    let custom = day_number(2026, 11, 20);
+    state.select_day(custom);
+    assert!(state.sync_today(day_number(2026, 11, 14)));
+    assert_eq!(state.today, day_number(2026, 11, 14));
+    assert_eq!(state.view_day, custom);
+    assert_eq!(state.selected_day, custom);
+}

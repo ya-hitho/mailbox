@@ -3292,6 +3292,9 @@ pub fn poll(s: &mut State, now: f64, tx: &mut rune::Tx) -> bool {
     if s.adapter.is_real()
         && let Some(service) = mailbox_app_core::service::started()
     {
+        if s.calendar.sync_today(calendar::local_today()) {
+            changed = true;
+        }
         s.accounts.poll(service);
         if s.drain_account_effects() {
             changed = true;

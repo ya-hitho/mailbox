@@ -257,6 +257,29 @@ impl CalendarState {
         }
     }
 
+    /// Updates the real local date when the day rolls over while the app stays open. A view
+    /// that was on the old today follows the new day; a custom date the person picked stays.
+    pub fn sync_today(&mut self, today: DayNumber) -> bool {
+        if today == self.today {
+            return false;
+        }
+        let old = self.today;
+        let followed = self.view_day == old;
+        let selected = self.selected_day == old;
+        let sidebar = self.sidebar_month_day == old;
+        self.today = today;
+        if followed {
+            self.view_day = today;
+        }
+        if selected {
+            self.selected_day = today;
+        }
+        if sidebar {
+            self.sidebar_month_day = today;
+        }
+        true
+    }
+
     /// Sets today. In demo data it moves the fixture by the same number of days so tests can
     /// pin the whole calendar to a deterministic date with one call.
     pub fn set_today(&mut self, year: i32, month: i32, day: i32) {
